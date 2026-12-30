@@ -30,6 +30,14 @@ creuses et les habitudes de la maison.
 
 La documentation complète est dans [docs/fr.md](docs/fr.md).
 
+## Installer
+
+Il faut Gladys 5.3 ou plus récent. Dans Gladys, page Intégrations, bouton
+« Installer depuis GitHub », puis l'adresse de ce dépôt.
+
+Thermopilote est en essai : il n'est volontairement pas dans le catalogue de
+Gladys. Ne pas ajouter le sujet GitHub (topic) qui l'y ferait entrer.
+
 ## Accès à Gladys
 
 Une intégration externe ne voit pas les appareils des autres intégrations.

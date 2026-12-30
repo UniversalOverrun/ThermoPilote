@@ -10,7 +10,7 @@ const minutes = (text) => {
   return Number(match[1]) < 24 && Number(match[2] ?? 0) < 60 ? value : null;
 };
 
-/** « 00:52-05:52, 13:52-16:52 » → [{ from: 52, to: 352 }, …]. Une plage illisible est ignorée. */
+/** « 01:00-06:00, 14:00-17:00 » → [{ from: 60, to: 360 }, …]. Une plage illisible est ignorée. */
 export function parseRanges(text) {
   return String(text ?? '')
     .split(',')

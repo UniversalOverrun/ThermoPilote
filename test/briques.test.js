@@ -17,7 +17,7 @@ import { normalizeConfig, normalizeHouse } from '../src/reglages.js';
 const now = at('2026-12-30T12:00');
 
 test('heures creuses, y compris après minuit et avec une faute de frappe', () => {
-  const r = parseRanges('22:00-06:00, 13h52-16h52, bidon, 25:00-26:00');
+  const r = parseRanges('22:00-06:00, 14h00-17h00, bidon, 25:00-26:00');
   assert.equal(r.length, 2);
   assert.ok(inRanges(r, at('2026-12-30T23:00')) && inRanges(r, at('2026-12-30T05:59')));
   assert.ok(!inRanges(r, at('2026-12-30T06:00')));

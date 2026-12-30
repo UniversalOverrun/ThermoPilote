@@ -151,7 +151,7 @@ test('absence prévue : relance avant le retour, puis fin', () => {
     'Hors-gel',
   );
   assert.equal(decide(entree({ house, people: absent, now: back + 4 * 60 * MIN })).mode, 'Absence');
-  // Le ballon a besoin de 3 h : 1 h 08 à partir de 13h52, et le reste avant 5h52.
+  // Le ballon a besoin de 3 h : une partie dès 14h, et le reste avant 6h.
   assert.equal(new Date(trip.water).getHours(), 4);
   assert.equal(decide(entree({ house, people: absent, now: trip.water })).water.on, true);
 });
