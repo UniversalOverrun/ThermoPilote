@@ -137,10 +137,10 @@
       "key": "off_peak",
       "type": "string",
       "label": {
-        "en": "Off-peak hours, separated by a comma",
-        "fr": "Heures creuses, séparées par une virgule"
+        "en": "Off-peak hours, separated by a comma if several",
+        "fr": "Heures creuses, séparées par une virgule si tu en as plusieurs"
       },
-      "default": "00:52-05:52, 13:52-16:52"
+      "default": "22:00-06:00"
     },
     {
       "key": "off_peak_boost",

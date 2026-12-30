@@ -11,7 +11,7 @@ export const DEFAULT_CONFIG = {
   min_on: 5,
   min_off: 5,
   max_on: 30,
-  off_peak: '00:52-05:52, 13:52-16:52',
+  off_peak: '22:00-06:00',
   off_peak_boost: true,
   night: '22:30-06:30',
   away_delay: 10,

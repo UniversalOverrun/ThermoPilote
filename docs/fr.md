@@ -19,7 +19,7 @@ explique ce qu'il ferait. **Cette version n'allume et n'éteint rien.**
 ## Les réglages
 
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
-- **Heures creuses** : par exemple `00:52-05:52, 13:52-16:52`.
+- **Heures creuses** : par exemple `22:00-06:00`.
 - **Chauffe-eau** : automatique (l'intégration décide selon la présence et les
   absences prévues), heures creuses si présence, heures creuses même absent,
   marche forcée ou arrêt.
