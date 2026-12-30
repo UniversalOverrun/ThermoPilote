@@ -19,6 +19,18 @@ cards are partly translated.
    measurement of a switch is found automatically.
 6. Add the Thermopilote cards to your dashboard.
 
+## Connection badge
+
+Add the **Thermopilote** device from the **Discovery** tab. It gives the planned
+and remaining power, and a badge:
+
+- **Local**: Gladys was read less than 5 minutes ago.
+- **Local with an orange dot**: readings work, but something needs a check (silent
+  sensor, missing switch, heater at 0 W).
+- **Unreachable**: not linked yet, key refused or Gladys not answering.
+
+It never shows "Cloud": everything stays on your network.
+
 ## Good to know
 
 - "≈" means the temperature is estimated from a neighbouring room.

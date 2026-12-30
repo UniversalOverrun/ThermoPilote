@@ -11,6 +11,8 @@ import './aide.js';
 import { maison } from './aide.js';
 import { createApp } from '../src/app.js';
 import { createRelay } from '../relais.js';
+import { connection } from '../src/appareil.js';
+import { indexDevices } from '../src/lectures.js';
 import { WIDGETS } from '../src/widgets.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
@@ -271,6 +273,39 @@ test('panne de Gladys : la dernière photo reste, avec une erreur visible', asyn
   assert.equal((await api('GET', '/api/state')).body.error, null);
 });
 
+test('appareil Thermopilote : mesures et badge', async () => {
+  const [device] = gladys.fake.discoveredDevices;
+  assert.equal(device.name, 'Thermopilote');
+  assert.equal(gladys.fake.transports.length, 0);
+  await gladys.fake.deviceCreated(device);
+  const badge = () => gladys.fake.transports.at(-1);
+  assert.equal(badge().transport, 'local');
+  assert.equal(badge().degraded, true);
+  assert.match(badge().message.fr, /capteur muet/);
+  assert.equal(gladys.fake.states.length, 2);
+  const sent = gladys.fake.transports.length;
+  await app.observer.refresh();
+  assert.equal(gladys.fake.transports.length, sent);
+});
+
+test('badge : local, injoignable et clé refusée', () => {
+  const live = { at: 1000, faults: [] };
+  assert.deepEqual(connection({ linked: true, live, now: 2000 }), { transport: 'local' });
+  assert.equal(connection({ linked: false, live: null, now: 0 }).transport, 'unreachable');
+  const refused = connection({ linked: true, live, now: 1e6, error: 'Clé refusée' });
+  assert.equal(refused.transport, 'unreachable');
+  assert.equal(refused.message.fr, 'Clé refusée');
+});
+
+test('notre appareil n’est pas proposé comme compteur', () => {
+  const own = {
+    name: 'Thermopilote',
+    external_id: 'ext:x:thermopilote',
+    features: [feature('own', 'energy-sensor', 'power', 1)],
+  };
+  assert.equal(indexDevices([own]).choices.meter.length, 0);
+});
+
 test('AUCUNE commande n’a été envoyée à Gladys', () => {
   const allowed =
     /^(GET \/api\/v1\/(device|user)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
@@ -278,7 +313,12 @@ test('AUCUNE commande n’a été envoyée à Gladys', () => {
     seen.filter((r) => !allowed.test(r)),
     [],
   );
-  assert.equal(gladys.fake.states.length, 0);
+  // Les seules valeurs écrites sont celles de notre propre appareil.
+  assert.ok(
+    gladys.fake.states.every((s) =>
+      s.device_feature_external_id.startsWith(gladys.externalId('thermopilote:')),
+    ),
+  );
 });
 
 test('changer le mot de passe ferme les connexions ouvertes', async () => {

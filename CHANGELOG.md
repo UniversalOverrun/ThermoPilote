@@ -14,5 +14,8 @@ Les changements visibles de Thermopilote. Le format suit
   températures, absences et journal.
 - Cinq cartes pour le tableau de bord : maison, énergie et chauffe-eau, absence,
   une pièce, réglages rapides.
+- Connexion locale déclarée, pour les filtres « Local » et « Cloud » de Gladys.
+- Appareil « Thermopilote » à ajouter depuis la page Découverte : puissance
+  prévue, puissance restante et badge de connexion (Local, Dégradé, Injoignable).
 
 [Unreleased]: https://github.com/UniversalOverrun/thermopilote/commits/main

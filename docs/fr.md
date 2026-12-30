@@ -37,6 +37,19 @@ explique ce qu'il ferait. **Cette version n'allume et n'éteint rien.**
 - **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
   avance, défauts.
 
+## Le badge de connexion
+
+Dans l'onglet **Découverte** de l'intégration, ajoute l'appareil **Thermopilote**.
+Il donne la puissance prévue et la puissance restante, et un badge :
+
+- **Local** : Gladys a été lue il y a moins de 5 minutes.
+- **Local, avec un point orange** : la lecture marche, mais quelque chose est à
+  vérifier (capteur muet, contacteur introuvable, radiateur à 0 W).
+- **Injoignable** : pas encore relié, clé d'accès refusée ou Gladys muette. La
+  raison s'affiche au survol.
+
+Il n'y a jamais « Cloud » : tout passe par ton réseau.
+
 ## Bon à savoir
 
 - « ≈ » veut dire que la température est estimée à partir d'une pièce voisine.

@@ -1,5 +1,6 @@
 // Relie les morceaux : Gladys, l'observateur, l'interface et les cartes.
 import { randomBytes, randomInt } from 'node:crypto';
+import { createDevice } from './appareil.js';
 import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
 import { createWeb } from './web.js';
@@ -76,6 +77,16 @@ export async function createApp({
     status.last = key;
     await gladys.setConnectionStatus(ok, message);
   }
+  const device = createDevice(gladys);
+  const badge = () =>
+    device
+      .publish(observer.snapshot())
+      .catch((e) => log.warn(`Badge ou mesures non envoyés : ${e.message}`));
+  observer.onChange(badge);
+  gladys.onDeviceCreated(() => {
+    device.forget();
+    return badge();
+  });
   observer.onChange(() => status().catch((e) => log.warn(`État non envoyé : ${e.message}`)));
 
   async function applyConfig(raw) {
@@ -94,6 +105,7 @@ export async function createApp({
   gladys.on('connected', async () => {
     try {
       status.last = null;
+      await device.announce();
       await applyConfig(await gladys.getConfig());
       if (!relayReady) {
         await gladys.startContainer('interface', {

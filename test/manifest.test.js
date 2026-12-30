@@ -18,6 +18,10 @@ test('le manifeste suit le code', async () => {
   );
 });
 
+test('connexion locale seulement', () => {
+  assert.deepEqual(manifest.transports, ['local']);
+});
+
 test('versions alignées', async () => {
   const { version } = JSON.parse(await read('package.json'));
   assert.equal(manifest.version, version);
@@ -32,6 +36,6 @@ test('descriptions entre 10 et 100 caractères', () => {
 
 test('aucune adresse de commande de Gladys dans le code', async () => {
   for (const name of await readdir(new URL('../src/', import.meta.url))) {
-    assert.doesNotMatch(await read(`src/${name}`), /device_feature|publishState|\/scene\//, name);
+    assert.doesNotMatch(await read(`src/${name}`), /device_feature\/|setValue|\/scene\//, name);
   }
 });

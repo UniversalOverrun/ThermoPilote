@@ -1,4 +1,5 @@
 // Transforme la liste d'appareils de Gladys en lectures utiles. Lecture seule.
+import { isOwn } from './appareil.js';
 import { HOUR, MIN } from './temps.js';
 
 const isPower = (f) =>
@@ -13,6 +14,7 @@ export function indexDevices(devices) {
   const features = {};
   const choices = { sensor: [], heater: [], meter: [], presence: [] };
   for (const device of devices ?? []) {
+    if (isOwn(device)) continue;
     const power = device.features?.find(isPower);
     for (const feature of device.features ?? []) {
       const several = device.features.filter(
