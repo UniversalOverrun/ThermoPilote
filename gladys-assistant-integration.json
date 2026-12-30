@@ -1,0 +1,388 @@
+{
+  "manifest_version": 1,
+  "type": "provider",
+  "name": "Thermopilote",
+  "description": {
+    "en": "Watches heaters, water heater and energy, and explains what it would do.",
+    "fr": "Observe chauffages, chauffe-eau et énergie, et explique ce qu'il ferait."
+  },
+  "version": "0.1.0",
+  "docker_image": "ghcr.io/universaloverrun/thermopilote:0.1.0",
+  "gladys_version": ">=5.3.0",
+  "categories": ["energy", "climate"],
+  "keywords": [
+    "chauffage",
+    "heating",
+    "chauffe-eau",
+    "water heater",
+    "heures creuses",
+    "off-peak",
+    "thermostat"
+  ],
+  "config_schema": [
+    {
+      "key": "intro",
+      "type": "section",
+      "label": {
+        "en": "Observation release",
+        "fr": "Version observation"
+      },
+      "description": {
+        "en": "This release reads and explains, it controls nothing.\nOpen the interface from the Supervision tab, or at http://{{gladys_host}}:{{port:interface}} on your home network.",
+        "fr": "Cette version lit et explique, elle ne commande aucun appareil.\nOuvre l'interface depuis l'onglet Supervision, ou à l'adresse http://{{gladys_host}}:{{port:interface}} sur le réseau de la maison."
+      }
+    },
+    {
+      "key": "ui_password",
+      "type": "string",
+      "label": {
+        "en": "Interface password",
+        "fr": "Mot de passe de l'interface"
+      },
+      "description": {
+        "en": "Created on first start. You can change it.",
+        "fr": "Créé tout seul au premier démarrage. Tu peux le changer."
+      }
+    },
+    {
+      "key": "auto",
+      "type": "boolean",
+      "label": {
+        "en": "Automatic control",
+        "fr": "Gestion automatique"
+      },
+      "default": true
+    },
+    {
+      "key": "s_power",
+      "type": "section",
+      "label": {
+        "en": "Power",
+        "fr": "Puissance"
+      }
+    },
+    {
+      "key": "max_power",
+      "type": "number",
+      "label": {
+        "en": "Maximum power (W)",
+        "fr": "Puissance maximale (W)"
+      },
+      "required": true,
+      "default": 6000,
+      "min": 500,
+      "max": 36000
+    },
+    {
+      "key": "margin",
+      "type": "number",
+      "label": {
+        "en": "Safety margin (W)",
+        "fr": "Marge de sécurité (W)"
+      },
+      "default": 200,
+      "min": 0,
+      "max": 5000
+    },
+    {
+      "key": "s_turns",
+      "type": "section",
+      "label": {
+        "en": "Heater rotation",
+        "fr": "Roulement des chauffages"
+      }
+    },
+    {
+      "key": "min_on",
+      "type": "number",
+      "label": {
+        "en": "Minimum on time (min)",
+        "fr": "Marche minimale (min)"
+      },
+      "default": 5,
+      "min": 1,
+      "max": 120
+    },
+    {
+      "key": "min_off",
+      "type": "number",
+      "label": {
+        "en": "Minimum off time (min)",
+        "fr": "Arrêt minimal (min)"
+      },
+      "default": 5,
+      "min": 1,
+      "max": 120
+    },
+    {
+      "key": "max_on",
+      "type": "number",
+      "label": {
+        "en": "Maximum on time before giving way (min)",
+        "fr": "Marche maximale avant de laisser son tour (min)"
+      },
+      "default": 30,
+      "min": 5,
+      "max": 480
+    },
+    {
+      "key": "s_time",
+      "type": "section",
+      "label": {
+        "en": "Schedule",
+        "fr": "Horaires"
+      }
+    },
+    {
+      "key": "off_peak",
+      "type": "string",
+      "label": {
+        "en": "Off-peak hours, separated by a comma",
+        "fr": "Heures creuses, séparées par une virgule"
+      },
+      "default": "00:52-05:52, 13:52-16:52"
+    },
+    {
+      "key": "off_peak_boost",
+      "type": "boolean",
+      "label": {
+        "en": "Heat 1 °C more before off-peak ends",
+        "fr": "Chauffer 1 °C de plus avant la fin des heures creuses"
+      },
+      "default": true
+    },
+    {
+      "key": "night",
+      "type": "string",
+      "label": {
+        "en": "Night hours",
+        "fr": "Horaire de nuit"
+      },
+      "default": "22:30-06:30"
+    },
+    {
+      "key": "s_water",
+      "type": "section",
+      "label": {
+        "en": "Water heater",
+        "fr": "Chauffe-eau"
+      }
+    },
+    {
+      "key": "wh_mode",
+      "type": "select",
+      "label": {
+        "en": "Mode",
+        "fr": "Fonctionnement"
+      },
+      "default": "smart",
+      "options": [
+        {
+          "value": "smart",
+          "label": {
+            "en": "Automatic: the integration decides",
+            "fr": "Automatique : l'intégration décide"
+          }
+        },
+        {
+          "value": "auto",
+          "label": {
+            "en": "Off-peak, if someone is home",
+            "fr": "Heures creuses, si quelqu'un est là"
+          }
+        },
+        {
+          "value": "hc",
+          "label": {
+            "en": "Off-peak, even when away",
+            "fr": "Heures creuses, même en absence"
+          }
+        },
+        {
+          "value": "force",
+          "label": {
+            "en": "Always on",
+            "fr": "Marche forcée"
+          }
+        },
+        {
+          "value": "off",
+          "label": {
+            "en": "Off",
+            "fr": "Arrêt"
+          }
+        }
+      ]
+    },
+    {
+      "key": "wh_empty_hours",
+      "type": "number",
+      "label": {
+        "en": "In automatic mode, stop once the home is empty for (hours)",
+        "fr": "En automatique, arrêt après une maison vide pendant (heures)"
+      },
+      "default": 24,
+      "min": 6,
+      "max": 168
+    },
+    {
+      "key": "wh_power_mode",
+      "type": "select",
+      "label": {
+        "en": "Water heater power",
+        "fr": "Puissance du chauffe-eau"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic: measured",
+            "fr": "Automatique : mesurée"
+          }
+        },
+        {
+          "value": "man",
+          "label": {
+            "en": "Manual",
+            "fr": "Manuelle"
+          }
+        }
+      ]
+    },
+    {
+      "key": "wh_power",
+      "type": "number",
+      "label": {
+        "en": "Manual power (W)",
+        "fr": "Puissance manuelle (W)"
+      },
+      "default": 2300,
+      "min": 100,
+      "max": 9000
+    },
+    {
+      "key": "s_adv",
+      "type": "section",
+      "label": {
+        "en": "Advanced",
+        "fr": "Avancé"
+      }
+    },
+    {
+      "key": "away_delay",
+      "type": "number",
+      "label": {
+        "en": "Delay before trusting a departure (min)",
+        "fr": "Délai avant de croire à un départ (min)"
+      },
+      "default": 10,
+      "min": 0,
+      "max": 120
+    },
+    {
+      "key": "sensor_hours",
+      "type": "number",
+      "label": {
+        "en": "Sensor considered silent after (hours)",
+        "fr": "Capteur considéré muet après (heures)"
+      },
+      "default": 12,
+      "min": 1,
+      "max": 72
+    }
+  ],
+  "containers": [
+    {
+      "name": "interface",
+      "docker_image": "ghcr.io/universaloverrun/thermopilote:0.1.0",
+      "start": "manual",
+      "command": ["node", "relais.js"],
+      "memory_mb": 96,
+      "cpu": 0.2,
+      "ports": [
+        {
+          "container_port": 8080,
+          "name": "interface",
+          "label": {
+            "en": "Thermopilote interface",
+            "fr": "Interface Thermopilote"
+          }
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "key": "maison",
+      "label": {
+        "en": "Home",
+        "fr": "Maison"
+      },
+      "description": {
+        "en": "Home mode and room temperatures.",
+        "fr": "Mode de la maison et température des pièces."
+      },
+      "icon": "home"
+    },
+    {
+      "key": "energie",
+      "label": {
+        "en": "Energy and water heater",
+        "fr": "Énergie et chauffe-eau"
+      },
+      "description": {
+        "en": "Planned power, heater turns and water heater.",
+        "fr": "Puissance prévue, tour des chauffages et chauffe-eau."
+      },
+      "icon": "zap"
+    },
+    {
+      "key": "absence",
+      "label": {
+        "en": "Absence",
+        "fr": "Absence"
+      },
+      "description": {
+        "en": "Departure and return dates, frost protection and restart.",
+        "fr": "Dates de départ et de retour, hors-gel et relance."
+      },
+      "icon": "calendar"
+    },
+    {
+      "key": "piece",
+      "label": {
+        "en": "One room",
+        "fr": "Une pièce"
+      },
+      "description": {
+        "en": "Temperature, target and reason of the decision.",
+        "fr": "Température, consigne et raison de la décision."
+      },
+      "icon": "thermometer",
+      "settings": [
+        {
+          "key": "room",
+          "type": "string",
+          "label": {
+            "en": "Room name, as on the plan",
+            "fr": "Nom de la pièce, comme sur le plan"
+          },
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "reglages",
+      "label": {
+        "en": "Quick settings",
+        "fr": "Réglages rapides"
+      },
+      "description": {
+        "en": "Control, maximum power, presence and faults.",
+        "fr": "Gestion, puissance maximale, présence et défauts."
+      },
+      "icon": "sliders"
+    }
+  ]
+}

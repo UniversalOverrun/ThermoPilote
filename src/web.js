@@ -1,0 +1,133 @@
+// Serveur de l'interface à part. Il n'est joignable que par le petit relais (relais.js).
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+
+const PAGE = new URL('../web/index.html', import.meta.url);
+const DAY = 24 * 3600e3;
+const MAX_BODY = 512 * 1024;
+const MAX_TRIES = 8;
+const TRY_WINDOW = 5 * 60e3;
+
+const hash = (text) => createHash('sha256').update(String(text)).digest();
+const same = (a, b) => timingSafeEqual(hash(a), hash(b));
+
+async function readJson(req) {
+  if (!/^application\/json\b/.test(req.headers['content-type'] ?? ''))
+    throw Object.assign(new Error('JSON attendu'), { status: 415 });
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY) throw Object.assign(new Error('Envoi trop gros'), { status: 413 });
+    chunks.push(chunk);
+  }
+  try {
+    const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (value && typeof value === 'object') return value;
+  } catch {
+    // réponse commune ci-dessous
+  }
+  throw Object.assign(new Error('Envoi illisible'), { status: 400 });
+}
+
+export async function createWeb({ observer, relaySecret, clock = Date.now, log = console }) {
+  const page = await readFile(PAGE, 'utf8');
+  const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+    (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
+  );
+  const headers = {
+    'Content-Security-Policy': `default-src 'none'; script-src ${scripts.join(' ')}; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`,
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Cache-Control': 'no-store',
+  };
+  const sessions = new Map();
+  let tries = [];
+
+  const cookieOf = (req) => /(?:^|;\s*)tp=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1];
+  const logged = (req) => {
+    const until = sessions.get(cookieOf(req));
+    return Boolean(until && until > clock());
+  };
+
+  const routes = {
+    'POST /api/login': async (req) => {
+      const { password } = await readJson(req);
+      const now = clock();
+      tries = tries.filter((t) => now - t < TRY_WINDOW);
+      if (tries.length >= MAX_TRIES)
+        return { status: 429, body: { error: 'Trop d’essais. Réessaie dans 5 minutes.' } };
+      const expected = observer.config.ui_password;
+      if (!expected || typeof password !== 'string' || !same(password, expected)) {
+        tries.push(now);
+        return { status: 401, body: { error: 'Mot de passe incorrect' } };
+      }
+      for (const [id, until] of sessions) if (until <= now) sessions.delete(id);
+      const id = randomBytes(32).toString('hex');
+      sessions.set(id, now + 30 * DAY);
+      return {
+        body: { ok: true },
+        cookie: `tp=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 86400}`,
+      };
+    },
+    'POST /api/logout': async (req) => {
+      sessions.delete(cookieOf(req));
+      return { body: { ok: true }, cookie: 'tp=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' };
+    },
+    'GET /api/state': async () => ({ body: observer.snapshot() }),
+    'PUT /api/house': async (req) => {
+      await observer.setHouse(await readJson(req));
+      return { body: observer.snapshot() };
+    },
+    'POST /api/link': async (req) => {
+      const { email, password } = await readJson(req);
+      if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+        return { status: 400, body: { error: 'E-mail et mot de passe nécessaires' } };
+      }
+      try {
+        await observer.link(email, password);
+      } catch (error) {
+        return { status: 400, body: { error: error.message } };
+      }
+      return { body: observer.snapshot() };
+    },
+    'POST /api/unlink': async () => {
+      await observer.unlink();
+      return { body: observer.snapshot() };
+    },
+  };
+
+  const server = createServer(async (req, res) => {
+    const send = (status, body, extra = {}) => {
+      res.writeHead(status, {
+        ...headers,
+        'Content-Type': 'application/json; charset=utf-8',
+        ...extra,
+      });
+      res.end(JSON.stringify(body));
+    };
+    try {
+      if (!same(req.headers['x-thermopilote-relais'] ?? '', relaySecret))
+        return send(403, { error: 'Accès refusé' });
+      const path = new URL(req.url, 'http://x').pathname;
+      if (req.method === 'GET' && path === '/') {
+        res.writeHead(200, { ...headers, 'Content-Type': 'text/html; charset=utf-8' });
+        return res.end(page);
+      }
+      const route = `${req.method} ${path}`;
+      const handler = Object.hasOwn(routes, route) ? routes[route] : null;
+      if (!handler) return send(404, { error: 'Page inconnue' });
+      if (route !== 'POST /api/login' && !logged(req))
+        return send(401, { error: 'Connexion nécessaire' });
+      const { status = 200, body, cookie } = await handler(req);
+      return send(status, body, cookie ? { 'Set-Cookie': cookie } : {});
+    } catch (error) {
+      if (!error.status) log.error(`Interface : ${error.message}`);
+      if (res.headersSent) return res.destroy();
+      return send(error.status ?? 500, { error: error.status ? error.message : 'Erreur interne' });
+    }
+  });
+  server.requestTimeout = 30e3;
+  return { server, closeSessions: () => sessions.clear() };
+}

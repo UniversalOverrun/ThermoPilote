@@ -1,0 +1,206 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { at, config, entree, maison } from './aide.js';
+import { decide } from '../src/decision.js';
+import { MIN } from '../src/temps.js';
+
+const on = (d) =>
+  d.heaters
+    .filter((h) => h.on)
+    .map((h) => h.id)
+    .sort();
+const absent = [{ id: 'a', in: false }];
+const HC = at('2026-12-30T14:00');
+
+test('la puissance totale ne dépasse jamais la limite', () => {
+  for (const max of [1000, 2000, 3000, 4000, 6000]) {
+    for (const meter of [0, 500, 1500, 5000]) {
+      const d = decide(entree({ config: config({ max_power: max }), meter, now: HC }));
+      if (!d.power.over)
+        assert.ok(d.power.total <= max - 200, `${max}/${meter} : ${d.power.total}`);
+      else assert.deepEqual(on(d), []);
+    }
+  }
+});
+
+test('le chauffe-eau est servi avant les pièces', () => {
+  // 6000 - 200 - 2300 = 3500 W : chambre 1500 et salon 1400 passent, cuisine 900 attend.
+  const temps = { salon: { t: 17 }, cuisine: { t: 18 }, chambre: { t: 16 } };
+  const d = decide(entree({ now: HC, temps }));
+  assert.equal(d.power.water, 2300);
+  assert.equal(d.power.heaters, 2900);
+  assert.equal(on(d).length, 2);
+  assert.match(d.heaters.find((h) => !h.on).state, /pas assez de puissance/);
+});
+
+test('la pièce la plus loin de sa consigne passe d’abord', () => {
+  const temps = { salon: { t: 18.5 }, cuisine: { t: 15 }, chambre: { t: 18.5 } };
+  const d = decide(entree({ temps, config: config({ max_power: 1200 }) }));
+  assert.deepEqual(on(d), ['h2']);
+});
+
+test('un chauffage garde sa durée minimale de marche, sauf dépassement', () => {
+  const now = at('2026-12-30T10:00');
+  const virtual = { h2: { on: true, since: now - 2 * MIN } };
+  const temps = { salon: { t: 12 }, cuisine: { t: 20 }, chambre: { t: 12 } };
+  const garde = decide(entree({ virtual, temps, now, config: config({ max_power: 1700 }) }));
+  assert.deepEqual(on(garde), ['h2']);
+  const coupe = decide(
+    entree({ virtual, temps, now, meter: 1200, config: config({ max_power: 1700 }) }),
+  );
+  assert.deepEqual(on(coupe), []);
+});
+
+test('un chauffage respecte son repos minimal', () => {
+  const now = at('2026-12-30T10:00');
+  const d = decide(entree({ now, virtual: { h1: { on: false, since: now - 2 * MIN } } }));
+  assert.match(d.heaters.find((h) => h.id === 'h1').state, /Repos encore 3 min/);
+});
+
+test('le tour passe à une autre pièce après la durée maximale', () => {
+  const now = at('2026-12-30T10:00');
+  const virtual = { h1: { on: true, since: now - 31 * MIN } };
+  const d = decide(entree({ now, virtual, config: config({ max_power: 1700 }) }));
+  assert.ok(!on(d).includes('h1'));
+  assert.equal(on(d).length, 1);
+  // Seul à demander : il continue.
+  const temps = { salon: { t: 17 }, cuisine: { t: 21 }, chambre: { t: 21 } };
+  assert.deepEqual(on(decide(entree({ now, virtual, temps }))), ['h1']);
+});
+
+test('une pièce sans température ne chauffe pas et une estimation douteuse protège du gel', () => {
+  const d = decide(
+    entree({
+      temps: {
+        salon: { t: null },
+        cuisine: { t: 15, estimated: true, confidence: 20 },
+        chambre: { t: 25 },
+      },
+    }),
+  );
+  assert.deepEqual(on(d), []);
+  assert.equal(d.heaters.find((h) => h.id === 'h2').target, 7);
+});
+
+test('compteur muet : marge agrandie', () => {
+  assert.equal(decide(entree({ meter: null })).power.limit, 5500);
+});
+
+test('modes : présence, nuit, absence et manuel', () => {
+  assert.equal(decide(entree()).mode, 'Confort');
+  assert.equal(decide(entree({ now: at('2026-12-30T23:00') })).mode, 'Nuit');
+  assert.equal(decide(entree({ people: absent })).mode, 'Absence');
+  const manuel = { house: maison({ manual: 'Éco' }), config: config({ auto: false }) };
+  assert.equal(decide(entree(manuel)).mode, 'Éco');
+  const arret = { house: maison({ manual: 'Arrêt' }), config: config({ auto: false }) };
+  assert.deepEqual(on(decide(entree(arret))), []);
+});
+
+test('anticipation : horaires fixes et avance de 5 minutes', () => {
+  const house = maison({
+    habit: 'fix',
+    adv: 'fix',
+    advMin: 5,
+    people: [{ id: 'e', how: 'hours', a: '17:00', b: '08:00' }],
+  });
+  const people = [{ id: 'e', in: false }];
+  assert.equal(decide(entree({ house, people, now: at('2026-12-30T16:50') })).mode, 'Absence');
+  const d = decide(entree({ house, people, now: at('2026-12-30T16:56') }));
+  assert.equal(d.mode, 'Confort');
+  assert.match(d.why, /17h00/);
+});
+
+test('anticipation auto : l’avance suit la vitesse de chauffe', () => {
+  const house = maison({
+    habit: 'fix',
+    adv: 'auto',
+    people: [{ id: 'e', how: 'hours', a: '17:00', b: '08:00' }],
+  });
+  const people = [{ id: 'e', in: false }];
+  const learned = { rates: { salon: 2, cuisine: 2, chambre: 2 } }; // 2 °C à gagner = 1 h
+  assert.equal(
+    decide(entree({ house, people, learned, now: at('2026-12-30T15:50') })).mode,
+    'Absence',
+  );
+  assert.equal(
+    decide(entree({ house, people, learned, now: at('2026-12-30T16:05') })).mode,
+    'Confort',
+  );
+});
+
+const abs = { on: true, d1: '2026-12-31', h1: '10:00', d2: '2027-01-02', h2: '15:00', how: 'auto' };
+
+test('absence prévue : attend que tout le monde soit parti', () => {
+  const house = maison({ abs });
+  const now = at('2026-12-31T12:00');
+  assert.equal(decide(entree({ house, now })).mode, 'Confort');
+  const parti = decide(entree({ house, now, people: absent }));
+  assert.equal(parti.mode, 'Hors-gel');
+  assert.equal(parti.water.on, false);
+  assert.match(parti.trip.why, /vaut le coup/);
+});
+
+test('absence prévue : relance avant le retour, puis fin', () => {
+  const house = maison({ abs });
+  const trip = decide(entree({ house })).trip;
+  const back = at('2027-01-02T15:00');
+  assert.ok(trip.start < back - 2 * 60 * MIN);
+  assert.equal(decide(entree({ house, people: absent, now: trip.start + MIN })).mode, 'Confort');
+  assert.equal(
+    decide(entree({ house, people: absent, now: trip.start - 10 * MIN })).mode,
+    'Hors-gel',
+  );
+  assert.equal(decide(entree({ house, people: absent, now: back + 4 * 60 * MIN })).mode, 'Absence');
+  // Le ballon a besoin de 3 h : 1 h 08 à partir de 13h52, et le reste avant 5h52.
+  assert.equal(new Date(trip.water).getHours(), 4);
+  assert.equal(decide(entree({ house, people: absent, now: trip.water })).water.on, true);
+});
+
+test('absence prévue : choix manuel et dates impossibles', () => {
+  const jamais = decide(
+    entree({
+      house: maison({ abs: { ...abs, how: 'abs' } }),
+      people: absent,
+      now: at('2026-12-31T12:00'),
+    }),
+  );
+  assert.equal(jamais.mode, 'Absence');
+  const faux = decide(
+    entree({
+      house: maison({ abs: { ...abs, d2: '2026-12-30' } }),
+      people: absent,
+      now: at('2026-12-31T12:00'),
+    }),
+  );
+  assert.equal(faux.trip, null);
+  assert.equal(faux.mode, 'Absence');
+});
+
+test('chauffe-eau : les cinq modes', () => {
+  const water = (over, extra = {}) =>
+    decide(entree({ config: config(over), now: HC, ...extra })).water.on;
+  assert.equal(water({}), true);
+  assert.equal(water({}, { now: at('2026-12-30T10:00') }), false);
+  assert.equal(water({}, { people: absent, emptyHours: 5 }), true);
+  assert.equal(water({}, { people: absent, emptyHours: 24 }), false);
+  assert.equal(water({ wh_empty_hours: 48 }, { people: absent, emptyHours: 24 }), true);
+  assert.equal(water({ wh_mode: 'auto' }, { people: absent }), false);
+  assert.equal(water({ wh_mode: 'hc' }, { people: absent, emptyHours: 99 }), true);
+  assert.equal(water({ wh_mode: 'off' }), false);
+  assert.equal(water({ wh_mode: 'force' }, { now: at('2026-12-30T10:00') }), true);
+});
+
+test('un ballon déjà chaud ne bloque plus les pièces', () => {
+  const learned = { water: { hot: true, hotAt: HC - 10 * MIN } };
+  const d = decide(entree({ now: HC, learned, whReading: { on: true, power: 0 } }));
+  assert.equal(d.power.water, 0);
+  assert.equal(on(d).length, 3);
+});
+
+test('puissance mesurée automatiquement ou choisie à la main', () => {
+  const house = maison();
+  house.items.find((i) => i.id === 'h1').pm = 'auto';
+  const d = decide(entree({ house, learned: { power: { h1: 1234, h2: 5 } } }));
+  assert.equal(d.heaters.find((h) => h.id === 'h1').power, 1234);
+  assert.equal(d.heaters.find((h) => h.id === 'h2').power, 900);
+});

@@ -1,0 +1,1179 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Thermopilote</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fff, #0c1a1e);
+        --ink: light-dark(#10262c, #e9f1f2);
+        --mut: light-dark(#4d636a, #a3b8bd);
+        --line: light-dark(#cbd6d9, #2d444b);
+        --soft: light-dark(#edf3f3, #142a30);
+        --top: light-dark(#12414b, #08252c);
+        --hot: light-dark(#c63d0a, #ff8a55);
+        --hotbg: light-dark(#c63d0a, #b83a0b);
+        --card: light-dark(#fff, #12252b);
+        --ok: light-dark(#19704a, #6fd3a2);
+        --err: light-dark(#b3172b, #ff8b98);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: system-ui, sans-serif;
+        line-height: 1.15;
+        margin: 0;
+      }
+      h1 {
+        font-size: 24px;
+      }
+      h2 {
+        font-size: 28px;
+      }
+      h3 {
+        font-size: 18px;
+      }
+      p {
+        margin: 0;
+        max-width: 68ch;
+      }
+      small,
+      .mut {
+        color: var(--mut);
+        font-size: 14px;
+      }
+      header {
+        background: var(--top);
+        color: #fff;
+        padding: 16px max(3vw, 16px) 0;
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .sp {
+        justify-content: space-between;
+      }
+      header small {
+        color: #c6dadd;
+      }
+      nav {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        margin-top: 14px;
+      }
+      nav button {
+        flex: none;
+        background: none;
+        border: 0;
+        color: #d5e5e7;
+        padding: 12px 16px;
+        border-radius: 8px 8px 0 0;
+        min-height: 44px;
+      }
+      nav button[aria-current='true'] {
+        background: var(--bg);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      [data-a^='rmi'] {
+        flex: none;
+      }
+      .b {
+        min-height: 44px;
+        padding: 8px 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+      }
+      .b[aria-pressed='true'] {
+        background: var(--top);
+        color: #fff;
+        border-color: var(--top);
+      }
+      .b.hot {
+        background: var(--hotbg);
+        border-color: var(--hotbg);
+        color: #fff;
+      }
+      .pl {
+        color: var(--ink);
+      }
+      .pl[aria-pressed='true'] {
+        background: var(--hotbg);
+        border-color: var(--hotbg);
+        color: #fff;
+      }
+      :focus-visible {
+        outline: 3px solid var(--hot);
+        outline-offset: 2px;
+      }
+      input:not([type='range'], [type='checkbox']),
+      select {
+        min-height: 44px;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        max-width: 100%;
+      }
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--hot);
+        min-height: 32px;
+      }
+      input[type='checkbox'] {
+        width: 22px;
+        height: 22px;
+        accent-color: var(--hot);
+        flex: none;
+      }
+      main {
+        max-width: 1240px;
+        margin: auto;
+        padding: 28px max(3vw, 16px) 40px;
+        display: grid;
+        gap: 24px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+        gap: 28px;
+        align-items: start;
+      }
+      .half {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+        gap: 28px;
+        align-items: start;
+      }
+      .st {
+        display: grid;
+        gap: 14px;
+      }
+      .st.t {
+        gap: 6px;
+      }
+      label.f {
+        display: grid;
+        gap: 4px;
+        font-weight: 500;
+      }
+      label.c {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        min-height: 44px;
+      }
+      .sub {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 3px;
+      }
+      .sub .b {
+        flex: none;
+      }
+      svg {
+        display: block;
+        width: 100%;
+      }
+      #plan {
+        background: var(--soft);
+        border-radius: 10px;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      #plan.select {
+        cursor: default;
+      }
+      .side {
+        background: var(--soft);
+        border-radius: 10px;
+        padding: 18px;
+      }
+      .bar {
+        display: flex;
+        height: 52px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--soft);
+        border: 1px solid var(--line);
+      }
+      .bar i {
+        display: grid;
+        place-items: center;
+        font-style: normal;
+        font-size: 13px;
+        color: #fff;
+        overflow: hidden;
+        white-space: nowrap;
+        border-right: 2px solid var(--bg);
+      }
+      ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      li.l {
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line);
+        flex-wrap: wrap;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      td,
+      th {
+        padding: 8px 6px;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+      }
+      td input {
+        width: 84px;
+      }
+      .hm {
+        display: grid;
+        grid-template-columns: 36px repeat(24, minmax(9px, 1fr));
+        gap: 2px;
+        font-size: 13px;
+      }
+      .hm i {
+        height: 26px;
+        border-radius: 3px;
+        background: var(--hotbg);
+      }
+      .dash {
+        background: var(--soft);
+        margin: 0 calc(50% - 50vw);
+        padding: 28px max(calc(50vw - 620px), 3vw, 16px);
+      }
+      .cards {
+        columns: 2;
+        column-gap: 20px;
+      }
+      .card {
+        break-inside: avoid;
+        background: var(--card);
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        padding: 18px;
+        margin-bottom: 20px;
+        display: grid;
+        gap: 14px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        gap: 10px;
+      }
+      .tile {
+        background: var(--soft);
+        border-radius: 8px;
+        padding: 12px;
+      }
+      .tile b {
+        display: block;
+        font: 700 26px/1.1 sans-serif;
+      }
+      .dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 8px;
+        background: var(--mut);
+      }
+      .on {
+        background: var(--hot);
+      }
+      .good {
+        background: var(--ok);
+      }
+      .bad {
+        background: var(--err);
+      }
+      .big {
+        font: 700 40px/1 sans-serif;
+      }
+      .sim {
+        border-top: 1px solid var(--line);
+        padding-top: 18px;
+      }
+      @media (max-width: 820px) {
+        .two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .cards {
+          columns: 1;
+        }
+        h2 {
+          font-size: 24px;
+        }
+      }
+      .login {
+        max-width: 420px;
+        margin: 8vh auto;
+      }
+      .note {
+        background: var(--soft);
+        border-radius: 10px;
+        padding: 14px 18px;
+      }
+      .err {
+        color: var(--err);
+        font-weight: 600;
+      }
+      .obs {
+        background: var(--ok);
+        color: var(--bg);
+        padding: 4px 10px;
+        border-radius: 99px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="row sp">
+        <div>
+          <h1>Thermopilote</h1>
+          <small id="state"></small>
+        </div>
+        <div class="row">
+          <small id="save" role="status"></small
+          ><span class="obs">Observation : aucune commande</span>
+        </div>
+      </div>
+      <nav id="nav" aria-label="Écrans"></nav>
+    </header>
+    <main id="app"></main>
+    <script>
+      const $ = (s) => document.querySelector(s),
+        esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
+        n1 = (v) => v.toFixed(1).replace('.', ','),
+        W = (v) => Math.round(v).toLocaleString('fr-FR') + ' W';
+      const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'],
+        DAYS = [
+          [1, 'Lun'],
+          [2, 'Mar'],
+          [3, 'Mer'],
+          [4, 'Jeu'],
+          [5, 'Ven'],
+          [6, 'Sam'],
+          [0, 'Dim'],
+        ],
+        GW = 20,
+        GH = 13,
+        U = 50;
+      const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      let S = null,
+        D = null,
+        V = { tab: 'maison', level: 0, tool: 'select', sel: null },
+        undo = [],
+        drag = null,
+        dirty = 0,
+        timer,
+        status = '',
+        offline = '';
+      const api = async (method, path, body) => {
+        const r = await fetch(path, {
+          method,
+          headers: body ? { 'Content-Type': 'application/json' } : {},
+          body: body && JSON.stringify(body),
+        });
+        const j = await r.json().catch(() => ({ error: 'Thermopilote ne répond pas' }));
+        if (!r.ok) throw Object.assign(new Error(j.error || 'Erreur'), { status: r.status });
+        return j;
+      };
+      const take = (d) => {
+        D = d;
+        if (!dirty && !drag) S = d.house;
+        offline = '';
+      };
+      const save = () => {
+        dirty++;
+        status = 'Enregistrement…';
+        clearTimeout(timer);
+        timer = setTimeout(async () => {
+          const mine = dirty;
+          try {
+            const d = await api('PUT', '/api/house', S);
+            if (mine === dirty) dirty = 0;
+            take(d);
+            status = 'Enregistré';
+          } catch (e) {
+            if (e.status === 401) return login();
+            status = 'Non enregistré : ' + e.message + '. Nouvel essai dans 10 secondes.';
+          }
+          refreshView();
+        }, 600);
+      };
+      const mark = () => {
+        undo.push(JSON.stringify([S.rooms, S.items]));
+        undo.length > 60 && undo.shift();
+      };
+      const inR = (r, i) =>
+        i.l === r.l && i.x >= r.x && i.x <= r.x + r.w && i.y >= r.y && i.y <= r.y + r.h;
+      const roomOf = (i) => S.rooms.find((q) => inR(q, i)),
+        its = (r, k) => S.items.filter((i) => i.k === k && roomOf(i) === r);
+      const near = (a, b) => Math.abs(a - b) < 0.3;
+      const touch = (a, b) => {
+        if (a === b || a.l !== b.l) return 0;
+        const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y),
+          ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        if ((near(a.x + a.w, b.x) || near(b.x + b.w, a.x)) && oy > 0.2) return oy;
+        if ((near(a.y + a.h, b.y) || near(b.y + b.h, a.y)) && ox > 0.2) return ox;
+        return 0;
+      };
+      const edge = (r, i) =>
+        i.l === r.l &&
+        ((i.v && (near(i.x, r.x) || near(i.x, r.x + r.w)) && i.y >= r.y && i.y <= r.y + r.h) ||
+          (!i.v && (near(i.y, r.y) || near(i.y, r.y + r.h)) && i.x >= r.x && i.x <= r.x + r.w));
+      const temp = (r) => D.live?.temps?.[r.id] ?? { t: null },
+        dec = (i) => D.live?.decision.heaters.find((h) => h.id === i.id);
+      const devName = (list, ref) => D.choices[list].find((c) => c.value === ref)?.label;
+      const pv = (i) => (i.pm !== 'man' && D.learned.power[i.id]) || +i.w || 0;
+      const col = (t) => {
+        if (t == null) return '#66767b';
+        const k = Math.max(0, Math.min(1, (t - 15) / 6)),
+          a = [24, 105, 138],
+          b = [150, 98, 44],
+          c = [190, 68, 16],
+          m = (p, q, f) => p.map((v, i) => Math.round(v + (q[i] - v) * f));
+        return `rgb(${k < 0.5 ? m(a, b, k * 2) : m(b, c, k * 2 - 1)})`;
+      };
+      const planSvg = () => {
+        const l = V.level;
+        let s = '';
+        for (let i = 0; i <= GW * 2; i++)
+          s += `<path d="M${i * 25} 0V${GH * U}${i <= GH * 2 ? `M0 ${i * 25}H${GW * U}` : ''}" stroke="var(--line)" stroke-width="${i % 2 ? 0.4 : 1}"/>`;
+        S.rooms.forEach((r, k) => {
+          if (r.l !== l) return;
+          const e = temp(r),
+            q = V.sel?.t === 'r' && V.sel.i === k,
+            w = r.w * U,
+            cx = (r.x + r.w / 2) * U,
+            cy = (r.y + r.h / 2) * U;
+          s += `<g data-r="${k}"><rect x="${r.x * U}" y="${r.y * U}" width="${w}" height="${r.h * U}" fill="${col(e.t)}" stroke="var(--ink)" stroke-width="${q ? 9 : 6}"/><text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="${w < 150 ? 17 : 22}" font-weight="600">${esc(r.name)}</text><text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="#fff" font-size="20">${e.t == null ? '?' : (e.estimated ? '≈ ' : '') + n1(e.t) + ' °C'}</text>${q ? `<rect data-size="${k}" x="${(r.x + r.w) * U - 18}" y="${(r.y + r.h) * U - 18}" width="36" height="36" rx="5" fill="var(--hot)" stroke="#fff" stroke-width="3"/>` : ''}</g>`;
+        });
+        S.items.forEach((i, k) => {
+          if (i.l !== l) return;
+          const x = i.x * U,
+            y = i.y * U,
+            q = V.sel?.t === 'i' && V.sel.i === k,
+            rot = i.v ? `rotate(90 ${x} ${y})` : '',
+            on = i.k === 'heater' && dec(i)?.real;
+          let g = '';
+          if (i.k === 'door')
+            g = `<g transform="${rot}"><path d="M${x - 20} ${y}h40" stroke="#fff" stroke-width="8"/><path d="M${x - 20} ${y}v-38a38 38 0 0 1 38 38" fill="none" stroke="#fff" stroke-width="2.5"/></g>`;
+          if (i.k === 'open')
+            g = `<path transform="${rot}" d="M${x - 30} ${y}h60" stroke="#fff" stroke-width="8" stroke-dasharray="8 5"/>`;
+          if (i.k === 'window')
+            g = `<g transform="${rot}"><path d="M${x - 30} ${y}h60" stroke="#9fe0f5" stroke-width="9"/><path d="M${x - 30} ${y}h60" stroke="#12414b" stroke-width="2"/></g>`;
+          if (i.k === 'stairs')
+            g = `<path d="M${x - 28} ${y - 16}h56v32h-56zm11 0v32m11-32v32m11-32v32m11-32v32" fill="#ffffff33" stroke="#fff" stroke-width="2"/>`;
+          if (i.k === 'sensor') {
+            const down = i.dev && D.live?.sensors.some((z) => z.id === i.id && z.state !== 'ok');
+            g = `<circle cx="${x}" cy="${y}" r="13" fill="${down ? '#b3172b' : '#fff'}" stroke="#fff" stroke-width="2"/><path d="${down ? `M${x - 5} ${y - 5}l10 10m0-10l-10 10` : `M${x} ${y - 6}v8`}" stroke="${down ? '#fff' : '#12414b'}" stroke-width="3"/>${down ? '' : `<circle cx="${x}" cy="${y + 4}" r="3.5" fill="#12414b"/>`}`;
+          }
+          if (i.k === 'heater')
+            g = `<rect x="${x - 26}" y="${y - 10}" width="52" height="20" rx="4" fill="${on ? '#ffd9a8' : '#fff'}" stroke="#12414b" stroke-width="2"/><path d="M${x - 16} ${y - 6}v12m8-12v12m8-12v12m8-12v12m8-12v12" stroke="${on ? '#c63d0a' : '#12414b'}" stroke-width="3"/>`;
+          s += `<g data-i="${k}"><rect x="${x - 24}" y="${y - 24}" width="48" height="48" fill="transparent" ${q ? 'stroke="var(--hot)" stroke-width="3" stroke-dasharray="6 4"' : ''}/>${g}</g>`;
+        });
+        return s;
+      };
+      const TOOLS = [
+          ['select', 'Déplacer'],
+          ['room', 'Pièce'],
+          ['door', 'Porte'],
+          ['open', 'Ouverture'],
+          ['window', 'Fenêtre'],
+          ['stairs', 'Escalier'],
+          ['sensor', 'Capteur'],
+          ['heater', 'Chauffage'],
+        ],
+        KN = {
+          door: 'Porte',
+          open: 'Ouverture sans porte',
+          window: 'Fenêtre',
+          stairs: 'Escalier',
+          sensor: 'Capteur de température',
+          heater: 'Chauffage',
+        };
+      const btn = (a, l, p, c = '') =>
+        `<button type="button" class="b ${c}" data-a="${a}" ${p == null ? '' : `aria-pressed="${!!p}"`}>${l}</button>`;
+      const get = (p) => p.split('.').reduce((o, k) => o?.[k], S),
+        set = (p, v) => {
+          const a = p.split('.'),
+            l = a.pop();
+          a.reduce((o, k) => o[k], S)[l] = v;
+        };
+      const num = (p, l, a, b) =>
+        `<label class="f">${l}<input type="number" id="${p}" data-s="${p}" data-num min="${a}" max="${b}" value="${get(p)}"></label>`;
+      const rng = (p, l, a, b, st, u) =>
+        `<label class="f"><span class="row sp"><span>${l}</span><b><output data-o="${p}">${get(p)}</output> ${u}</b></span><input type="range" id="${p}" data-s="${p}" data-num min="${a}" max="${b}" step="${st}" value="${get(p)}"></label>`;
+      const chk = (p, l) =>
+        `<label class="c"><input type="checkbox" id="${p}" data-s="${p}" ${get(p) ? 'checked' : ''}>${l}</label>`;
+      const selc = (p, l, o) =>
+        `<label class="f">${l}<select id="${p}" data-s="${p}">${o.map(([v, t]) => `<option value="${v}" ${get(p) == v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+      const pick = (p, list, label) => {
+        const v = get(p) || '',
+          L = D.choices[list],
+          gone = v && !L.some((c) => c.value === v);
+        return `<select id="${p}" data-s="${p}" aria-label="${label}" style="width:100%"><option value="">Choisir un appareil</option>${gone ? `<option value="${esc(v)}" selected>Introuvable : ${esc(v)}</option>` : ''}${L.map((c) => `<option value="${esc(c.value)}" ${c.value === v ? 'selected' : ''}>${esc(c.label)}${c.room ? ` · ${esc(c.room)}` : ''}</option>`).join('')}</select>`;
+      };
+      const pwr = (i, p) => {
+        const m = D.learned.power[i.id],
+          c = D.choices.heater.find((c) => c.value === i.dev);
+        return (
+          selc(p + 'pm', 'Puissance', [
+            ['auto', 'Automatique : mesurée'],
+            ['man', 'Manuelle'],
+          ]) +
+          (i.pm !== 'man' && m
+            ? `<small>${W(m)}, mesurés quand il chauffe</small>`
+            : num(
+                p + 'w',
+                i.pm === 'man' ? 'Watts' : 'Watts, en attendant la première mesure',
+                0,
+                9000,
+              ) +
+              (i.pm !== 'man' && c && !c.power
+                ? '<small>Cet appareil ne donne pas sa puissance à Gladys : la valeur saisie sera utilisée.</small>'
+                : ''))
+        );
+      };
+      const info = () => {
+        const x = V.sel;
+        if (x?.t === 'r' && S.rooms[x.i]) {
+          const r = S.rooms[x.i],
+            e = temp(r),
+            p = 'rooms.' + x.i + '.',
+            N = S.rooms
+              .filter((q) => touch(r, q))
+              .map((q) => ({
+                q,
+                m: touch(r, q),
+                d: S.items.some(
+                  (i) => (i.k === 'door' || i.k === 'open') && edge(r, i) && edge(q, i),
+                ),
+              })),
+            rate = D.learned.rates[r.id];
+          return `<h3>${esc(r.name)}</h3><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${n1(r.w)} × ${n1(r.h)} m, soit ${n1(r.w * r.h)} m²</small>
+ <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
+ <div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
+ <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${o.d ? 'fort, par la porte' : 'faible, par le mur'} (${n1(o.m)} m)</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
+        }
+        if (x?.t === 'i' && S.items[x.i]) {
+          const i = S.items[x.i],
+            r = roomOf(i),
+            p = 'items.' + x.i + '.',
+            a = i.k === 'sensor' || i.k === 'heater';
+          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : 'À poser sur un mur'}</p>${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) : ''}${['door', 'open', 'window'].includes(i.k) ? btn('turn', 'Tourner') : ''}${btn('del', 'Supprimer')}`;
+        }
+        return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire le carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce, choisis « Pièce » puis trace un rectangle.</p>';
+      };
+      const link = () =>
+        `<form class="st note" id="link"><h3>${D.linked ? 'Relier de nouveau Gladys' : 'Relier Gladys'}</h3><p>Thermopilote a besoin d'une clé pour lire tes appareils. Un compte Gladys à part, non administrateur, est conseillé. Le mot de passe sert une seule fois et n'est pas gardé.</p><div class="half"><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label></div><p>La clé donne techniquement accès à tous les appareils de Gladys. Cette version ne fait que lire : elle n'envoie aucune commande.</p><div>${btn('link', 'Relier', null, 'hot')}</div><p class="err" id="lkerr" role="alert"></p></form>`;
+      const heat = (h) =>
+        h.on
+          ? 'on'
+          : /inconnue|dépassée|incertaine/.test(h.state)
+            ? 'bad'
+            : h.state === 'Assez chaud'
+              ? 'good'
+              : '';
+      const real = (h) =>
+        h.real == null
+          ? 'état réel inconnu'
+          : h.real
+            ? `allumé en vrai${h.realPower == null ? '' : ', ' + W(h.realPower)}`
+            : 'éteint en vrai';
+      const wait =
+        '<p class="note">Aucune décision pour le moment. Relie Gladys, dessine tes pièces et choisis leurs appareils.</p>';
+      const hh = (t) =>
+        new Date(t).toLocaleString('fr-FR', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      const T = {
+        maison:
+          () => `${D.linked ? '' : link()}<div class="st"><h2>Dessine ta maison</h2><div class="sub">${S.levels.map((l, i) => btn('lv:' + i, esc(l), V.level === i)).join('')}${btn('addlv', 'Ajouter un niveau')}</div><div class="row"><label class="f">Nom du niveau<input id="levels.${V.level}" data-s="levels.${V.level}" value="${esc(S.levels[V.level])}" maxlength="40"></label>${S.levels.length > 1 && !S.rooms.some((r) => r.l === V.level) ? btn('dellv', 'Supprimer ce niveau') : ''}</div><div class="sub" role="group" aria-label="Outils">${TOOLS.map((t) => btn('tool:' + t[0], t[1], V.tool === t[0])).join('')}${btn('undo', 'Annuler')}</div></div>
+<div class="two"><div class="st t"><svg id="plan" class="${V.tool}" viewBox="0 0 ${GW * U} ${GH * U}" tabindex="0" role="application" aria-label="Plan de la maison">${planSvg()}</svg><small>1 grand carreau = 1 m. Bleu : frais, orange : chaud. ≈ : température estimée.</small></div><div class="side st" id="info">${info()}</div></div>`,
+        appareils:
+          () => `<div class="st"><h2>Choisis les appareils de chaque pièce</h2><p>Seuls les appareils choisis ici sont utilisés. La mesure de puissance est reliée automatiquement quand elle vient du même contacteur.</p></div>${
+            S.rooms.length
+              ? `<ul>${S.rooms
+                  .map(
+                    (r, k) =>
+                      `<li class="l" style="align-items:start"><div style="flex:1 1 150px"><h3>${esc(r.name)}</h3><small>${esc(S.levels[r.l])}</small></div>${[
+                        'sensor',
+                        'heater',
+                      ]
+                        .map(
+                          (t) =>
+                            `<div class="st t" style="flex:3 1 290px"><b>${t === 'sensor' ? 'Température' : 'Chauffage'}</b>${its(
+                              r,
+                              t,
+                            )
+                              .map((i) => {
+                                const q = S.items.indexOf(i);
+                                return `<div class="row" style="flex-wrap:nowrap">${pick('items.' + q + '.dev', t, 'Appareil de la pièce ' + esc(r.name))}<button type="button" class="b" data-a="rmi:${q}" aria-label="Retirer cet appareil">Retirer</button></div>`;
+                              })
+                              .join(
+                                '',
+                              )}<div>${btn('addi:' + t + ':' + k, t === 'sensor' ? 'Ajouter un capteur' : 'Ajouter un contacteur')}</div></div>`,
+                        )
+                        .join('')}</li>`,
+                  )
+                  .join('')}</ul>`
+              : '<p class="note">Dessine d\'abord tes pièces dans l\'onglet Plan.</p>'
+          }
+ <div class="half"><label class="f">Chauffe-eau${pick('wh.dev', 'heater', 'Chauffe-eau')}</label><label class="f">Compteur général de la maison (facultatif)${pick('meter', 'meter', 'Compteur général')}</label></div>${D.linked ? `<div class="st"><h3>Accès à Gladys</h3><p>Relié${D.account?.name ? ' avec le compte de ' + esc(D.account.name) : ''}${D.account?.admin ? '. Ce compte est administrateur : un compte simple suffit' : ''}.</p><div>${btn('unlink', "Couper l'accès")}</div></div>` : link()}`,
+        energie: () => {
+          const d = D.live?.decision;
+          if (!d) return wait;
+          const P = d.power,
+            H = [...d.heaters].sort((a, b) => b.on - a.on),
+            nm = (h) => esc(S.rooms.find((r) => r.id === h.room)?.name),
+            seg = [
+              ['Reste de la maison', P.other, '#5b6f75'],
+              ['Chauffe-eau', P.water, '#12616f'],
+              ...H.filter((h) => h.on).map((h) => [nm(h), h.power, '#c63d0a']),
+            ].filter((s) => s[1]);
+          return `<div class="st"><h2>${W(P.total)} prévus sur ${W(P.max)}</h2><div class="bar">${seg.map((s) => `<i style="width:${(s[1] / Math.max(P.max, P.total)) * 100}%;background:${s[2]}" title="${s[0]} ${W(s[1])}">${s[1] / P.max > 0.12 ? s[0] : ''}</i>`).join('')}</div><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : `En vrai, la maison consomme ${W(P.meter)} en ce moment.`}</p>${P.over ? '<p class="err">Trop de puissance : aucun chauffage ne devrait démarrer.</p>' : ''}</div>
+ <div class="two"><div class="st"><h3>Ce que Thermopilote ferait</h3><ul><li class="l"><span><span class="dot ${d.water.on ? 'on' : ''}"></span><b>Chauffe-eau</b><br><small>${esc(d.water.why)}</small></span><small>${S.wh.dev ? real(d.water) : 'Aucun appareil choisi'}</small></li>${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ce que fait ton installation actuelle.</small>
+ <h3>En cas d'égalité</h3><p class="mut">La pièce la plus loin de sa consigne passe d'abord. À égalité, cet ordre décide.</p><ul>${S.rooms
+   .filter((r) => its(r, 'heater').length)
+   .sort((a, b) => a.rk - b.rk)
+   .map(
+     (r) =>
+       `<li class="l"><b>${esc(r.name)}</b><button type="button" class="b" data-a="up:${r.id}" aria-label="Monter ${esc(r.name)}">Monter</button></li>`,
+   )
+   .join('')}</ul></div>
+ <div class="st"><h3>Puissance des appareils</h3><ul>${S.items
+   .map((i, k) => [i, k])
+   .filter(([i]) => i.k === 'heater')
+   .map(
+     ([i, k]) =>
+       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}</li>`,
+   )
+   .join(
+     '',
+   )}</ul><p>Chauffe-eau : <b>${W(d.water.power)}</b>${D.config.wh_power_mode === 'auto' && D.learned.power.wh ? ', mesurés' : ''}${D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p><small>Limite, durées, heures creuses et chauffe-eau se règlent dans la page Configuration de Gladys.</small></div></div>`;
+        },
+        personnes: () => {
+          const people = D.live?.people ?? [],
+            L = D.learned,
+            min = S.probM === 'man' ? S.prob / 100 : 0.55;
+          return `<div class="st"><h2>Qui est à la maison ?</h2><ul>${S.people
+            .map((p, i) => {
+              const q = people.find((z) => z.id === p.id),
+                here = p.how === 'button' ? p.in : q?.in;
+              return `<li class="l"><input id="people.${i}.name" data-s="people.${i}.name" aria-label="Nom" value="${esc(p.name)}" maxlength="24"><select id="people.${i}.how" data-s="people.${i}.how" aria-label="Détection">${[
+                ['user', 'Présence Gladys'],
+                ['device', 'Appareil'],
+                ['button', 'Bouton'],
+                ['hours', 'Horaires fixes'],
+              ]
+                .map(
+                  ([v, l]) => `<option value="${v}" ${p.how === v ? 'selected' : ''}>${l}</option>`,
+                )
+                .join(
+                  '',
+                )}</select>${p.how === 'user' ? `<select id="people.${i}.ref" data-s="people.${i}.ref" aria-label="Utilisateur Gladys"><option value="">Choisir un utilisateur</option>${D.users.map((u) => `<option value="${esc(u.selector)}" ${u.selector === p.ref ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}${p.how === 'device' ? `<span style="flex:1 1 220px">${pick(`people.${i}.ref`, 'presence', 'Appareil de présence')}</span>` : ''}${p.how === 'hours' ? `<span class="row"><input type="time" aria-label="Arrivée" id="people.${i}.a" data-s="people.${i}.a" value="${p.a}">à<input type="time" aria-label="Départ" id="people.${i}.b" data-s="people.${i}.b" value="${p.b}"></span>` : ''}${p.how === 'button' ? btn('pin:' + i, here ? 'Présent' : 'Absent', here) : `<span><span class="dot ${here ? 'good' : ''}"></span>${here == null ? 'Inconnu' : here ? 'Présent' : 'Absent'}</span>`}${btn('rmp:' + i, 'Retirer')}</li>`;
+            })
+            .join('')}</ul><div>${btn('addp', 'Ajouter une personne')}</div></div>
+ <div class="two"><div class="st"><h3>Habitudes de présence</h3><div class="row">${btn('habit:auto', 'Apprises', S.habit === 'auto')}${btn('habit:fix', 'Horaires fixes', S.habit === 'fix')}</div>${
+   S.habit === 'auto'
+     ? `<p>${L.habitsReady ? 'Les habitudes sont utilisées.' : `Apprentissage en cours${L.habitsSince ? ' depuis le ' + new Date(L.habitsSince).toLocaleDateString('fr-FR') : ''}. Il faut quatre semaines. En attendant, les horaires fixes servent.`}</p><div class="hm"><span></span>${Array.from({ length: 24 }, (_, k) => `<span>${k % 6 ? '' : k + 'h'}</span>`).join('')}${DAYS.map(
+         ([d, n]) =>
+           `<span>${n}</span>` +
+           Array.from({ length: 24 }, (_, k) => {
+             const q = [0, 1, 2, 3].map((m) => L.habits[`${d}-${k * 4 + m}`]).filter(Boolean),
+               v = q.length ? q.reduce((a, b) => a + b.p, 0) / q.length : 0;
+             return `<i style="opacity:${v >= min ? 0.35 + v * 0.65 : 0.1}" title="${n} ${k}h : ${q.length ? Math.round(v * 100) + ' %' : 'pas encore de mesure'}"></i>`;
+           }).join(''),
+       ).join(
+         '',
+       )}</div><h3>Quand chauffer en avance ?</h3><div class="row">${btn('probM:auto', 'Calcul automatique', S.probM === 'auto')}${btn('probM:man', 'Réglage manuel', S.probM === 'man')}</div>${S.probM === 'man' ? rng('prob', "Chauffer à partir d'une probabilité de", 20, 95, 5, '%') : ''}`
+     : '<p>Les horaires des personnes réglées sur « Horaires fixes » servent de base.</p>'
+ }</div>
+ <div class="side st"><h3>Chauffer avant l'arrivée</h3><div class="row">${btn('adv:auto', 'Avance auto', S.adv === 'auto')}${btn('adv:fix', 'Avance fixe', S.adv === 'fix')}</div>${S.adv === 'fix' ? rng('advMin', 'Avance', 5, 240, 5, 'min') : "<p>L'avance suit la vitesse de chauffe apprise dans chaque pièce, avec 1 °C par heure pour commencer.</p>"}</div></div>`;
+        },
+        temp: () =>
+          `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}</th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div>`,
+        absences: () => {
+          const A = S.abs,
+            d = D.live?.decision,
+            k = d?.trip;
+          return `<div class="st"><h2>Absence prévue</h2>${chk('abs.on', 'Une absence est prévue')}${
+            A.on
+              ? `<div class="half">${[
+                  ['Départ', '1'],
+                  ['Retour', '2'],
+                ]
+                  .map(
+                    ([l, n]) =>
+                      `<div class="st t"><b>${l}</b><span class="row"><input type="date" aria-label="Date : ${l}" id="abs.d${n}" data-s="abs.d${n}" value="${A['d' + n]}"><input type="time" aria-label="Heure : ${l}" id="abs.h${n}" data-s="abs.h${n}" value="${A['h' + n]}"></span></div>`,
+                  )
+                  .join('')}</div><h3>Passer en hors-gel ?</h3><div class="row">${[
+                  ['auto', 'Calcul automatique'],
+                  ['frost', 'Toujours'],
+                  ['abs', 'Jamais'],
+                ]
+                  .map(([v, l]) => btn('how:' + v, l, A.how === v))
+                  .join('')}</div>`
+              : ''
+          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p></div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${k.water ? 'prochaine chauffe ' + hh(k.water) : 'il chauffera dès le retour'}</p></div></div><small>L'économie est une estimation, avec 5 °C dehors et une maison moyenne.</small>`}`;
+        },
+        journal: () =>
+          `<div class="st"><h2>À vérifier</h2><ul>${(D.live?.faults ?? []).map((f) => `<li class="l"><span><span class="dot bad"></span>${esc(f.text)}</span></li>`).join('') || '<li class="l"><span><span class="dot good"></span>Aucun défaut vu</span></li>'}</ul></div><div class="st"><h2>Journal</h2><ul>${D.journal.map((j) => `<li class="l"><span>${esc(j.text)}</span><small>${hh(j.at)}</small></li>`).join('') || '<li class="l">Rien pour le moment</li>'}</ul></div>`,
+      };
+      const TABS = [
+        ['maison', 'Plan'],
+        ['appareils', 'Appareils'],
+        ['energie', 'Énergie'],
+        ['personnes', 'Personnes'],
+        ['temp', 'Températures'],
+        ['absences', 'Absences'],
+        ['journal', 'Journal'],
+      ];
+      const head = () => {
+        const d = D.live?.decision,
+          n = D.live?.faults.length;
+        $('#state').textContent =
+          offline ||
+          D.error ||
+          (d
+            ? `Mode ${d.mode} : ${d.why}. Lu à ${new Date(D.live.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+            : D.linked
+              ? 'Première lecture en cours'
+              : 'Pas encore relié à Gladys');
+        $('#save').textContent = status;
+        $('#nav').innerHTML = TABS.map(
+          ([k, l]) =>
+            `<button type="button" data-a="tab:${k}" aria-current="${V.tab === k}">${l}${k === 'journal' && n ? ` (${n})` : ''}</button>`,
+        ).join('');
+      };
+      const render = () => {
+        if (V.level >= S.levels.length) V.level = 0;
+        const f = document.activeElement?.id;
+        document.body.dataset.in = '1';
+        head();
+        $('#app').innerHTML = T[V.tab]();
+        if (f) document.getElementById(f)?.focus({ preventScroll: true });
+      };
+      const busy = () =>
+        drag ||
+        (['INPUT', 'SELECT'].includes(document.activeElement?.tagName) &&
+          $('#app').contains(document.activeElement));
+      const refreshView = () => {
+        if (!D) return;
+        busy() ? head() : render();
+      };
+      const login = (msg = '') => {
+        D = null;
+        clearInterval(poll);
+        $('#nav').innerHTML = '';
+        $('#state').textContent = '';
+        $('#save').textContent = '';
+        $('#app').innerHTML =
+          `<form class="login st" id="login"><h2>Connexion</h2><label class="f">Mot de passe<input type="password" id="pw" autocomplete="current-password" required autofocus></label><small>Il est affiché dans Gladys, page Configuration de Thermopilote.</small><div>${btn('login', 'Entrer', null, 'hot')}</div><p class="err" role="alert">${esc(msg)}</p></form>`;
+      };
+      let poll;
+      const start = async () => {
+        try {
+          take(await api('GET', '/api/state'));
+          render();
+          clearInterval(poll);
+          poll = setInterval(tick, 1e4);
+        } catch (e) {
+          login(e.status === 401 ? '' : e.message);
+        }
+      };
+      const tick = async () => {
+        if (document.hidden) return;
+        if (dirty && status.startsWith('Non enregistré')) return save();
+        try {
+          take(await api('GET', '/api/state'));
+        } catch (e) {
+          if (e.status === 401) return login('Reconnecte-toi.');
+          offline = 'Thermopilote ne répond pas. Les valeurs affichées sont peut-être anciennes.';
+        }
+        refreshView();
+      };
+      const quiet = new Set(['tab', 'lv', 'tool', 'login', 'link', 'unlink']);
+      const act = {
+        tab: (v) => {
+          V.tab = v;
+          scrollTo(0, 0);
+        },
+        lv: (v) => {
+          V.level = +v;
+          V.sel = null;
+        },
+        tool: (v) => (V.tool = v),
+        habit: (v) => (S.habit = v),
+        adv: (v) => (S.adv = v),
+        probM: (v) => (S.probM = v),
+        how: (v) => (S.abs.how = v),
+        addlv: () => {
+          if (S.levels.length >= 12) return;
+          S.levels.push('Niveau ' + (S.levels.length + 1));
+          V.level = S.levels.length - 1;
+          V.sel = null;
+        },
+        dellv: () => {
+          const l = V.level;
+          S.levels.splice(l, 1);
+          S.items = S.items.filter((i) => i.l !== l);
+          [...S.rooms, ...S.items].forEach((o) => {
+            if (o.l > l) o.l--;
+          });
+          V.level = 0;
+          V.sel = null;
+          undo = [];
+        },
+        undo: () => {
+          const u = undo.pop();
+          if (u) {
+            [S.rooms, S.items] = JSON.parse(u);
+            V.sel = null;
+          }
+        },
+        del: () => {
+          if (!V.sel) return;
+          mark();
+          (V.sel.t === 'r' ? S.rooms : S.items).splice(V.sel.i, 1);
+          V.sel = null;
+        },
+        turn: () => {
+          mark();
+          const i = S.items[V.sel.i];
+          i.v = i.v ? 0 : 1;
+        },
+        rmi: (v) => {
+          mark();
+          S.items.splice(v, 1);
+          V.sel = null;
+        },
+        addi: (v) => {
+          const [t, k] = v.split(':'),
+            r = S.rooms[k],
+            n = its(r, t).length;
+          mark();
+          S.items.push({
+            id: uid(t[0]),
+            k: t,
+            l: r.l,
+            x: r.x + Math.min(r.w - 0.2, 0.6 + n * 0.8),
+            y: t === 'sensor' ? r.y + 0.4 : r.y + r.h - 0.4,
+            v: 0,
+            dev: '',
+            ...(t === 'heater' ? { pm: 'auto', w: 1000 } : {}),
+          });
+        },
+        up: (v) => {
+          const L = S.rooms.filter((r) => its(r, 'heater').length).sort((a, b) => a.rk - b.rk),
+            i = L.findIndex((r) => r.id === v);
+          if (i > 0) [L[i - 1], L[i]] = [L[i], L[i - 1]];
+          L.forEach((r, k) => (r.rk = k + 1));
+        },
+        addp: () =>
+          S.people.push({
+            id: uid('p'),
+            name: 'Nouvelle personne',
+            how: 'button',
+            ref: '',
+            a: '17:00',
+            b: '08:00',
+            in: true,
+          }),
+        rmp: (v) => S.people.splice(v, 1),
+        pin: (v) => (S.people[v].in = !S.people[v].in),
+      };
+      const send = async (b, go, err) => {
+        b.disabled = true;
+        try {
+          await go();
+        } catch (e) {
+          err(e.message);
+        } finally {
+          b.disabled = false;
+        }
+      };
+      const submit = {
+        login: (b) =>
+          send(
+            b,
+            async () => {
+              await api('POST', '/api/login', { password: $('#pw').value });
+              await start();
+            },
+            (m) => login(m),
+          ),
+        link: (b) =>
+          send(
+            b,
+            async () => {
+              take(
+                await api('POST', '/api/link', {
+                  email: $('#lk1').value,
+                  password: $('#lk2').value,
+                }),
+              );
+              render();
+            },
+            (m) => {
+              $('#lkerr').textContent = m;
+            },
+          ),
+        unlink: (b) =>
+          send(
+            b,
+            async () => {
+              if (!confirm("Couper l'accès à Gladys ? Thermopilote ne lira plus rien.")) return;
+              take(await api('POST', '/api/unlink', {}));
+              render();
+            },
+            (m) => {
+              status = m;
+              head();
+            },
+          ),
+      };
+      document.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const b = e.target.querySelector('.hot');
+        submit[b.dataset.a](b);
+      });
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-a]');
+        if (!b) return;
+        const [a, ...v] = b.dataset.a.split(':');
+        if (submit[a]) return submit[a](b);
+        act[a]?.(v.join(':'));
+        if (!quiet.has(a)) save();
+        render();
+      });
+      document.addEventListener('input', (e) => {
+        const p = e.target.dataset.s,
+          o = p && document.querySelector(`[data-o="${p}"]`);
+        if (o) o.textContent = e.target.value;
+      });
+      document.addEventListener('change', (e) => {
+        const t = e.target,
+          p = t.dataset.s;
+        if (!p) return;
+        if (/^(rooms|items)/.test(p)) mark();
+        let v = t.type === 'checkbox' ? t.checked : t.value;
+        if ('num' in t.dataset) {
+          v = +v;
+          if (v < +t.min) v = +t.min;
+          if (v > +t.max) v = +t.max;
+        }
+        if (/name$|^levels/.test(p) && !v.trim()) v = 'Sans nom';
+        set(p, v);
+        if (/\.how$/.test(p) && p.startsWith('people')) set(p.replace('how', 'ref'), '');
+        save();
+        render();
+      });
+      const snap = (v) => Math.round(v * 4) / 4,
+        clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const pos = (e) => {
+        const b = $('#plan').getBoundingClientRect();
+        return [((e.clientX - b.left) / b.width) * GW, ((e.clientY - b.top) / b.height) * GH];
+      };
+      const wall = (i) => {
+        let best;
+        S.rooms
+          .filter((r) => r.l === i.l)
+          .forEach((r) =>
+            [
+              [r.x, 1],
+              [r.x + r.w, 1],
+              [r.y, 0],
+              [r.y + r.h, 0],
+            ].forEach(([c, v]) => {
+              const inside = v ? i.y >= r.y && i.y <= r.y + r.h : i.x >= r.x && i.x <= r.x + r.w,
+                d = Math.abs((v ? i.x : i.y) - c);
+              if (inside && d < 0.8 && (!best || d < best.d)) best = { d, v, c };
+            }),
+          );
+        if (best) {
+          i.v = best.v;
+          i[best.v ? 'x' : 'y'] = best.c;
+        }
+      };
+      const isW = (i) => ['door', 'open', 'window'].includes(i.k),
+        redraw = () => {
+          $('#plan').innerHTML = planSvg();
+        };
+      document.addEventListener('pointerdown', (e) => {
+        const pl = e.target.closest('#plan');
+        if (!pl) return;
+        const [x, y] = pos(e);
+        if (V.tool === 'room') {
+          mark();
+          S.rooms.push({
+            id: uid('r'),
+            l: V.level,
+            name: 'Nouvelle pièce',
+            x: clamp(snap(x), 0, GW - 1),
+            y: clamp(snap(y), 0, GH - 1),
+            w: 1,
+            h: 1,
+            t: [19, 17, 17, 16, 7],
+            rk: S.rooms.length + 1,
+          });
+          V.sel = { t: 'r', i: S.rooms.length - 1 };
+          drag = { m: 'size', i: V.sel.i, add: 1 };
+        } else if (V.tool !== 'select') {
+          mark();
+          const i = { id: uid(V.tool[0]), k: V.tool, l: V.level, x: snap(x), y: snap(y), v: 0 };
+          if (i.k === 'sensor' || i.k === 'heater') i.dev = '';
+          if (i.k === 'heater') Object.assign(i, { pm: 'auto', w: 1000 });
+          if (isW(i)) wall(i);
+          S.items.push(i);
+          V.sel = { t: 'i', i: S.items.length - 1 };
+          V.tool = 'select';
+          save();
+          return render();
+        } else {
+          const z = e.target.closest('[data-size]'),
+            i = e.target.closest('[data-i]'),
+            r = e.target.closest('[data-r]');
+          if (z) drag = { m: 'size', i: +z.dataset.size };
+          else if (i) {
+            V.sel = { t: 'i', i: +i.dataset.i };
+            const o = S.items[V.sel.i];
+            drag = { m: 'item', i: V.sel.i, dx: x - o.x, dy: y - o.y };
+          } else if (r) {
+            V.sel = { t: 'r', i: +r.dataset.r };
+            const o = S.rooms[V.sel.i];
+            drag = {
+              m: 'room',
+              i: V.sel.i,
+              dx: x - o.x,
+              dy: y - o.y,
+              in: S.items.filter((q) => q.k !== 'door' && q.k !== 'open' && inR(o, q)),
+            };
+          } else V.sel = null;
+          if (drag) drag.snapshot = JSON.stringify([S.rooms, S.items]);
+        }
+        pl.setPointerCapture(e.pointerId);
+        redraw();
+        $('#info').innerHTML = info();
+      });
+      document.addEventListener('pointermove', (e) => {
+        if (!drag || !$('#plan')) return;
+        const [x, y] = pos(e);
+        if (drag.m === 'size') {
+          const r = S.rooms[drag.i];
+          r.w = clamp(snap(x - r.x), 1, GW - r.x);
+          r.h = clamp(snap(y - r.y), 1, GH - r.y);
+        }
+        if (drag.m === 'item') {
+          const i = S.items[drag.i];
+          i.x = clamp(snap(x - drag.dx), 0, GW);
+          i.y = clamp(snap(y - drag.dy), 0, GH);
+          if (isW(i)) wall(i);
+        }
+        if (drag.m === 'room') {
+          const r = S.rooms[drag.i],
+            nx = clamp(snap(x - drag.dx), 0, GW - r.w),
+            ny = clamp(snap(y - drag.dy), 0, GH - r.h);
+          drag.in.forEach((q) => {
+            q.x += nx - r.x;
+            q.y += ny - r.y;
+          });
+          r.x = nx;
+          r.y = ny;
+        }
+        redraw();
+      });
+      const end = () => {
+        if (!drag) return;
+        if (drag.snapshot && drag.snapshot !== JSON.stringify([S.rooms, S.items]))
+          undo.push(drag.snapshot);
+        if (drag.add) V.tool = 'select';
+        drag = null;
+        save();
+        render();
+      };
+      document.addEventListener('pointerup', end);
+      document.addEventListener('pointercancel', end);
+      document.addEventListener('keydown', (e) => {
+        if (e.target.id !== 'plan' || !V.sel) return;
+        const k = {
+          ArrowLeft: [-0.25, 0],
+          ArrowRight: [0.25, 0],
+          ArrowUp: [0, -0.25],
+          ArrowDown: [0, 0.25],
+        }[e.key];
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+          e.preventDefault();
+          act.del();
+        } else if (k) {
+          e.preventDefault();
+          mark();
+          const r = V.sel.t === 'r',
+            o = (r ? S.rooms : S.items)[V.sel.i];
+          o.x = clamp(o.x + k[0], 0, GW - (r ? o.w : 0));
+          o.y = clamp(o.y + k[1], 0, GH - (r ? o.h : 0));
+        } else return;
+        save();
+        render();
+      });
+      start();
+    </script>
+  </body>
+</html>

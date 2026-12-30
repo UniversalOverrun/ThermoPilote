@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir } from 'node:fs/promises';
+import { DEFAULT_CONFIG } from '../src/reglages.js';
+import { WIDGETS } from '../src/widgets.js';
+
+const read = async (name) => readFile(new URL(`../${name}`, import.meta.url), 'utf8');
+const manifest = JSON.parse(await read('gladys-assistant-integration.json'));
+
+test('le manifeste suit le code', async () => {
+  const fields = manifest.config_schema.filter((f) => f.type !== 'section');
+  assert.deepEqual(fields.map((f) => f.key).sort(), Object.keys(DEFAULT_CONFIG).sort());
+  for (const f of fields)
+    if (f.default !== undefined) assert.equal(f.default, DEFAULT_CONFIG[f.key], f.key);
+  assert.deepEqual(
+    manifest.widgets.map((w) => w.key),
+    Object.keys(WIDGETS),
+  );
+});
+
+test('versions alignées', async () => {
+  const { version } = JSON.parse(await read('package.json'));
+  assert.equal(manifest.version, version);
+  assert.ok(manifest.docker_image.endsWith(`:${version}`));
+  assert.equal(manifest.containers[0].docker_image, manifest.docker_image);
+});
+
+test('descriptions entre 10 et 100 caractères', () => {
+  for (const text of Object.values(manifest.description))
+    assert.ok(text.length >= 10 && text.length <= 100);
+});
+
+test('aucune adresse de commande de Gladys dans le code', async () => {
+  for (const name of await readdir(new URL('../src/', import.meta.url))) {
+    assert.doesNotMatch(await read(`src/${name}`), /device_feature|publishState|\/scene\//, name);
+  }
+});

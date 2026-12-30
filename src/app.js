@@ -1,0 +1,124 @@
+// Relie les morceaux : Gladys, l'observateur, l'interface et les cartes.
+import { randomBytes, randomInt } from 'node:crypto';
+import { createObserver } from './observateur.js';
+import { createStore } from './fichiers.js';
+import { createWeb } from './web.js';
+import { WIDGETS } from './widgets.js';
+
+const WORDS =
+  'soleil tuile sapin nuage lampe piano galet violon cabane orage citron radeau moulin velours safran tilleul'.split(
+    ' ',
+  );
+export const newPassword = () =>
+  `${Array.from({ length: 3 }, () => WORDS[randomInt(WORDS.length)]).join('-')}-${randomInt(1000, 10000)}`;
+
+export async function createApp({
+  gladys,
+  base,
+  selector,
+  directory = '/data',
+  port = 8080,
+  fetcher,
+  log = console,
+  period = 60e3,
+}) {
+  let relayReady = false;
+  const store = createStore(directory);
+  const observer = createObserver({
+    store,
+    base,
+    fetcher,
+    log,
+    saveConfig: async (change) => {
+      await gladys.setConfig(change);
+      await observer.setConfig(await gladys.getConfig());
+    },
+  });
+  await observer.load();
+
+  // Partagé entre les deux conteneurs, gardé pour ne pas recréer le relais à chaque démarrage.
+  let relaySecret = await store.read('relais', null);
+  if (!relaySecret) {
+    relaySecret = randomBytes(32).toString('hex');
+    await store.write('relais', relaySecret);
+  }
+  const web = await createWeb({ observer, relaySecret, log });
+  await new Promise((resolve, reject) => web.server.once('error', reject).listen(port, resolve));
+
+  for (const [key, widget] of Object.entries(WIDGETS)) {
+    gladys.onWidgetGet(key, async (request) => widget.get(observer, request ?? {}));
+    if (widget.action) {
+      gladys.onWidgetAction(key, async (action, params, extra) => {
+        const message = await widget.action(observer, action, params ?? {}, extra?.values);
+        refreshWidgets();
+        return message;
+      });
+    }
+  }
+  const refreshWidgets = () => {
+    if (gladys.connected) for (const key of Object.keys(WIDGETS)) gladys.requestWidgetRefresh(key);
+  };
+
+  async function status() {
+    if (!gladys.connected) return;
+    const s = observer.snapshot();
+    const ok = s.linked && !s.error;
+    const message = ok
+      ? { fr: 'Observation en cours, aucune commande envoyée', en: 'Observing, no command is sent' }
+      : s.linked
+        ? { fr: s.error, en: 'Gladys cannot be read' }
+        : {
+            fr: 'Ouvre l’interface (onglet Supervision) pour relier Gladys',
+            en: 'Open the interface (Supervision tab) to link Gladys',
+          };
+    const key = `${ok}${message.fr}`;
+    if (key === status.last) return;
+    status.last = key;
+    await gladys.setConnectionStatus(ok, message);
+  }
+  observer.onChange(() => status().catch((e) => log.warn(`État non envoyé : ${e.message}`)));
+
+  async function applyConfig(raw) {
+    const before = observer.config.ui_password;
+    if (!raw.ui_password) {
+      // Jamais de mot de passe par défaut commun à tout le monde : on en crée un, visible dans Gladys.
+      const ui_password = newPassword();
+      await gladys.setConfig({ ui_password });
+      raw = { ...raw, ui_password };
+    }
+    if (before && before !== raw.ui_password) web.closeSessions();
+    await observer.setConfig(raw);
+    refreshWidgets();
+  }
+  gladys.onConfigUpdated(applyConfig);
+  gladys.on('connected', async () => {
+    try {
+      status.last = null;
+      await applyConfig(await gladys.getConfig());
+      if (!relayReady) {
+        await gladys.startContainer('interface', {
+          env: {
+            THERMOPILOTE_CIBLE: `http://gladys-${selector}:${port}`,
+            THERMOPILOTE_SECRET: relaySecret,
+          },
+        });
+        relayReady = true;
+      }
+      await status();
+    } catch (error) {
+      log.error(`Mise en route incomplète : ${error.message}`);
+    }
+  });
+
+  const timer = setInterval(() => observer.refresh(), period);
+  return {
+    observer,
+    web,
+    async stop() {
+      clearInterval(timer);
+      await observer.persist();
+      web.server.closeAllConnections();
+      await new Promise((resolve) => web.server.close(resolve));
+    },
+  };
+}

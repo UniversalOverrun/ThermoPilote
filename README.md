@@ -1,0 +1,57 @@
+# Thermopilote
+
+Une intégration [Gladys Assistant](https://gladysassistant.com) qui répartit la
+puissance entre les chauffages et le chauffe-eau, selon la présence, les heures
+creuses et les habitudes de la maison.
+
+> **Version observation (0.1.0).** Elle lit Gladys et montre ce qu'elle ferait,
+> avec la raison. Elle n'allume et n'éteint rien.
+
+## Ce qu'elle fait
+
+- Le chauffe-eau passe en premier, puis les pièces chacune à leur tour, sans
+  dépasser la puissance maximale choisie.
+- Elle apprend la puissance des chauffages, leur vitesse de chauffe et les
+  habitudes de présence. Chaque valeur peut aussi être fixée à la main.
+- Une absence se saisit avec ses dates et ses heures. Le chauffage repart à temps
+  pour le retour.
+- Un capteur muet est remplacé par une température estimée, affichée avec « ≈ ».
+- Les pannes probables sont signalées : capteur muet, radiateur à 0 W, contacteur
+  collé.
+
+## Où sont les réglages
+
+- **Configuration dans Gladys** : puissance, heures creuses, chauffe-eau, mot de
+  passe de l'interface.
+- **Interface Thermopilote** (onglet Supervision, bouton « Ouvrir ») : plan de la
+  maison, appareils de chaque pièce, personnes, absences, journal. Elle marche sur
+  le réseau de la maison, pas à travers Gladys Plus.
+- **Tableau de bord** : cinq cartes, avec les réglages courants.
+
+La documentation complète est dans [docs/fr.md](docs/fr.md).
+
+## Accès à Gladys
+
+Une intégration externe ne voit pas les appareils des autres intégrations.
+Thermopilote demande donc une seule fois l'e-mail et le mot de passe d'un compte
+Gladys, crée une clé d'accès, puis oublie le mot de passe. La clé reste dans son
+dossier de données et n'est jamais envoyée au navigateur.
+
+Gladys ne propose pas de clé en lecture seule. Dans cette version, c'est le code
+qui se limite à lire, et un test le vérifie à chaque envoi.
+
+## Développement
+
+```bash
+npm ci
+npm test
+npm run lint
+npm run format:check
+```
+
+Le dossier `src/` contient un fichier par sujet. `src/decision.js` ne fait que
+calculer : mêmes entrées, même décision.
+
+## Licence
+
+[Apache 2.0](LICENSE)

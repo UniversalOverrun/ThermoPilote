@@ -1,0 +1,60 @@
+// Défauts visibles dans les lectures réelles.
+import { MIN } from './temps.js';
+
+export function findFaults({ house, temps, sensors, readings, meter, config, learned, now }) {
+  const faults = [];
+  const add = (key, text) => faults.push({ key, text });
+  for (const s of sensors) {
+    if (s.state === 'muet')
+      add(
+        `capteur:${s.id}`,
+        `${s.room} : capteur muet depuis ${s.days >= 1 ? `${s.days} jour${s.days > 1 ? 's' : ''}` : 'plusieurs heures'}`,
+      );
+    if (s.state === 'impossible')
+      add(`capteur:${s.id}`, `${s.room} : le capteur donne une valeur impossible`);
+    if (s.state === 'absent' && s.dev)
+      add(`capteur:${s.id}`, `${s.room} : capteur introuvable dans Gladys`);
+  }
+  for (const h of house.heaters) {
+    const r = readings[h.id];
+    if (!h.dev) continue;
+    if (!r?.known) {
+      add(`chauffage:${h.id}`, `${h.room} : contacteur introuvable dans Gladys`);
+      continue;
+    }
+    if (r.power === null) continue;
+    const settled = now - r.changedAt > 5 * MIN;
+    const t = temps[h.roomId];
+    if (r.on && settled && r.power < 20) {
+      const cold = t?.t != null && t.t < h.comfort - 1;
+      add(
+        `chauffage:${h.id}`,
+        cold
+          ? `${h.room} : allumé mais 0 W alors que la pièce est froide. Panne, ou radiateur éteint à la main`
+          : `${h.room} : allumé mais 0 W. Le thermostat du radiateur fait peut-être une pause`,
+      );
+    }
+    if (r.on === false && settled && r.powerAt > r.changedAt && r.power > 50) {
+      add(
+        `chauffage:${h.id}`,
+        `${h.room} : éteint mais il consomme ${Math.round(r.power)} W. Contacteur peut-être collé`,
+      );
+    }
+    const usual = learned.power?.[h.id];
+    if (r.on && usual && r.power >= 50 && r.power < usual * 0.6) {
+      add(
+        `chauffage:${h.id}`,
+        `${h.room} : ${Math.round(r.power)} W au lieu de ${usual} W. Radiateur réglé plus bas ?`,
+      );
+    }
+  }
+  if (house.meter && meter === null)
+    add('compteur', 'Compteur général muet : marge de sécurité agrandie');
+  if (meter !== null && meter > config.max_power) {
+    add(
+      'puissance',
+      `La maison consomme ${Math.round(meter)} W, plus que la limite de ${config.max_power} W`,
+    );
+  }
+  return faults;
+}

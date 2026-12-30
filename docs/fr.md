@@ -1,0 +1,45 @@
+# Thermopilote
+
+Thermopilote observe tes chauffages, ton chauffe-eau et ta consommation, puis
+explique ce qu'il ferait. **Cette version n'allume et n'éteint rien.**
+
+## Mise en route
+
+1. Installe l'intégration, puis ouvre sa **Configuration**. Un mot de passe
+   d'interface a été créé : note-le ou change-le.
+2. Dans l'onglet **Supervision**, clique sur **Ouvrir** à côté de l'interface
+   Thermopilote. Tu dois être sur le réseau de la maison.
+3. Entre le mot de passe, puis relie Gladys avec l'e-mail et le mot de passe d'un
+   compte. Ils servent une fois, pour créer une clé d'accès, et ne sont pas gardés.
+4. Dans **Plan**, dessine les pièces, les portes, les capteurs et les chauffages.
+5. Dans **Appareils**, choisis l'appareil Gladys de chaque capteur et de chaque
+   chauffage. La mesure de puissance d'un contacteur est trouvée toute seule.
+6. Ajoute les cartes Thermopilote à ton tableau de bord.
+
+## Les réglages
+
+- **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
+- **Heures creuses** : par exemple `00:52-05:52, 13:52-16:52`.
+- **Chauffe-eau** : automatique (l'intégration décide selon la présence et les
+  absences prévues), heures creuses si présence, heures creuses même absent,
+  marche forcée ou arrêt.
+- **Roulement** : durée minimale de marche et d'arrêt, durée maximale avant de
+  laisser son tour.
+
+## Les cartes
+
+- **Maison** : mode et températures. Les boutons de mode apparaissent en gestion
+  manuelle.
+- **Énergie et chauffe-eau** : puissance prévue, puissance restante, tour des
+  chauffages.
+- **Absence** : jour et heure de départ et de retour, choix du hors-gel.
+- **Une pièce** : écris son nom comme sur le plan.
+- **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
+  avance, défauts.
+
+## Bon à savoir
+
+- « ≈ » veut dire que la température est estimée à partir d'une pièce voisine.
+- Les habitudes demandent quelques semaines avant de servir.
+- L'interface ne s'ouvre pas à travers Gladys Plus. Les cartes, si.
+- Les données de Thermopilote ne sont pas dans la sauvegarde de Gladys.

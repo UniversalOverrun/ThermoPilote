@@ -1,0 +1,289 @@
+// L'ensemble : fausse Gladys (HTTP), vrai observateur, vraie interface, vrai relais.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
+import { validateWidgetContent } from '@gladysassistant/integration-sdk';
+import './aide.js';
+import { maison } from './aide.js';
+import { createApp } from '../src/app.js';
+import { createRelay } from '../relais.js';
+import { WIDGETS } from '../src/widgets.js';
+
+const silent = { info() {}, warn() {}, error() {}, log() {} };
+const seen = [];
+let state;
+let server;
+let app;
+let relay;
+let gladys;
+let directory;
+let url;
+let cookie = '';
+
+const feature = (selector, category, type, last_value, extra = {}) => ({
+  name: type,
+  selector,
+  category,
+  type,
+  last_value,
+  read_only: false,
+  last_value_changed: new Date().toISOString(),
+  ...extra,
+});
+const devices = () => [
+  {
+    name: 'Capteur salon',
+    features: [feature('t-salon', 'temperature-sensor', 'decimal', state.salon)],
+  },
+  {
+    name: 'Capteur cuisine',
+    features: [
+      feature('t-cuisine', 'temperature-sensor', 'decimal', 12, {
+        last_value_changed: new Date(Date.now() - 25.5 * 864e5).toISOString(),
+      }),
+    ],
+  },
+  {
+    name: 'Capteur chambre',
+    features: [feature('t-chambre', 'temperature-sensor', 'decimal', 18)],
+  },
+  ...['salon', 'cuisine', 'chambre', 'eau'].map((n) => ({
+    name: `Contacteur ${n}`,
+    features: [
+      feature(`c-${n}`, 'switch', 'binary', n === 'salon' ? 1 : 0),
+      feature(`p-${n}`, 'switch', 'power', n === 'salon' ? 1380 : 0),
+    ],
+  })),
+  { name: 'Compteur', features: [feature('compteur', 'energy-sensor', 'power', 1700)] },
+];
+
+before(async () => {
+  state = { salon: 17, down: false, revoked: [] };
+  server = createServer(async (req, res) => {
+    let body = '';
+    for await (const c of req) body += c;
+    seen.push(`${req.method} ${req.url.split('?')[0]}`);
+    const send = (code, value) => {
+      res.writeHead(code, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(value));
+    };
+    if (state.down) return send(500, {});
+    if (req.url === '/api/v1/login') {
+      return JSON.parse(body).password === 'bon'
+        ? send(200, {
+            access_token: 'jeton',
+            session_id: 's0',
+            firstname: 'Test',
+            role: 'habitant',
+          })
+        : send(403, {});
+    }
+    if (req.url === '/api/v1/session/api_key')
+      return req.headers.authorization === 'Bearer jeton'
+        ? send(201, { api_key: 'CLE-SECRETE', session_id: 's1' })
+        : send(401, {});
+    if (/revoke$/.test(req.url)) {
+      state.revoked.push(req.url.split('/')[4]);
+      return send(200, {});
+    }
+    if (req.headers.authorization !== 'CLE-SECRETE') return send(401, {});
+    if (req.url === '/api/v1/device') return send(200, devices());
+    if (req.url.startsWith('/api/v1/user'))
+      return send(200, [{ selector: 'papa', firstname: 'Papa', current_house_id: 'x' }]);
+    return send(404, {});
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  directory = await mkdtemp(join(tmpdir(), 'tp-'));
+  const manifest = JSON.parse(
+    await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
+  );
+  gladys = createFakeGladys({
+    containers: [{ name: 'interface', ports: [] }],
+    config: Object.fromEntries(
+      manifest.config_schema.filter((f) => f.default !== undefined).map((f) => [f.key, f.default]),
+    ),
+  });
+  gladys.startContainer = async (name, { env }) => {
+    relay = createRelay({
+      target: env.THERMOPILOTE_CIBLE.replace(/gladys-[^:]+/, '127.0.0.1'),
+      secret: env.THERMOPILOTE_SECRET,
+    });
+    await new Promise((r) => relay.listen(0, '127.0.0.1', r));
+    url = `http://127.0.0.1:${relay.address().port}`;
+  };
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  app = await createApp({
+    gladys,
+    base: `http://127.0.0.1:${server.address().port}`,
+    selector: 'ext-test',
+    directory,
+    port,
+    log: silent,
+    period: 1e9,
+  });
+  app.direct = `http://127.0.0.1:${port}`;
+  await gladys.connect();
+});
+
+after(async () => {
+  await app.stop();
+  relay.closeAllConnections();
+  relay.close();
+  server.closeAllConnections();
+  server.close();
+  await rm(directory, { recursive: true });
+});
+
+const api = async (method, path, body, base = url) => {
+  const res = await fetch(base + path, {
+    method,
+    headers: { cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body && JSON.stringify(body),
+  });
+  const set = res.headers.get('set-cookie');
+  if (set) cookie = set.split(';')[0];
+  return { status: res.status, body: await res.json().catch(() => null) };
+};
+
+test('un mot de passe est créé, et rien ne s’ouvre sans lui', async () => {
+  assert.match(gladys.fake.config.ui_password, /^[a-z]+-[a-z]+-[a-z]+-\d{4}$/);
+  assert.equal((await fetch(url)).status, 200);
+  for (const [method, path, body] of [
+    ['GET', '/api/state'],
+    ['PUT', '/api/house', {}],
+    ['POST', '/api/link', {}],
+    ['POST', '/api/unlink', {}],
+  ]) {
+    assert.equal((await api(method, path, body)).status, 401, path);
+  }
+  assert.equal((await api('GET', '/', undefined, app.direct)).status, 403);
+  assert.equal((await api('POST', '/api/login', { password: 'faux' })).status, 401);
+  assert.equal(
+    (await api('POST', '/api/login', { password: gladys.fake.config.ui_password })).status,
+    200,
+  );
+  assert.equal((await api('GET', '/api/state')).body.linked, false);
+});
+
+test('cartes avant la liaison : elles expliquent quoi faire', async () => {
+  for (const key of Object.keys(WIDGETS)) {
+    const { success, data } = await gladys.fake.widgetGet(key, { settings: { room: 'Salon' } });
+    assert.ok(success);
+    assert.deepEqual(validateWidgetContent(data.content ?? data), [], key);
+  }
+});
+
+test('liaison : la clé est gardée, pas le mot de passe', async () => {
+  const faux = await api('POST', '/api/link', { email: 'a@b.c', password: 'faux' });
+  assert.equal(faux.status, 400);
+  assert.match(faux.body.error, /refusé/);
+  const ok = await api('POST', '/api/link', { email: 'a@b.c', password: 'bon' });
+  assert.equal(ok.body.linked, true);
+  assert.deepEqual(state.revoked, ['s0']);
+  assert.ok(!JSON.stringify(ok.body).includes('CLE-SECRETE'));
+  assert.ok(!JSON.stringify(ok.body).includes(gladys.fake.config.ui_password));
+  for (const file of await readdir(directory)) {
+    const text = await readFile(join(directory, file), 'utf8');
+    assert.ok(!text.includes('"bon"') && !text.includes('a@b.c'), file);
+  }
+});
+
+test('maison dessinée : décisions, estimation, puissance et défauts', async () => {
+  const house = maison({ people: [{ id: 'papa', name: 'Papa', how: 'user', ref: 'papa' }] });
+  house.items.forEach((i) => i.k === 'heater' && (i.pm = 'auto'));
+  const { body } = await api('PUT', '/api/house', house);
+  assert.equal(body.error, null);
+  const { live, learned, journal } = body;
+  assert.equal(live.temps.salon.t, 17);
+  assert.equal(live.temps.cuisine.estimated, true);
+  assert.equal(live.temps.cuisine.from, 'Salon');
+  assert.equal(learned.power.h1, 1380);
+  assert.equal(live.people[0].in, true);
+  assert.equal(live.decision.power.meter, 1700);
+  assert.equal(live.decision.power.other, 320);
+  assert.ok(live.faults.some((f) => /Cuisine : capteur muet depuis 25 jours/.test(f.text)));
+  assert.ok(journal.length >= 4);
+});
+
+test('cartes avec la maison : contenu accepté par Gladys', async () => {
+  const get = async (key) => {
+    const { success, data, error } = await gladys.fake.widgetGet(key, {
+      settings: { room: 'salon' },
+    });
+    assert.ok(success, error);
+    const content = data.content ?? data;
+    assert.deepEqual(validateWidgetContent(content), [], key);
+    return content.components;
+  };
+  const modes = (list) => list.filter((c) => c.type === 'button').length;
+  for (const key of Object.keys(WIDGETS)) await get(key);
+  assert.equal(modes(await get('maison')), 0);
+  assert.equal((await gladys.fake.widgetAction('maison', 'eco', {}, {})).success, false);
+
+  assert.equal(
+    (await gladys.fake.widgetAction('reglages', 'gestion', { auto: false }, {})).success,
+    true,
+  );
+  assert.equal(modes(await get('maison')), 4);
+  assert.equal((await gladys.fake.widgetAction('maison', 'eco', {}, {})).success, true);
+  assert.equal(app.observer.snapshot().live.decision.mode, 'Éco');
+  await gladys.fake.widgetAction('reglages', 'gestion', { auto: true }, {});
+
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const values = { d1: day(1), h1: '10:00', d2: day(4), h2: '15:00' };
+  assert.equal(
+    (
+      await gladys.fake.widgetAction(
+        'absence',
+        'absence',
+        {},
+        { values: { ...values, d2: day(0) } },
+      )
+    ).success,
+    false,
+  );
+  assert.equal(
+    (await gladys.fake.widgetAction('absence', 'absence', {}, { values })).success,
+    true,
+  );
+  assert.equal(modes(await get('absence')), 3);
+  assert.equal(
+    (await gladys.fake.widgetAction('energie', 'eau', {}, { values: { wh_mode: 'pirate' } }))
+      .success,
+    false,
+  );
+  assert.equal((await gladys.fake.widgetAction('energie', 'eau_force', {}, {})).success, true);
+  assert.equal(app.observer.config.wh_mode, 'force');
+});
+
+test('panne de Gladys : la dernière photo reste, avec une erreur visible', async () => {
+  state.down = true;
+  await app.observer.refresh();
+  const { body } = await api('GET', '/api/state');
+  assert.match(body.error, /500/);
+  assert.equal(body.live.temps.salon.t, 17);
+  state.down = false;
+  await app.observer.refresh();
+  assert.equal((await api('GET', '/api/state')).body.error, null);
+});
+
+test('AUCUNE commande n’a été envoyée à Gladys', () => {
+  const allowed =
+    /^(GET \/api\/v1\/(device|user)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
+  assert.deepEqual(
+    seen.filter((r) => !allowed.test(r)),
+    [],
+  );
+  assert.equal(gladys.fake.states.length, 0);
+});
+
+test('changer le mot de passe ferme les connexions ouvertes', async () => {
+  await gladys.fake.configUpdated({ ...gladys.fake.config, ui_password: 'nouveau-mot' });
+  assert.equal((await api('GET', '/api/state')).status, 401);
+  for (let i = 0; i < 8; i += 1) await api('POST', '/api/login', { password: 'x' });
+  assert.equal((await api('POST', '/api/login', { password: 'nouveau-mot' })).status, 429);
+});

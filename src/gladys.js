@@ -1,0 +1,91 @@
+// Accès à Gladys avec la clé du compte choisi. VERSION OBSERVATION : ce fichier ne contient
+// que des lectures. Les deux seuls envois servent à créer puis à retirer la clé d'accès.
+
+const TIMEOUT = 15e3;
+
+export class GladysError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function call(base, path, { method = 'GET', headers = {}, body, fetcher = fetch } = {}) {
+  let response;
+  try {
+    response = await fetcher(`${base}${path}`, {
+      method,
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(TIMEOUT),
+      redirect: 'error',
+    });
+  } catch {
+    throw new GladysError(0, 'Gladys ne répond pas');
+  }
+  if (!response.ok) throw new GladysError(response.status, `Gladys a répondu ${response.status}`);
+  return response.json();
+}
+
+/**
+ * Échange un e-mail et un mot de passe contre une clé d'accès. Le mot de passe n'est ni gardé
+ * ni écrit dans le journal, et la session ouverte pour l'échange est refermée.
+ */
+export async function createKey(base, email, password, fetcher) {
+  let session;
+  try {
+    session = await call(base, '/api/v1/login', {
+      method: 'POST',
+      body: { email, password },
+      fetcher,
+    });
+  } catch (error) {
+    if ([401, 403, 404, 422].includes(error.status))
+      throw new GladysError(401, 'E-mail ou mot de passe refusé par Gladys');
+    throw error;
+  }
+  const headers = { Authorization: `Bearer ${session.access_token}` };
+  // Gladys exige ce droit pour toutes ses pages, même pour lire.
+  const created = await call(base, '/api/v1/session/api_key', {
+    method: 'POST',
+    headers,
+    body: { scope: ['dashboard:write'], useragent: 'Thermopilote' },
+    fetcher,
+  });
+  if (session.session_id) {
+    await call(base, `/api/v1/session/${session.session_id}/revoke`, {
+      method: 'POST',
+      headers,
+      fetcher,
+    }).catch(() => {});
+  }
+  return {
+    key: created.api_key,
+    session: created.session_id,
+    account: { name: session.firstname ?? '', admin: session.role === 'admin' },
+  };
+}
+
+export async function revokeKey(base, { key, session }, fetcher) {
+  await call(base, `/api/v1/session/${encodeURIComponent(session)}/revoke`, {
+    method: 'POST',
+    headers: { Authorization: key },
+    fetcher,
+  });
+}
+
+export function reader(base, key, fetcher) {
+  const get = (path) => call(base, path, { headers: { Authorization: key }, fetcher });
+  return {
+    devices: () => get('/api/v1/device'),
+    /** Utilisateurs et présence. `atHome` : sélecteurs des personnes présentes. */
+    async users() {
+      const users = await get('/api/v1/user?fields=id,firstname,selector,current_house_id');
+      return users.map((u) => ({
+        selector: u.selector,
+        name: u.firstname,
+        home: Boolean(u.current_house_id),
+      }));
+    },
+  };
+}

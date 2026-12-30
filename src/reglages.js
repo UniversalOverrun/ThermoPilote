@@ -1,0 +1,144 @@
+// Réglages : ceux de la page Configuration de Gladys (config) et ceux de l'interface (house).
+import { parseRanges } from './temps.js';
+
+export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
+export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
+
+export const DEFAULT_CONFIG = {
+  auto: true,
+  max_power: 6000,
+  margin: 200,
+  min_on: 5,
+  min_off: 5,
+  max_on: 30,
+  off_peak: '00:52-05:52, 13:52-16:52',
+  off_peak_boost: true,
+  night: '22:30-06:30',
+  away_delay: 10,
+  sensor_hours: 12,
+  wh_mode: 'smart',
+  wh_power_mode: 'auto',
+  wh_power: 2300,
+  wh_empty_hours: 24,
+  ui_password: '',
+};
+
+const LIMITS = {
+  max_power: [500, 36000],
+  margin: [0, 5000],
+  min_on: [1, 120],
+  min_off: [1, 120],
+  max_on: [5, 480],
+  away_delay: [0, 120],
+  sensor_hours: [1, 72],
+  wh_power: [100, 9000],
+  wh_empty_hours: [6, 168],
+};
+
+export function normalizeConfig(raw = {}) {
+  const config = { ...DEFAULT_CONFIG };
+  for (const key of Object.keys(DEFAULT_CONFIG)) {
+    if (raw[key] !== undefined && raw[key] !== null) config[key] = raw[key];
+  }
+  for (const [key, [min, max]] of Object.entries(LIMITS)) {
+    const value = Number(config[key]);
+    config[key] = Number.isFinite(value)
+      ? Math.min(max, Math.max(min, value))
+      : DEFAULT_CONFIG[key];
+  }
+  config.ranges = parseRanges(config.off_peak);
+  config.nightRanges = parseRanges(config.night);
+  return config;
+}
+
+export const emptyHouse = () => ({
+  version: 1,
+  levels: ['Rez-de-chaussée'],
+  rooms: [],
+  items: [],
+  people: [],
+  manual: 'Confort',
+  habit: 'auto',
+  adv: 'auto',
+  advMin: 5,
+  probM: 'auto',
+  prob: 60,
+  abs: { on: false, d1: '', h1: '10:00', d2: '', h2: '18:00', how: 'auto' },
+  wh: { dev: '' },
+  meter: '',
+});
+
+const text = (value, max = 80) => String(value ?? '').slice(0, max);
+const number = (value, min, max, fallback) => {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+};
+const oneOf = (value, list, fallback) => (list.includes(value) ? value : fallback);
+const list = (value, max) => (Array.isArray(value) ? value.slice(0, max) : []);
+const id = (value, fallback) => (/^[a-z0-9_-]{1,40}$/i.test(value ?? '') ? value : fallback);
+const day = (value) => (/^\d{4}-\d{2}-\d{2}$/.test(value ?? '') ? value : '');
+const hour = (value, fallback) =>
+  /^([01]\d|2[0-3]):[0-5]\d$/.test(value ?? '') ? value : fallback;
+
+const KINDS = ['door', 'open', 'window', 'stairs', 'sensor', 'heater'];
+
+/** Ne garde que des valeurs connues et bornées : ce contenu vient du navigateur. */
+export function normalizeHouse(raw = {}) {
+  const base = emptyHouse();
+  const levels = list(raw.levels, 12).map((name) => text(name, 40));
+  const top = Math.max(0, (levels.length || 1) - 1);
+  return {
+    version: 1,
+    levels: levels.length ? levels : base.levels,
+    rooms: list(raw.rooms, 60).map((room, i) => ({
+      id: id(room?.id, `piece${i}`),
+      l: number(room?.l, 0, top, 0),
+      name: text(room?.name, 24) || 'Sans nom',
+      x: number(room?.x, 0, 28, 0),
+      y: number(room?.y, 0, 18, 0),
+      w: number(room?.w, 0.5, 28, 3),
+      h: number(room?.h, 0.5, 18, 3),
+      t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
+      rk: number(room?.rk, 0, 99, i + 1),
+    })),
+    items: list(raw.items, 300)
+      .filter((item) => KINDS.includes(item?.k))
+      .map((item, i) => ({
+        id: id(item.id, `objet${i}`),
+        k: item.k,
+        l: number(item.l, 0, top, 0),
+        x: number(item.x, 0, 28, 0),
+        y: number(item.y, 0, 18, 0),
+        v: item.v ? 1 : 0,
+        ...(item.k === 'sensor' || item.k === 'heater' ? { dev: text(item.dev, 200) } : {}),
+        ...(item.k === 'heater'
+          ? { pm: oneOf(item.pm, ['auto', 'man'], 'auto'), w: number(item.w, 0, 9000, 1000) }
+          : {}),
+      })),
+    people: list(raw.people, 20).map((person, i) => ({
+      id: id(person?.id, `personne${i}`),
+      name: text(person?.name, 24) || 'Sans nom',
+      how: oneOf(person?.how, ['user', 'device', 'button', 'hours'], 'button'),
+      ref: text(person?.ref, 200),
+      a: hour(person?.a, '17:00'),
+      b: hour(person?.b, '08:00'),
+      in: Boolean(person?.in),
+    })),
+    manual: oneOf(raw.manual, ['Confort', 'Éco', 'Absence', 'Arrêt'], base.manual),
+    habit: oneOf(raw.habit, ['auto', 'fix'], base.habit),
+    adv: oneOf(raw.adv, ['auto', 'fix'], base.adv),
+    advMin: number(raw.advMin, 5, 240, base.advMin),
+    probM: oneOf(raw.probM, ['auto', 'man'], base.probM),
+    prob: number(raw.prob, 20, 95, base.prob),
+    abs: {
+      on: Boolean(raw.abs?.on),
+      d1: day(raw.abs?.d1),
+      h1: hour(raw.abs?.h1, base.abs.h1),
+      d2: day(raw.abs?.d2),
+      h2: hour(raw.abs?.h2, base.abs.h2),
+      how: oneOf(raw.abs?.how, ['auto', 'frost', 'abs'], 'auto'),
+    },
+    wh: { dev: text(raw.wh?.dev, 200) },
+    meter: text(raw.meter, 200),
+  };
+}

@@ -1,0 +1,84 @@
+// Heures creuses et calculs de temps. Tout est en heure locale (variable TZ).
+
+export const MIN = 60e3;
+export const HOUR = 3600e3;
+
+const minutes = (text) => {
+  const match = /^\s*(\d{1,2})\s*[:h]\s*(\d{2})?\s*$/.exec(text ?? '');
+  if (!match) return null;
+  const value = Number(match[1]) * 60 + Number(match[2] ?? 0);
+  return Number(match[1]) < 24 && Number(match[2] ?? 0) < 60 ? value : null;
+};
+
+/** « 00:52-05:52, 13:52-16:52 » → [{ from: 52, to: 352 }, …]. Une plage illisible est ignorée. */
+export function parseRanges(text) {
+  return String(text ?? '')
+    .split(',')
+    .map((range) => range.split('-').map(minutes))
+    .filter(([from, to]) => from != null && to != null && from !== to)
+    .map(([from, to]) => ({ from, to }));
+}
+
+const minuteOfDay = (time) => {
+  const date = new Date(time);
+  return date.getHours() * 60 + date.getMinutes();
+};
+
+export function inRanges(ranges, time) {
+  const m = minuteOfDay(time);
+  return ranges.some(({ from, to }) => (from < to ? m >= from && m < to : m >= from || m < to));
+}
+
+/** Minutes avant la fin de la plage en cours, ou null hors plage. */
+export function minutesToEnd(ranges, time) {
+  if (!inRanges(ranges, time)) return null;
+  let left = 0;
+  while (left < 1440 && inRanges(ranges, time + left * MIN)) left += 1;
+  return left;
+}
+
+/** Heures creuses entre deux instants, par pas de 5 minutes. */
+export function hoursInside(ranges, start, end) {
+  let count = 0;
+  for (let t = start; t < end; t += 5 * MIN) if (inRanges(ranges, t)) count += 5;
+  return count / 60;
+}
+
+/** Instant à partir duquel il reste `hours` d'heures creuses avant `end` (borné par `floor`). */
+export function startForHours(ranges, end, hours, floor) {
+  let left = hours * 60;
+  let found = null;
+  for (let t = end - 5 * MIN; t >= floor && left > 0; t -= 5 * MIN) {
+    if (inRanges(ranges, t)) {
+      left -= 5;
+      found = t;
+    }
+  }
+  return found;
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+
+export function clock(time) {
+  const date = new Date(time);
+  return `${pad(date.getHours())}h${pad(date.getMinutes())}`;
+}
+
+export function dayClock(time) {
+  const day = new Date(time).toLocaleDateString('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+  return `${day} à ${clock(time)}`;
+}
+
+export function localTime(day, hour) {
+  const time = new Date(`${day}T${hour}`).getTime();
+  return Number.isFinite(time) ? time : null;
+}
+
+export function localDay(time) {
+  const date = new Date(time);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

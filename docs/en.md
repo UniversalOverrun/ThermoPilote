@@ -1,0 +1,27 @@
+# Thermopilote
+
+Thermopilote watches your heaters, water heater and power use, then explains what
+it would do. **This release switches nothing on or off.**
+
+The interface is in French for now. The configuration form and the dashboard
+cards are partly translated.
+
+## Getting started
+
+1. Install the integration and open its **Configuration**. An interface password
+   has been created: write it down or change it.
+2. In the **Supervision** tab, click **Open** next to the Thermopilote interface.
+   You must be on your home network.
+3. Enter the password, then link Gladys with the email and password of an account.
+   They are used once to create an access key and are not kept.
+4. In **Plan**, draw the rooms, doors, sensors and heaters.
+5. In **Appareils**, pick the Gladys device of each sensor and heater. The power
+   measurement of a switch is found automatically.
+6. Add the Thermopilote cards to your dashboard.
+
+## Good to know
+
+- "≈" means the temperature is estimated from a neighbouring room.
+- Habits need a few weeks before they are used.
+- The interface does not open through Gladys Plus. The cards do.
+- Thermopilote data is not part of the Gladys backup.
