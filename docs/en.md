@@ -22,18 +22,65 @@ cards are partly translated.
 
 ## Getting started
 
-1. Install the integration and open its **Configuration**. An interface password
-   has been created: write it down or change it.
-2. In the **Supervision** tab, click **Open** next to the Thermopilote interface.
-   You must be on your home network and have opened Gladys through its local address. Once Gladys is
-   linked, the right address is shown at the top of the **Configuration** tab.
-3. Enter the password, then link Gladys with the email and password of an account.
-   They are used once to create an access key and are not kept.
-4. In **Plan**, draw the rooms, doors, sensors and heaters.
-   For an L-shaped room, draw it full size, then put the small room over its corner.
-5. In **Appareils**, pick the Gladys device of each sensor and heater. The power
-   measurement of a switch is found automatically.
-6. Add the Thermopilote cards to your dashboard.
+Follow the numbers on each picture. The home shown is an example. The interface is in French.
+
+### 1. Find the password and open the interface
+
+![Gladys pages: Configuration tab, password, Open button, address](images/guide/ouvrir.png)
+
+1. Open the **Configuration** tab of the integration.
+2. An interface password has been created: write it down or change it.
+3. In the **Supervision** tab, click **Open**. You must be on your home network and have opened Gladys through its
+   local address. Through Gladys Plus, this button leads to a wrong address.
+4. Once Gladys is linked, the right address is shown at the top of the Configuration tab.
+
+### 2. Sign in
+
+![Sign-in page](images/guide/connexion.png)
+
+1. Type the password found in the Configuration tab.
+2. Click **Entrer**.
+
+### 3. Link Gladys
+
+![Link Gladys: email, password, button](images/guide/relier.png)
+
+1. Type the email of a Gladys account.
+2. Type its password. It is used once to create an access key and is not kept.
+3. Click **Relier**.
+
+### 4. Draw your home
+
+![Plan tab: room, sensor and heater tools, settings panel](images/guide/plan.png)
+
+1. Pick **Pièce** (room), then draw a rectangle. For an L-shaped room, draw it full size, then put the small room
+   over its corner.
+2. Pick **Capteur** (sensor), then touch the place where it is.
+3. Do the same with **Chauffage** (heater), doors, windows and stairs.
+4. Touch anything on the plan to see its settings here.
+
+### 5. Pick the devices
+
+![Devices tab: sensor and switch of each room](images/guide/appareils.png)
+
+1. Open the **Appareils** tab.
+2. Pick the temperature sensor of each room. Type a few letters to search.
+3. Pick the switch of each heater. Its power measurement is found automatically.
+
+### 6. Add the cards to your dashboard
+
+![Three cards with their buttons](images/guide/cartes.png)
+
+1. **Open the interface**, even through Gladys Plus, if you can reach your home network.
+2. **+ 0.5 °C** and **− 0.5 °C** change the room temperature.
+3. **Change mode** picks a mode and how long it lasts, or a forced stop.
+4. **Heat water** starts the water heater.
+
+### 7. Let it control the devices
+
+![Settings tab (1), control checkbox (2)](images/guide/commander.png)
+
+Turn off your older heating scenes first. Then open **Réglages** (1) and tick **Commander les appareils** (2).
 
 Good to know:
 
@@ -42,7 +89,15 @@ Good to know:
 - Select a window on the plan to pick its opening sensor. Without one, a fast temperature
   drop pauses the room.
 
+## Plan an absence
+
+![Absences tab: checkbox and dates](images/guide/absence.png)
+
+Open **Absences** (1), tick the box (2) and set the departure and return dates (3).
+
 ## Alerts on your phone
+
+![Gladys scene: Thermopilote alert trigger, send a message action](images/guide/alerte.png)
 
 Create a Gladys scene with the **Thermopilote alert** trigger and a **Send a message** action using the
 "Alert text" variable. Each problem is sent once, after 5 minutes. Urgent ones come back every 24 hours.

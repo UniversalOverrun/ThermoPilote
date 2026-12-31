@@ -1179,7 +1179,7 @@
         }</div>`;
       };
       const link = () =>
-        `<form class="st note" id="link"><h3>${D.linked ? 'Relier de nouveau Gladys' : 'Relier Gladys'}</h3><p>Thermopilote a besoin d'une clé pour lire tes appareils. Un compte Gladys à part, non administrateur, est conseillé. Le mot de passe sert une seule fois et n'est pas gardé.</p><div class="half"><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label></div><p>La clé donne techniquement accès à tous les appareils de Gladys. Cette version ne fait que lire : elle n'envoie aucune commande.</p><div>${btn('link', 'Relier', null, 'hot')}</div><p class="err" id="lkerr" role="alert"></p></form>`;
+        `<form class="st note" id="link"><h3>${D.linked ? 'Relier de nouveau Gladys' : 'Relier Gladys'}</h3><p>Thermopilote a besoin d'une clé pour lire tes appareils. Un compte Gladys à part, non administrateur, est conseillé. Le mot de passe sert une seule fois et n'est pas gardé.</p><div class="half"><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label></div><p>La clé donne techniquement accès à tous les appareils de Gladys. Thermopilote ne commande rien tant que « Commander les appareils » n'est pas coché.</p><div>${btn('link', 'Relier', null, 'hot')}</div><p class="err" id="lkerr" role="alert"></p></form>`;
       const heat = (h) =>
         h.on
           ? 'on'

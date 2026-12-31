@@ -120,7 +120,7 @@ Il faut Gladys 5.3 ou plus récent.
 4. Laisse-la observer quelques jours.
 5. Désactive tes anciennes scènes de chauffage, puis coche « Commander les appareils ».
 
-Le détail est dans [docs/fr.md](docs/fr.md).
+Le mode d’emploi en images, avec des flèches, est dans [docs/fr.md](docs/fr.md) ([English](docs/en.md)).
 
 Thermopilote est en essai : il n'est volontairement pas dans le catalogue de Gladys. Ne pas ajouter le
 sujet GitHub (topic) qui l'y ferait entrer.

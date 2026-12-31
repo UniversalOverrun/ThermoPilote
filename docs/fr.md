@@ -16,25 +16,69 @@ appareils ».
 
 ## Mise en route
 
-1. Installe l'intégration, puis ouvre sa **Configuration**. Un mot de passe
-   d'interface a été créé : note-le ou change-le.
-2. Dans l'onglet **Supervision**, clique sur **Ouvrir** à côté de l'interface
-   Thermopilote. Tu dois être sur le réseau de la maison et avoir ouvert Gladys par son adresse locale.
-   Depuis Gladys Plus, ce bouton mène à une mauvaise adresse. Une fois Gladys reliée, la bonne est
-   écrite en haut de l'onglet **Configuration**.
-3. Entre le mot de passe, puis relie Gladys avec l'e-mail et le mot de passe d'un
-   compte. Ils servent une fois, pour créer une clé d'accès, et ne sont pas gardés.
-4. Dans **Plan**, dessine les pièces, les portes, les capteurs et les chauffages.
-   Pour une pièce en L, dessine-la en grand, puis pose la petite pièce sur son coin.
-5. Dans **Appareils**, choisis l'appareil Gladys de chaque capteur et de chaque
-   chauffage. La mesure de puissance d'un contacteur est trouvée toute seule.
-6. Ajoute les cartes Thermopilote à ton tableau de bord.
+Sur chaque image, suis les numéros. La maison montrée est un exemple.
+
+### 1. Trouver le mot de passe et ouvrir l'interface
+
+![Pages Gladys : onglet Configuration, mot de passe, bouton Ouvrir, adresse de l'interface](images/guide/ouvrir.png)
+
+1. Ouvre l'onglet **Configuration** de l'intégration.
+2. Un mot de passe d'interface a été créé : note-le ou change-le.
+3. Dans l'onglet **Supervision**, clique sur **Ouvrir**. Tu dois être sur le réseau de la maison et avoir ouvert
+   Gladys par son adresse locale. Depuis Gladys Plus, ce bouton mène à une mauvaise adresse.
+4. Une fois Gladys reliée, la bonne adresse est écrite en haut de la Configuration.
+
+### 2. Se connecter
+
+![Page de connexion : mot de passe, bouton Entrer](images/guide/connexion.png)
+
+1. Tape le mot de passe trouvé dans la Configuration.
+2. Clique sur **Entrer**.
+
+### 3. Relier Gladys
+
+![Relier Gladys : e-mail, mot de passe, bouton Relier](images/guide/relier.png)
+
+1. Tape l'e-mail d'un compte Gladys.
+2. Tape son mot de passe. Il sert une fois, pour créer une clé d'accès, et n'est pas gardé.
+3. Clique sur **Relier**.
+
+### 4. Dessiner la maison
+
+![Onglet Plan : outils Pièce, Capteur et Chauffage, et panneau de réglages](images/guide/plan.png)
+
+1. Choisis **Pièce**, puis trace un rectangle. Pour une pièce en L, dessine-la en grand, puis pose la petite pièce
+   sur son coin.
+2. Choisis **Capteur**, puis touche l'endroit où il se trouve.
+3. Fais pareil avec **Chauffage**, et avec les portes, fenêtres et escaliers.
+4. Touche un élément du plan : ses réglages s'affichent ici.
+
+### 5. Choisir les appareils
+
+![Onglet Appareils : capteur et contacteur de chaque pièce](images/guide/appareils.png)
+
+1. Ouvre l'onglet **Appareils**.
+2. Choisis le capteur de température de chaque pièce. Tape quelques lettres pour chercher.
+3. Choisis le contacteur de chaque chauffage. Sa mesure de puissance est trouvée toute seule.
+
+### 6. Ajouter les cartes au tableau de bord
+
+![Trois cartes : Maison, une pièce, chauffe-eau, avec leurs boutons](images/guide/cartes.png)
+
+Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes de Gladys.
+
+1. **Ouvrir l'interface** mène à l'interface, même depuis Gladys Plus, si tu as accès au réseau de la maison.
+2. **+ 0,5 °C** et **− 0,5 °C** changent la température de la pièce.
+3. **Changer de mode** choisit un mode et sa durée, ou l'arrêt forcé.
+4. **Chauffer l'eau** lance le chauffe-eau.
 
 ## Passer à la commande
 
 1. Laisse-le observer quelques jours et vérifie que ses choix te conviennent.
 2. Désactive les scènes et les automatismes qui commandent déjà les chauffages ou le chauffe-eau.
-3. Coche **Commander les appareils**, dans les réglages.
+3. Coche **Commander les appareils**, dans l'onglet **Réglages**.
+
+![Onglet Réglages (1), case Commander les appareils (2)](images/guide/commander.png)
 
 - Il part de l'état réel de chaque contacteur et n'allume rien tant qu'un arrêt nécessaire n'est pas
   confirmé.
@@ -73,7 +117,8 @@ appareils ».
 
 ## Les cartes
 
-- **Maison** : heures creuses ou pleines, mode et températures. Les boutons de mode apparaissent en gestion
+- **Maison** : heures creuses ou pleines, mode et températures. Dans les réglages de la carte, choisis comment
+  nommer les pièces sur le dessin : sur les côtés, avec des numéros, températures seules, ou en bulles. Les boutons de mode apparaissent en gestion
   manuelle.
 - **Énergie et chauffe-eau** : consommation prévue avec les ordres du moment, puissance encore
   disponible sous ta limite, total lu au compteur, et l'état de chaque pièce. Dans les
@@ -93,7 +138,24 @@ appareils ».
 - **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
   avance, défauts.
 
+## Prévoir une absence
+
+![Onglet Absences : case à cocher et dates](images/guide/absence.png)
+
+1. Ouvre l'onglet **Absences**, ou utilise la carte **Absence** du tableau de bord.
+2. Coche **Une absence est prévue**.
+3. Choisis le jour et l'heure du départ, puis du retour. La maison sera chaude au retour.
+
+## Arrêter un appareil pour une maintenance
+
+![Bouton Arrêt forcé dans l'onglet Énergie](images/guide/arret-force.png)
+
+Dans l'onglet **Énergie**, clique sur **Arrêt forcé (maintenance)** (1) sous l'appareil. **Ce n'est pas une sécurité
+électrique : coupe toujours le disjoncteur avant d'intervenir.**
+
 ## Recevoir les alertes sur ton téléphone
+
+![Scène Gladys : déclencheur Alerte Thermopilote, action Envoyer un message](images/guide/alerte.png)
 
 1. Dans Gladys, crée une scène et ajoute le déclencheur **Alerte Thermopilote**. Laisse le filtre vide
    pour tout recevoir, ou choisis « Urgentes ».
