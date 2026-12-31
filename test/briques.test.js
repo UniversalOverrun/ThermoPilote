@@ -46,13 +46,13 @@ test('heures creuses, y compris après minuit et avec une faute de frappe', () =
 test('estimation : voisine par la porte, écart appris, pas de voisine', () => {
   const house = maison();
   const cuisine = house.rooms[1];
-  const e = estimate(house, cuisine, { measured: { salon: 20 }, heatedRecently: true });
+  const e = estimate(house, cuisine, { measured: { salon: 20 }, heated: 1 });
   assert.equal(e.from, 'Salon');
   assert.equal(e.t, 19.8);
   const appris = estimate(house, cuisine, {
     measured: { salon: 20 },
     offsets: { 'cuisine>salon': { v: -1.5, n: 9 } },
-    heatedRecently: true,
+    heated: 0.5,
   });
   assert.equal(appris.t, 18.5);
   assert.ok(appris.confidence > e.confidence);

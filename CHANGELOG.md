@@ -8,6 +8,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Fixed
 
+- Pièce sans capteur valide : l'effet du chauffage sur la température estimée monte peu à peu. Ajouté
+  d'un coup, il coupait le radiateur au bout de 5 minutes.
 - Un capteur muet depuis plusieurs semaines ne fait plus passer sa pièce en protection contre le gel :
   la température estimée continue de servir.
 

@@ -106,24 +106,33 @@ const DEFAULTS = {
   door: { offset: -1, confidence: 75 },
   wall: { offset: -1, confidence: 50 },
 };
-const HEATED_BONUS = 0.8;
+const HEATED_BONUS = 0.8; // °C par heure de chauffe
+const MOST = 3;
+const WARMING = 60; // minutes
+
+/**
+ * Effet du chauffage dans une pièce sans capteur, en heures de chauffe. Il monte et descend peu à
+ * peu : ajouté d'un coup, il coupait le radiateur au bout de 5 minutes. `memory` : { v, at }.
+ */
+export function heatShare(memory = { v: 0, at: null }, heating, now) {
+  const minutes = memory.at === null ? 0 : Math.max(0, now - memory.at) / 60e3;
+  const step = Math.min(10, minutes) / WARMING;
+  return { v: Math.min(MOST, Math.max(0, memory.v + (heating ? step : -step))), at: now };
+}
 
 /**
  * Température d'une pièce sans capteur valide. `measured` : id → °C des autres pièces,
  * `offsets` : écarts habituels appris (« pièce>voisine » → { v, n }), `silentDays` : âge de la panne.
  */
-export function estimate(
-  house,
-  room,
-  { measured, offsets = {}, heatedRecently = false, silentDays = 0 },
-) {
+export function estimate(house, room, { measured, offsets = {}, heated = null, silentDays = 0 }) {
   const known = neighbours(house, room).filter((n) => measured[n.room.id] != null);
   if (!known.length) return null;
   const near1 = known[0];
   const learned = offsets[`${room.id}>${near1.room.id}`];
   const offset = learned ? learned.v : DEFAULTS[near1.link].offset;
-  // Un écart appris contient déjà l'effet habituel du chauffage : pas de bonus en plus.
-  const heat = heatedRecently && !learned ? HEATED_BONUS : 0;
+  // Un écart appris contient déjà l'effet habituel du chauffage : on retire la moyenne, sinon une
+  // pièce en marche semblerait ne jamais se réchauffer.
+  const heat = heated === null ? 0 : HEATED_BONUS * (heated - (learned ? 0.5 : 0));
   const base = DEFAULTS[near1.link].confidence;
   // Une panne ancienne ne rend pas l'estimation pire que dans une pièce sans capteur : sinon la pièce
   // finirait en protection contre le gel au bout de quelques semaines.

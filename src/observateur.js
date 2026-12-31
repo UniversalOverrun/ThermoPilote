@@ -1,7 +1,7 @@
 // Boucle principale : lire Gladys, apprendre, décider, noter. Jamais de commande.
 import { decide } from './decision.js';
 import { findFaults } from './defauts.js';
-import { estimate, itemsOf, neighbours, roomOf } from './maison.js';
+import { estimate, heatShare, itemsOf, neighbours, roomOf } from './maison.js';
 import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import { learnOffsets, learnPower, learnRate, learnWater, trackPauses } from './apprentissage.js';
@@ -43,6 +43,7 @@ export function createObserver({
     people: {},
     virtual: {},
     orders: {},
+    heat: {},
     history: {},
     emptySince: null,
     powerSeen: {},
@@ -199,10 +200,8 @@ export function createObserver({
     const temps = {};
     const pairs = [];
     for (const room of house.rooms) {
-      const heaters = itemsOf(house, room, 'heater')
-        .map((i) => readings[i.id])
-        .filter(Boolean);
       const heating = itemsOf(house, room, 'heater').some((i) => warming[i.id]);
+      memory.heat[room.id] = heatShare(memory.heat[room.id], heating, now);
       learnRate(
         memory.rates,
         runs,
@@ -218,8 +217,7 @@ export function createObserver({
         const guess = estimate(house, room, {
           measured,
           offsets: memory.offsets.v,
-          heatedRecently:
-            heating || heaters.some((r) => r.on === false && now - r.changedAt < 10 * MIN),
+          heated: itemsOf(house, room, 'heater').length ? memory.heat[room.id].v : null,
           silentDays: own.length ? Math.min(...own.map((s) => s.days)) : 0,
         });
         temps[room.id] = guess ? { ...guess, estimated: true } : { t: null };

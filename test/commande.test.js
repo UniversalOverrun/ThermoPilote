@@ -13,13 +13,20 @@ const ROOM = { 'c-salon': 'salon', 'c-cuisine': 'cuisine', 'c-chambre': 'chambre
  * Une fausse maison qui réagit : température, puissances lues toutes les 3 min, compteur en retard.
  * `lose(dev, on, t)` : cet ordre se perd-il ?
  */
-async function vie({ config = {}, house = {}, start = '2026-12-30T12:00', lose = () => false }) {
+async function vie({
+  config = {},
+  house = {},
+  start = '2026-12-30T12:00',
+  lose = () => false,
+  mute = [],
+}) {
   const w = {
     now: new Date(start).getTime(),
     on: { 'c-salon': false, 'c-cuisine': false, 'c-chambre': false, 'c-eau': false },
     t: { salon: 16, cuisine: 16, chambre: 15 },
     other: 300,
     down: false,
+    mute,
     orders: [],
     changed: {},
     peak: 0,
@@ -41,7 +48,7 @@ async function vie({ config = {}, house = {}, start = '2026-12-30T12:00', lose =
     ...Object.entries(w.t).map(([room, t]) => ({
       name: room,
       selector: `d-${room}`,
-      features: w.mute?.includes(room)
+      features: w.mute.includes(room)
         ? []
         : [f(`t-${room}`, 'temperature-sensor', 'decimal', t, w.now)],
     })),
@@ -258,4 +265,21 @@ test('ordre en cours : il compte comme l’état réel, le temps d’être confi
   const old = realStates({ house, readings, orders, virtual: {}, now: now + 5 * MIN });
   assert.equal(old.h1.on, false);
   assert.equal(typeof planOrders, 'function');
+});
+
+test('cuisine sans capteur : elle chauffe pour de bon, et s’arrête aussi', async () => {
+  for (const learned of [false, true]) {
+    const { w } = await vie({ config: { max_power: 9000 }, mute: learned ? [] : ['cuisine'] });
+    // Écart appris avec un capteur qui marchait, ou jamais appris.
+    if (learned) await w.run(60);
+    w.mute = ['cuisine'];
+    const from = learned ? w.now : 0;
+    await w.run(6 * 60, () => {
+      w.t.salon = 19.1;
+    });
+    const runs = w.log.filter((l) => l.dev === 'c-cuisine' && l.at >= from);
+    const lengths = runs.flatMap((l, i) => (!l.on && i ? [(l.at - runs[i - 1].at) / MIN] : []));
+    assert.ok(lengths.length >= 2, `appris ${learned} : ${JSON.stringify(runs)}`);
+    assert.ok(Math.min(...lengths) >= 10, `appris ${learned} : ${lengths.join()}`);
+  }
 });
