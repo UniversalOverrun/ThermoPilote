@@ -546,6 +546,26 @@
         const z = sides(i);
         return z.includes(a) && z.includes(b);
       };
+      const stairTo = (i) =>
+          S.rooms.find((q) => q.id === i.to && q.l !== i.l) ||
+          roomOf({ ...i, l: i.l + 1 }) ||
+          roomOf({ ...i, l: i.l - 1 }),
+        joined = (a, b, i) => {
+          const z = [roomOf(i), stairTo(i)];
+          return z.includes(a) && z.includes(b);
+        };
+      const PASS = {
+        open: "fort, par l'ouverture",
+        stairs: "fort, par l'escalier",
+        door: 'moyen, par la porte',
+        wall: 'faible, par le mur',
+      };
+      const stair = (i, p) => {
+        const r = roomOf(i),
+          auto = stairTo({ ...i, to: '' }),
+          L = S.rooms.filter((q) => q.l !== i.l);
+        return `<label class="f">Mène à<select id="${p}to" data-s="${p}to"><option value="">Automatique : ${auto ? esc(auto.name) : 'aucune pièce au même endroit'}</option>${L.map((q) => `<option value="${q.id}" ${q.id === i.to ? 'selected' : ''}>${esc(q.name)} (${esc(S.levels[q.l])})</option>`).join('')}</select></label><small>${!r ? "Pose l'escalier dans une pièce." : stairTo(i) ? `La chaleur passe entre ${esc(r.name)} et ${esc(stairTo(i).name)}.` : "Dessine la pièce de l'autre étage pour relier l'escalier."}</small>`;
+      };
       // Pièces posées devant celle-ci, puis surface et plus grande partie restées visibles.
       const front = (r) => S.rooms.filter((q) => q !== r && overlap(q, r) && area(q) < area(r));
       const seen = (r) => {
@@ -775,12 +795,17 @@
             e = temp(r),
             p = 'rooms.' + x.i + '.',
             N = S.rooms
-              .filter((q) => touch(r, q))
-              .map((q) => ({
-                q,
-                m: touch(r, q),
-                d: S.items.some((i) => (i.k === 'door' || i.k === 'open') && between(r, q, i)),
-              })),
+              .filter((q) => q !== r)
+              .map((q) => {
+                const m = touch(r, q),
+                  on = (k) =>
+                    S.items.some(
+                      (i) =>
+                        i.k === k && (k === 'stairs' ? joined(r, q, i) : m && between(r, q, i)),
+                    );
+                return { q, m, k: ['open', 'stairs', 'door'].find(on) || (m ? 'wall' : '') };
+              })
+              .filter((o) => o.k),
             rate = D.learned.rates[r.id];
           return `<h3>${esc(r.name)}</h3><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${n1(r.w)} × ${n1(r.h)} m, soit ${n1(seen(r))} m²${
             front(r).length
@@ -792,14 +817,14 @@
           }</small>
  <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
  <div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
- <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${o.d ? 'fort, par la porte' : 'faible, par le mur'} (${n1(o.m)} m)</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
+ <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
         }
         if (x?.t === 'i' && S.items[x.i]) {
           const i = S.items[x.i],
             r = roomOf(i),
             p = 'items.' + x.i + '.',
             a = i.k === 'sensor' || i.k === 'heater';
-          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : 'À poser sur un mur'}</p>${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
+          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
         return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire le carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce, choisis « Pièce » puis trace un rectangle.</p>';
       };

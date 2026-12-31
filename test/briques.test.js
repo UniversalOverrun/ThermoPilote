@@ -171,16 +171,41 @@ test('une petite pièce posée sur le coin d’une grande lui donne une forme en
     const house = { rooms, items: [door, front, heater] };
     assert.equal(roomOf(house, heater), wc);
     assert.equal(roomOf(house, { l: 0, x: 6, y: 4 }), salon);
-    const of = (room) => neighbours(house, room).map((n) => [n.room.id, n.wall, n.door]);
+    const of = (room) => neighbours(house, room).map((n) => [n.room.id, n.wall, n.link]);
     assert.deepEqual(of(wc), [
-      ['s', 5, true],
-      ['g', 3, false],
+      ['s', 5, 'door'],
+      ['g', 3, 'wall'],
     ]);
     assert.deepEqual(of(salon), [
-      ['w', 5, true],
-      ['g', 2, true],
+      ['w', 5, 'door'],
+      ['g', 2, 'door'],
     ]);
     const got = estimate(house, wc, { measured: { s: 17.8 } });
     assert.equal(got.from, 'Salon');
   }
+});
+
+test('escalier et ouverture : passages de chaleur plus forts qu’une porte', () => {
+  const salon = { id: 's', name: 'Salon', l: 0, x: 0, y: 0, w: 6, h: 5 };
+  const palier = { id: 'p', name: 'Palier', l: 1, x: 0, y: 0, w: 3, h: 3 };
+  const chambre = { id: 'c', name: 'Chambre', l: 1, x: 3, y: 0, w: 4, h: 4 };
+  const cuisine = { id: 'k', name: 'Cuisine', l: 0, x: 6, y: 0, w: 3, h: 3 };
+  const stairs = { id: 'e', k: 'stairs', l: 0, x: 1, y: 1, v: 0, to: '' };
+  const open = { id: 'o', k: 'open', l: 0, x: 6, y: 1, v: 1 };
+  const house = { rooms: [salon, palier, chambre, cuisine], items: [stairs, open] };
+  const of = (room) => neighbours(house, room).map((n) => [n.room.id, n.link]);
+  assert.deepEqual(of(salon), [
+    ['k', 'open'],
+    ['p', 'stairs'],
+  ]);
+  assert.deepEqual(of(palier), [
+    ['s', 'stairs'],
+    ['c', 'wall'],
+  ]);
+  assert.equal(estimate(house, cuisine, { measured: { s: 20 } }).t, 19.5);
+  assert.equal(estimate(house, palier, { measured: { s: 20, c: 15 } }).from, 'Salon');
+  // Les étages ne sont pas toujours dessinés au même endroit : la pièce se choisit.
+  stairs.to = 'c';
+  assert.deepEqual(of(chambre)[0], ['s', 'stairs']);
+  assert.equal(normalizeHouse({ items: [stairs] }).items[0].to, 'c');
 });

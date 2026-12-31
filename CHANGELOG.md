@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- L'escalier compte comme passage de chaleur entre deux étages. La pièce reliée est
+  trouvée toute seule ou choisie dans « Mène à ».
+- Une ouverture sans porte échange plus de chaleur qu'une porte, et la fiche le dit.
+
 ### Fixed
 
 - Une pièce posée sur une autre est bien gérée : la petite passe devant, et la grande

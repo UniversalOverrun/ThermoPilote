@@ -65,22 +65,47 @@ export function sharedWall(house, a, b) {
   return total > 0.2 ? total : 0;
 }
 
-export function neighbours(house, room) {
-  return house.rooms
-    .map((other) => ({
-      room: other,
-      wall: sharedWall(house, room, other),
-      door: house.items.some((i) => {
-        if (i.k !== 'door' && i.k !== 'open') return false;
-        const pair = sides(house, i);
-        return pair.includes(room) && pair.includes(other);
-      }),
-    }))
-    .filter((n) => n.wall > 0)
-    .sort((a, b) => b.door - a.door || b.wall - a.wall);
+/** Pièces reliées par un escalier : celle où il est posé, et celle choisie ou au même endroit. */
+export function stairEnds(house, item) {
+  const from = roomOf(house, item);
+  const chosen = house.rooms.find((room) => room.id === item.to && room.l !== item.l);
+  const to =
+    chosen ??
+    roomOf(house, { ...item, l: item.l + 1 }) ??
+    roomOf(house, { ...item, l: item.l - 1 });
+  return from && to ? [from, to] : [];
 }
 
-export const DEFAULT_OFFSET = -1;
+/** Du passage de chaleur le plus fort au plus faible. */
+const LINKS = ['open', 'stairs', 'door', 'wall'];
+
+/** Pièces voisines, avec `link` : le meilleur passage de chaleur entre les deux. */
+export function neighbours(house, room) {
+  return house.rooms
+    .filter((other) => other !== room)
+    .map((other) => {
+      const wall = sharedWall(house, room, other);
+      const joins = (item) => {
+        if (!['open', 'stairs', 'door'].includes(item.k)) return false;
+        if (item.k !== 'stairs' && !wall) return false;
+        const pair = item.k === 'stairs' ? stairEnds(house, item) : sides(house, item);
+        return pair.includes(room) && pair.includes(other);
+      };
+      const kinds = house.items.filter(joins).map((item) => item.k);
+      if (wall) kinds.push('wall');
+      return { room: other, wall, link: LINKS.find((kind) => kinds.includes(kind)) };
+    })
+    .filter((n) => n.link)
+    .sort((a, b) => LINKS.indexOf(a.link) - LINKS.indexOf(b.link) || b.wall - a.wall);
+}
+
+/** Écart de départ et confiance selon le passage ; l'écart est ensuite appris. */
+const DEFAULTS = {
+  open: { offset: -0.5, confidence: 80 },
+  stairs: { offset: -1, confidence: 70 },
+  door: { offset: -1, confidence: 75 },
+  wall: { offset: -1, confidence: 50 },
+};
 const HEATED_BONUS = 0.8;
 
 /**
@@ -96,10 +121,10 @@ export function estimate(
   if (!known.length) return null;
   const near1 = known[0];
   const learned = offsets[`${room.id}>${near1.room.id}`];
-  const offset = learned ? learned.v : DEFAULT_OFFSET;
+  const offset = learned ? learned.v : DEFAULTS[near1.link].offset;
   // Un écart appris contient déjà l'effet habituel du chauffage : pas de bonus en plus.
   const heat = heatedRecently && !learned ? HEATED_BONUS : 0;
-  const base = near1.door ? 75 : 50;
+  const base = DEFAULTS[near1.link].confidence;
   const confidence = Math.round(Math.max(20, base - (learned ? 0 : 10) - silentDays));
   return {
     t: measured[near1.room.id] + offset + heat,

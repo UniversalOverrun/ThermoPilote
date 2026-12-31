@@ -111,6 +111,7 @@ export function normalizeHouse(raw = {}) {
         y: number(item.y, 0, 18, 0),
         v: item.v ? 1 : 0,
         ...(item.k === 'sensor' || item.k === 'heater' ? { dev: text(item.dev, 200) } : {}),
+        ...(item.k === 'stairs' ? { to: id(item.to, '') } : {}),
         ...(item.k === 'heater'
           ? { pm: oneOf(item.pm, ['auto', 'man'], 'auto'), w: number(item.w, 0, 9000, 1000) }
           : {}),
