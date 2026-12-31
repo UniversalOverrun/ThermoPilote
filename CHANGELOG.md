@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
 ### Added
 
 - Première version, en observation : elle lit Gladys et explique ses décisions,
@@ -25,4 +27,5 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/thermopilote/commits/main
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/UniversalOverrun/ThermoPilote/releases/tag/v0.1.1
