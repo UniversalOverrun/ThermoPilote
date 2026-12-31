@@ -948,6 +948,25 @@
                 : ''))
         );
       };
+      // Vitesse de chauffe : la valeur mesurée se voit, le champ n'apparaît qu'en manuel.
+      const speed = (r, i) => {
+        const v = D.learned.rates[r.id];
+        return (
+          selc(`rooms.${i}.rm`, 'Vitesse de chauffe', [
+            ['auto', 'Automatique : mesurée'],
+            ['man', 'Manuelle'],
+          ]) +
+          (r.rm === 'man'
+            ? num(`rooms.${i}.rv`, '°C par heure', 0.1, 6, 0.1)
+            : `<small>${
+                v
+                  ? n1(v) + ' °C par heure, mesurée'
+                  : its(r, 'sensor').some((q) => q.dev)
+                    ? '1 °C par heure par défaut, pas encore mesurée'
+                    : '1 °C par heure par défaut. Il faut un capteur dans la pièce pour la mesurer.'
+              }</small>`)
+        );
+      };
       const info = () => {
         const x = V.sel;
         if (x?.t === 'r' && S.rooms[x.i]) {
@@ -965,8 +984,7 @@
                     );
                 return { q, m, k: ['open', 'stairs', 'door'].find(on) || (m ? 'wall' : '') };
               })
-              .filter((o) => o.k),
-            rate = D.learned.rates[r.id];
+              .filter((o) => o.k);
           return `<h3>${esc(r.name)}</h3><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${n1(r.w)} × ${n1(r.h)} m, soit ${n1(seen(r))} m²${
             front(r).length
               ? ', sans ' +
@@ -976,7 +994,7 @@
               : ''
           }</small>${D.places?.[r.id] ? `<small>Sur les cartes de Gladys : <b>${esc(D.places[r.id])}</b></small>` : ''}${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
  <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
- ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}<div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
+ ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}${its(r, 'heater').length ? `<div class="st t">${speed(r, x.i)}</div>` : ''}
  <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
         }
         if (x?.t === 'i' && S.items[x.i]) {
@@ -1416,7 +1434,7 @@
               '',
             )}</ul>${S.rooms.length ? '' : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`}`,
         temp: () =>
-          `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}</th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div>`,
+          `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}</th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div><div class="st"><h2>Vitesse de chauffe</h2><p>Elle sert à démarrer à la bonne heure avant une arrivée ou un retour d'absence. Elle s'affine toute seule à chaque chauffe.</p><div class="half">${S.rooms.map((r, i) => (its(r, 'heater').length ? `<div class="side st"><b>${esc(r.name)}</b>${speed(r, i)}</div>` : '')).join('')}</div></div>`,
         absences: () => {
           const A = S.abs,
             d = D.live?.decision,
@@ -1439,7 +1457,7 @@
                   .map(([v, l]) => btn('how:' + v, l, A.how === v))
                   .join('')}</div>`
               : ''
-          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p></div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${k.water ? 'prochaine chauffe ' + hh(k.water) : 'il chauffera dès le retour'}</p></div></div><small>L'économie est une estimation, avec 5 °C dehors et une maison moyenne.</small>`}`;
+          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p></div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${k.water ? 'prochaine chauffe ' + hh(k.water) : 'il chauffera dès le retour'}</p></div></div><small>${esc(k.basis)}</small>`}`;
         },
         reglages: () => {
           const two = (k, a, b) =>

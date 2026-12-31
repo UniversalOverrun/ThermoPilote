@@ -1,3 +1,5 @@
+import { planTrip } from '../src/absence.js';
+import { learnCooling, rateOf, replayRate } from '../src/apprentissage.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
@@ -12,7 +14,7 @@ import {
   typesOf,
   unknownRooms,
 } from '../src/usages.js';
-import { HOUR, MIN } from '../src/temps.js';
+import { HOUR, MIN, parseRanges } from '../src/temps.js';
 import { normalizeHouse } from '../src/reglages.js';
 
 const on = (d) =>
@@ -213,18 +215,79 @@ test('chauffe-eau : rien juste avant un départ d’un jour ou plus', () => {
 
 test('absence prévue : relance avant le retour, puis fin', () => {
   const house = maison({ abs });
-  const trip = decide(entree({ house })).trip;
   const back = at('2027-01-02T15:00');
-  assert.ok(trip.start < back - 2 * 60 * MIN);
-  assert.equal(decide(entree({ house, people: absent, now: trip.start + MIN })).mode, 'Confort');
-  assert.equal(
-    decide(entree({ house, people: absent, now: trip.start - 10 * MIN })).mode,
-    'Hors-gel',
-  );
-  assert.equal(decide(entree({ house, people: absent, now: back + 4 * 60 * MIN })).mode, 'Absence');
+  const cold = { salon: { t: 9 }, cuisine: { t: 9 }, chambre: { t: 9 } };
+  let tripLock = null;
+  const pass = (now, temps) => {
+    const d = decide(entree({ house, people: absent, now, tripLock, ...(temps && { temps }) }));
+    tripLock = d.tripLock;
+    return d;
+  };
+  const first = pass(at('2026-12-31T10:05'));
+  assert.equal(first.mode, 'Hors-gel');
+  const { trip } = pass(at('2027-01-01T20:00'), cold);
+  assert.ok(trip.start < back - 2 * 60 * MIN && trip.start > at('2027-01-01T20:00'));
+  assert.equal(pass(trip.start - 10 * MIN, cold).mode, 'Hors-gel');
+  assert.equal(pass(back - 2 * 60 * MIN, cold).mode, 'Confort'); // plus une minute à perdre
+  // La pièce a tiédi : la relance commencée ne s'arrête plus.
+  assert.equal(pass(back - 60 * MIN).mode, 'Confort');
+  assert.equal(pass(back + 4 * 60 * MIN).mode, 'Absence');
   // Le ballon a besoin de 3 h : une partie dès 14h, et le reste avant 6h.
   assert.equal(new Date(trip.water).getHours(), 4);
-  assert.equal(decide(entree({ house, people: absent, now: trip.water })).water.on, true);
+  tripLock = null;
+  assert.equal(pass(trip.water, cold).water.on, true);
+});
+
+test('absence prévue : consignes, vitesse et prix changent la relance', () => {
+  const ranges = parseRanges('01:52-06:52, 14:22-16:52');
+  const dates = { ...abs, h1: '16:00', h2: '12:00' };
+  const plan = (room = {}, how = 'auto', outside = 5) =>
+    planTrip({ ...dates, how }, ranges, {
+      home: {
+        rooms: [
+          { t: 18.5, comfort: 19, away: 17, frost: 15, power: 1.5, rate: null, tau: null, ...room },
+        ],
+        outside,
+        limit: 5,
+      },
+      now: at('2026-12-31T13:00'),
+    });
+  const back = at('2027-01-02T12:00');
+  // Jamais la veille à 14 h 35 : le maintien au chaud coûterait plus que les heures creuses gagnées.
+  assert.ok(plan().start > at('2027-01-02T00:00'));
+  assert.ok(plan({ rate: 0.4 }).start < plan().start);
+  assert.ok(plan({ frost: 7 }).saved > plan().saved);
+  assert.equal(plan({ tau: 150 }).frost, false); // la maison garde sa chaleur : rien à gagner
+  assert.ok(plan({ rate: 0.4 }, 'frost').start < plan({ rate: 3 }, 'frost').start);
+  assert.ok(plan({}, 'abs').start < back);
+  assert.match(
+    plan({ rate: 0.8 }).basis,
+    /5 °C dehors et la vitesse de chauffe connue dans 1 pièce/,
+  );
+});
+
+test('vitesse de chauffe : automatique, ou choisie à la main', () => {
+  const house = maison();
+  const ahead = (learned) =>
+    decide(entree({ house, learned })).ahead.rooms.find((r) => r.id === 'salon').rate;
+  assert.equal(ahead({}), 1);
+  assert.equal(ahead({ rates: { salon: 0.6 } }), 0.6);
+  Object.assign(
+    house.rooms.find((r) => r.id === 'salon'),
+    { rm: 'man', rv: 2 },
+  );
+  assert.equal(ahead({ rates: { salon: 0.6 } }), 2);
+});
+
+test('refroidissement : appris chauffage éteint, fenêtre fermée', () => {
+  const [memory, runs] = [{}, {}];
+  const see = (hour, temperature, resting = true) =>
+    learnCooling(memory, runs, 'a', { resting, temperature, outside: 5 }, hour * 60 * MIN);
+  see(0, 19);
+  see(4, 18);
+  assert.ok(Math.abs(memory.a - 54) < 1); // 13,5 °C d'écart, 1 °C perdu en 4 h
+  see(5, 18.5, false);
+  assert.deepEqual(runs, {});
 });
 
 test('absence prévue : choix manuel et dates impossibles', () => {
@@ -646,4 +709,37 @@ test('mode fixe : ni les activités ni la nuit ne le changent, mais l’absence 
   );
   assert.equal(open.heaters.find((h) => h.room === 'salon').target, 7);
   assert.equal(open.heaters.find((h) => h.room === 'cuisine').target, 19);
+});
+
+test('vitesse de chauffe : retrouvée dans l’historique, radiateur coupé non compté', () => {
+  // Une vraie matinée : quelques minutes de chauffe avant 9 h, pleine puissance jusqu'à 10 h 50, arrêt,
+  // puis reprise à 11 h 30. La pièce passe de 13,9 à 16,9 °C pendant la chauffe pleine.
+  const day = [
+    [6, 12.9],
+    [7.75, 12.9],
+    [9, 13.9],
+    [10.83, 16.9],
+    [11.5, 17],
+    [12, 17.3],
+  ];
+  const at = (h) => {
+    const i = Math.max(
+      1,
+      day.findIndex(([t]) => t >= h),
+    );
+    const [[a, x], [b, y]] = [day[i - 1], day[i]];
+    return x + ((h - a) / (b - a)) * (y - x);
+  };
+  const [temps, powers] = [[], []];
+  for (let m = 6 * 60; m <= 12 * 60; m += 5) {
+    const hot = (m >= 460 && m < 540 && m % 40 < 10) || (m >= 540 && m < 650) || m >= 690;
+    temps.push([m * MIN, Math.round(at(m / 60) * 10) / 10]);
+    powers.push([m * MIN, hot ? 1450 : 0]);
+  }
+  const sum = { rise: 0, hours: 0 };
+  replayRate(sum, temps, powers, 1450);
+  assert.ok(rateOf(sum) > 1.3 && rateOf(sum) < 1.9, String(rateOf(sum)));
+  const none = { rise: 0, hours: 0 };
+  replayRate(none, temps, [], 1450);
+  assert.equal(rateOf(none), null);
 });

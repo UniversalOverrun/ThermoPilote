@@ -15,6 +15,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Carte « Une pièce ou le chauffe-eau » : nouveau type « État du chauffage ». Allumé ou éteint en vrai,
   température mesurée, consigne, fenêtre, puissance et mode, avec un graphique des 24 dernières heures qui
   montre quand le chauffage a chauffé. Les cartes déjà posées restent sur « Consommation ».
+- Vitesse de chauffe de chaque pièce : automatique, avec la valeur mesurée affichée, ou choisie à la main.
+  Les 14 derniers jours d'historique de Gladys sont relus une fois, pour la connaître dès l'installation.
 - Cartes « Maison » et « Énergie et chauffe-eau » : heures creuses ou pleines en ce moment, avec l'heure du
   prochain changement.
 - Image de couverture, description complète dans la Configuration de Gladys et présentation en images
@@ -22,6 +24,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Fixed
 
+- Absence prévue : le calcul utilise enfin tes consignes, les vitesses de chauffe et de refroidissement
+  apprises, la puissance des chauffages et la météo de Gladys, au lieu d'une maison moyenne.
+- Absence prévue : l'heure de relance est la moins chère qui arrive à l'heure, maintien au chaud compris.
+  Avant, elle pouvait démarrer la veille et annuler l'économie.
+- Relance avant un retour : une pièce en mode fixe revient à son mode, sans passer en Confort.
 - L'heure d'une activité à venir ne glisse plus de minute en minute dans le journal.
 
 ### Changed

@@ -182,6 +182,9 @@ export function normalizeHouse(raw = {}) {
         w: number(room?.w, 0.5, 28, 3),
         h: number(room?.h, 0.5, 18, 3),
         t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
+        // Vitesse de chauffe : apprise, ou choisie à la main (°C par heure).
+        rm: oneOf(room?.rm, ['auto', 'man'], 'auto'),
+        rv: number(room?.rv, 0.1, 6, 1),
         rk: number(room?.rk, 0, 99, i + 1),
         // Mode fixe quand quelqu'un est là : '' suit les activités.
         fix: oneOf(room?.fix, FIXED, ''),

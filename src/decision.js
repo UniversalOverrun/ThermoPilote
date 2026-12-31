@@ -2,7 +2,7 @@
 import { currentRange, waterHours, waterSlot } from './ballon.js';
 import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
-import { planTrip, tripPhase } from './absence.js';
+import { lockTrip, planTrip, tripPhase } from './absence.js';
 import { nextArrival, presenceAt } from './presence.js';
 import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
@@ -47,6 +47,41 @@ export function circuitsOf({ house, readings, whReading, learned, whPower }) {
     ...reading,
     expected: reading === whReading ? whPower : circuitPower(items, learned),
   }));
+}
+
+/** Vitesse de chauffe de chaque pièce : choisie à la main, sinon apprise. Absente : 1 °C par heure. */
+const ratesOf = (house, learned = {}) => ({
+  ...learned,
+  ...Object.fromEntries(house.rooms.filter((r) => r.rm === 'man').map((r) => [r.id, r.rv])),
+});
+
+const LEVEL = { Confort: 0, Nuit: 1, Éco: 2, Absence: 3, 'Hors-gel': 4 };
+
+/** Ce que l'on sait de la maison pour prévoir une absence : consignes, puissances, vitesses apprises. */
+function thermalHome({ house, config, temps, learned, outside }) {
+  const shared = {};
+  for (const i of house.items) if (i.k === 'heater' && i.dev) (shared[i.dev] ??= []).push(i);
+  const rooms = house.rooms
+    .map((room) => {
+      const items = itemsOf(house, room, 'heater');
+      const watts = items.reduce((sum, i) => {
+        const group = shared[i.dev] ?? [i];
+        return sum + circuitPower(group, learned.power ?? {}) / group.length;
+      }, 0);
+      return {
+        heated: items.length > 0,
+        t: temps[room.id]?.t ?? null,
+        comfort: room.t[LEVEL[room.fix] ?? 0],
+        away: room.t[3],
+        frost: room.t[4],
+        power: watts / 1000,
+        rate: learned.rates?.[room.id] ?? null,
+        tau: learned.cooling?.[room.id] ?? null,
+      };
+    })
+    .filter((r) => r.heated);
+  // Le reste de la maison garde un peu de place.
+  return { rooms, outside, limit: Math.max(1, (config.max_power - config.margin - 500) / 1000) };
 }
 
 /**
@@ -161,7 +196,11 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
  * `temps` : { [pièce]: { t, estimated, confidence } } ; `virtual` : états décidés avant,
  * { [chauffage]: { on, since } }. Rend la nouvelle décision et le nouvel état virtuel.
  */
-export function decide(input) {
+export function decide(given) {
+  const input = {
+    ...given,
+    learned: { ...given.learned, rates: ratesOf(given.house, given.learned?.rates) },
+  };
   const {
     house,
     config,
@@ -178,7 +217,12 @@ export function decide(input) {
   const delay = input.delay ?? 5;
   const home = people.some((p) => p.in) || !people.length;
   const trip = house.abs.on
-    ? planTrip(house.abs, config.ranges, input.thermal, waterHours(config, learned.water))
+    ? planTrip(
+        house.abs,
+        config.ranges,
+        { home: thermalHome(input), lock: input.tripLock, now },
+        waterHours(config, learned.water),
+      )
     : null;
   const phase = tripPhase(
     house.abs,
@@ -186,7 +230,7 @@ export function decide(input) {
     now,
     people.some((p) => p.in),
   );
-  const { mode, why } = chooseMode({ ...input, trip, phase, rates: learned.rates ?? {} });
+  const { mode, why } = chooseMode({ ...input, trip, phase, rates: learned.rates });
   const water = decideWater({
     config,
     house,
@@ -247,7 +291,7 @@ export function decide(input) {
       phase,
       habits: input.peopleHabits ?? {},
       temp: temp.t,
-      rate: learned.rates?.[room.id] ?? 1,
+      rate: learned.rates[room.id] ?? 1,
       now,
     });
     let target = usualTarget(room, own);
@@ -399,6 +443,7 @@ export function decide(input) {
     why,
     home,
     trip,
+    tripLock: trip && lockTrip(trip, phase),
     phase,
     water: {
       ...water,
@@ -407,7 +452,7 @@ export function decide(input) {
       realPower: whReading?.power ?? null,
     },
     rooms,
-    ahead: anticipation({ ...input, rates: learned.rates ?? {} }),
+    ahead: anticipation({ ...input, rates: learned.rates }),
     likely,
     heaters: result,
     power: {

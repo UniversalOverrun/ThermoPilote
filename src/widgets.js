@@ -422,7 +422,7 @@ const absence = withLive((s) => {
         variant: 'body',
         text: cut(
           trip
-            ? `${phase.text}. ${trip.why}`
+            ? `${phase.text}. ${trip.why} ${trip.basis}`
             : 'Les dates ne vont pas : le retour doit être après le départ.',
           300,
         ),

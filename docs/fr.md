@@ -63,6 +63,8 @@ appareils ».
 - **Chauffe-eau** : automatique (l'intégration décide selon la présence et les
   absences prévues), heures creuses si présence, heures creuses même absent,
   marche forcée ou arrêt.
+- **Vitesse de chauffe** (onglet Températures) : mesurée toute seule quand la pièce a un capteur, ou
+  choisie à la main. Sans mesure, 1 °C par heure. Elle sert avant une arrivée et un retour d'absence.
 - **Roulement** : durée minimale de marche et d'arrêt, durée maximale avant de
   laisser son tour.
 

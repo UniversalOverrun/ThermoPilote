@@ -6,7 +6,16 @@ import { findFaults } from './defauts.js';
 import { estimate, heatShare, itemsOf, neighbours, roomOf } from './maison.js';
 import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
-import { learnOffsets, learnPower, learnRate, learnWater, trackPauses } from './apprentissage.js';
+import {
+  learnCooling,
+  learnOffsets,
+  learnPower,
+  learnRate,
+  learnWater,
+  rateOf,
+  replayRate,
+  trackPauses,
+} from './apprentissage.js';
 import { normalizeConfig, normalizeHouse } from './reglages.js';
 import { circuitsUsed, countUse, emptyUse, readPast, readSpans, useOf } from './consommation.js';
 import { autoHours, trackWater, waterPlan } from './ballon.js';
@@ -19,6 +28,7 @@ import { planOrders, realStates } from './commande.js';
 import { HOUR, MIN, peakNow } from './temps.js';
 import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
+const REPLAYED = 14; // jours relus pour connaître la vitesse de chauffe
 const JOURNAL = 300;
 const FULL = 10 * MIN; // entre deux lectures de tous les appareils de Gladys
 const FRESH = MIN; // une lecture de Gladys plus récente peut resservir
@@ -40,6 +50,10 @@ export function createObserver({
   let memory = {
     power: {},
     rates: {},
+    cooling: {},
+    replay: {},
+    air: null,
+    trip: null,
     offsets: {},
     water: {},
     habits: {},
@@ -79,6 +93,7 @@ export function createObserver({
   let rev = Date.now();
   let writer = null;
   const runs = {};
+  const coolings = {};
   let previous = {};
   const listeners = new Set();
 
@@ -188,6 +203,12 @@ export function createObserver({
       warming[id] = trackPauses(memory.pauses, id, reading, now);
       learnPower(memory.power, id, reading, memory.powerSeen);
     }
+    const air = await outside(client, now);
+    if (air !== null) {
+      // Moyenne d'une demi-journée environ : la nuit et le jour comptent tous les deux.
+      const share = memory.air ? Math.min(1, (now - memory.air.at) / (12 * HOUR)) : 1;
+      memory.air = { at: now, t: (memory.air?.t ?? air) * (1 - share) + air * share };
+    }
     if (whReading) {
       learnPower(memory.power, 'wh', whReading, memory.powerSeen);
       learnWater(memory.water, whReading, now);
@@ -195,7 +216,7 @@ export function createObserver({
         ranges: config.ranges,
         plan: waterPlan({ config, house }),
         reading: whReading,
-        outside: await outside(client, now),
+        outside: air,
         now,
       });
     }
@@ -221,6 +242,17 @@ export function createObserver({
         runs,
         room.id,
         { heating, temperature: airing(room) ? null : (measured[room.id] ?? null) },
+        now,
+      );
+      learnCooling(
+        memory.cooling,
+        coolings,
+        room.id,
+        {
+          resting: !heating && !airing(room),
+          temperature: measured[room.id] ?? null,
+          outside: air,
+        },
         now,
       );
       for (const n of neighbours(house, room))
@@ -280,10 +312,13 @@ export function createObserver({
       habits: memory.habits,
       peopleHabits: memory.people,
       learned: memory,
+      outside: memory.air && now - memory.air.at < 24 * HOUR ? memory.air.t : null,
+      tripLock: memory.trip,
       virtual: memory.virtual,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
     });
     memory.virtual = decision.virtual;
+    memory.trip = decision.tripLock;
     memory.balance = decision.balance;
     memory.water.run = decision.water.on ? (decision.water.run ?? null) : null;
     for (const room of house.rooms) {
@@ -457,11 +492,54 @@ export function createObserver({
           count += 1;
           await readPast(memory.use, key, { ranges: config.ranges, ...source(key) });
         }
+      for (const room of house.rooms) {
+        const sensor = itemsOf(house, room, 'sensor').find((i) => i.dev && index.features[i.dev]);
+        const ids = itemsOf(house, room, 'heater').map((i) => i.id);
+        const power = keys.find((key) => circuits[key].items.some((id) => ids.includes(id)));
+        if (!sensor || !power) continue;
+        const past = (memory.replay[room.id] ??= {
+          left: REPLAYED,
+          at: clock(),
+          sum: { rise: 0, hours: 0 },
+        });
+        while (past.left > 0 && count < 5) {
+          count += 1;
+          await replayDay(client, room.id, past, sensor.dev, source(power), power);
+        }
+      }
     })()
       .catch((e) => log.warn(`Historique non relu : ${e.message}`))
       .finally(() => {
         reread = null;
       });
+  }
+
+  /** Un jour d'historique d'une pièce, du plus ancien au plus récent, pour connaître sa vitesse. */
+  async function replayDay(client, id, past, sensor, { factor }, power) {
+    const offset = Math.round((clock() - past.at) / MIN) + (past.left - 1) * 1440;
+    const read = async (key, by = 1) =>
+      (await client.states(key, 1440, offset))
+        .map((s) => [new Date(s.created_at).getTime(), Number(s.value) * by])
+        .filter(([at, value]) => Number.isFinite(at) && Number.isFinite(value));
+    try {
+      const [temps, powers] = [await read(sensor), await read(power, factor)];
+      const full = circuits[power]?.items.map((i) => memory.power[i]).find(Boolean);
+      const top = Math.max(50, ...powers.map(([, watts]) => watts));
+      replayRate(past.sum, temps, powers, full ?? top);
+      past.left -= 1;
+    } catch (error) {
+      // Pas d'historique pour cet appareil : inutile d'insister. Sinon, on réessaiera.
+      if (![400, 403, 404, 422].includes(error.status)) throw error;
+      past.left = 0;
+    }
+    const found = rateOf(past.sum);
+    if (past.left || found === null) return;
+    memory.rates[id] = memory.rates[id] === undefined ? found : (memory.rates[id] + found) / 2;
+    note(
+      clock(),
+      `v:${id}`,
+      `${house.rooms.find((r) => r.id === id)?.name} : chauffe d’environ ${String(Math.round(found * 10) / 10).replace('.', ',')} °C par heure, d’après l’historique de Gladys`,
+    );
   }
 
   async function persist(now = clock()) {
@@ -581,6 +659,8 @@ export function createObserver({
         'pauses',
         'holds',
         'rates',
+        'cooling',
+        'replay',
         'virtual',
         'windows',
         'history',

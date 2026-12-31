@@ -57,7 +57,66 @@ export function learnRate(memory, runs, id, { heating, temperature }, now) {
   const rate = (temperature - run.t) / hours;
   // Un capteur qui n'a pas encore bougé n'apprend rien : on attend, jusqu'à 2 heures.
   if (rate <= 0.05 && hours < 2) return;
-  if (rate > 0.05) memory[id] = ema(memory[id], between(rate, 0.2, 6), 0.3);
+  if (rate > 0.05) {
+    // Une longue période compte plus qu'une courte, et aucune n'efface tout le reste.
+    memory[id] = ema(memory[id], between(rate, 0.2, 6), Math.min(0.5, hours / 3));
+  }
+  runs[id] = { at: now, t: temperature };
+}
+
+/**
+ * Un jour d'historique de Gladys : montée de température et heures de chauffe à pleine puissance, à
+ * ajouter dans `sum` ({ rise, hours }). `temps` et `powers` : [[instant, valeur]], du plus ancien au
+ * plus récent ; `full` : puissance du radiateur en marche. Un radiateur coupé ou à moitié allumé ne
+ * fait donc pas croire que la pièce chauffe lentement.
+ */
+export function replayRate(sum, temps, powers, full) {
+  const runs = [];
+  powers.forEach(([at, watts], i) => {
+    if (watts < 50) return;
+    // La mesure vaut jusqu'à la suivante, sans deviner plus de 15 min.
+    const to = Math.min(powers[i + 1]?.[0] ?? at, at + 15 * MIN);
+    const hours = ((to - at) / HOUR) * Math.min(1, watts / full);
+    const run = runs.at(-1);
+    // Des chauffes coupées par de courtes pauses forment une seule montée, sans compter les pauses.
+    if (run && at - run.to <= 30 * MIN) Object.assign(run, { to, hours: run.hours + hours });
+    else runs.push({ from: at, to, hours });
+  });
+  for (const run of runs) {
+    if (run.hours < 0.25) continue;
+    const first = temps.findLast(([at]) => at <= run.from) ?? temps.find(([at]) => at <= run.to);
+    // Le radiateur reste chaud un moment : la température monte encore après l'arrêt.
+    const after = temps.filter(([at]) => at > run.from && at <= run.to + 20 * MIN);
+    if (!first || run.from - first[0] > HOUR || !after.length) continue;
+    const rise = Math.max(...after.map(([, t]) => t)) - first[1];
+    // Aucune montée : fenêtre ouverte, ou simple maintien au chaud.
+    if (rise < 0.2) continue;
+    sum.rise += rise;
+    sum.hours += run.hours;
+  }
+}
+export const rateOf = ({ rise, hours }) => (hours >= 0.5 ? between(rise / hours, 0.2, 6) : null);
+
+/**
+ * Temps de refroidissement d'une pièce (heures) : plus il est grand, mieux elle garde sa chaleur.
+ * Mesuré chauffage éteint et fenêtre fermée, pendant au moins 3 heures.
+ */
+export function learnCooling(memory, runs, id, { resting, temperature, outside }, now) {
+  const run = runs[id];
+  if (!resting || temperature === null || outside === null || temperature - outside < 3) {
+    delete runs[id];
+    return;
+  }
+  if (!run) {
+    runs[id] = { at: now, t: temperature };
+    return;
+  }
+  const hours = (now - run.at) / HOUR;
+  const drop = run.t - temperature;
+  if (hours < 3 || (drop < 0.3 && hours < 8)) return;
+  const tau = ((run.t + temperature) / 2 - outside) * (hours / Math.max(drop, 0.05));
+  // Une pièce qui se réchauffe sans chauffage (soleil, voisine) n'apprend rien.
+  if (drop >= 0) memory[id] = ema(memory[id], between(tau, 8, 200), 0.3);
   runs[id] = { at: now, t: temperature };
 }
 

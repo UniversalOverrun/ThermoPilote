@@ -1,52 +1,136 @@
 // Absence prévue : faut-il passer en hors-gel, et quand relancer ?
-import { HOUR, hoursInside, localTime, startForHours, dayClock } from './temps.js';
+import { HOUR, MIN, dayClock, inRanges, localTime, startForHours } from './temps.js';
 
-const COMFORT = 19;
-const AWAY = 17;
-const FROST = 7;
+const STEP = 15 * MIN;
+const START = 30 * MIN; // précision de l'heure de relance
+const LATEST = 72 * HOUR; // la relance est cherchée dans les trois derniers jours
+const WORTH = 2; // kWh : en dessous, le hors-gel n'apporte rien
+const OFF_PEAK = 0.8; // prix d'un kWh en heures creuses, comparé aux heures pleines
+const CLOSE = 0.3; // °C : assez près de la consigne à l'heure du retour
+
+/** Une pièce moyenne, quand rien n'est encore connu. */
+const AVERAGE = { t: null, comfort: 19, away: 17, frost: 7, power: 1.5, rate: null, tau: null };
 
 /**
- * Calcul volontairement simple, présenté comme une estimation.
- * `thermal` : { outside, tau (h de refroidissement), rate (°C/h de relance), loss (kW/°C) }.
+ * Chaque pièce se refroidit vers l'extérieur (`tau`, en heures) et se réchauffe à la vitesse mesurée
+ * (`rate`, °C/h). Ces deux valeurs et la puissance suffisent pour en déduire ce qu'elle consomme.
  */
-export function planTrip(absence, ranges, thermal = {}, whHours = 3) {
-  const { outside = 5, tau = 60, rate = 1, loss = 0.1 } = thermal;
+function modelOf(rooms, outside, limit) {
+  const list = rooms.length ? rooms : [AVERAGE];
+  const asked = list.reduce((sum, r) => sum + (r.power || 1), 0);
+  // Tous les chauffages ne tiennent pas toujours ensemble sous la puissance maximale.
+  const share = Math.min(1, limit / asked);
+  return list.map((r) => {
+    const tau = r.tau ?? 60;
+    const power = r.power || 1;
+    const mass = power / ((r.rate ?? 1) + Math.max(0, r.comfort - outside) / tau); // kWh par °C
+    return { ...r, tau, mass, most: power * share * (STEP / HOUR) * 0.9, first: r.t ?? r.comfort };
+  });
+}
+
+/** Avance d'un pas vers les consignes et rend l'énergie dépensée (kWh). `temps` est modifié. */
+function advance(model, temps, goal, outside) {
+  let energy = 0;
+  model.forEach((r, i) => {
+    const free = temps[i] - ((temps[i] - outside) * (STEP / HOUR)) / r.tau;
+    const used = Math.min(r.most, Math.max(0, (r[goal] - free) * r.mass));
+    temps[i] = free + used / r.mass;
+    energy += used;
+  });
+  return energy;
+}
+
+/**
+ * Essaie toutes les heures de relance, de la dernière à la première, maintien au chaud compris, et
+ * garde la moins chère qui arrive à l'heure. `goal` : consigne tenue pendant l'absence.
+ */
+function cheapest(model, goal, { from, back, outside, ranges }) {
+  const price = (t) => (inRanges(ranges, t) ? OFF_PEAK : 1);
+  const temps = model.map((r) => r.first);
+  const states = [];
+  let [kwh, cost] = [0, 0];
+  for (let t = from; t < back; t += STEP) {
+    if ((back - t) % START < STEP && back - t <= LATEST)
+      states.push({ start: t, temps: [...temps], kwh, cost });
+    const used = advance(model, temps, goal, outside);
+    kwh += used;
+    cost += used * price(t);
+  }
+  if (!states.length || states[0].start > from)
+    states.unshift({ start: from, temps: model.map((r) => r.first), kwh: 0, cost: 0 });
+  let best = null;
+  for (const state of states) {
+    const now = [...state.temps];
+    let [all, paid] = [state.kwh, state.cost];
+    for (let t = state.start; t < back; t += STEP) {
+      const used = advance(model, now, 'comfort', outside);
+      all += used;
+      paid += used * price(t);
+    }
+    const ready = now.every((t, i) => t >= model[i].comfort - CLOSE);
+    if (ready && (!best || paid <= best.cost))
+      best = { start: state.start, low: Math.min(...state.temps), kwh: all, cost: paid };
+  }
+  return best;
+}
+
+const degrees = (t) => `${(Math.round(t * 10) / 10).toString().replace('.', ',')} °C`;
+
+/**
+ * `home` : { rooms: [{ t, comfort, away, frost, power (kW), rate, tau }], outside, limit (kW) }.
+ * `lock` : ce qui a été décidé au départ, pour ne plus changer d'avis en route.
+ */
+export function planTrip(absence, ranges, { home = {}, lock = null, now = 0 } = {}, whHours = 3) {
   const from = localTime(absence.d1, absence.h1);
   const back = localTime(absence.d2, absence.h2);
   if (from == null || back == null || back <= from) return null;
   const hours = (back - from) / HOUR;
-  let t = COMFORT;
-  let saved = 0;
-  for (let i = 0; i < hours; i += 1) {
-    t = Math.max(FROST, t - (t - outside) / tau);
-    saved += Math.max(0, AWAY - t) * loss;
-  }
-  const frostNeed = Math.max(0, COMFORT - t) / rate;
-  const awayNeed = (COMFORT - AWAY) / rate;
-  const possible = frostNeed < hours * 0.6;
-  const worth = possible && saved >= 5;
-  const frost = absence.how === 'frost' || (absence.how !== 'abs' && worth);
-  const need = Math.min(hours, frost ? frostNeed : awayNeed);
-  let start = back - need * HOUR;
-  // La relance commence plus tôt si cela la place dans les heures creuses précédentes.
-  if (hoursInside(ranges, start, back) < need / 2) {
-    const cheap = startForHours(ranges, back, need, Math.max(from, back - 24 * HOUR));
-    if (cheap != null && hoursInside(ranges, cheap, back) >= need * 0.9)
-      start = Math.min(start, cheap);
-  }
+  const { rooms = [], limit = Infinity } = home;
+  const outside = home.outside ?? 5;
+  const key = [absence.d1, absence.h1, absence.d2, absence.h2, absence.how].join(' ');
+  const kept = lock?.key === key ? lock : null;
+
+  const model = modelOf(rooms, outside, limit);
+  const span = { from: Math.min(back - STEP, Math.max(from, now)), back, outside, ranges };
+  const cold = cheapest(model, 'frost', span);
+  const mild = cheapest(model, 'away', span);
+  const saved = kept?.saved ?? Math.max(0, Math.round((mild?.kwh ?? 0) - (cold?.kwh ?? 0)));
+  const worth = Boolean(cold) && saved >= WORTH && cold.cost < (mild?.cost ?? Infinity);
+  const frost = kept?.frost ?? (absence.how === 'frost' || (absence.how !== 'abs' && worth));
+  const chosen = frost ? cold : mild;
+  const start = kept?.start ?? chosen?.start ?? span.from;
   const water = startForHours(ranges, back, whHours, from);
+
+  const coldest = cold ? `, au plus bas vers ${degrees(cold.low)}` : '';
   const why =
     absence.how === 'frost'
-      ? `Hors-gel choisi à la main. Économie estimée : ${Math.round(saved)} kWh.`
+      ? `Hors-gel choisi à la main. Économie estimée : ${saved} kWh.`
       : absence.how === 'abs'
         ? 'Choisi à la main : les pièces restent à la consigne d’absence.'
-        : worth
-          ? `Ça vaut le coup : environ ${Math.round(saved)} kWh économisés, et la maison sera chaude à temps.`
-          : possible
-            ? `Ça ne vaut pas le coup : seulement ${Math.round(saved)} kWh d’économie.`
+        : frost
+          ? `Ça vaut le coup : environ ${saved} kWh économisés${kept ? '' : coldest}, et la maison sera chaude à temps.`
+          : cold || kept
+            ? `Ça ne vaut pas le coup : seulement ${saved} kWh d’économie.`
             : 'Trop court : la maison ne serait pas chaude à temps.';
-  return { from, back, hours, frost, need, start, water, saved: Math.round(saved), why };
+  const measured = rooms.filter((r) => r.rate != null).length;
+  const basis = `Calculé avec tes consignes, ${home.outside == null ? '5 °C dehors (pas de météo dans Gladys)' : `${degrees(outside)} dehors`} et ${
+    measured
+      ? `la vitesse de chauffe connue dans ${measured} pièce${measured > 1 ? 's' : ''} sur ${rooms.length}`
+      : 'une vitesse de chauffe moyenne (1 °C par heure)'
+  }. L’estimation s’affine avec les mesures.`;
+  return { from, back, hours, frost, start, water, saved, why, basis, key };
 }
+
+/** À retenir d'un passage à l'autre : le choix fait au départ, puis l'heure de la relance. */
+export const lockTrip = (trip, { phase }) =>
+  ['away', 'restart', 'over'].includes(phase)
+    ? {
+        key: trip.key,
+        frost: trip.frost,
+        saved: trip.saved,
+        ...(phase !== 'away' ? { start: trip.start } : {}),
+      }
+    : null;
 
 /** Où en est-on ? L'absence ne commence que quand tout le monde est parti. */
 export function tripPhase(absence, trip, now, home) {
