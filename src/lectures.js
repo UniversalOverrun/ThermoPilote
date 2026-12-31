@@ -92,6 +92,7 @@ export function readHeater(index, selector) {
   return {
     known: true,
     label: feature.label,
+    measure: feature.power ?? selector,
     on: finite(feature.value) === null ? null : Number(feature.value) === 1,
     changedAt: feature.at,
     power: power === null ? null : power * factor,

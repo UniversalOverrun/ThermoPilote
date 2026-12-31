@@ -15,9 +15,12 @@ export function findFaults({ house, temps, sensors, readings, meter, config, lea
     if (s.state === 'absent' && s.dev)
       add(`capteur:${s.id}`, `${s.room} : capteur introuvable dans Gladys`);
   }
+  const seen = new Set();
   for (const h of house.heaters) {
     const r = readings[h.id];
-    if (!h.dev) continue;
+    // Un contacteur partagé ne donne qu'un seul défaut.
+    if (!h.dev || seen.has(h.dev)) continue;
+    seen.add(h.dev);
     if (!r?.known) {
       add(`chauffage:${h.id}`, `${h.room} : contacteur introuvable dans Gladys`);
       continue;

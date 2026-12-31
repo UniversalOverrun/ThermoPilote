@@ -10,6 +10,16 @@ const HYSTERESIS = 0.2;
 export const powerOf = (item, learned) =>
   (item.pm !== 'man' && learned[item.id]) || Number(item.w) || 0;
 
+/**
+ * Puissance d'un contacteur et de tous ses chauffages. La mesure vaut pour l'ensemble, donc elle
+ * n'est comptée qu'une fois. Les watts saisis, eux, sont ceux de chaque chauffage et s'ajoutent.
+ */
+export function circuitPower(items, learned) {
+  const measured = items.filter((i) => i.pm !== 'man' && learned[i.id]).map((i) => learned[i.id]);
+  if (measured.length) return Math.max(...measured);
+  return items.reduce((sum, i) => sum + powerOf(i, {}), 0);
+}
+
 /** Mode de la maison, avec la raison en une phrase. */
 export function chooseMode({ house, config, people, habits, trip, phase, temps, rates, now }) {
   const home = people.some((p) => p.in) || !people.length;
@@ -133,8 +143,11 @@ export function decide(input) {
     house.wh.dev && water.on && !(water.why.includes('déjà chaud') && !(whReading?.power > 50));
 
   // Reste de la maison = compteur - circuits pilotés mesurés.
-  const circuits = [whReading, ...Object.values(readings)].filter(Boolean);
-  const piloted = circuits.reduce((sum, r) => sum + Math.max(0, r.power ?? 0), 0);
+  // Deux chauffages sur le même contacteur donnent la même mesure : elle ne compte qu'une fois.
+  const circuits = new Map(
+    [whReading, ...Object.values(readings)].filter(Boolean).map((r) => [r.measure ?? r, r]),
+  );
+  const piloted = [...circuits.values()].reduce((sum, r) => sum + Math.max(0, r.power ?? 0), 0);
   const other = meter === null ? 0 : Math.max(0, meter - piloted);
   const margin = meter === null ? Math.max(config.margin * 2, 500) : config.margin;
   // Appareil injoignable ou resté allumé sans mesure : sa puissance est considérée comme prise.
@@ -145,7 +158,7 @@ export function decide(input) {
     config.off_peak_boost && home && phase.phase === 'none'
       ? minutesToEnd(config.ranges, now)
       : null;
-  const heaters = [];
+  const circuitsToDecide = new Map();
   for (const room of house.rooms) {
     const temp = temps[room.id] ?? { t: null };
     let target = mode === 'Arrêt' ? null : room.t[MODES.indexOf(mode)];
@@ -156,14 +169,32 @@ export function decide(input) {
       lowTrust = true;
     }
     for (const item of itemsOf(house, room, 'heater')) {
-      const power = powerOf(item, learned.power ?? {});
-      const before = virtual[item.id] ?? { on: false, since: 0 };
-      const age = (now - before.since) / MIN;
       const gap = temp.t === null || target === null ? null : target - temp.t;
-      const wants = gap !== null && gap > (before.on ? -HYSTERESIS : HYSTERESIS);
-      heaters.push({ item, room, temp, target, power, before, age, gap, wants, lowTrust });
+      const key = item.dev || item.id;
+      const same = circuitsToDecide.get(key);
+      if (!same)
+        circuitsToDecide.set(key, { items: [item], rooms: [room], room, target, gap, lowTrust });
+      else {
+        same.items.push(item);
+        if (!same.rooms.includes(room)) same.rooms.push(room);
+        // Un contacteur partagé suit la pièce qui a le plus besoin de chaleur.
+        if (gap !== null && (same.gap === null || gap > same.gap))
+          Object.assign(same, { room, target, gap, lowTrust });
+      }
     }
   }
+  const heaters = [...circuitsToDecide.values()].map((c) => {
+    const known = c.items.map((i) => virtual[i.id]).filter(Boolean);
+    const before = known.sort((a, b) => b.since - a.since)[0] ?? { on: false, since: 0 };
+    return {
+      ...c,
+      item: c.items[0],
+      power: circuitPower(c.items, learned.power ?? {}),
+      before,
+      age: (now - before.since) / MIN,
+      wants: c.gap !== null && c.gap > (before.on ? -HYSTERESIS : HYSTERESIS),
+    };
+  });
 
   const waiting = heaters.some((h) => h.wants && !h.before.on);
   const rank = (h) => {
@@ -203,10 +234,13 @@ export function decide(input) {
       state = h.before.on
         ? 'À couper : puissance dépassée'
         : 'Attend son tour : pas assez de puissance';
-    next[h.item.id] = on === h.before.on ? h.before : { on, since: now };
+    const after = on === h.before.on ? h.before : { on, since: now };
+    for (const item of h.items) next[item.id] = after;
     result.push({
       id: h.item.id,
+      ids: h.items.map((i) => i.id),
       room: h.room.id,
+      rooms: h.rooms.map((r) => r.id),
       on,
       state: h.lowTrust
         ? `${state} (température trop incertaine : protection contre le gel)`

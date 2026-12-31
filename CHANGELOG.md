@@ -6,6 +6,16 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Les chauffages et les escaliers se tournent sur le plan. Un chauffage posé près
+  d'un mur prend tout de suite le bon sens.
+
+### Fixed
+
+- Plusieurs chauffages sur le même contacteur sont décidés ensemble, et leur
+  puissance mesurée n'est comptée qu'une fois.
+
 ## [0.1.1] - 2026-12-31
 
 ### Added

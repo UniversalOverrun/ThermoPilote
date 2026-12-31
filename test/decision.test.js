@@ -204,3 +204,42 @@ test('puissance mesurée automatiquement ou choisie à la main', () => {
   assert.equal(d.heaters.find((h) => h.id === 'h1').power, 1234);
   assert.equal(d.heaters.find((h) => h.id === 'h2').power, 900);
 });
+
+test('deux chauffages sur un contacteur : une seule décision, une seule mesure', () => {
+  const house = maison();
+  const [h1, h2, h3] = house.items.filter((i) => i.k === 'heater');
+  Object.assign(h2, { dev: h1.dev, x: 4, pm: 'auto' });
+  Object.assign(h1, { pm: 'auto' });
+  const reading = { known: true, on: true, power: 1400, measure: 'p' };
+  const input = {
+    house,
+    meter: 2000,
+    readings: { [h1.id]: reading, [h2.id]: { ...reading } },
+    learned: { power: { [h1.id]: 1400, [h2.id]: 1400 } },
+  };
+  const d = decide(entree(input));
+  assert.equal(d.heaters.length, 2);
+  const shared = d.heaters.find((h) => h.ids.includes(h2.id));
+  assert.deepEqual(shared.ids, [h1.id, h2.id]);
+  assert.equal(shared.power, 1400);
+  assert.equal(d.power.other, 600);
+  assert.equal(d.power.heaters, 1400 + h3.w);
+  assert.equal(d.virtual[h1.id], d.virtual[h2.id]);
+
+  // Avant la première mesure, les watts saisis de chaque chauffage s'ajoutent.
+  const first = decide(entree({ ...input, learned: {} }));
+  assert.equal(first.heaters.find((h) => h.ids.includes(h2.id)).power, h1.w + h2.w);
+});
+
+test('un contacteur partagé entre deux pièces suit la plus froide', () => {
+  const house = maison();
+  const [h1, h2] = house.items.filter((i) => i.k === 'heater');
+  h2.dev = h1.dev;
+  const d = decide(
+    entree({ house, temps: { salon: { t: 25 }, cuisine: { t: 15 }, chambre: { t: 25 } } }),
+  );
+  const shared = d.heaters.find((h) => h.id === h1.id);
+  assert.equal(shared.on, true);
+  assert.equal(shared.room, 'cuisine');
+  assert.deepEqual(shared.rooms, ['salon', 'cuisine']);
+});

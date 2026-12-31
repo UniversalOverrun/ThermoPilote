@@ -85,7 +85,7 @@ const withLive = (get) => (observer, request) => {
 const house = withLive((s) => {
   const d = s.live.decision;
   const rows = s.house.rooms.slice(0, 10).map((room) => {
-    const heaters = d.heaters.filter((h) => h.room === room.id);
+    const heaters = d.heaters.filter((h) => h.rooms.includes(room.id));
     return {
       label: cut(room.name, 40),
       value: degrees(s.live.temps[room.id]),
@@ -113,7 +113,11 @@ const house = withLive((s) => {
 
 const energy = withLive((s) => {
   const { power, water, heaters } = s.live.decision;
-  const name = (h) => s.house.rooms.find((r) => r.id === h.room)?.name ?? '';
+  const name = (h) =>
+    s.house.rooms
+      .filter((r) => h.rooms.includes(r.id))
+      .map((r) => r.name)
+      .join(' + ');
   return {
     components: [
       {
@@ -294,7 +298,7 @@ const room = withLive((s, { settings }) => {
       ],
     };
   const temp = s.live.temps[found.id];
-  const heaters = s.live.decision.heaters.filter((h) => h.room === found.id);
+  const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
   const target = heaters[0]?.target;
   const points = (s.history[found.id] ?? []).map(([t, v]) => ({ t: new Date(t).toISOString(), v }));
   return {

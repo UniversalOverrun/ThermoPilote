@@ -181,8 +181,12 @@ export function createObserver({
         `Chauffe-eau ${decision.water.on ? 'à chauffer' : 'à laisser éteint'} : ${decision.water.why}`,
       );
     for (const h of decision.heaters) {
-      const room = house.rooms.find((r) => r.id === h.room);
-      note(now, `h:${h.id}`, `${room.name} : ${h.state.replace(/encore \d+ min/, 'minimal')}`);
+      const names = house.rooms.filter((r) => h.rooms.includes(r.id)).map((r) => r.name);
+      note(
+        now,
+        `h:${h.id}`,
+        `${names.join(' et ')} : ${h.state.replace(/encore \d+ min/, 'minimal')}`,
+      );
     }
     const open = Object.fromEntries(faults.map((f) => [f.key, f.text]));
     for (const f of faults) note(now, `d:${f.key}`, `À vérifier. ${f.text}`);
