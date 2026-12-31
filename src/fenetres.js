@@ -62,7 +62,12 @@ export function readWindows({ house, index, measured, memory, config, now }) {
     if (!items.length) continue;
     const reads = items
       .filter((i) => i.k === 'window' && i.dev)
-      .map((i) => ({ id: i.id, room: room.name, ...readOpening(index, i, now) }));
+      .map((i) => ({
+        id: i.id,
+        room: room.name,
+        inv: Boolean(i.inv),
+        ...readOpening(index, i, now),
+      }));
     sensors.push(...reads);
     const open = reads.find((r) => r.ok && r.open && now - r.at >= SETTLE);
     // Un capteur sûr par fenêtre suffit ; sinon la chute de température prend le relais.

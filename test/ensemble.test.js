@@ -507,3 +507,54 @@ test('changer le mot de passe ferme les connexions ouvertes', async () => {
   for (let i = 0; i < 8; i += 1) await api('POST', '/api/login', { password: 'x' });
   assert.equal((await api('POST', '/api/login', { password: 'nouveau-mot' })).status, 429);
 });
+
+test('un réglage changé ici s’affiche sans relire Gladys', async () => {
+  let reads = 0;
+  let value = 1;
+  const { createObserver } = await import('../src/observateur.js');
+  const observer = createObserver({
+    store: { read: async (_, d) => d, write: async () => {} },
+    base: 'http://gladys',
+    fetcher: async (url) => {
+      if (url.endsWith('/device')) reads += 1;
+      const body = /login$/.test(url)
+        ? { access_token: 'j' }
+        : /api_key$/.test(url)
+          ? { api_key: 'K', session_id: 's' }
+          : /device$/.test(url)
+            ? [
+                {
+                  name: 'Fenêtre',
+                  features: [
+                    {
+                      name: 'Ouverture',
+                      selector: 'win',
+                      category: 'opening-sensor',
+                      type: 'binary',
+                      last_value: value,
+                      last_value_changed: new Date(Date.now() - 36e5).toISOString(),
+                    },
+                  ],
+                },
+              ]
+            : [];
+      return new Response(JSON.stringify(body));
+    },
+  });
+  await observer.link('a@b.fr', 'x');
+  const plan = (inv) => ({
+    levels: ['RDC'],
+    rooms: [{ id: 'r', l: 0, name: 'Chambre', x: 0, y: 0, w: 4, h: 4 }],
+    items: [{ id: 'f', k: 'window', l: 0, x: 2, y: 0, dev: 'win', inv }],
+  });
+  const before = reads;
+  for (const inv of [false, true, false]) {
+    await observer.setHouse(plan(inv));
+    const [o] = observer.snapshot().live.openings;
+    assert.deepEqual([o.open, o.inv], [inv, inv]);
+  }
+  assert.equal(reads, before);
+  value = 0;
+  await observer.refresh();
+  assert.equal(observer.snapshot().live.openings[0].open, true);
+});

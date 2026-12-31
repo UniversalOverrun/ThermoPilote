@@ -21,6 +21,9 @@ Les changements visibles de Thermopilote. Le format suit
 - Graphiques au choix, carte par carte : courbe, cadran 24 h, anneau heures creuses et pleines, trois
   anneaux du jour, barres sur 14 jours.
 - Quatre styles pour la maison et les graphiques : Maquette, Épuré, Néon, Plan d'architecte.
+- Les étages de la maison se dessinent superposés, ou décalés comme avant.
+- « Inverser ouvert et fermé » change le dessin et le texte dès le clic. Les autres choix
+  s'affichent dès leur enregistrement, sans attendre la prochaine lecture de Gladys.
 - Une température facultative pour chaque horaire d'une pièce.
 - Changer la température d'une pièce tout de suite, depuis la carte ou l'interface : pour de bon,
   pendant quelques heures, ou jusqu'au prochain changement de mode. Si tout le monde part, la

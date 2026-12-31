@@ -625,6 +625,11 @@
         undo.push(JSON.stringify([S.rooms, S.items]));
         undo.length > 60 && undo.shift();
       };
+      /** État du capteur d'une fenêtre. Un sens inversé à l'instant compte sans attendre Gladys. */
+      const opening = (i) => {
+        const o = D.live?.openings?.find((z) => z.id === i.id);
+        return o?.ok ? { ...o, open: o.open !== (Boolean(o.inv) !== Boolean(i.inv)) } : o;
+      };
       const inR = (r, i) =>
         i.l === r.l && i.x >= r.x && i.x <= r.x + r.w && i.y >= r.y && i.y <= r.y + r.h;
       const strict = (r, i) =>
@@ -684,7 +689,7 @@
         wall: 'faible, par le mur',
       };
       const pane = (i, p) => {
-        const o = D.live?.openings?.find((z) => z.id === i.id);
+        const o = opening(i);
         return `<label class="f">Capteur d'ouverture (facultatif)${pick(p + 'dev', 'window', "Capteur d'ouverture")}</label>${i.dev ? `<label class="c"><input type="checkbox" id="${p}inv" data-s="${p}inv" ${i.inv ? 'checked' : ''}>Inverser ouvert et fermé</label>` : ''}<small>${!i.dev ? 'Sans capteur, une chute rapide de température met la pièce en pause.' : !o ? '' : o.ok ? `En ce moment : ${o.open ? 'ouverte' : 'fermée'}.` : `Capteur ${esc(o.why)} : la chute rapide de température prend le relais.`}</small>`;
       };
       const stair = (i, p) => {
@@ -783,7 +788,7 @@
           if (i.k === 'open')
             g = `<path transform="${rot}" d="M${x - 30} ${y}h60" stroke="#fff" stroke-width="8" stroke-dasharray="8 5"/>`;
           if (i.k === 'window') {
-            const o = D.live?.openings?.find((z) => z.id === i.id && z.ok && z.open);
+            const o = opening(i)?.open;
             // Fermée : un trait dans le mur. Ouverte : le mur est vide et les deux battants sortent.
             g = o
               ? `<g data-open transform="${rot}"><path d="M${x - 30} ${y}h60" stroke="#ff8a4c" stroke-width="9"/><path d="M${x - 28} ${y}h56" stroke="var(--soft)" stroke-width="5"/><path d="M${x - 30} ${y}l14 -25M${x + 30} ${y}l-14 -25" stroke="#ff8a4c" stroke-width="5" stroke-linecap="round"/></g>`
@@ -912,6 +917,7 @@
         },
         choose(input, value) {
           if (/^(rooms|items)/.test(input.id)) mark();
+          done = true;
           set(input.id, value);
           save();
           render();
@@ -1201,7 +1207,7 @@
       };
       const looks = () => {
         setTimeout(loadLooks);
-        return `<div class="st"><h3>Style de la maison et des graphiques</h3><div class="looks">${LOOKS.map(([k, l]) => `<button type="button" class="b" data-a="cfg:look:${k}" aria-pressed="${conf('look') === k}"><span class="graph" data-look="${k}"></span>${l}</button>`).join('')}</div></div>`;
+        return `<div class="st"><h3>Style de la maison et des graphiques</h3><div class="looks">${LOOKS.map(([k, l]) => `<button type="button" class="b" data-a="cfg:look:${k}" aria-pressed="${conf('look') === k}"><span class="graph" data-look="${k}"></span>${l}</button>`).join('')}</div>${S.levels.length > 1 ? `<div class="row"><b>Étages</b>${btn('cfg:floors:superposes', 'Superposés', conf('floors') === 'superposes')}${btn('cfg:floors:decales', 'Décalés', conf('floors') === 'decales')}</div>` : ''}</div>`;
       };
       const T = {
         vue: () => {
@@ -1442,9 +1448,14 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
         drawing = false;
         if (f) document.getElementById(f)?.focus({ preventScroll: true });
       };
+      // Un choix terminé (case, liste) garde le curseur : l'écran doit quand même se mettre à jour.
+      let done = false;
+      for (const kind of ['pointerdown', 'keydown', 'input'])
+        document.addEventListener(kind, () => (done = false), true);
       const busy = () =>
         drag ||
-        (['INPUT', 'SELECT'].includes(document.activeElement?.tagName) &&
+        (!done &&
+          ['INPUT', 'SELECT'].includes(document.activeElement?.tagName) &&
           $('#app').contains(document.activeElement));
       let press = false,
         stale = false;
@@ -1909,6 +1920,7 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
           }, 1500);
           return;
         }
+        done = true;
         store(t);
         settle();
       });

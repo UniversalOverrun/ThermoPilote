@@ -10,6 +10,7 @@ export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
 export const DEFAULT_CONFIG = {
   auto: true,
   look: 'maquette',
+  floors: 'superposes',
   max_power: 6000,
   margin: 200,
   meter_delay_mode: 'auto',
@@ -67,6 +68,7 @@ export function normalizeConfig(raw = {}) {
 
 const CHOICES = {
   look: Object.keys(LOOKS),
+  floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
   wh_mode: ['smart', 'auto', 'hc', 'force', 'off'],
   wh_power_mode: ['auto', 'man'],

@@ -16,6 +16,7 @@ import { HOUR, MIN } from './temps.js';
 import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
 const JOURNAL = 300;
+const FRESH = MIN; // une lecture de Gladys plus récente peut resservir
 const HISTORY = 288; // 24 heures, un point toutes les 5 minutes
 
 export function createObserver({
@@ -57,6 +58,7 @@ export function createObserver({
   let running = null;
   let circuits = {};
   let reread = null;
+  let last = null; // dernière lecture de Gladys
   let saved = 0;
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
@@ -87,13 +89,17 @@ export function createObserver({
     return { sensors, measured };
   }
 
-  async function step() {
+  async function step(quick) {
     const now = clock();
     const client = reader(base, access.key, fetcher);
-    const [devices, people] = await Promise.all([
-      client.devices(),
-      client.users().catch(() => null),
-    ]);
+    if (!quick || !last || now - last.at >= FRESH) {
+      const [devices, people] = await Promise.all([
+        client.devices(),
+        client.users().catch(() => null),
+      ]);
+      last = { at: now, devices, people };
+    }
+    const { devices, people } = last;
     if (people) users = people;
     const index = indexDevices(devices);
     choices = index.choices;
@@ -293,7 +299,7 @@ export function createObserver({
     }
 
     live = {
-      at: now,
+      at: last.at,
       temps,
       sensors,
       windows: windows.rooms,
@@ -333,15 +339,19 @@ export function createObserver({
     await Promise.all([store.write('memoire', memory), store.write('journal', journal)]);
   }
 
-  /** Un seul passage à la fois ; une panne de Gladys garde la dernière photo et son heure. */
-  function refresh() {
+  /**
+   * Un seul passage à la fois ; une panne de Gladys garde la dernière photo et son heure.
+   * `quick` : après un réglage changé ici, la dernière lecture suffit, la réponse est immédiate.
+   */
+  function refresh(quick = false) {
     running ??= (async () => {
       // Rend la main d'abord : sinon un passage sans clé finirait avant d'être noté dans running.
       await null;
       try {
         if (!access) return;
-        await step();
-        error = null;
+        const before = last;
+        await step(quick);
+        if (last !== before) error = null;
       } catch (e) {
         error =
           e.status === 401 ? 'La clé d’accès est refusée : relie Gladys de nouveau.' : e.message;
@@ -366,7 +376,7 @@ export function createObserver({
     onChange: (listener) => listeners.add(listener),
     setConfig(raw) {
       config = normalizeConfig(raw);
-      return refresh();
+      return refresh(true);
     },
     saveConfig,
     /** Trace dans le journal ce que la page Configuration de Gladys vient de changer. */
@@ -408,7 +418,7 @@ export function createObserver({
       await store.write('maison', house);
       // Le passage en cours utilise peut-être l'ancienne maison : on en refait un complet.
       if (running) await running;
-      await refresh();
+      await refresh(true);
       return house;
     },
     /**
@@ -464,12 +474,13 @@ export function createObserver({
       note(now, `t:${id}`, `${room.name} : ${text}`);
       await persist(now);
       if (running) await running;
-      await refresh();
+      await refresh(true);
       return text;
     },
     async link(email, password) {
       const created = await createKey(base, email, password, fetcher);
       const old = access;
+      last = null;
       access = created;
       await store.write('acces', access);
       if (old) await revokeKey(base, old, fetcher).catch(() => {});
@@ -479,6 +490,7 @@ export function createObserver({
     async unlink() {
       if (access) await revokeKey(base, access, fetcher).catch(() => {});
       access = null;
+      last = null;
       live = null;
       await store.write('acces', null);
     },

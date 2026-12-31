@@ -94,6 +94,31 @@
       ]
     },
     {
+      "key": "floors",
+      "type": "select",
+      "label": {
+        "en": "Floors in the home view",
+        "fr": "Étages dans la vue de la maison"
+      },
+      "default": "superposes",
+      "options": [
+        {
+          "value": "superposes",
+          "label": {
+            "en": "One above the other",
+            "fr": "Superposés"
+          }
+        },
+        {
+          "value": "decales",
+          "label": {
+            "en": "Spread out",
+            "fr": "Décalés"
+          }
+        }
+      ]
+    },
+    {
       "key": "s_power",
       "type": "section",
       "label": {

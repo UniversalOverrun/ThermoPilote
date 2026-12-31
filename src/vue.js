@@ -198,14 +198,19 @@ export function drawHouse(state, options = {}) {
   );
   const [w, h] = turns % 2 ? [size[1], size[0]] : size;
 
-  // Les étages sont écartés pour rester tous visibles. On garde la disposition la plus grande.
+  // Superposés : chaque étage est soulevé juste au-dessus de celui du dessous. Décalés : on garde
+  // la disposition qui donne le plus grand dessin.
   const wide = (w + h) * AX;
   const deep = (w + h) * AY + (WALL + SLAB) * AZ;
-  const layouts = [
-    (i) => [i % 2 ? wide * 0.56 : 0, -i * deep * 0.62],
-    (i) => [0, -i * deep * 1.02],
-    (i) => [i * wide * 1.02, 0],
-  ].map((place) => {
+  const piled = (options.floors ?? state.config?.floors) !== 'decales';
+  const places = piled
+    ? [(i) => [0, -i * deep * 0.58]]
+    : [
+        (i) => [i % 2 ? wide * 0.56 : 0, -i * deep * 0.62],
+        (i) => [0, -i * deep * 1.02],
+        (i) => [i * wide * 1.02, 0],
+      ];
+  const layouts = places.map((place) => {
     const corners = levels.flatMap((_, i) => {
       const [dx, dy] = place(i);
       return [
@@ -356,7 +361,19 @@ export function drawHouse(state, options = {}) {
       levels.length > 1
         ? `<text x="${r1(Math.max(8, tx - long))}" y="${r1(Math.min(height - 8, ty + 34 * text))}" font-size="${20 * text}" font-weight="600" fill="${look.title}">${esc(label)}</text>`
         : '';
-    return { svg: base + floors + parts.map((p) => p[1]).join(''), title };
+    // Superposés : des traits montrent où l'étage se pose sur celui du dessous.
+    let drops = '';
+    if (piled && i) {
+      const corners = cells.flatMap((c) => [
+        [c.x, c.y + c.h],
+        [c.x + c.w, c.y],
+        [c.x + c.w, c.y + c.h],
+      ]);
+      const far = (f) => corners.reduce((a, b) => (f(b) > f(a) ? b : a));
+      for (const p of [far(([x, y]) => y - x), far(([x, y]) => x - y), far(([x, y]) => x + y)])
+        drops += `<path d="M${P(...p, -SLAB).join(' ')}L${spots[i - 1](...p).join(' ')}" stroke="${look.title}" stroke-width="2" stroke-dasharray="7 6" opacity="0.8"/>`;
+    }
+    return { svg: drops + base + floors + parts.map((p) => p[1]).join(''), title };
   });
 
   const dashed = links
