@@ -687,7 +687,7 @@ test('puissance en ce moment : partagée, éteinte, ancienne ou inconnue', async
   const { powerNow } = await import('../src/widgets.js');
   const now = Date.now();
   const on = { real: true, realPower: 1400, readAt: now - MIN, changedAt: now - HOUR };
-  assert.deepEqual(powerNow([on], now), { value: 1400, note: '' });
+  assert.deepEqual(powerNow([on], now), { value: 1400, estimated: false, note: '' });
   assert.equal(powerNow([{ ...on, share: 0.5 }], now).value, 700);
   // Éteint : la mesure date d'avant l'arrêt. Mais un contacteur collé se voit.
   assert.equal(powerNow([{ ...on, real: false, changedAt: now }], now).value, 0);
@@ -695,4 +695,22 @@ test('puissance en ce moment : partagée, éteinte, ancienne ou inconnue', async
   assert.match(powerNow([{ ...on, readAt: now - 40 * MIN }], now).note, /il y a 40 min/);
   assert.equal(powerNow([{ ...on, realPower: null }], now).value, null);
   assert.equal(powerNow([{ real: null, realPower: null }], now).value, null);
+  // Vient de s'allumer ou de s'éteindre : estimé, le temps que le disjoncteur mesure.
+  const fresh = {
+    real: true,
+    realPower: 0,
+    power: 1050,
+    readAt: now - 2 * MIN,
+    changedAt: now - MIN,
+  };
+  const { value, estimated, note } = powerNow([fresh], now);
+  assert.deepEqual([value, estimated], [1050, true]);
+  assert.match(note, /estimée/);
+  assert.equal(powerNow([{ ...fresh, realPower: 990, readAt: now }], now).estimated, false);
+  const off = { ...fresh, real: false, realPower: 1050 };
+  assert.deepEqual([powerNow([off], now).value, powerNow([off], now).estimated], [0, true]);
+  // Toujours aucune mesure après un quart d'heure : on le dit au lieu de garder l'estimation.
+  const lost = powerNow([{ ...fresh, readAt: now - HOUR, changedAt: now - 20 * MIN }], now);
+  assert.equal(lost.value, null);
+  assert.match(lost.note, /aucune mesure/);
 });

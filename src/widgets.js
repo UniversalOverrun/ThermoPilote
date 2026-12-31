@@ -602,27 +602,45 @@ const sinceText = (use, now) =>
 const OLD = 15 * MIN;
 /**
  * Ce que ça consomme en ce moment, d'après les disjoncteurs. `list` : contacteurs, avec `share` pour
- * un contacteur partagé entre deux pièces. Une mesure absente ou ancienne n'est jamais montrée à 0 W.
+ * un contacteur partagé entre deux pièces. Le disjoncteur mesure en retard : juste après un changement,
+ * la puissance habituelle est montrée, marquée comme estimée. Ce n'est que de l'affichage. Une mesure
+ * absente ou ancienne n'est jamais montrée à 0 W.
  */
 export const powerNow = (list, now) => {
+  const unknown = (note) => ({ value: null, estimated: false, note });
   if (!list.length || list.some((h) => h.real == null && h.realPower == null))
-    return { value: null, note: 'Puissance inconnue en ce moment. ' };
+    return unknown('Puissance inconnue en ce moment. ');
   let sum = 0;
   let oldest = now;
-  for (const { real, realPower, readAt, changedAt, share = 1 } of list) {
-    // Éteint : la dernière mesure peut dater d'avant l'arrêt.
-    if (real === false && (realPower == null || (readAt ?? 0) <= (changedAt ?? 0) + 5 * MIN))
+  let estimated = false;
+  for (const { real, realPower, power = 0, readAt, changedAt, share = 1 } of list) {
+    const [read, changed] = [readAt ?? 0, changedAt ?? 0];
+    const recent = now - changed <= OLD;
+    if (real === false) {
+      // Éteint : la dernière mesure peut dater d'avant l'arrêt.
+      if (realPower == null || read <= changed + 5 * MIN) {
+        if (realPower != null && read <= changed && recent) estimated = true;
+        continue;
+      }
+    } else if (realPower == null)
+      return unknown('Allumé, mais ce contacteur ne mesure pas la puissance. ');
+    // Un 0 W lu dans la minute de l'allumage est encore l'ancienne valeur.
+    else if (read <= changed || (realPower < 50 && read <= changed + MIN)) {
+      if (!recent) return unknown('Allumé, mais aucune mesure de puissance depuis l’allumage. ');
+      estimated = true;
+      sum += power * share;
       continue;
-    if (realPower == null)
-      return { value: null, note: 'Allumé, mais ce contacteur ne mesure pas la puissance. ' };
+    }
     sum += realPower * share;
-    if (real) oldest = Math.min(oldest, readAt ?? 0);
+    if (real) oldest = Math.min(oldest, read);
   }
   const minutes = Math.floor((now - oldest) / MIN);
   return {
     value: Math.round(sum),
-    note:
-      now - oldest > OLD
+    estimated,
+    note: estimated
+      ? 'Puissance estimée, en attendant la mesure du disjoncteur. '
+      : now - oldest > OLD
         ? `Dernière mesure de puissance il y a ${minutes < 120 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`}. `
         : '',
   };
@@ -631,10 +649,16 @@ export const powerNow = (list, now) => {
 const useTiles = (use, power) => [
   {
     type: 'value',
-    label: T('En ce moment', 'Right now'),
+    label: power.estimated
+      ? T('En ce moment (estimé)', 'Right now (estimated)')
+      : T('En ce moment', 'Right now'),
     ...(power.value === null
       ? { value: T('Inconnue', 'Unknown') }
-      : { value: power.value, unit: 'W', ...(power.value >= 50 ? { color: 'warning' } : {}) }),
+      : {
+          value: power.estimated ? `≈ ${watts(power.value).slice(0, -2)}` : power.value,
+          unit: 'W',
+          ...(power.value >= 50 ? { color: 'warning' } : {}),
+        }),
   },
   ...(use
     ? [

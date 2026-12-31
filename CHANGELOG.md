@@ -11,6 +11,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Carte « Consommation » d'une pièce : seulement la consommation. Trois cases, « En ce moment », « Aujourd'hui »
   et « Hier », le graphique, puis 7 jours, 30 jours et la moyenne par jour. La température et ses boutons
   restent sur « État du chauffage ». Même logique pour le chauffe-eau. Une mesure ancienne est signalée.
+- Juste après un allumage ou un arrêt, « En ce moment » montre une puissance estimée (≈), jusqu'à la
+  première mesure du disjoncteur. Elle ne compte ni dans les kWh, ni dans les alertes.
 
 ## [0.1.21] - 2026-12-31
 
