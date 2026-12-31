@@ -11,6 +11,11 @@ Les changements visibles de Thermopilote. Le format suit
 - Image de couverture, description complète dans la Configuration de Gladys et présentation en images
   sur GitHub.
 
+### Changed
+
+- Chauffe-eau en automatique : si un départ d'un jour ou plus est prévu pendant les heures creuses, l'eau
+  n'est pas chauffée juste avant.
+
 ## [0.1.16] - 2026-12-31
 
 ### Added

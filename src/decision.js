@@ -1,5 +1,5 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
-import { waterHours, waterSlot } from './ballon.js';
+import { currentRange, waterHours, waterSlot } from './ballon.js';
 import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { planTrip, tripPhase } from './absence.js';
@@ -135,6 +135,13 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
     return { on: false, why: `Personne depuis ${Math.floor(emptyHours)} h : arrêt automatique` };
   }
   if (!cheap) return { on: false, why: wait };
+  // Départ pendant cette plage, pour un jour au moins : l'eau refroidirait sans servir.
+  if (
+    phase.phase === 'before' &&
+    trip.hours >= 24 &&
+    trip.from < currentRange(config.ranges, now).end
+  )
+    return { on: false, why: `Départ ${dayClock(trip.from)} : inutile de chauffer l’eau avant` };
   const session = water.hot && now - (water.hotAt ?? 0) < 4 * HOUR;
   if (session) return { on: true, daily: true, why: 'Heures creuses, ballon déjà chaud' };
   return {

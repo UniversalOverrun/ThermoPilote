@@ -189,6 +189,19 @@ test('absence prévue : attend que tout le monde soit parti', () => {
   assert.match(parti.trip.why, /vaut le coup/);
 });
 
+test('chauffe-eau : rien juste avant un départ d’un jour ou plus', () => {
+  const water = (h1, time, more = {}) =>
+    decide(
+      entree({ house: maison({ abs: { ...abs, h1, ...more } }), now: at(`2026-12-31T${time}`) }),
+    ).water;
+  const soon = water('16:00', '14:10');
+  assert.equal(soon.on, false);
+  assert.match(soon.why, /^Départ .*16h00/);
+  // Départ après la plage, ou absence courte : l'eau peut servir.
+  assert.equal(water('18:00', '14:10').on, true);
+  assert.equal(water('16:00', '14:10', { d2: '2026-12-31', h2: '23:00' }).on, true);
+});
+
 test('absence prévue : relance avant le retour, puis fin', () => {
   const house = maison({ abs });
   const trip = decide(entree({ house })).trip;
