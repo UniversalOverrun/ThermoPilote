@@ -6,8 +6,8 @@
     "en": "Shares your power between heaters and water heater, with presence and off-peak hours.",
     "fr": "Partage ta puissance entre chauffages et chauffe-eau, selon ta présence et les heures creuses."
   },
-  "version": "0.1.17",
-  "docker_image": "ghcr.io/universaloverrun/thermopilote:0.1.17",
+  "version": "0.1.18",
+  "docker_image": "ghcr.io/universaloverrun/thermopilote:0.1.18",
   "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/cover.png",
   "transports": ["local"],
@@ -591,7 +591,7 @@
   "containers": [
     {
       "name": "interface",
-      "docker_image": "ghcr.io/universaloverrun/thermopilote:0.1.17",
+      "docker_image": "ghcr.io/universaloverrun/thermopilote:0.1.18",
       "start": "manual",
       "command": ["node", "relais.js"],
       "memory_mb": 96,
