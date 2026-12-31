@@ -518,6 +518,55 @@ test('carte thermostat : − et +, changement de mode, retour au réglage normal
   assert.match((await api('GET', '/api/graph?of=salon&kind=thermostat')).body.svg, /Thermostat/);
 });
 
+test('arrêt forcé et second chauffe-eau, depuis les cartes et l’interface', async () => {
+  const act = async (key, params, values = null) => {
+    const done = await gladys.fake.widgetAction('piece', key, params, { values });
+    assert.equal(done.success, true, done.error);
+  };
+  const card = async (settings, model = 'piece') => {
+    const { data } = await gladys.fake.widgetGet(model, { settings });
+    const content = data.content ?? data;
+    assert.deepEqual(validateWidgetContent(content), []);
+    assert.ok(content.components.length <= 8);
+    return JSON.stringify(content);
+  };
+  const before = app.observer.house;
+  const { wh_mode } = app.observer.config;
+  const dev = before.items.find((i) => i.id === 'h1').dev;
+  await act('mode', { room: 'salon' }, { mode: 'stop', how: 'change' });
+  assert.ok(app.observer.house.stops[dev]);
+  const settings = { card: '1', room: 'salon' };
+  for (const over of [{ view: 'etat' }, { view: 'etat', graph: 'cadran' }, {}]) {
+    const text = await card({ ...settings, ...over });
+    assert.match(text, /Arrêt forcé : coupe le disjoncteur/);
+    assert.match(text, /"marche"/);
+    assert.ok(!/"plus"|"temperature"/.test(text));
+  }
+  assert.match(await card({}, 'maison'), /Arrêt forcé : Salon/);
+  assert.match(await card({}, 'energie'), /Arrêt forcé : Salon/);
+  await act('marche', { id: 'salon' });
+  assert.deepEqual(app.observer.house.stops, {});
+
+  assert.match(await card({ card: 'wh2' }), /n’existe pas/);
+  const tanks = [{ id: 'wh2', name: 'Cumulus', dev: 'c-cuisine' }];
+  await api('PUT', '/api/house', { ...before, wh: { dev: 'c-salon' }, tanks });
+  for (const over of [{}, { view: 'etat' }, { graph: 'barres' }])
+    assert.match(await card({ card: 'wh2', ...over }), /Cumulus/);
+  assert.match(await card({}, 'energie'), /Cumulus/);
+  await act('eau', { tank: 'wh2' }, { wh_mode: 'hc' });
+  assert.equal(app.observer.house.tanks[0].wh_mode, 'hc');
+  assert.equal(app.observer.config.wh_mode, wh_mode); // le premier ne change pas
+  await act('eau', { tank: 'wh2' }, { wh_mode: 'stop' });
+  assert.deepEqual(Object.keys(app.observer.house.stops), ['c-cuisine']);
+  for (const view of ['conso', 'etat'])
+    assert.match(await card({ card: 'wh2', view }), /Arrêt forcé.*"marche"/);
+  const { body } = await api('POST', '/api/stop', { id: 'wh2', on: false });
+  assert.deepEqual(body.house.stops, {});
+  assert.equal((await api('POST', '/api/stop', { id: 'rien', on: true })).status, 400);
+  await api('PUT', '/api/house', before);
+  assert.deepEqual(app.observer.house, before);
+});
+
 test('carte du chauffe-eau et graphiques au choix', async () => {
   await api('PUT', '/api/house', { ...app.observer.house, wh: { dev: 'c-cuisine' } });
   const pick = await gladys.fake.widgetAction(

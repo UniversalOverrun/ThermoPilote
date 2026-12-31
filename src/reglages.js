@@ -9,6 +9,8 @@ export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
 export const FIXED = ['', 'Confort', 'Nuit', 'Éco', 'Hors-gel'];
 export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
 
+const WATER_NAME = 'Chauffe-eau';
+
 export const DEFAULT_CONFIG = {
   control: false,
   auto: true,
@@ -135,7 +137,9 @@ export const emptyHouse = () => ({
   probM: 'auto',
   prob: 60,
   abs: { on: false, d1: '', h1: '10:00', d2: '', h2: '18:00', how: 'auto' },
-  wh: { dev: '' },
+  wh: { dev: '', name: WATER_NAME },
+  tanks: [],
+  stops: {},
   meter: '',
 });
 
@@ -155,6 +159,42 @@ const KINDS = ['door', 'open', 'window', 'stairs', 'sensor', 'heater'];
 
 const roomTypes = (value) =>
   Object.keys(ROOM_TYPES).filter((type) => Array.isArray(value) && value.includes(type));
+
+/** Chauffe-eau en plus du premier, qui s'appelle « wh ». */
+export const TANKS = ['wh2', 'wh3', 'wh4'];
+const WATER_KEYS = Object.keys(DEFAULT_CONFIG).filter((key) => key.startsWith('wh_'));
+
+function waterSettings(raw) {
+  return Object.fromEntries(
+    WATER_KEYS.map((key) => {
+      const base = DEFAULT_CONFIG[key];
+      return [
+        key,
+        LIMITS[key]
+          ? number(raw?.[key] ?? base, ...LIMITS[key], base)
+          : oneOf(raw?.[key], CHOICES[key], base),
+      ];
+    }),
+  );
+}
+
+/**
+ * Tous les chauffe-eau, par ordre de priorité, chacun avec la configuration complète et ses propres
+ * réglages `wh_…`. Le premier est toujours là, même sans contacteur.
+ */
+export function tanksOf(house, config) {
+  const used = new Set([house.wh.dev]);
+  const more = (house.tanks ?? []).filter((t) => t.dev && !used.has(t.dev) && used.add(t.dev));
+  return [
+    { id: 'wh', name: house.wh.name ?? WATER_NAME, dev: house.wh.dev, config },
+    ...more.map(({ id: key, name, dev, ...own }) => ({
+      id: key,
+      name,
+      dev,
+      config: { ...config, ...own },
+    })),
+  ];
+}
 
 /** Ne garde que des valeurs connues et bornées : ce contenu vient du navigateur. */
 export function normalizeHouse(raw = {}) {
@@ -252,7 +292,24 @@ export function normalizeHouse(raw = {}) {
       h2: hour(raw.abs?.h2, base.abs.h2),
       how: oneOf(raw.abs?.how, ['auto', 'frost', 'abs'], 'auto'),
     },
-    wh: { dev: text(raw.wh?.dev, 200) },
+    wh: { dev: text(raw.wh?.dev, 200), name: text(raw.wh?.name, 24) || WATER_NAME },
+    // Chauffe-eau en plus. Le premier garde ses réglages dans la page Configuration de Gladys.
+    tanks: list(raw.tanks, TANKS.length)
+      .filter(
+        (tank, i, all) => TANKS.includes(tank?.id) && all.findIndex((o) => o?.id === tank.id) === i,
+      )
+      .map((tank) => ({
+        id: tank.id,
+        name: text(tank.name, 24) || `${WATER_NAME} ${tank.id.slice(2)}`,
+        dev: text(tank.dev, 200),
+        ...waterSettings(tank),
+      })),
+    // Arrêts forcés (maintenance) : { [contacteur]: depuis quand }.
+    stops: Object.fromEntries(
+      Object.entries(raw.stops ?? {})
+        .filter(([dev, at]) => dev && dev.length <= 200 && Number.isFinite(at))
+        .slice(0, 100),
+    ),
     meter: text(raw.meter, 200),
   };
 }

@@ -119,7 +119,9 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
         const ranges = parseRanges(config.off_peak);
         return { body: { svg: drawHouseGraph(kind, { ...all, ranges, now, look: config.look }) } };
       }
-      const name = id === 'wh' ? 'Chauffe-eau' : house.rooms.find((r) => r.id === id)?.name;
+      const name = [{ id: 'wh', ...house.wh }, ...house.tanks, ...house.rooms].find(
+        (r) => r.id === id,
+      )?.name;
       const room = house.rooms.find((r) => r.id === id);
       if (kind === 'thermostat')
         return { body: { svg: room && state.live ? thermostatSvg(state, room) : '' } };
@@ -174,6 +176,13 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
     'POST /api/temperature': async (req) => {
       const { room, ...change } = await readJson(req);
       const said = await observer.setTemperature(room, change);
+      return { body: { ...observer.snapshot(), said } };
+    },
+    'POST /api/stop': async (req) => {
+      const { id, on } = await readJson(req);
+      if (typeof id !== 'string' || typeof on !== 'boolean')
+        return { status: 400, body: { error: 'Demande incomplète' } };
+      const said = await observer.setStop(id, on);
       return { body: { ...observer.snapshot(), said } };
     },
     'POST /api/link': async (req) => {

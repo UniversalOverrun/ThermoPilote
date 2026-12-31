@@ -1,6 +1,7 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
+import { tanksOf } from './reglages.js';
 import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ballon.js';
-import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
+import { MIN, HOUR, inRanges, startForHours, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { lockTrip, planTrip, tripPhase } from './absence.js';
 import { nextArrival, presenceAt } from './presence.js';
@@ -33,19 +34,22 @@ export function circuitPower(items, learned) {
 }
 
 /** Circuits mesurés, un par contacteur : deux chauffages sur le même ne comptent qu'une fois. */
-export function circuitsOf({ house, readings, whReading, learned, whPower }) {
+export function circuitsOf({ house, readings, tanks = [], learned }) {
   const groups = new Map();
-  if (whReading) groups.set(whReading.measure ?? whReading, { reading: whReading, items: [] });
+  for (const { reading, power, dev } of tanks)
+    if (reading) groups.set(reading.measure ?? reading, { reading, items: [], power, dev });
   for (const [id, reading] of Object.entries(readings)) {
     const key = reading.measure ?? reading;
-    if (!groups.has(key)) groups.set(key, { reading, items: [] });
     const item = house.items.find((i) => i.id === id);
+    if (!groups.has(key)) groups.set(key, { reading, items: [], dev: item?.dev });
     if (item) groups.get(key).items.push(item);
   }
-  return [...groups].map(([key, { reading, items }]) => ({
+  return [...groups].map(([key, { reading, items, power, dev }]) => ({
     key,
     ...reading,
-    expected: reading === whReading ? whPower : circuitPower(items, learned),
+    // Arrêt forcé : disjoncteur coupé, la dernière mesure peut dater d'avant.
+    ...(house.stops?.[dev] ? { power: null } : {}),
+    expected: power ?? circuitPower(items, learned),
   }));
 }
 
@@ -57,13 +61,16 @@ const ratesOf = (house, learned = {}) => ({
 
 const LEVEL = { Confort: 0, Nuit: 1, Éco: 2, Absence: 3, 'Hors-gel': 4 };
 
+/** Chauffages d'une pièce, sans ceux en arrêt forcé. */
+const usable = (house, room) => itemsOf(house, room, 'heater').filter((i) => !house.stops?.[i.dev]);
+
 /** Ce que l'on sait de la maison pour prévoir une absence : consignes, puissances, vitesses apprises. */
 function thermalHome({ house, config, temps, learned, outside }) {
   const shared = {};
   for (const i of house.items) if (i.k === 'heater' && i.dev) (shared[i.dev] ??= []).push(i);
   const rooms = house.rooms
     .map((room) => {
-      const items = itemsOf(house, room, 'heater');
+      const items = usable(house, room);
       const watts = items.reduce((sum, i) => {
         const group = shared[i.dev] ?? [i];
         return sum + circuitPower(group, learned.power ?? {}) / group.length;
@@ -91,7 +98,7 @@ function thermalHome({ house, config, temps, learned, outside }) {
 export function anticipation({ house, habits, temps, rates, now }) {
   const threshold = house.probM === 'man' ? house.prob / 100 : 0.55;
   const rooms = house.rooms
-    .filter((r) => itemsOf(house, r, 'heater').length && temps[r.id]?.t != null)
+    .filter((r) => usable(house, r).length && temps[r.id]?.t != null)
     .map((r) => {
       const rate = rates[r.id] ?? 1;
       const minutes = Math.min(240, (Math.max(0, r.t[0] - temps[r.id].t) / rate) * 60);
@@ -244,32 +251,54 @@ export function decide(given) {
     people.some((p) => p.in),
   );
   const { mode, why } = chooseMode({ ...input, trip, phase, rates: learned.rates });
-  const water = decideWater({
-    config,
-    house,
-    home,
-    emptyHours: input.emptyHours ?? 0,
-    trip,
-    phase,
-    water: learned.water ?? {},
-    now,
+  const tanks = tanksOf(house, config).map((tank, i) => {
+    const memory = (i ? learned.waters?.[tank.id] : learned.water) ?? {};
+    const reading = (i ? input.tankReadings?.[tank.id] : whReading) ?? null;
+    const own = tank.config;
+    const forced = Boolean(tank.dev && house.stops?.[tank.dev]);
+    const hours = waterHours(own, memory);
+    const water = forced
+      ? { on: false, why: 'Arrêt forcé (maintenance)' }
+      : decideWater({
+          config: own,
+          house,
+          home,
+          emptyHours: input.emptyHours ?? 0,
+          trip:
+            trip && i
+              ? { ...trip, water: startForHours(config.ranges, trip.back, hours, trip.from) }
+              : trip,
+          phase,
+          water: memory,
+          now,
+        });
+    // Ballon chaud : il reste alimenté mais ne consomme plus, sa puissance n'est pas réservée.
+    // Juste après l'allumage, 0 W veut seulement dire que la mesure n'est pas encore arrivée.
+    const resting =
+      reading?.on &&
+      reading.power !== null &&
+      reading.power < 50 &&
+      (reading.powerAt ?? 0) >= (reading.changedAt ?? 0) &&
+      now - (reading.changedAt ?? 0) >= delay * MIN;
+    return {
+      ...water,
+      id: tank.id,
+      name: tank.name,
+      dev: tank.dev,
+      forced,
+      power: (own.wh_power_mode === 'auto' && learned.power?.[tank.id]) || own.wh_power,
+      needs: Boolean(tank.dev && water.on && !(water.why.includes('déjà chaud') && resting)),
+      reading,
+      real: reading?.on ?? null,
+      realPower: reading?.power ?? null,
+    };
   });
-  const whPower =
-    config.wh_power_mode === 'auto' && learned.power?.wh ? learned.power.wh : config.wh_power;
-  // Ballon chaud : il reste alimenté mais ne consomme plus, sa puissance n'est pas réservée.
-  // Juste après l'allumage, 0 W veut seulement dire que la mesure n'est pas encore arrivée.
-  const resting =
-    whReading?.on &&
-    whReading.power !== null &&
-    whReading.power < 50 &&
-    (whReading.powerAt ?? 0) >= (whReading.changedAt ?? 0) &&
-    now - (whReading.changedAt ?? 0) >= delay * MIN;
-  const whNeeds = house.wh.dev && water.on && !(water.why.includes('déjà chaud') && resting);
+  const [water] = tanks;
 
   // Reste de la maison = compteur - circuits pilotés mesurés.
   // Deux chauffages sur le même contacteur donnent la même mesure : elle ne compte qu'une fois.
   const rest = houseRest({
-    circuits: circuitsOf({ house, readings, whReading, learned: learned.power ?? {}, whPower }),
+    circuits: circuitsOf({ house, readings, tanks, learned: learned.power ?? {} }),
     meter,
     meterAt: input.meterAt,
     delay,
@@ -280,9 +309,23 @@ export function decide(given) {
   const margin = meter === null ? Math.max(config.margin * 2, 500) : config.margin;
   // Appareil injoignable ou resté allumé sans mesure : sa puissance est considérée comme prise.
   const limit = config.max_power - margin;
-  let left = limit - other - (whNeeds ? whPower : 0);
+  let left = limit - other - (water.needs ? water.power : 0);
   // Un nouveau départ doit tenir même si le compteur n'a pas encore vu les derniers changements.
   const doubt = rest.start - rest.keep;
+  // Le premier chauffe-eau passe toujours. Les suivants ne démarrent que s'il reste assez de puissance.
+  for (const tank of tanks.slice(1)) {
+    if (!tank.needs) continue;
+    const rested = (now - (tank.reading?.changedAt ?? 0)) / MIN;
+    const wait =
+      !tank.real && tank.reading?.changedAt && rested < config.min_off
+        ? `Repos encore ${Math.ceil(config.min_off - rested)} min`
+        : tank.power > left - (tank.real ? 0 : doubt)
+          ? 'Attend son tour : pas assez de puissance'
+          : null;
+    if (wait) Object.assign(tank, { on: false, needs: false, why: wait, waiting: true });
+    else left -= tank.power;
+  }
+  const tankPower = tanks.reduce((sum, t) => sum + (t.needs ? t.power : 0), 0);
 
   const boost =
     config.off_peak_boost && home && phase.phase === 'none'
@@ -359,7 +402,9 @@ export function decide(given) {
       }
     }
   }
-  const heaters = [...circuitsToDecide.values()].map((c) => {
+  const heaters = [...circuitsToDecide.values()].map((circuit) => {
+    const forced = Boolean(house.stops?.[circuit.items[0].dev]);
+    const c = forced ? { ...circuit, gap: null, target: null, lowTrust: false } : circuit;
     const known = c.items.map((i) => virtual[i.id]).filter(Boolean);
     const before = known.sort((a, b) => b.since - a.since)[0] ?? { on: false, since: 0 };
     const age = (now - before.since) / MIN;
@@ -369,6 +414,7 @@ export function decide(given) {
       : !before.since || age >= Math.max(BLIND.off, config.min_off);
     return {
       ...c,
+      forced,
       item: c.items[0],
       blind,
       power: circuitPower(c.items, learned.power ?? {}),
@@ -407,6 +453,8 @@ export function decide(given) {
     const mustStay = h.before.on && h.age < config.min_on && h.gap !== null && !h.airing;
     const mustRest = !h.before.on && h.before.since > 0 && h.age < config.min_off;
     if (!h.item.dev) state = 'Aucun contacteur choisi';
+    else if (h.forced)
+      state = reading?.on ? 'Arrêt forcé, encore allumé' : 'Arrêt forcé (maintenance)';
     else if (mode === 'Arrêt')
       state = config.summer ? 'Doit rester coupé : c’est l’été' : 'Arrêt demandé';
     else if (h.stopped) state = 'Arrêt choisi pour cette pièce';
@@ -448,6 +496,7 @@ export function decide(given) {
       power: h.power,
       target: h.target,
       unknown: h.blind,
+      forced: h.forced,
       real: reading?.on ?? null,
       realPower: reading?.power ?? null,
     });
@@ -461,12 +510,8 @@ export function decide(given) {
     trip,
     tripLock: trip && lockTrip(trip, phase),
     phase,
-    water: {
-      ...water,
-      power: whPower,
-      real: whReading?.on ?? null,
-      realPower: whReading?.power ?? null,
-    },
+    water,
+    waters: tanks,
     rooms,
     ahead: anticipation({ ...input, rates: learned.rates }),
     likely,
@@ -476,13 +521,13 @@ export function decide(given) {
       limit,
       meter,
       other,
-      water: whNeeds ? whPower : 0,
+      water: tankPower,
       heaters: used,
-      total: other + (whNeeds ? whPower : 0) + used,
+      total: other + tankPower + used,
       left: Math.max(0, left - doubt),
       late: rest.late,
       delay,
-      over: other + (whNeeds ? whPower : 0) > limit,
+      over: other + tankPower > limit,
     },
     virtual: next,
     balance: rest.balance,

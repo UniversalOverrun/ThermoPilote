@@ -852,6 +852,8 @@
           .replace(/[_-]+/g, ' ');
       const choiceText = (c) => [c.label, c.room, c.now].filter(Boolean).join(' · ');
       // Liste avec recherche au clavier : on tape une partie du nom, de la pièce ou de l'état.
+      const nameOf = (p) =>
+        `<label class="f">Nom<input type="text" id="${p}" data-s="${p}" maxlength="24" value="${esc(get(p))}"></label>`;
       const pick = (p, list, label) => {
         const v = get(p) || '',
           c = D.choices[list].find((c) => c.value === v);
@@ -922,6 +924,44 @@
           save();
           render();
         },
+      };
+      // Arrêt forcé (maintenance) : tenu par contacteur, hors du plan enregistré.
+      const halted = (dev) => Boolean(dev && D.house.stops?.[dev]);
+      const halt = (id, dev) => {
+        if (!dev) return '';
+        const n = S.items.filter((q) => q.k === 'heater' && q.dev === dev && roomOf(q)).length,
+          all =
+            n > 1
+              ? `Ce contacteur commande ${n} chauffages : ils s'arrêtent et reviennent ensemble. `
+              : '';
+        return halted(dev)
+          ? `<div class="note"><b>Arrêt forcé (maintenance)</b><br>Thermopilote ne l'allumera pas, même en hors-gel. ${all}${D.config.control ? '' : 'La commande des appareils est décochée : éteins-le aussi toi-même. '}Coupe le disjoncteur avant toute intervention.</div><div>${btn('halt:' + id + ':0', 'Réactiver', null, 'hot')}</div>`
+          : `<div>${btn('halt:' + id + ':1', 'Arrêt forcé (maintenance)')}</div>${all ? `<small>${all}</small>` : ''}`;
+      };
+      const haltList = () => {
+        const list = [
+          ...(D.live?.decision?.waters ?? [])
+            .filter((w) => halted(w.dev))
+            .map((w) => [w.id, w.name]),
+          ...[
+            ...new Map(
+              S.items.filter((i) => i.k === 'heater' && halted(i.dev)).map((i) => [i.dev, i]),
+            ).values(),
+          ].map((i) => [
+            i.id,
+            [
+              ...new Set(
+                S.items
+                  .filter((q) => q.k === 'heater' && q.dev === i.dev)
+                  .map((q) => roomOf(q)?.name)
+                  .filter(Boolean),
+              ),
+            ].join(' et ') || 'Chauffage hors des pièces',
+          ]),
+        ];
+        return list.length
+          ? `<div class="st note"><b>Arrêt forcé (maintenance)</b>${list.map(([id, name]) => `<span class="row sp"><span>${esc(name)}</span>${btn('halt:' + id + ':0', 'Réactiver')}</span>`).join('')}</div>`
+          : '';
       };
       const pwr = (i, p) => {
         const m = D.learned.power[i.id],
@@ -1002,7 +1042,7 @@
             r = roomOf(i),
             p = 'items.' + x.i + '.',
             a = i.k === 'sensor' || i.k === 'heater';
-          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
+          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
         return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire le carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce, choisis « Pièce » puis trace un rectangle.</p>';
       };
@@ -1211,6 +1251,53 @@
           w = D.live?.windows?.[r.id];
         return `<h3>${esc(r.name)}</h3><p><b>${e.t == null ? 'Température inconnue' : `${e.estimated ? '≈ ' : ''}${n1(e.t)} °C`}</b>${H.length && H[0].target != null ? `, vise ${String(H[0].target).replace('.', ',')} °C` : ''}</p>${m ? `<p>${m.mode} : ${esc(m.why)}</p>` : ''}${H.map((h) => `<p>Chauffage : ${real(h)}<br><small>Thermopilote : ${esc(h.state)}</small></p>`).join('') || '<p class="mut">Pas de chauffage dans cette pièce</p>'}${w ? `<p class="note">${esc(w.why)}</p>` : ''}${F.map((f) => `<p class="err">${esc(f.text)}</p>`).join('')}${hereNow(r)}${H.length && m ? warm(r, m) : ''}<div>${btn('edit:' + r.id, 'Modifier sur le plan')}</div>${H.length ? `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Consommation</b>${useOf(r.id)}</div>` : ''}`;
       };
+      /** Réglages d'un chauffe-eau : le premier dans la configuration de Gladys, les autres ici. */
+      const tank = (t, k) => {
+        const id = t?.id ?? 'wh',
+          name = t?.name ?? S.wh.name,
+          pre = t ? `tanks.${k}.` : 'config.',
+          own = (key) => (t ? t[key] : conf(key)),
+          L = t ? (D.learned.tanks?.[id] ?? { waterDay: 3 }) : D.learned,
+          w = D.live?.decision.waters.find((z) => z.id === id);
+        return `<div class="side st"><h3>${esc(name)}</h3>${selc(
+          pre + 'wh_mode',
+          'Fonctionnement',
+          [
+            ['smart', "Automatique : l'intégration décide"],
+            ['auto', "Heures creuses, si quelqu'un est là"],
+            ['hc', 'Heures creuses, même en absence'],
+            ['force', 'Marche forcée'],
+            ['off', 'Arrêt'],
+          ],
+        )}${selc(pre + 'wh_time', 'Temps de chauffe par jour', [
+          ['auto', 'Automatique'],
+          ['man', 'Choisi à la main'],
+          ['free', 'Sans limite : toutes les heures creuses'],
+        ])}${own('wh_time') === 'man' ? num(pre + 'wh_max_hours', 'Maximum par jour (heures)', 0.5, 24, 0.5) : ''}${own('wh_time') === 'auto' ? `<small>Calculé : <b>${lasts(L.waterDay * 60)}</b> par jour, ${L.waterFull ? "d'après les dernières chauffes complètes" : 'en attendant une première chauffe complète'}${D.learned.outside == null ? '' : ` et ${n1(D.learned.outside)} °C dehors ces derniers jours`}.</small>` : ''}${
+          own('wh_time') === 'free'
+            ? ''
+            : selc(pre + 'wh_use', "L'eau chaude sert plutôt", [
+                ['auto', 'Automatique'],
+                ['morning', 'Le matin'],
+                ['evening', 'Le soir'],
+                ['both', 'Matin et soir : temps partagé'],
+              ]) +
+              (own('wh_use') === 'auto'
+                ? `<small>En ce moment : <b>${{ morning: 'le matin', evening: 'le soir', both: 'matin et soir' }[L.waterUse] ?? 'la plage la plus longue'}</b>, d'après ${L.waterUse ? 'tes horaires « Se laver »' : 'tes heures creuses. Choisis des horaires « Se laver » dans Activités pour préciser'}.</small>`
+                : '')
+        }${own('wh_time') === 'free' ? '' : '<small>Placé à la fin des heures creuses. Une fois par semaine, le ballon chauffe complètement, par hygiène.</small>'}${w ? `<small>En ce moment : ${w.on ? 'à chauffer' : 'éteint'}. ${esc(w.why)}${w.wait ? '. ' + esc(w.wait) : ''}</small>` : ''}${halt(id, t?.dev ?? S.wh.dev)}${
+          V.more
+            ? `${num(pre + 'wh_empty_hours', 'En automatique, arrêt après une maison vide pendant (heures)', 6, 168)}<b>Puissance du chauffe-eau</b>${selc(
+                pre + 'wh_power_mode',
+                '',
+                [
+                  ['auto', 'Mesurée'],
+                  ['man', 'Manuelle'],
+                ],
+              )}${own('wh_power_mode') === 'man' ? num(pre + 'wh_power', 'Puissance (W)', 100, 9000) : D.learned.power[id] ? `<small>Valeur mesurée : ${W(D.learned.power[id])}</small>` : num(pre + 'wh_power', 'Pas encore mesurée. En attendant, compter (W)', 100, 9000)}`
+            : ''
+        }</div>`;
+      };
       const GRAPHS = [
         ['thermostat', 'Thermostat'],
         ['etat', 'Quand ça chauffe'],
@@ -1256,10 +1343,10 @@
         const u = D.use?.[id];
         if (!u) return '<p class="mut">Pas encore de consommation mesurée.</p>';
         setTimeout(() =>
-          loadGraph(id, id === 'wh' && V.graph === 'thermostat' ? 'cadran' : V.graph),
+          loadGraph(id, /^wh/.test(id) && V.graph === 'thermostat' ? 'cadran' : V.graph),
         );
         const k = (v) => (v < 10 ? n1(v) : Math.round(v)) + ' kWh';
-        return `<div class="row">${GRAPHS.filter(([g]) => id !== 'wh' || g !== 'thermostat')
+        return `<div class="row">${GRAPHS.filter(([g]) => !/^wh/.test(id) || g !== 'thermostat')
           .map(([g, l]) => btn('graph:' + g, l, V.graph === g))
           .join(
             '',
@@ -1340,7 +1427,7 @@
                   .join('')}</ul>`
               : '<p class="note">Dessine d\'abord tes pièces dans l\'onglet Plan.</p>'
           }
- <div class="half"><label class="f">Chauffe-eau${pick('wh.dev', 'heater', 'Chauffe-eau')}</label><label class="f">Compteur général de la maison (facultatif)${pick('meter', 'meter', 'Compteur général')}</label></div>${D.linked ? `<div class="st"><h3>Accès à Gladys</h3><p>Relié${D.account?.name ? ' avec le compte de ' + esc(D.account.name) : ''}${D.account?.admin ? '. Ce compte est administrateur : un compte simple suffit' : ''}.</p><div>${btn('unlink', "Couper l'accès")}</div></div>` : link()}`,
+ <div class="half"><div class="st"><label class="f">Chauffe-eau${pick('wh.dev', 'heater', 'Chauffe-eau')}</label>${S.tanks.length ? nameOf('wh.name') : ''}${S.tanks.map((t, k) => `<label class="f">${esc(t.name)}${pick(`tanks.${k}.dev`, 'heater', esc(t.name))}</label>${nameOf(`tanks.${k}.name`)}<div>${btn('rmtank:' + k, 'Retirer ce chauffe-eau')}</div>`).join('')}${S.wh.dev && S.tanks.length < 3 ? `<div>${btn('addtank', 'Ajouter un chauffe-eau')}</div>` : ''}${S.tanks.length ? "<small>Chacun a ses réglages dans l'onglet Réglages. Le premier passe avant les autres quand la puissance manque.</small>" : ''}</div><label class="f">Compteur général de la maison (facultatif)${pick('meter', 'meter', 'Compteur général')}</label></div>${D.linked ? `<div class="st"><h3>Accès à Gladys</h3><p>Relié${D.account?.name ? ' avec le compte de ' + esc(D.account.name) : ''}${D.account?.admin ? '. Ce compte est administrateur : un compte simple suffit' : ''}.</p><div>${btn('unlink', "Couper l'accès")}</div></div>` : link()}`,
         energie: () => {
           const d = D.live?.decision;
           if (!d) return wait;
@@ -1359,7 +1446,7 @@
               ...H.filter((h) => h.on).map((h) => [nm(h), h.power, '#c63d0a']),
             ].filter((s) => s[1]);
           return `<div class="st"><h2>${W(P.total)} prévus sur ${W(P.max)}</h2><div class="bar">${seg.map((s) => `<i style="width:${(s[1] / Math.max(P.max, P.total)) * 100}%;background:${s[2]}" title="${s[0]} ${W(s[1])}">${s[1] / P.max > 0.12 ? s[0] : ''}</i>`).join('')}</div><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : `En vrai, la maison consomme ${W(P.meter)} en ce moment.`}</p>${P.late ? `<p class="note">Le compteur a jusqu'à ${P.delay} min de retard : aucun nouveau chauffage ne part avant que la place soit sûre.</p>` : ''}${P.over ? '<p class="err">Trop de puissance : aucun chauffage ne devrait démarrer.</p>' : ''}${S.meter ? `<small>Retard du compteur pris en compte : ${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ', automatique'}.</small>` : ''}</div>
- ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>Heures ${D.peak.off ? 'creuses' : 'pleines'}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul><li class="l"><span><span class="dot ${d.water.on ? 'on' : ''}"></span><b>Chauffe-eau</b><br><small>${esc(d.water.why)}</small></span><small>${S.wh.dev ? real(d.water) : 'Aucun appareil choisi'}</small></li>${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}${h.usedBy.length ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small>
+ ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>Heures ${D.peak.off ? 'creuses' : 'pleines'}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul>${d.waters.map((w) => `<li class="l"><span><span class="dot ${w.on ? 'on' : ''}"></span><b>${esc(w.name)}</b><br><small>${esc(w.why)}</small></span><small>${w.dev ? real(w) : 'Aucun appareil choisi'}</small></li>`).join('')}${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}${h.usedBy.length && !h.forced ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small>
  <h3>En cas d'égalité</h3><p class="mut">Une pièce sans doute occupée passe d'abord, puis la plus loin de sa consigne. Une pièce vide mais bien plus froide (1,5 °C de plus) passe quand même devant. À égalité, cet ordre décide.</p><ul>${S.rooms
    .filter((r) => its(r, 'heater').length)
    .sort((a, b) => a.rk - b.rk)
@@ -1373,11 +1460,17 @@
    .filter(([i]) => i.k === 'heater')
    .map(
      ([i, k]) =>
-       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}</li>`,
+       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}${halt(i.id, i.dev)}</li>`,
+   )
+   .join('')}</ul>${d.waters
+   .filter((w) => w.dev || w.id === 'wh')
+   .map(
+     (w) =>
+       `<div class="side st"><p>${esc(w.name)} : <b>${W(w.power)}</b>${(w.id === 'wh' ? D.config : S.tanks.find((t) => t.id === w.id))?.wh_power_mode === 'auto' && D.learned.power[w.id] ? ', mesurés' : ''}${w.id === 'wh' && D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p>${w.dev ? `<h3>Consommation</h3>${useOf(w.id)}` : ''}${halt(w.id, w.dev)}</div>`,
    )
    .join(
      '',
-   )}</ul><p>Chauffe-eau : <b>${W(d.water.power)}</b>${D.config.wh_power_mode === 'auto' && D.learned.power.wh ? ', mesurés' : ''}${D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p>${S.wh.dev ? `<div class="side st"><h3>Consommation du chauffe-eau</h3>${useOf('wh')}</div>` : ''}<div>${btn('tab:reglages', 'Régler la limite, les heures et le chauffe-eau')}</div></div></div>`;
+   )}<div>${btn('tab:reglages', 'Régler la limite, les heures et le chauffe-eau')}</div></div></div>`;
         },
         personnes: () => {
           const people = D.live?.people ?? [],
@@ -1480,35 +1573,13 @@
               }<div>${btn('addslot:' + k, 'Ajouter une plage')}</div></div>`;
           return `<div class="st"><h2>Réglages</h2><small>Les mêmes que dans la page Configuration de Gladys : un changement ici s'y retrouve, et l'inverse aussi. Avant d'enregistrer dans Gladys, quitte sa page puis rouvre-la depuis la liste des intégrations. Ne l'actualise pas : elle afficherait des valeurs par défaut.</small>${chk('config.control', 'Commander les appareils')}<small>${conf('control') ? 'Thermopilote allume et éteint les chauffages et le chauffe-eau. Si tu décoches, ils restent dans leur état.' : 'Thermopilote observe seulement. Avant de cocher, désactive les autres scènes qui commandent les chauffages ou le chauffe-eau.'}</small>${chk('config.auto', 'Gestion automatique')}${chk('config.summer', 'Été : couper tous les chauffages')}<small>L'été passe avant tout le reste, hors-gel compris. Le chauffe-eau n'est pas concerné.</small></div><div class="st"><h3>Alertes sur ton téléphone</h3>${chk('config.alerts', 'Envoyer les alertes aux scènes de Gladys')}<small>Dans Gladys, crée une scène avec le déclencheur « Alerte Thermopilote », puis l'action « Envoyer un message » avec le texte de l'alerte. Chaque panne est envoyée une seule fois. Une panne urgente toujours là est rappelée toutes les 24 h.</small><div>${btn('alert', "Envoyer une alerte d'essai")}</div></div>
  <div class="half"><div class="side st"><h3>Puissance</h3>${num('config.max_power', 'Puissance maximale (W)', 500, 36000)}</div>
- <div class="side st"><h3>Chauffe-eau</h3>${selc('config.wh_mode', 'Fonctionnement', [
-   ['smart', "Automatique : l'intégration décide"],
-   ['auto', "Heures creuses, si quelqu'un est là"],
-   ['hc', 'Heures creuses, même en absence'],
-   ['force', 'Marche forcée'],
-   ['off', 'Arrêt'],
- ])}${selc('config.wh_time', 'Temps de chauffe par jour', [
-   ['auto', 'Automatique'],
-   ['man', 'Choisi à la main'],
-   ['free', 'Sans limite : toutes les heures creuses'],
- ])}${conf('wh_time') === 'man' ? num('config.wh_max_hours', 'Maximum par jour (heures)', 0.5, 24, 0.5) : ''}${conf('wh_time') === 'auto' ? `<small>Calculé : <b>${lasts(D.learned.waterDay * 60)}</b> par jour, ${D.learned.waterFull ? "d'après les dernières chauffes complètes" : 'en attendant une première chauffe complète'}${D.learned.outside == null ? '' : ` et ${n1(D.learned.outside)} °C dehors ces derniers jours`}.</small>` : ''}${
-   conf('wh_time') === 'free'
-     ? ''
-     : selc('config.wh_use', "L'eau chaude sert plutôt", [
-         ['auto', 'Automatique'],
-         ['morning', 'Le matin'],
-         ['evening', 'Le soir'],
-         ['both', 'Matin et soir : temps partagé'],
-       ]) +
-       (conf('wh_use') === 'auto'
-         ? `<small>En ce moment : <b>${{ morning: 'le matin', evening: 'le soir', both: 'matin et soir' }[D.learned.waterUse] ?? 'la plage la plus longue'}</b>, d'après ${D.learned.waterUse ? 'tes horaires « Se laver »' : 'tes heures creuses. Choisis des horaires « Se laver » dans Activités pour préciser'}.</small>`
-         : '')
- }${conf('wh_time') === 'free' ? '' : '<small>Placé à la fin des heures creuses. Une fois par semaine, le ballon chauffe complètement, par hygiène.</small>'}${D.live ? `<small>En ce moment : ${D.live.decision.water.on ? 'à chauffer' : 'éteint'}. ${esc(D.live.decision.water.why)}${D.live.decision.water.wait ? '. ' + esc(D.live.decision.water.wait) : ''}</small>` : ''}</div>
+ ${tank(null, -1)}
  <div class="side st"><h3>Horaires</h3>${hours('off_peak', 'Heures creuses')}${chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${hours('night', 'Nuit')}</div></div>
+${S.tanks.length ? `<div class="half">${S.tanks.map(tank).join('')}</div>` : ''}
 ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><small>Dans les réglages d'une carte « Une pièce ou le chauffe-eau », choisis la pièce avec ce nom. Il ne change pas si tu renommes, ajoutes ou supprimes une pièce.</small><ul class="calc">${S.rooms.map((r) => `<li><span>${esc(D.places?.[r.id] || 'Pas encore enregistré')}</span><b>${esc(r.name)}</b></li>`).join('')}</ul></div>` : ''}${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher les réglages fins', V.more)}</div>${
             V.more
               ? `<div class="half"><div class="side st"><h3>Puissance</h3>${num('config.margin', 'Marge de sécurité (W)', 0, 5000)}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard (min)', 1, 30) : `<small>Valeur utilisée : ${D.learned.delay} min</small>`}</div>
  <div class="side st"><h3>Roulement des chauffages</h3>${num('config.min_on', 'Marche minimale (min)', 1, 120)}${num('config.min_off', 'Arrêt minimal (min)', 1, 120)}${num('config.max_on', 'Marche maximale avant de laisser son tour (min)', 5, 480)}</div>
- <div class="side st"><h3>Chauffe-eau</h3>${num('config.wh_empty_hours', 'En automatique, arrêt après une maison vide pendant (heures)', 6, 168)}<b>Puissance du chauffe-eau</b>${two('wh_power_mode', 'Mesurée', 'Manuelle')}${conf('wh_power_mode') === 'man' ? num('config.wh_power', 'Puissance (W)', 100, 9000) : D.learned.power.wh ? `<small>Valeur mesurée : ${W(D.learned.power.wh)}</small>` : num('config.wh_power', 'Pas encore mesurée. En attendant, compter (W)', 100, 9000)}</div>
  <div class="side st"><h3>Présence et capteurs</h3>${num('config.away_delay', 'Délai avant de croire à un départ (min)', 0, 120)}${num('config.sensor_hours', 'Capteur considéré muet après (heures)', 1, 72)}${num('config.window_drop', 'Fenêtre ouverte : chute rapide en 15 min (°C, 0 = non)', 0, 5)}${num('config.window_pause', 'Pause maximale sans capteur de fenêtre (min)', 5, 240)}</div>
  <form class="side st" id="password"><h3>Mot de passe de l'interface</h3><label class="f">Mot de passe actuel<input type="password" id="pw1" autocomplete="current-password" required></label><label class="f">Nouveau mot de passe<input type="password" id="pw2" autocomplete="new-password" minlength="8" required></label><small>Les autres appareils devront se reconnecter.</small><div>${btn('password', 'Changer', null, 'hot')}</div><p class="err" id="pwerr" role="alert"></p></form></div>`
               : ''
@@ -1557,7 +1628,11 @@ ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><sm
         head();
         drawing = true;
         $('#app').innerHTML =
-          lost() + summer() + (['maison', 'usages'].includes(V.tab) ? ask() : '') + T[V.tab]();
+          lost() +
+          summer() +
+          haltList() +
+          (['maison', 'usages'].includes(V.tab) ? ask() : '') +
+          T[V.tab]();
         drawing = false;
         if (f) document.getElementById(f)?.focus({ preventScroll: true });
       };
@@ -1658,6 +1733,23 @@ ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><sm
           scrollTo(0, 0);
         },
         more: () => (V.more = !V.more),
+        addtank: () => {
+          const id = ['wh2', 'wh3', 'wh4'].find((i) => !S.tanks.some((t) => t.id === i));
+          if (!id) return;
+          S.tanks.push({
+            id,
+            name: 'Chauffe-eau ' + id.slice(2),
+            dev: '',
+            wh_mode: 'smart',
+            wh_time: 'auto',
+            wh_max_hours: 3,
+            wh_use: 'auto',
+            wh_power_mode: 'auto',
+            wh_power: 2300,
+            wh_empty_hours: 24,
+          });
+        },
+        rmtank: (k) => S.tanks.splice(+k, 1),
         cfg: (v) => saveCfg(...v.split(':')),
         winter: () => saveCfg('summer', false),
         alert: () => {
@@ -1862,6 +1954,25 @@ ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><sm
         }
       };
       const submit = {
+        halt: (b) =>
+          send(
+            b,
+            async () => {
+              const [, id, on] = b.dataset.a.split(':');
+              // Un chauffage tout juste ajouté doit d'abord être enregistré.
+              if (dirty) await upload();
+              const count = cfgCount;
+              const d = await api('POST', '/api/stop', { id, on: on === '1' });
+              take(d, count);
+              status = d.said;
+              document.activeElement?.blur();
+              render();
+            },
+            (m) => {
+              status = m;
+              refreshView();
+            },
+          ),
         login: (b) =>
           send(
             b,

@@ -38,6 +38,9 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 - Apprend la vitesse de chauffe et démarre en avance pour être prête à l'heure.
 - Change une température pour de bon, pour quelques heures ou jusqu'au prochain changement.
 - « Été » coupe tous les chauffages d'un coup. Le chauffe-eau continue.
+- « Arrêt forcé » bloque un chauffage ou un chauffe-eau pendant une maintenance. Le disjoncteur reste
+  obligatoire avant toute intervention.
+- Jusqu'à quatre chauffe-eau, chacun avec ses réglages.
 
 ### Chauffe-eau
 

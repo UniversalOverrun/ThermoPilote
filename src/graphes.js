@@ -606,7 +606,13 @@ export function houseRows({ house, use, history }) {
     .map((r, i) => ({ id: r.id, name: r.name, slot: i + 1 }));
   return {
     rows: [
-      ...(use.wh ? [{ name: 'Chauffe-eau', slot: 0, use: use.wh }] : []),
+      ...[{ id: 'wh', ...house.wh }, ...(house.tanks ?? [])]
+        .filter((t) => use[t.id])
+        .map((t) => ({
+          name: t.name ?? 'Chauffe-eau',
+          slot: t.id === 'wh' ? 0 : rooms.length + Number(t.id.slice(2)) - 1,
+          use: use[t.id],
+        })),
       ...rooms.filter((r) => use[r.id]).map((r) => ({ ...r, use: use[r.id] })),
     ],
     temps: rooms

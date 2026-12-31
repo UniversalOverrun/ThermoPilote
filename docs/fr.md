@@ -140,6 +140,12 @@ enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les r
 - **Été** : « Couper tous les chauffages » dans les réglages, ou « Été : tout couper » sur la carte **Réglages rapides**, passe
   avant tout le reste, hors-gel compris. Le chauffe-eau continue. Sans « Commander les
   appareils », coupe aussi les chauffages dans Gladys.
+- **Arrêt forcé (maintenance)** : pour un chauffage ou un chauffe-eau, dans l'interface (**Énergie**, **Plan**
+  ou **Réglages**) ou avec « Changer de mode » sur la carte d'une pièce et « Réglages » sur celle du
+  chauffe-eau. Il passe avant tout, hors-gel et marche forcée compris, et dure jusqu'à « Réactiver »,
+  même après une mise à jour. Si l'appareil est rallumé autrement, Thermopilote renvoie l'arrêt et te
+  prévient. Des chauffages sur le même contacteur s'arrêtent ensemble. **Ce n'est pas une sécurité
+  électrique : coupe toujours le disjoncteur avant d'intervenir.**
 - **Mode fixe** : dans **Activités** ou sur le plan, une pièce peut rester en Confort, Nuit, Éco ou
   Hors-gel tant que quelqu'un est là. Sinon elle passe en Absence. Une fenêtre ouverte et la limite de
   puissance passent avant.
@@ -150,4 +156,7 @@ enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les r
   Gladys est relu une fois, sur 30 jours au plus.
 - **Chauffe-eau** : ajoute une carte « Une pièce ou le chauffe-eau » et garde « Chauffe-eau »
   dans ses réglages. Le graphique s'y choisit aussi.
+- **Plusieurs chauffe-eau** : onglet **Appareils**, « Ajouter un chauffe-eau », jusqu'à quatre. Chacun a son nom,
+  son contacteur, ses réglages et ses mesures. Le premier passe en priorité ; les suivants démarrent
+  s'il reste assez de puissance. Sur une carte, choisis « Chauffe-eau 2 », « 3 » ou « 4 ».
 - **Style** : dans **Réglages**, avec un aperçu de ta maison.

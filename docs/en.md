@@ -80,6 +80,10 @@ happens, the interface offers to put them back.
   the next mode change. An open window or an empty home still comes first.
 - **Summer: all heaters off** comes before everything else, frost protection included. The water heater
   goes on. Without "Control the devices", turn the heaters off in Gladys too.
+- **Forced off (maintenance)** blocks one heater or water heater until you turn it back on, even after an
+  update. It comes before everything else. It is not an electrical safety device: always switch off the
+  circuit breaker before working on an appliance.
+- Up to four water heaters, each with its own settings: **Appareils** tab, "Ajouter un chauffe-eau".
 - A room can keep the same mode while someone is home. It switches to away when everyone leaves. An
   open window and the power limit still come first.
 - The estimated hours of an activity can be replaced by your own, up to 6 time slots.

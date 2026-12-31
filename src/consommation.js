@@ -40,9 +40,9 @@ export function joinSpans(spans, now) {
 }
 
 /** Contacteurs suivis : { clé de la mesure: { on, power, items } }. */
-export function circuitsUsed(readings, whReading) {
+export function circuitsUsed(readings) {
   const circuits = {};
-  for (const [id, reading] of Object.entries({ ...readings, wh: whReading })) {
+  for (const [id, reading] of Object.entries(readings)) {
     if (!reading?.known) continue;
     (circuits[reading.measure] ??= { ...reading, items: [] }).items.push(id);
   }

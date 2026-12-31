@@ -1,11 +1,13 @@
 // Commande réelle des contacteurs. Ce fichier décide quel ordre envoyer, et quand. Il part de l'état
 // lu dans Gladys, jamais d'un état supposé, et n'allume rien avant qu'un arrêt soit confirmé.
+import { tanksOf } from './reglages.js';
 import { HOUR, MIN } from './temps.js';
 
 const CONFIRM = 3 * MIN; // un ordre récent est cru le temps que Gladys le confirme
 const RETRY = MIN;
 const SLOW = 10 * MIN; // après trois essais, on insiste moins souvent
 const TRIES = 3;
+const SETTLE = 5 * MIN;
 const REST = 15 * MIN; // pause du chauffe-eau quand la maison dépasse sa puissance
 
 const pending = (order, now) =>
@@ -24,10 +26,14 @@ export function realStates({ house, readings, orders, virtual, now }) {
   return states;
 }
 
-function circuits({ house, decision, orders, whReading, whPower, meter, config, now }) {
+function circuits({ house, decision, orders, meter, config, now }) {
+  const tanks = tanksOf(house, config)
+    .map((t) => ({ ...t, water: decision.waters.find((w) => w.id === t.id) }))
+    .filter((t) => t.dev && t.water);
+  const forced = (dev) => house.stops?.[dev] ?? null;
   const heaters = decision.heaters
     .map((h) => ({ ...h, dev: house.items.find((i) => i.id === h.id)?.dev }))
-    .filter((h) => h.dev && h.dev !== house.wh.dev)
+    .filter((h) => h.dev && !tanks.some((t) => t.dev === h.dev))
     .map((h) => ({
       dev: h.dev,
       id: h.id,
@@ -35,35 +41,34 @@ function circuits({ house, decision, orders, whReading, whPower, meter, config, 
       want: h.on,
       real: h.real,
       power: h.power,
+      forced: forced(h.dev),
     }));
-  if (!house.wh.dev) return heaters;
-  const order = (orders[house.wh.dev] ??= {});
-  const { water, power } = decision;
   const heating = heaters.some((h) => h.real || pending(orders[h.dev], now));
-  // Dernier recours : plus aucun chauffage à couper et la maison dépasse encore sa limite.
-  if (
-    meter !== null &&
-    meter > config.max_power &&
-    power.over &&
-    !heating &&
-    whReading?.on &&
-    whReading.power >= 50
-  )
-    order.pause = now + REST;
-  const paused = order.pause > now;
+  const paused = (t) => orders[t.dev]?.pause > now;
+  // Dernier recours : plus aucun chauffage à couper et la maison dépasse encore sa limite. Un seul
+  // chauffe-eau à la fois, le dernier d'abord, puis on laisse au compteur le temps de le voir.
+  const settling = tanks.some((t) => orders[t.dev]?.pause > now + REST - SETTLE);
+  if (meter !== null && meter > config.max_power && decision.power.over && !heating && !settling) {
+    const last = tanks.findLast((t) => !paused(t) && t.water.real && t.water.realPower >= 50);
+    if (last) (orders[last.dev] ??= {}).pause = now + REST;
+  }
   return [
-    {
-      dev: house.wh.dev,
-      id: 'wh',
-      name: 'Chauffe-eau',
-      want: paused ? false : water.on,
-      paused,
-      real: whReading?.on ?? null,
+    ...tanks.map((t) => ({
+      dev: t.dev,
+      id: t.id,
+      name: t.name,
+      want: paused(t) ? false : t.water.on,
+      paused: paused(t) && !t.water.forced,
+      real: t.water.real,
       // Ballon déjà chaud : alimenté, il ne prend pas de puissance.
-      power: power.water === 0 && water.on && whReading?.on ? 0 : whPower,
-    },
+      power: !t.water.needs && t.water.on && t.water.real ? 0 : t.water.power,
+      forced: forced(t.dev),
+    })),
     ...heaters,
-  ];
+  ].map((c) =>
+    // Arrêt forcé : ce qu'il consommerait encore est déjà dans le compteur, rien n'est réservé.
+    c.forced === null ? c : { ...c, want: false, power: meter === null ? c.power : 0 },
+  );
 }
 
 /**
@@ -137,9 +142,17 @@ export function planOrders({ readAt, now, orders, ...input }) {
     if (order.want !== undefined && !order.ok && order.tries >= TRIES)
       faults.push({
         key: `ordre:${c.id}`,
-        text: `${c.name} : ne répond pas à la demande ${order.want ? 'de marche' : 'd’arrêt'}. Je réessaie toutes les 10 min`,
+        text: c.forced
+          ? `${c.name} : arrêt forcé demandé, mais Gladys ne confirme pas l’arrêt. Vérifie-le toi-même. Je réessaie toutes les 10 min`
+          : `${c.name} : ne répond pas à la demande ${order.want ? 'de marche' : 'd’arrêt'}. Je réessaie toutes les 10 min`,
       });
-    if (order.flips.length >= 3)
+    const again = c.forced && order.flips.some((t) => t > c.forced);
+    if (again)
+      faults.push({
+        key: `autre:${c.id}`,
+        text: `${c.name} : rallumé sans Thermopilote pendant l’arrêt forcé. J’ai renvoyé l’arrêt`,
+      });
+    else if (order.flips.length >= 3)
       faults.push({
         key: `autre:${c.id}`,
         text: `${c.name} : changé ${order.flips.length} fois en une heure sans Thermopilote. Une ancienne scène ou une autre commande est peut-être encore active`,

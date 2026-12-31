@@ -236,7 +236,6 @@ test('chauffe-eau : une seule chauffe quand une autre est prévue avant le retou
   // Ballon froid ou inconnu : il chauffe, et ne s'arrête pas dès la première minute.
   assert.equal(water({}).on, true);
   assert.equal(water({ heatAt: now - MIN, heatBefore: now - 72 * HOUR }).on, true);
-  assert.equal(water({ day: { used: 1.1 } }).on, false);
   // Retour avant la nuit, ou départ bien plus tard : l'eau chauffe maintenant.
   assert.equal(water({ heatAt: night }, { d2: '2026-12-31', h2: '23:00' }).on, true);
   assert.equal(water({ heatAt: night }, { h1: '20:00' }).on, true);

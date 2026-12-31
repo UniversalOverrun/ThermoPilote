@@ -41,13 +41,16 @@ export function findFaults({
     // Un contacteur partagé ne donne qu'un seul défaut.
     if (!h.dev || seen.has(h.dev)) continue;
     seen.add(h.dev);
+    const forced = Boolean(house.stops?.[h.dev]);
     const rooms = house.heaters.filter((o) => o.dev === h.dev).map((o) => o.roomId);
-    if (rooms.every((id) => temps[id]?.t == null))
+    if (!forced && rooms.every((id) => temps[id]?.t == null))
       add(
         `temperature:${h.id}`,
         `${h.room} : aucune température, même estimée. ${config.summer ? 'Vérifie le capteur' : `Chauffe courte de ${BLIND.on} min par heure en attendant`}`,
       );
     if (!r?.known) {
+      // Disjoncteur coupé pour la maintenance : normal qu'il ne réponde plus.
+      if (forced) continue;
       add(`chauffage:${h.id}`, `${h.room} : contacteur introuvable dans Gladys`);
       continue;
     }
@@ -66,7 +69,7 @@ export function findFaults({
     const zero = learned.pauses?.[h.id]?.zero;
     const minutes = zero ? Math.floor((now - zero) / MIN) : 0;
     const cold = t?.t != null && t.t < h.eco;
-    if (r.on && r.power < 50 && cold && minutes >= LONG_PAUSE)
+    if (!forced && r.on && r.power < 50 && cold && minutes >= LONG_PAUSE)
       add(
         `chauffage:${h.id}`,
         `${h.room} : allumé, mais aucune puissance depuis plus de ${LONG_PAUSE} min alors que la pièce est froide. Panne, ou radiateur éteint ou réglé plus bas à la main`,
@@ -77,6 +80,7 @@ export function findFaults({
         `${h.room} : éteint mais il consomme ${Math.round(r.power)} W. Contacteur peut-être collé`,
       );
     }
+    if (forced) continue;
     const usual = learned.power?.[h.id];
     // Une mesure basse isolée est une moyenne prise pendant un arrêt du thermostat.
     const since = learned.powerSeen?.[h.id]?.low;

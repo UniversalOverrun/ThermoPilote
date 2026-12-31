@@ -69,13 +69,25 @@ export function currentRange(ranges, now) {
 }
 
 /**
- * Reste-t-il sans doute de l'eau chaude ? Oui si le ballon a chauffé dans les 24 h avant cette plage,
- * ou déjà une heure aujourd'hui. Sans information, non : mieux vaut chauffer.
+ * Reste-t-il sans doute de l'eau chaude ? Oui si le ballon a chauffé dans les 24 h avant cette plage.
+ * Sans aucune trace d'une chauffe, non : mieux vaut chauffer.
  */
 export function stillWarm(water, range) {
-  const last = water.heatAt >= range.start ? water.heatBefore : water.heatAt;
-  return range.start - (last ?? 0) < 24 * HOUR || (water.day?.used ?? 0) >= 1;
+  const before = [water.heatAt, water.heatBefore].filter((t) => t && t <= range.start);
+  return before.length > 0 && range.start - Math.max(...before) < 24 * HOUR;
 }
+
+/**
+ * Fin de la dernière chauffe d'avant cette plage, dans les périodes [début, fin] mesurées ou relues
+ * dans l'historique de Gladys. Elle est donc connue même juste après une installation.
+ */
+export const lastHeat = (spans, range) =>
+  Math.max(
+    0,
+    ...(spans ?? [])
+      .filter(([from]) => from < range.start)
+      .map(([, to]) => Math.min(to, range.start)),
+  );
 
 /** Heures creuses entre deux moments. */
 export function cheapHours(ranges, from, to) {

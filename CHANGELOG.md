@@ -6,6 +6,19 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- « Arrêt forcé » (maintenance) pour chaque chauffage et chaque chauffe-eau, sur les cartes et dans
+  l'interface. Il passe avant tout, hors-gel et marche forcée compris, et dure jusqu'à « Réactiver », même
+  après un redémarrage ou une mise à jour. Le disjoncteur reste obligatoire avant toute intervention.
+- Jusqu'à quatre chauffe-eau, chacun avec son nom, son contacteur, ses réglages, ses mesures et ses cartes.
+  Le premier garde tous ses réglages actuels et reste prioritaire.
+
+### Fixed
+
+- Chauffe-eau avant un départ : la chauffe de la nuit est retrouvée dans l'historique, même juste après une
+  mise à jour. Il s'arrête donc tout de suite, au lieu de chauffer encore jusqu'à une heure.
+
 ## [0.1.20] - 2026-12-31
 
 ### Changed

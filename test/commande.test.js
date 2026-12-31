@@ -19,7 +19,9 @@ async function vie({
   start = '2026-12-30T12:00',
   lose = () => false,
   mute = [],
+  more = {},
 }) {
+  const WATTS = { ...POWER, ...more };
   const w = {
     now: new Date(start).getTime(),
     on: { 'c-salon': false, 'c-cuisine': false, 'c-chambre': false, 'c-eau': false },
@@ -43,7 +45,7 @@ async function vie({
     last_value_changed: new Date(at).toISOString(),
   });
   const total = () =>
-    w.other + Object.keys(POWER).reduce((sum, d) => sum + (w.on[d] ? POWER[d] : 0), 0);
+    w.other + Object.keys(WATTS).reduce((sum, d) => sum + (w.on[d] ? WATTS[d] : 0), 0);
   const devices = () => [
     ...Object.entries(w.t).map(([room, t]) => ({
       name: room,
@@ -52,7 +54,7 @@ async function vie({
         ? []
         : [f(`t-${room}`, 'temperature-sensor', 'decimal', t, w.now)],
     })),
-    ...Object.keys(POWER).map((dev) => ({
+    ...Object.keys(WATTS).map((dev) => ({
       name: dev,
       selector: `d-${dev}`,
       features: [
@@ -91,15 +93,17 @@ async function vie({
     return reply(devices());
   };
   const data = {};
-  const observer = createObserver({
-    store: { read: async (k, d) => data[k] ?? d, write: async (k, v) => (data[k] = v) },
-    base: 'http://gladys',
-    fetcher,
-    clock: () => w.now,
-    log: silent,
-  });
+  const create = () =>
+    createObserver({
+      store: { read: async (k, d) => data[k] ?? d, write: async (k, v) => (data[k] = v) },
+      base: 'http://gladys',
+      fetcher,
+      clock: () => w.now,
+      log: silent,
+    });
+  let observer = create();
   await observer.load();
-  await observer.setConfig({
+  const settings = {
     control: true,
     off_peak_boost: false,
     max_power: 3500,
@@ -107,7 +111,8 @@ async function vie({
     wh_power_mode: 'man',
     wh_power: 2300,
     ...config,
-  });
+  };
+  await observer.setConfig(settings);
   await observer.link('a@b.c', 'x');
   await observer.setHouse(maison(house));
   w.run = async (minutes, each = () => {}) => {
@@ -116,7 +121,7 @@ async function vie({
       for (const [dev, room] of Object.entries(ROOM)) w.t[room] += w.on[dev] ? 2 / 120 : -0.6 / 120;
       if (i % 6 === 0) {
         seen.at = w.now;
-        for (const d of Object.keys(POWER)) seen.power[d] = w.on[d] ? POWER[d] : 0;
+        for (const d of Object.keys(WATTS)) seen.power[d] = w.on[d] ? WATTS[d] : 0;
       }
       if (i % 4 === 0) Object.assign(seen, { meter: total(), meterAt: w.now });
       each(i);
@@ -124,6 +129,15 @@ async function vie({
       w.peak = Math.max(w.peak, total());
     }
   };
+  // Redémarrage, comme après une mise à jour : tout vient des fichiers.
+  w.restart = async () => {
+    for (const key of Object.keys(data)) data[key] = JSON.parse(JSON.stringify(data[key]));
+    observer = create();
+    await observer.load();
+    await observer.setConfig(settings);
+    return observer;
+  };
+  w.files = data;
   return { w, observer, total, faults: () => observer.snapshot().live.faults.map((x) => x.text) };
 }
 
@@ -292,4 +306,180 @@ test('cuisine sans capteur : elle chauffe pour de bon, et s’arrête aussi', as
     assert.ok(lengths.length >= 2, `appris ${learned} : ${JSON.stringify(runs)}`);
     assert.ok(Math.min(...lengths) >= 10, `appris ${learned} : ${lengths.join()}`);
   }
+});
+
+test('arrêt forcé : éteint tout de suite, jamais rallumé, gardé après un redémarrage', async () => {
+  const { w, observer } = await vie({ config: { max_power: 9000 } });
+  await w.run(20);
+  w.t.salon = 14;
+  await w.run(20);
+  assert.equal(w.on['c-salon'], true);
+  assert.match(await observer.setStop('h1', true), /^Salon : arrêt forcé.*disjoncteur/);
+  assert.equal(w.on['c-salon'], false); // sans attendre la durée minimale de marche
+  const count = w.orders.filter((o) => o.dev === 'c-salon' && o.on).length;
+  const other = await w.restart();
+  // Hors-gel, page ouverte avant, mode de la pièce : rien ne le lève.
+  w.t.salon = 3;
+  await other.setHouse({ ...other.house, stops: {} });
+  await other.setTemperature('salon', { t: 25, how: 'change' });
+  await w.run(24 * 60);
+  assert.equal(w.orders.filter((o) => o.dev === 'c-salon' && o.on).length, count);
+  const { live } = other.snapshot();
+  assert.deepEqual(live.faults, []); // pièce froide et 0 W : normal, pas d'alerte
+  assert.equal(live.decision.heaters.find((h) => h.id === 'h1').forced, true);
+  assert.ok(w.log.some((l) => l.dev === 'c-chambre' && l.on)); // les autres continuent
+  await other.setStop('salon', false);
+  await w.run(15);
+  assert.equal(w.on['c-salon'], true);
+});
+
+test('arrêt forcé : rallumé par ailleurs, l’arrêt est renvoyé et signalé dès la première fois', async () => {
+  const { w, observer, faults } = await vie({});
+  await w.run(20);
+  await observer.setStop('h3', true);
+  await w.run(5);
+  w.on['c-chambre'] = true;
+  w.changed['c-chambre'] = w.now;
+  await w.run(2);
+  assert.equal(w.on['c-chambre'], false);
+  assert.ok(
+    faults().some((t) => /Chambre : rallumé sans Thermopilote pendant l’arrêt forcé/.test(t)),
+  );
+});
+
+test('arrêt forcé non confirmé : signalé, et sa puissance ne bloque pas les autres', async () => {
+  let lost = false;
+  const { w, observer, faults } = await vie({ lose: (dev, on) => lost && dev === 'c-eau' && !on });
+  await observer.setConfig({ ...observer.config, wh_mode: 'force' });
+  await w.run(10);
+  assert.equal(w.on['c-eau'], true);
+  lost = true;
+  await observer.setStop('wh', true);
+  await w.run(10);
+  assert.ok(
+    faults().some((t) => /Chauffe-eau : arrêt forcé demandé, mais Gladys ne confirme pas/.test(t)),
+  );
+  assert.equal(observer.snapshot().live.decision.water.on, false); // la marche forcée ne passe pas
+  assert.equal(observer.snapshot().live.decision.power.water, 0);
+  assert.ok(w.peak <= 3500, `pic ${w.peak}`);
+});
+
+test('arrêt forcé d’un contacteur partagé : les deux pièces sont nommées', async () => {
+  const items = maison().items.map((i) => (i.id === 'h2' ? { ...i, dev: 'c-salon' } : i));
+  const { w, observer } = await vie({ house: { items } });
+  await w.run(20);
+  assert.match(await observer.setStop('h1', true), /^Salon et Cuisine \(2 chauffages\)/);
+  await w.run(5);
+  assert.equal(w.on['c-salon'], false);
+  assert.deepEqual(Object.keys(observer.house.stops), ['c-salon']);
+});
+
+test('deux chauffe-eau : jamais ensemble si la puissance manque, chacun ses réglages', async () => {
+  const tanks = [
+    {
+      id: 'wh2',
+      name: 'Cumulus',
+      dev: 'c-eau2',
+      wh_power_mode: 'man',
+      wh_power: 1800,
+      wh_mode: 'force',
+    },
+  ];
+  const { w, observer } = await vie({
+    house: { tanks },
+    more: { 'c-eau2': 1800 },
+    config: { wh_mode: 'force' },
+  });
+  await w.run(60);
+  assert.equal(w.on['c-eau'], true);
+  assert.ok(!w.on['c-eau2']);
+  assert.match(observer.snapshot().live.decision.waters[1].why, /pas assez de puissance/);
+  await observer.setStop('wh', true);
+  await w.run(20);
+  assert.equal(w.on['c-eau'], false);
+  assert.equal(w.on['c-eau2'], true); // la place libérée lui sert
+  assert.ok(w.peak <= 3500, `pic ${w.peak}`);
+  assert.ok(observer.snapshot().use.wh2.today.kwh > 0);
+  // Assez de puissance pour les deux : ils chauffent ensemble.
+  await observer.setStop('wh', false);
+  await observer.setConfig({ ...observer.config, max_power: 6000 });
+  await w.run(20);
+  assert.ok(w.on['c-eau'] && w.on['c-eau2']);
+  // Au-dessus de la limite : un seul est mis en pause, le dernier.
+  w.other = 2500;
+  await w.run(8);
+  assert.equal(w.on['c-eau2'], false);
+  assert.equal(w.on['c-eau'], true);
+});
+
+test('mise à jour avec un seul chauffe-eau : fichiers d’avant repris à l’identique', async () => {
+  const abs = {
+    on: true,
+    d1: '2026-12-31',
+    h1: '16:00',
+    d2: '2027-01-01',
+    h2: '12:00',
+    how: 'auto',
+  };
+  const { w, observer: vieux } = await vie({ house: { abs }, start: '2026-12-31T13:00' });
+  await w.run(60);
+  await vieux.persist();
+  await w.restart();
+  // Les fichiers de la 0.1.20 ne connaissent ni les autres chauffe-eau, ni l'arrêt forcé.
+  const { maison: plan, memoire } = w.files;
+  delete plan.tanks;
+  delete plan.stops;
+  delete plan.wh.name;
+  delete memoire.waters;
+  const before = JSON.parse(JSON.stringify({ plan, water: memoire.water, power: memoire.power }));
+  const orders = w.orders.length;
+  const observer = await w.restart();
+  const { house, live } = observer.snapshot();
+  const { tanks, stops, ...same } = house;
+  assert.deepEqual([tanks, stops], [[], {}]);
+  assert.deepEqual({ ...same, wh: { dev: same.wh.dev } }, before.plan);
+  assert.equal(live.decision.trip.back, new Date('2027-01-01T12:00').getTime());
+  assert.equal(live.decision.waters.length, 1);
+  assert.ok(w.orders.length - orders <= 1); // pas de rafale d'ordres au redémarrage
+  await observer.persist();
+  assert.deepEqual(w.files.memoire.water.full, before.water.full);
+  assert.deepEqual(w.files.memoire.power, before.power);
+  await w.run(5);
+  assert.equal(observer.config.control, true);
+});
+
+test('départ bientôt, juste après une mise à jour : le chauffe-eau en marche s’arrête tout de suite', async () => {
+  const abs = {
+    on: true,
+    d1: '2026-12-31',
+    h1: '16:00',
+    d2: '2027-01-01',
+    h2: '12:00',
+    how: 'auto',
+  };
+  const plain = { ...abs, on: false };
+  const run = async (night) => {
+    const { w, observer } = await vie({
+      start: '2026-12-31T01:00',
+      house: { abs: plain },
+      config: { off_peak: '01:52-06:52, 13:52-15:52', max_power: 6000, wh_time: 'free' },
+    });
+    if (!night) await observer.setStop('wh', true);
+    await w.run(13 * 60);
+    if (!night) await observer.setStop('wh', false);
+    await w.run(35); // 14h35
+    assert.equal(w.on['c-eau'], true);
+    // Fichiers de la version d'avant : l'heure des chauffes n'y est pas, sauf dans les graphiques.
+    await observer.persist();
+    for (const key of ['heatAt', 'heatBefore', 'heatRange']) delete w.files.memoire.water[key];
+    w.files.maison.abs = abs;
+    const again = await w.restart();
+    w.now += MIN / 2;
+    await again.refresh();
+    return { w, water: again.snapshot().live.decision.water };
+  };
+  const { w, water } = await run(true);
+  assert.match(water.why, /chauffera pendant l’absence/);
+  assert.equal(w.on['c-eau'], false);
+  assert.equal((await run(false)).water.on, true); // rien depuis 24 h : il chauffe
 });

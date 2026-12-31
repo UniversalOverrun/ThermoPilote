@@ -733,6 +733,27 @@
               }
             },
             {
+              "value": "wh2",
+              "label": {
+                "en": "Water heater 2",
+                "fr": "Chauffe-eau 2"
+              }
+            },
+            {
+              "value": "wh3",
+              "label": {
+                "en": "Water heater 3",
+                "fr": "Chauffe-eau 3"
+              }
+            },
+            {
+              "value": "wh4",
+              "label": {
+                "en": "Water heater 4",
+                "fr": "Chauffe-eau 4"
+              }
+            },
+            {
               "value": "living1",
               "label": {
                 "fr": "Salon 1",

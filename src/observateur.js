@@ -16,9 +16,9 @@ import {
   replayRate,
   trackPauses,
 } from './apprentissage.js';
-import { FIXED, MODES, normalizeConfig, normalizeHouse } from './reglages.js';
+import { FIXED, MODES, TANKS, normalizeConfig, normalizeHouse, tanksOf } from './reglages.js';
 import { circuitsUsed, countUse, emptyUse, readPast, readSpans, useOf } from './consommation.js';
-import { autoHours, trackWater, waterPlan } from './ballon.js';
+import { autoHours, currentRange, lastHeat, trackWater, waterPlan } from './ballon.js';
 import { circuitsOf, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
@@ -57,6 +57,7 @@ export function createObserver({
     trip: null,
     offsets: {},
     water: {},
+    waters: {},
     habits: {},
     presence: {},
     people: {},
@@ -126,7 +127,12 @@ export function createObserver({
    */
   async function readDevices(client, now) {
     const used = new Set(
-      [house.meter, house.wh.dev, ...house.items.map((i) => i.dev)]
+      [
+        house.meter,
+        house.wh.dev,
+        ...house.tanks.map((t) => t.dev),
+        ...house.items.map((i) => i.dev),
+      ]
         .concat(house.people.map((p) => p.ref))
         .filter(Boolean),
     );
@@ -170,6 +176,7 @@ export function createObserver({
       index,
       [
         house.wh.dev,
+        ...house.tanks.map((t) => t.dev),
         ...house.items.filter((i) => i.k === 'heater' || i.k === 'window').map((i) => i.dev),
       ],
       memory.changes,
@@ -180,7 +187,13 @@ export function createObserver({
       if (item.k === 'heater' && item.dev && roomOf(house, item))
         readings[item.id] = readHeater(index, item.dev);
     }
-    const whReading = house.wh.dev ? readHeater(index, house.wh.dev) : null;
+    const tanks = tanksOf(house, config).map((tank) => ({
+      ...tank,
+      reading: tank.dev ? readHeater(index, tank.dev) : null,
+    }));
+    const tankReadings = Object.fromEntries(
+      tanks.filter((t) => t.reading).map((t) => [t.id, t.reading]),
+    );
     const delay = meterDelay(config, memory.delay);
     const meter = house.meter ? readMeter(index, house.meter, now, delay) : null;
     const meterAt = index.features[house.meter]?.at ?? now;
@@ -203,14 +216,13 @@ export function createObserver({
     });
     const airing = (room) => Boolean(windows.rooms[room.id]);
 
-    circuits = circuitsUsed(readings, whReading);
+    circuits = circuitsUsed({ ...readings, ...tankReadings });
     countUse(memory.use, circuits, {
       ranges: config.ranges,
       now,
       watts: (id) =>
-        id === 'wh'
-          ? config.wh_power
-          : powerOf(house.items.find((i) => i.id === id) ?? {}, memory.power),
+        tanks.find((t) => t.id === id)?.config.wh_power ??
+        powerOf(house.items.find((i) => i.id === id) ?? {}, memory.power),
     });
     fetchPast(client, index);
 
@@ -226,13 +238,21 @@ export function createObserver({
       const share = memory.air ? Math.min(1, (now - memory.air.at) / (12 * HOUR)) : 1;
       memory.air = { at: now, t: (memory.air?.t ?? air) * (1 - share) + air * share };
     }
-    if (whReading) {
-      learnPower(memory.power, 'wh', whReading, memory.powerSeen);
-      learnWater(memory.water, whReading, now);
-      trackWater(memory.water, {
+    for (const { id, reading, config: own } of tanks) {
+      if (!reading) continue;
+      const water = id === 'wh' ? memory.water : (memory.waters[id] ??= {});
+      const range = currentRange(config.ranges, now);
+      if (range)
+        water.heatBefore = Math.max(
+          water.heatBefore ?? 0,
+          lastHeat(memory.use.spans?.[reading.measure], range),
+        );
+      learnPower(memory.power, id, reading, memory.powerSeen);
+      learnWater(water, reading, now);
+      trackWater(water, {
         ranges: config.ranges,
-        plan: waterPlan({ config, house }),
-        reading: whReading,
+        plan: waterPlan({ config: own, house }),
+        reading,
         outside: air,
         now,
       });
@@ -241,9 +261,12 @@ export function createObserver({
       circuits: circuitsOf({
         house,
         readings,
-        whReading,
+        tanks: tanks.map((t) => ({
+          reading: t.reading,
+          dev: t.dev,
+          power: memory.power[t.id] ?? t.config.wh_power,
+        })),
         learned: memory.power,
-        whPower: memory.power.wh ?? config.wh_power,
       }),
       meter,
       meterAt,
@@ -324,7 +347,8 @@ export function createObserver({
       windows: windows.rooms,
       holds: memory.holds,
       readings,
-      whReading,
+      whReading: tankReadings.wh ?? null,
+      tankReadings,
       now,
       habits: memory.habits,
       peopleHabits: memory.people,
@@ -337,7 +361,10 @@ export function createObserver({
     memory.virtual = decision.virtual;
     memory.trip = decision.tripLock;
     memory.balance = decision.balance;
-    memory.water.run = decision.water.on ? (decision.water.run ?? null) : null;
+    for (const tank of decision.waters) {
+      const water = tank.id === 'wh' ? memory.water : memory.waters[tank.id];
+      if (water) water.run = tank.on ? (tank.run ?? null) : null;
+    }
     for (const room of house.rooms) {
       const hold = memory.holds[room.id];
       if (!hold || !holdOver(hold, decision.rooms[room.id], now)) continue;
@@ -349,6 +376,7 @@ export function createObserver({
     const faults = findFaults({
       house: {
         meter: house.meter,
+        stops: house.stops,
         heaters: house.items
           .filter((i) => i.k === 'heater' && roomOf(house, i))
           .map((i) => ({
@@ -368,7 +396,7 @@ export function createObserver({
       now,
     });
 
-    if (config.control) faults.push(...(await command({ decision, whReading, meter, now })));
+    if (config.control) faults.push(...(await command({ decision, meter, now })));
     else memory.orders = {};
 
     if (config.alerts)
@@ -383,12 +411,15 @@ export function createObserver({
 
     // Journal : seulement ce qui change
     note(now, 'mode', `Mode ${decision.mode} : ${decision.why}`);
-    if (house.wh.dev)
-      note(
-        now,
-        'eau',
-        `Chauffe-eau ${decision.water.on ? 'à chauffer' : 'à laisser éteint'} : ${decision.water.why}`,
-      );
+    for (const { id, name, dev } of tanks) {
+      const water = decision.waters.find((w) => w.id === id);
+      if (dev)
+        note(
+          now,
+          id === 'wh' ? 'eau' : `eau:${id}`,
+          `${name} ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why.replace(/encore \d+ min/, 'minimal')}`,
+        );
+    }
     for (const room of house.rooms) {
       const own = decision.rooms[room.id];
       if (own.why === decision.why || !itemsOf(house, room, 'heater').length) continue;
@@ -458,21 +489,21 @@ export function createObserver({
   }
 
   /** Envoie les ordres du moment, arrêts d'abord. Au premier échec, le prochain passage réessaie. */
-  async function command({ decision, whReading, meter, now }) {
+  async function command({ decision, meter, now }) {
     const { send, waits, faults } = planOrders({
       house,
       config,
       decision,
-      whReading,
       meter,
-      whPower: powerOfWater(),
       orders: memory.orders,
       readAt: last.at,
       now,
     });
     for (const h of decision.heaters) if (waits[h.id]) h.state = waits[h.id];
-    if (waits.wh) decision.water.wait = waits.wh;
+    for (const w of decision.waters) if (waits[w.id]) w.wait = waits[w.id];
     for (const { dev, id, name, on, again } of send) {
+      // Un arrêt forcé vient peut-être d'être demandé pendant ce passage.
+      if (on && house.stops[dev]) continue;
       try {
         await switchTo(base, access.key, dev, on, fetcher);
       } catch (e) {
@@ -496,8 +527,6 @@ export function createObserver({
     }
     return faults;
   }
-  const powerOfWater = () =>
-    config.wh_power_mode === 'auto' && memory.power.wh ? memory.power.wh : config.wh_power;
 
   /** Relit l'historique par petits morceaux, sans jamais retarder les décisions. */
   function fetchPast(client, index) {
@@ -696,10 +725,12 @@ export function createObserver({
         rooms: Array.isArray(raw?.rooms)
           ? raw.rooms.map((r) => ({ ...r, place: places.get(r?.id) ?? '' }))
           : [],
+        // Un arrêt forcé ne change que par setStop : une page ouverte avant ne peut pas le lever.
+        stops: house.stops,
       });
       house.words = learnWords(house.rooms, house.words);
       rev = Math.max(rev + 1, Date.now());
-      const ids = new Set([...house.rooms, ...house.items].map((o) => o.id));
+      const ids = new Set([...house.rooms, ...house.items, ...house.tanks].map((o) => o.id));
       for (const group of [
         'power',
         'powerSeen',
@@ -717,11 +748,53 @@ export function createObserver({
         for (const id of Object.keys(memory[group]))
           if (id !== 'wh' && !ids.has(id)) delete memory[group][id];
       }
+      for (const id of Object.keys(memory.waters)) if (!ids.has(id)) delete memory.waters[id];
       await store.write('maison', house);
       // Le passage en cours utilise peut-être l'ancienne maison : on en refait un complet.
       if (running) await running;
       await refresh(true);
       return house;
+    },
+    /**
+     * Arrêt forcé (maintenance) d'un chauffage, de tous ceux d'une pièce, ou d'un chauffe-eau. Il est
+     * tenu par contacteur, passe avant tout le reste, et dure jusqu'à ce que quelqu'un le lève.
+     */
+    async setStop(id, on) {
+      const refuse = (text) => Object.assign(new Error(text), { status: 400 });
+      const room = house.rooms.find((r) => r.id === id);
+      const tank = tanksOf(house, config).find((t) => t.id === id);
+      const items = room
+        ? itemsOf(house, room, 'heater')
+        : house.items.filter((i) => i.id === id && i.k === 'heater');
+      const devs = [...new Set((tank ? [tank] : items).map((i) => i.dev).filter(Boolean))];
+      if (!devs.length) throw refuse('Aucun contacteur choisi pour cet appareil');
+      const now = clock();
+      const stops = { ...house.stops };
+      for (const dev of devs) {
+        if (!on) delete stops[dev];
+        else stops[dev] ??= now;
+      }
+      house = { ...house, stops };
+      // Tous ceux du même contacteur sont concernés : on les nomme.
+      const all = house.items.filter((i) => i.k === 'heater' && devs.includes(i.dev));
+      const names = tank
+        ? tank.name
+        : [...new Set(all.map((i) => roomOf(house, i)?.name ?? 'hors des pièces'))].join(' et ');
+      const count = all.length > 1 ? ` (${all.length} chauffages)` : '';
+      note(
+        now,
+        `a:${devs.join()}`,
+        `${names}${count} : ${on ? 'arrêt forcé' : 'arrêt forcé levé'}`,
+      );
+      await store.write('maison', house);
+      if (running) await running;
+      await refresh(true);
+      if (!on) return `${names}${count} : de nouveau géré par Thermopilote`;
+      return `${names}${count} : arrêt forcé. ${
+        config.control
+          ? 'L’ordre d’arrêt est envoyé'
+          : 'La commande des appareils est décochée : éteins-le aussi toi-même'
+      }. Coupe le disjoncteur avant toute intervention.`;
     },
     /**
      * Change le mode d'une pièce : pendant quelques heures, jusqu'au prochain changement, ou pour de
@@ -888,6 +961,18 @@ export function createObserver({
           waterDay: autoHours(memory.water),
           waterUse: waterPlan({ config, house }).use,
           waterFull: memory.water.full?.length ?? 0,
+          tanks: Object.fromEntries(
+            tanksOf(house, config)
+              .slice(1)
+              .map((t) => [
+                t.id,
+                {
+                  waterDay: autoHours(memory.waters[t.id]),
+                  waterUse: waterPlan({ config: t.config, house }).use,
+                  waterFull: memory.waters[t.id]?.full?.length ?? 0,
+                },
+              ]),
+          ),
           outside: memory.water.outside ?? null,
           habits: memory.habits.slots ?? {},
           habitsSince: memory.habits.since ?? null,
@@ -907,7 +992,9 @@ export function createObserver({
               ),
             ]),
           ),
-          wh: useOf(memory.use, circuits, ['wh'], clock()),
+          ...Object.fromEntries(
+            ['wh', ...TANKS].map((id) => [id, useOf(memory.use, circuits, [id], clock())]),
+          ),
         },
         journal: journal.slice(0, 100),
       };
