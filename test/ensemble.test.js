@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/integration-sdk';
 import './aide.js';
-import { maison } from './aide.js';
+import { at, maison } from './aide.js';
 import { createApp } from '../src/app.js';
 import { createObserver } from '../src/observateur.js';
 import { createRelay } from '../relais.js';
@@ -17,6 +17,7 @@ import { connection } from '../src/appareil.js';
 import { indexDevices } from '../src/lectures.js';
 import { WIDGETS } from '../src/widgets.js';
 import { drawHouse } from '../src/vue.js';
+import { dayClock } from '../src/temps.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
 const seen = [];
@@ -671,6 +672,33 @@ test('chauffe-eau : chaque choix de graphique donne un dessin différent', async
       );
     }
     assert.equal(images.size, kinds.length, settings.view);
+  }
+});
+
+test('chauffe-eau : la date d’une absence change l’image et la phrase ensemble', async () => {
+  const s = app.observer.snapshot();
+  const card = async (nextAt, view, later = 0) => {
+    const why = `Absence prévue : prochaine chauffe ${dayClock(nextAt)}`;
+    const water = { ...s.live.decision.waters[0], on: false, forced: false, nextAt, why };
+    const live = { ...s.live, at: s.now + later };
+    live.decision = { ...s.live.decision, waters: [water] };
+    const fake = { snapshot: () => ({ ...s, now: s.now + later, live }) };
+    const { components } = await WIDGETS.piece.get(fake, {
+      settings: { card: 'wh', view, graph: 'thermostat' },
+    });
+    return {
+      key: components.find((c) => c.type === 'image').key,
+      text: components.filter((c) => c.type === 'text').at(-1).text,
+    };
+  };
+  const [first, second] = [at('2027-01-01T02:55'), at('2027-01-02T04:00')];
+  for (const view of ['etat', 'conso']) {
+    const before = await card(first, view, 1000);
+    const after = await card(second, view, 2000);
+    assert.notEqual(after.key, before.key, view);
+    assert.equal((await card(second, view, 3000)).key, after.key, view);
+    assert.match(after.text, /2 janv\. à 04h00/);
+    assert.doesNotMatch(after.text, /Prochaines heures creuses/);
   }
 });
 

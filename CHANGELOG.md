@@ -16,6 +16,11 @@ Les changements visibles de Thermopilote. Le format suit
 - Carte Maison : la liste dit à quelle température chaque chauffage s'arrêtera ou repartira, au lieu de « assez chaud »
   et « chauffe vers ». La panne d'un capteur est écrite juste au-dessus de la liste, et non plus en haut de la carte.
 
+### Fixed
+
+- Chauffe-eau : l'image suit tout de suite un changement d'absence. Elle gardait l'ancienne date de prochaine chauffe
+  jusqu'à 15 minutes, alors que la phrase donnait déjà la nouvelle.
+
 ## [0.1.29] - 2026-12-31
 
 ### Changed

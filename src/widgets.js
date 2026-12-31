@@ -174,7 +174,8 @@ export const moodOf = (s) =>
     s.house.rooms.map((r) => ({ ...roomFacts(s, r), t: null })),
     s.live.decision.mode,
     s.peak?.off,
-    s.live.decision.waters.map((w) => [w.on, w.real]),
+    s.live.decision.waters.map((w) => [w.on, w.real, w.nextAt]),
+    s.live.decision.trip?.back,
     Object.keys(s.house.stops).sort(),
   ]);
 
@@ -372,6 +373,7 @@ const house = withLive((s, { settings }) => {
       s.config.floors,
       facts.map((f) => f.window),
       s.live.openings?.filter((o) => o.ok && o.open).map((o) => o.id),
+      names === 'bulles' && facts.map((f) => f.target), // « vise 17° » y est écrit
     ],
     soon: facts.map((f) => [f.heating, f.target, f.alert]),
   };
@@ -811,7 +813,11 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
     const heated = s.live.decision.heaters.some((h) => h.rooms.includes(id));
     if (isWater({ id }) || heated) {
       const svg = room ? thermostatSvg(s, room) : tankSvg(s, { id, name });
-      const now = [name, s.config.look, room ? thermostatOf(s, room).target : null];
+      const now = [
+        name,
+        s.config.look,
+        room ? thermostatOf(s, room).target : nextHeat(s, tankOf(s, id)),
+      ];
       return [
         {
           type: 'image',
@@ -868,18 +874,19 @@ export const stateSvg = (s, { id, name }) => {
   if (isWater({ id })) return drawDay(shared);
   return drawState({ ...shared, points: s.history[id] ?? [], marks: s.marks[id] ?? [] });
 };
+/** Prochaine chauffe d'un chauffe-eau, comme dans sa phrase : [titre, moment], ou null. */
+function nextHeat(s, { water, config }) {
+  if (water.forced || water.on || ['force', 'off'].includes(config.wh_mode)) return null;
+  if (water.nextAt === null) return ['Prochaine chauffe', 'au retour'];
+  if (water.nextAt) return ['Prochaine chauffe', dayClock(water.nextAt).replace(/ \S+ à/, '')];
+  const off = nextStart(parseRanges(s.config.off_peak), s.now);
+  return off && ['Heures creuses à', clock(off)];
+}
 /** Le cadran du chauffe-eau : allumé ou non, chauffe du jour face au temps prévu, et la prochaine. */
 export const tankSvg = (s, { id, name }) => {
-  const { water, config } = tankOf(s, id);
-  const { trip, phase } = s.live.decision;
-  const off = nextStart(parseRanges(s.config.off_peak), s.now);
-  const away = phase.phase === 'away' && trip?.water > s.now;
-  const next =
-    water.forced || water.on || ['force', 'off'].includes(config.wh_mode)
-      ? null
-      : away && id === 'wh'
-        ? ['Prochaine chauffe', dayClock(trip.water).replace(/ \S+ à/, '')]
-        : off && ['Heures creuses à', clock(off)];
+  const tank = tankOf(s, id);
+  const { water } = tank;
+  const next = nextHeat(s, tank);
   const real = realState([water]);
   return drawTank({
     name,
@@ -911,12 +918,14 @@ const stateImage = (s, found, soon, wanted) => {
       ? tankSvg(s, found)
       : stateSvg(s, found);
   const day = kind ? localDay(new Date(s.now)) : null;
+  // La phrase sous l'image donne aussi la prochaine chauffe : les deux changent ensemble.
+  const next = isWater(found) ? nextHeat(s, tankOf(s, found.id)) : null;
   return {
     type: 'image',
     key: picture(
       `etat-${kind ? `${kind}-` : wanted === 'courbe' ? 'courbe-' : ''}${found.id}`,
       svg,
-      { now: [found.name, s.config.look, s.config.off_peak, day], soon },
+      { now: [found.name, s.config.look, s.config.off_peak, day, next], soon },
       s.now,
     ),
     fit: 'contain',
@@ -1339,7 +1348,7 @@ const waterCard = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${state}. ${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}`}.${water.wait ? ` ${water.wait}.` : ''}${next ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(use, s.now)}`,
+          `${state}. ${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}`}.${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(use, s.now)}`,
           300,
         ),
       },
@@ -1386,7 +1395,7 @@ const waterState = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${wrong ? `À vérifier : ${wrong.text}. ` : ''}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${water.wait ? ` ${water.wait}.` : ''}${next && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
+          `${wrong ? `À vérifier : ${wrong.text}. ` : ''}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
           300,
         ),
       },

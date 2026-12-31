@@ -829,3 +829,23 @@ test('carte Maison : le texte dit à quelle température le chauffage changera',
   assert.equal(text(17.1, true, 0.2, { room: 'salon' }), 'chauffe');
   assert.equal(text(17.1, true, 0.2, { unknown: true }), 'chauffe 15 min par heure');
 });
+
+test('chauffe-eau : la prochaine chauffe suit la date de retour, en mode automatique seulement', () => {
+  const next = (d2, h2, mode = 'smart') => {
+    const abs = { on: true, d1: '2026-12-31', h1: '16:00', d2, h2, how: 'abs' };
+    const hours = { off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'man', wh_max_hours: 3 };
+    const { water } = decide(
+      entree({
+        house: maison({ abs }),
+        people: absent,
+        config: config({ ...hours, wh_mode: mode }),
+        now: at('2027-01-01T00:55'),
+      }),
+    );
+    if (mode === 'smart') assert.equal(water.on, false);
+    return water.nextAt;
+  };
+  assert.equal(next('2027-01-01', '12:00'), at('2027-01-01T02:55'));
+  assert.equal(next('2027-01-02', '15:00'), at('2027-01-02T04:00'));
+  assert.equal(next('2027-01-01', '12:00', 'hc'), undefined);
+});

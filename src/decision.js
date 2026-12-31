@@ -256,6 +256,10 @@ export function decide(given) {
     const own = tank.config;
     const forced = Boolean(tank.dev && house.stops?.[tank.dev]);
     const hours = waterHours(own, memory);
+    const ownTrip =
+      trip && i
+        ? { ...trip, water: startForHours(config.ranges, trip.back, hours, trip.from) }
+        : trip;
     const water = forced
       ? { on: false, why: 'Arrêt forcé (maintenance)' }
       : decideWater({
@@ -263,10 +267,7 @@ export function decide(given) {
           house,
           home,
           emptyHours: input.emptyHours ?? 0,
-          trip:
-            trip && i
-              ? { ...trip, water: startForHours(config.ranges, trip.back, hours, trip.from) }
-              : trip,
+          trip: ownTrip,
           phase,
           water: memory,
           now,
@@ -279,8 +280,12 @@ export function decide(given) {
       reading.power < 50 &&
       (reading.powerAt ?? 0) >= (reading.changedAt ?? 0) &&
       now - (reading.changedAt ?? 0) >= delay * MIN;
+    // Pendant une absence, l'heure de la prochaine chauffe ; null : seulement après le retour.
+    const gone = own.wh_mode === 'smart' && ['away', 'restart'].includes(phase.phase);
+    const planned = gone && (ownTrip.water === null || ownTrip.water > now);
     return {
       ...water,
+      ...(planned ? { nextAt: ownTrip.water } : {}),
       hours,
       id: tank.id,
       name: tank.name,
