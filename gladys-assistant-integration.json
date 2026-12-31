@@ -619,7 +619,52 @@
         "en": "Home mode and room temperatures.",
         "fr": "Mode de la maison et température des pièces."
       },
-      "icon": "home"
+      "icon": "home",
+      "settings": [
+        {
+          "key": "names",
+          "type": "select",
+          "label": {
+            "en": "Rooms on the drawing",
+            "fr": "Pièces sur le dessin"
+          },
+          "description": {
+            "en": "How room names and temperatures are shown.",
+            "fr": "Comment montrer le nom et la température des pièces."
+          },
+          "default": "cotes",
+          "options": [
+            {
+              "value": "cotes",
+              "label": {
+                "en": "Names on the sides",
+                "fr": "Noms sur les côtés"
+              }
+            },
+            {
+              "value": "numeros",
+              "label": {
+                "en": "Numbers, matching the list (up to 10 rooms)",
+                "fr": "Numéros, repris dans la liste (10 pièces au plus)"
+              }
+            },
+            {
+              "value": "chiffres",
+              "label": {
+                "en": "Temperatures only, list by state",
+                "fr": "Températures seules, liste par état"
+              }
+            },
+            {
+              "value": "bulles",
+              "label": {
+                "en": "Bubbles over the home",
+                "fr": "Bulles sur la maison"
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "energie",
@@ -1144,22 +1189,22 @@
             {
               "value": "auto",
               "label": {
-                "en": "Automatic",
-                "fr": "Automatique"
+                "en": "Automatic: chosen for you",
+                "fr": "Automatique : je choisis pour toi"
               }
             },
             {
               "value": "thermostat",
               "label": {
-                "en": "Thermostat (heating state card)",
-                "fr": "Thermostat (carte État du chauffage)"
+                "en": "Right now: thermostat, or water heated today",
+                "fr": "En ce moment : thermostat, ou chauffe du jour de l'eau"
               }
             },
             {
               "value": "courbe",
               "label": {
-                "en": "Curve",
-                "fr": "Courbe : température, ou kWh par jour"
+                "en": "Over time: 24 h, or kWh over 30 days",
+                "fr": "Au fil du temps : 24 h, ou kWh sur 30 jours"
               }
             },
             {
@@ -1192,8 +1237,8 @@
             }
           ],
           "description": {
-            "en": "Automatic: thermostat for the heating state, 24 h dial for energy use.",
-            "fr": "Automatique : thermostat sur État du chauffage, cadran 24 h sur Consommation."
+            "en": "Automatic: right now for the heating state, 24-hour dial for energy use.",
+            "fr": "Automatique : « En ce moment » sur État du chauffage, « Cadran 24 h » sur Consommation."
           }
         }
       ]

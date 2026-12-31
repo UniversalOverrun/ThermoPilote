@@ -619,7 +619,7 @@ test('carte du chauffe-eau et graphiques au choix', async () => {
     const png = (await gladys.fake.widgetGetImage(image.key)).data.image;
     assert.deepEqual(validateWidgetImage(png), []);
   }
-  assert.equal(seen.size, 11); // chaque choix change vraiment le dessin
+  assert.equal(seen.size, 12); // chaque choix change vraiment le dessin
   assert.match((await api('GET', '/api/graph?of=wh&kind=etat')).body.svg, /Heures creuses/);
   assert.equal((await gladys.fake.widgetAction('piece', 'eau_force', {}, {})).success, true);
   assert.equal(app.observer.config.wh_mode, 'force');
@@ -647,6 +647,45 @@ test('compteur en retard : puissance disponible estimée ; libellés des cases j
     for (const c of (data.content ?? data).components)
       if (c.type === 'value') assert.ok(c.label.fr.length <= 15, c.label.fr);
   }
+});
+
+test('chauffe-eau : chaque choix de graphique donne un dessin différent', async () => {
+  for (const settings of [
+    { card: 'wh', view: 'etat' },
+    { card: 'wh', view: 'conso' },
+  ]) {
+    const images = new Set();
+    const kinds = ['thermostat', 'courbe', 'cadran', 'anneau', 'anneaux', 'barres'];
+    for (const graph of kinds) {
+      const { data } = await gladys.fake.widgetGet('piece', { settings: { ...settings, graph } });
+      const content = data.content ?? data;
+      assert.deepEqual(validateWidgetContent(content), [], graph);
+      const drawing = content.components.find((c) => c.type === 'image');
+      images.add(
+        drawing
+          ? (await gladys.fake.widgetGetImage(drawing.key)).data.image
+          : content.components.find((c) => c.type === 'chart')?.chart_type,
+      );
+    }
+    assert.equal(images.size, kinds.length, settings.view);
+  }
+});
+
+test('carte Maison : quatre façons de nommer les pièces', async () => {
+  const texts = {};
+  for (const names of [undefined, 'cotes', 'numeros', 'chiffres', 'bulles', 'autre']) {
+    const { data } = await gladys.fake.widgetGet('maison', { settings: { names } });
+    const content = data.content ?? data;
+    assert.deepEqual(validateWidgetContent(content), [], names);
+    const image = content.components.find((c) => c.type === 'image').key;
+    texts[names] = { image, rows: content.components.find((c) => c.type === 'status').items };
+    assert.doesNotMatch(JSON.stringify(texts[names].rows), /→/);
+  }
+  assert.equal(texts.undefined.image, texts.cotes.image);
+  assert.equal(texts.autre.image, texts.cotes.image);
+  assert.equal(new Set(Object.values(texts).map((t) => t.image)).size, 4);
+  assert.match(texts.numeros.rows[0].label.fr ?? texts.numeros.rows[0].label, /^1 · /);
+  assert.ok(texts.chiffres.rows.every((r) => r.label));
 });
 
 test('l’interface s’ouvre par sa vraie adresse, même depuis Gladys Plus', async () => {

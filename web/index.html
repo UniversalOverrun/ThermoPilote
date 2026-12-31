@@ -1299,7 +1299,7 @@
         }</div>`;
       };
       const GRAPHS = [
-        ['thermostat', 'Thermostat'],
+        ['thermostat', 'En ce moment'],
         ['etat', 'Quand ça chauffe'],
         ['cadran', 'Cadran 24 h'],
         ['anneau', 'Creuses et pleines'],
@@ -1342,15 +1342,11 @@
       const useOf = (id) => {
         const u = D.use?.[id];
         if (!u) return '<p class="mut">Pas encore de consommation mesurée.</p>';
-        setTimeout(() =>
-          loadGraph(id, /^wh/.test(id) && V.graph === 'thermostat' ? 'cadran' : V.graph),
-        );
+        setTimeout(() => loadGraph(id));
         const k = (v) => (v < 10 ? n1(v) : Math.round(v)) + ' kWh';
-        return `<div class="row">${GRAPHS.filter(([g]) => !/^wh/.test(id) || g !== 'thermostat')
-          .map(([g, l]) => btn('graph:' + g, l, V.graph === g))
-          .join(
-            '',
-          )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc"><li><span>Aujourd'hui</span><b>${k(u.today.kwh)}, ${lasts(u.today.hours * 60)}</b></li><li><span>7 jours</span><b>${k(u.week.kwh)}, ${lasts(u.week.hours * 60)}</b></li><li><span>30 jours</span><b>${k(u.month.kwh)}, ${lasts(u.month.hours * 60)}</b></li></ul><small>${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
+        return `<div class="row">${GRAPHS.map(([g, l]) => btn('graph:' + g, l, V.graph === g)).join(
+          '',
+        )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc"><li><span>Aujourd'hui</span><b>${k(u.today.kwh)}, ${lasts(u.today.hours * 60)}</b></li><li><span>7 jours</span><b>${k(u.week.kwh)}, ${lasts(u.week.hours * 60)}</b></li><li><span>30 jours</span><b>${k(u.month.kwh)}, ${lasts(u.month.hours * 60)}</b></li></ul><small>${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
       };
       const LOOKS = [
         ['maquette', 'Maquette'],

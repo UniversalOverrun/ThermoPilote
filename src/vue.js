@@ -159,6 +159,7 @@ const ICONS = {
 };
 
 /**
+ * `names` : 'bulles', 'cotes' (noms sur les côtés), 'numeros' ou 'chiffres' (températures seules).
  * `turns` : quarts de tour. `level` : un seul étage, sinon tous. `text` : taille des étiquettes.
  */
 export function drawHouse(state, options = {}) {
@@ -298,7 +299,12 @@ export function drawHouse(state, options = {}) {
           )
           .join('');
         const at = anchorOf(cells, room);
-        labels.push({ room, at: P(...at), facts: facts.get(room.id) });
+        labels.push({
+          room,
+          at: P(...at),
+          facts: facts.get(room.id),
+          rank: 1 + plan.rooms.findIndex((r) => r.id === room.id),
+        });
         return `<path data-room="${esc(room.id)}" d="${d}" fill="${paint.fill}" fill-opacity="${paint.opacity}" stroke="${paint.line}" stroke-width="${paint.width}"/>`;
       })
       .join('');
@@ -416,6 +422,7 @@ export function drawHouse(state, options = {}) {
     )
     .join('');
   // Nom de chaque étage le long d'un bord avant, là où il ne recouvre aucun étage.
+  const sides = kind === 'cotes' ? columnsOf(labels, { width, height }) : null;
   const titles = [];
   if (levels.length > 1)
     levels.forEach(({ name }, i) => {
@@ -439,6 +446,7 @@ export function drawHouse(state, options = {}) {
         let n = titles.some((o) => overlap(c, o, 6) > 0) ? 20 : 0;
         for (const fx of [-0.5, -0.25, 0, 0.25, 0.5])
           for (const fy of [-0.5, 0.5]) if (covered(c.x + fx * c.w, c.y + fy * c.h)) n += 1;
+        for (const s of sides ?? []) if (crosses(s.at, { x: s.edge, y: s.y }, c)) n += 3;
         return n;
       };
       const at = choices.map((c) => [hits(c), c]).reduce((p, q) => (q[0] < p[0] ? q : p))[1];
@@ -450,7 +458,13 @@ export function drawHouse(state, options = {}) {
         `<text x="${r1(t.x)}" y="${r1(t.y + 7 * text)}" text-anchor="middle" font-size="${20 * text}" font-weight="600" fill="${look.title}">${esc(t.label)}</text>`,
     )
     .join('');
-  return `${open}${drawn.map((d) => d.svg).join('')}${dashed}${names}${(kind === 'cotes' ? columns : kind === 'bulles' ? tags : badges)(labels, { width, height, text, look, busy, titles, kind })}</svg>`;
+  const frame = { width, height, text, look, busy, titles, kind };
+  const signs = sides
+    ? columns(sides, frame)
+    : kind === 'bulles'
+      ? tags(labels, frame)
+      : badges(labels, frame);
+  return `${open}${drawn.map((d) => d.svg).join('')}${dashed}${names}${signs}</svg>`;
 }
 
 /** Rectangle qui entoure des points. */
@@ -532,60 +546,70 @@ const lineOf = ({ alert, heating, window }, look) =>
 const warmth = (facts) =>
   facts.t == null ? '?' : `${facts.estimated ? '≈ ' : ''}${one(facts.t)}°`;
 
-/** Noms et températures en deux colonnes, de part et d'autre de la maison, reliés à leur pièce. */
-function columns(labels, { width, height, look }) {
+/** Places des deux colonnes de noms, de part et d'autre de la maison, dans l'ordre du dessin. */
+function columnsOf(labels, { width, height }) {
   const sorted = [...labels].sort((a, b) => a.at[0] - b.at[0]);
   const half = Math.ceil(sorted.length / 2);
-  return [sorted.slice(0, half), sorted.slice(half)]
-    .map((list, right) => {
-      const step = height / list.length;
-      const f = Math.min(1, step / 170);
-      return list
-        .sort((a, b) => a.at[1] - b.at[1])
-        .map(({ room, at, facts }, n) => {
-          const name = wrap(room.name, 14);
-          const y = step * (n + 0.5);
-          const h = (76 + name.length * 34) * f;
-          const x = right ? width - 270 : 20;
-          const edge = right ? x : x + 250;
-          const line = lineOf(facts, look);
-          const strong = line === look.chip.line ? look.title : line;
-          const row = (v, dy, size, color, weight) =>
-            `<text x="${x + 16}" y="${r1(y - h / 2 + dy * f)}" font-size="${r1(size * f)}" font-weight="${weight}" fill="${color}">${esc(v)}</text>`;
-          const icons = Object.keys(ICONS)
-            .filter((key) => facts[key])
-            .map((key, i) => {
-              const [color, d] = ICONS[key];
-              return `<g transform="translate(${x + 206 - i * 40} ${r1(y - h / 2 + 10 * f)}) scale(1.4)"><path d="${d}" fill="${key === 'heating' ? color : 'none'}" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
-            })
-            .join('');
-          return `<path d="M${edge} ${r1(y)}L${at.join(' ')}" stroke="${strong}" stroke-width="2.5" opacity="0.75"/><circle cx="${at[0]}" cy="${at[1]}" r="9" fill="${strong}" stroke="#fff" stroke-width="2.5"/><g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="250" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(warmth(facts), 52 + name.length * 34, 50, look.ink[0], 700)}${icons}</g>`;
-        })
-        .join('');
-    })
-    .join('');
+  return [sorted.slice(0, half), sorted.slice(half)].flatMap((list, right) => {
+    const step = height / list.length;
+    const f = Math.min(1, step / 170);
+    return list
+      .sort((a, b) => a.at[1] - b.at[1])
+      .map((label, n) => {
+        const name = wrap(label.room.name, 14);
+        const x = right ? width - 270 : 20;
+        return {
+          ...label,
+          name,
+          f,
+          x,
+          y: r1(step * (n + 0.5)),
+          h: (76 + name.length * 34) * f,
+          edge: right ? x : x + 250,
+        };
+      });
+  });
+}
+
+/** Noms et températures sur les côtés, reliés chacun à leur pièce. */
+function columns(boxes, { look }) {
+  const drawn = boxes.map(({ room, at, facts, name, f, x, y, h, edge }) => {
+    const line = lineOf(facts, look);
+    const strong = line === look.chip.line ? look.title : line;
+    const row = (v, dy, size, color, weight) =>
+      `<text x="${x + 16}" y="${r1(y - h / 2 + dy * f)}" font-size="${r1(size * f)}" font-weight="${weight}" fill="${color}">${esc(v)}</text>`;
+    const icons = Object.keys(ICONS)
+      .filter((key) => facts[key])
+      .map((key, i) => {
+        const [color, d] = ICONS[key];
+        return `<g transform="translate(${r1(x + 250 - (44 + i * 40) * f)} ${r1(y + h / 2 - 50 * f)}) scale(${r1(14 * f) / 10})"><path d="${d}" fill="${key === 'heating' ? color : 'none'}" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
+      })
+      .join('');
+    return [
+      `<path d="M${edge} ${y}L${at.join(' ')}" stroke="${strong}" stroke-width="2.5" opacity="0.75"/><circle cx="${at[0]}" cy="${at[1]}" r="9" fill="${strong}" stroke="#ffffff" stroke-width="2.5"/>`,
+      `<g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="250" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(warmth(facts), 52 + name.length * 34, icons ? 42 : 50, look.ink[0], 700)}${icons}</g>`,
+    ];
+  });
+  return drawn.map((d) => d[0]).join('') + drawn.map((d) => d[1]).join('');
 }
 
 /** Une pastille par pièce : son numéro, repris dans la liste, ou seulement sa température. */
 function badges(labels, { width, height, look, busy, titles, kind }) {
-  const boxes = labels.map(({ room, at, facts }, n) => {
-    const value = kind === 'numeros' ? String(n + 1) : warmth(facts);
-    return {
-      room,
-      facts,
-      at,
-      value,
-      x: at[0],
-      y: at[1],
-      h: 66,
-      w: kind === 'numeros' ? 66 : value.length * 28 + 24,
-    };
+  const f = Math.min(1, Math.max(0.65, Math.sqrt(9 / labels.length)));
+  const boxes = labels.map(({ room, at, facts, rank }) => {
+    const value = kind === 'numeros' ? String(rank) : warmth(facts);
+    const w = Math.max(66, value.length * 28 + 24) * f;
+    return { room, facts, at, value, x: at[0], y: at[1], h: 66 * f, w };
   });
   arrange(boxes, { width, height, busy, titles });
   return boxes
     .map((b) => {
       const line = lineOf(b.facts, look);
-      return `<g data-room="${esc(b.room.id)}"><rect x="${r1(b.x - b.w / 2)}" y="${r1(b.y - 33)}" width="${b.w}" height="66" rx="33" fill="${look.chip.fill}" fill-opacity="0.95" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 5}"/><text x="${r1(b.x)}" y="${r1(b.y + 16)}" text-anchor="middle" font-size="44" font-weight="700" fill="${look.ink[0]}">${esc(b.value)}</text></g>`;
+      const far = Math.abs(b.x - b.at[0]) > b.w / 2 || Math.abs(b.y - b.at[1]) > b.h / 2;
+      const link = far
+        ? `<path d="M${b.at.join(' ')}L${r1(b.x)} ${r1(b.y)}" stroke="${look.title}" stroke-width="2.5"/><circle cx="${b.at[0]}" cy="${b.at[1]}" r="6" fill="${look.title}"/>`
+        : '';
+      return `${link}<g data-room="${esc(b.room.id)}"><rect x="${r1(b.x - b.w / 2)}" y="${r1(b.y - b.h / 2)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${r1(b.h / 2)}" fill="${look.chip.fill}" fill-opacity="0.95" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 5}"/><text x="${r1(b.x)}" y="${r1(b.y + 16 * f)}" text-anchor="middle" font-size="${r1(44 * f)}" font-weight="700" fill="${look.ink[0]}">${esc(b.value)}</text></g>`;
     })
     .join('');
 }

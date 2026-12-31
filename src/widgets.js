@@ -4,6 +4,7 @@ import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { drawHouse, roomFacts } from './vue.js';
+import { drawDay, drawTank } from './eau.js';
 import { drawThermostat } from './thermostat.js';
 import { toPng } from './image.js';
 import {
@@ -217,34 +218,97 @@ const peakOf = ({ peak }) => {
   };
 };
 
-const house = withLive((s) => {
-  const d = s.live.decision;
-  const rows = s.house.rooms.slice(0, 10).map((room) => {
-    const facts = roomFacts(s, room);
-    const heated = itemsOf(s.house, room, 'heater').length > 0;
-    const extra = facts.window
-      ? ' · fenêtre ouverte'
-      : facts.heating
-        ? ' · chauffe'
-        : facts.alert
-          ? ' · à vérifier'
-          : '';
-    const goal = facts.target == null ? '' : ` → ${String(facts.target).replace('.', ',')} °C`;
-    return {
-      label: cut(room.name, 40),
-      value: cut(`${degrees(s.live.temps[room.id])}${goal}${extra}`, 40),
-      color:
-        facts.alert || facts.t == null
-          ? 'danger'
-          : facts.window
-            ? 'info'
-            : facts.heating
-              ? 'warning'
-              : heated
-                ? 'success'
-                : 'neutral',
-    };
+/** Les façons de nommer les pièces sur le dessin de la carte Maison. */
+const NAMES = { cotes: 1, numeros: 1, chiffres: 1, bulles: 1 };
+
+const FAULTS = {
+  capteur: 'capteur en panne',
+  temperature: 'sans température',
+  fenetre: 'capteur de fenêtre en panne',
+};
+/** L'état d'une pièce en quelques mots : { group, text, color }. */
+export function roomState(s, room) {
+  const facts = roomFacts(s, room);
+  const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(room.id));
+  const goal = facts.target == null ? '' : ` vers ${String(facts.target).replace('.', ',')} °C`;
+  const forced = heaters.length > 0 && heaters.every((h) => h.forced);
+  const items = new Set(
+    s.house.items
+      .filter((i) => i.l === room.l && roomOf(s.house, i)?.id === room.id)
+      .map((i) => i.id),
+  );
+  const wrong = s.live.faults.find((f) => items.has(f.key.split(':')[1]))?.key.split(':')[0];
+  if (forced) return { group: 'forced', text: 'arrêt forcé', color: wrong ? 'danger' : 'warning' };
+  if (wrong)
+    return { group: 'wrong', text: FAULTS[wrong] ?? 'chauffage à vérifier', color: 'danger' };
+  if (facts.window) return { group: 'window', text: 'fenêtre ouverte', color: 'info' };
+  if (facts.heating) return { group: 'heating', text: `chauffe${goal}`, color: 'warning' };
+  if (!heaters.length) return { group: 'none', text: 'sans chauffage', color: 'neutral' };
+  if (facts.t == null) return { group: 'wrong', text: 'température inconnue', color: 'danger' };
+  if (s.config.summer || facts.target == null)
+    return { group: 'off', text: 'chauffage coupé', color: 'neutral' };
+  if (heaters.every((h) => /^Assez chaud/.test(h.state)))
+    return { group: 'warm', text: 'assez chaud', color: 'success' };
+  return { group: 'wait', text: 'doit chauffer', color: 'info' };
+}
+
+const GROUPS = {
+  heating: 'Chauffe',
+  wait: 'Doit chauffer',
+  warm: 'Assez chaud',
+  window: 'Fenêtre ouverte',
+  wrong: 'À vérifier',
+  forced: 'Arrêt forcé',
+  off: 'Chauffage coupé',
+  none: 'Sans chauffage',
+};
+/** Une ligne par état, avec le nom des pièces. */
+function byState(rooms) {
+  return Object.entries(GROUPS).flatMap(([group, label]) => {
+    const own = rooms.filter((r) => r.group === group);
+    if (!own.length && group !== 'heating') return [];
+    const names = own.map((r) => r.name).join(', ');
+    const value = !own.length
+      ? 'aucune pièce'
+      : group === 'wrong' && own.length === 1
+        ? cut(`${names} : ${own[0].text}`, 40)
+        : names.length <= 24
+          ? names
+          : `${own.length} pièces`;
+    return [{ label, value, color: own[0]?.color ?? 'neutral' }];
   });
+}
+
+/** Le mode de la maison en une phrase. */
+function houseText(s) {
+  const { mode, why, phase, trip } = s.live.decision;
+  const manual = why === 'Mode choisi à la main';
+  if (phase.phase === 'away')
+    return `Maison vide : chauffage réduit jusqu’au retour, ${dayClock(trip.back)}.`;
+  if (phase.phase === 'restart')
+    return `La maison se réchauffe pour le retour, ${dayClock(trip.back)}.`;
+  if (manual) return `Mode ${mode}, choisi à la main.`;
+  if (mode === 'Absence') return `${why} : chauffage réduit.`;
+  return `Mode ${mode} : ${why}.`;
+}
+
+const house = withLive((s, { settings }) => {
+  const many = s.house.rooms.length > 10; // la liste s'arrête à 10 : les numéros n'y seraient pas tous
+  const asked = Object.hasOwn(NAMES, settings?.names ?? '') ? settings.names : 'cotes';
+  const names = asked === 'numeros' && many ? 'cotes' : asked;
+  const rooms = s.house.rooms.map((room) => ({
+    ...roomState(s, room),
+    id: room.id,
+    name: room.name,
+  }));
+  const rows =
+    names === 'chiffres'
+      ? byState(rooms)
+      : rooms.slice(0, 10).map(({ id, name, text, color }, n) => ({
+          label: cut(names === 'numeros' ? `${n + 1} · ${name}` : name, 40),
+          value: cut(`${degrees(s.live.temps[id])} · ${text}`, 40),
+          color,
+        }));
   const facts = s.house.rooms.map((r) => roomFacts(s, r));
   const reasons = {
     now: [
@@ -268,7 +332,7 @@ const house = withLive((s) => {
             ? SUMMER_ON
             : SUMMER
           : cut(
-              `${s.config.control ? '' : 'Observation. '}${stopsText(s)}Mode ${d.mode} : ${d.why}`,
+              `${s.config.control ? '' : 'Observation. '}${houseText(s)} ${stopsText(s)}`.trim(),
               300,
             ),
       },
@@ -276,7 +340,7 @@ const house = withLive((s) => {
         ? [
             {
               type: 'image',
-              key: picture('maison', drawHouse(s), reasons, s.now),
+              key: picture(`maison-${names}`, drawHouse(s, { names }), reasons, s.now),
               fit: 'contain',
               alt: T(
                 'La maison vue de biais, avec la température de chaque pièce',
@@ -687,7 +751,22 @@ const useText = (use, now) => {
  */
 const graphOf = (s, { id, name }, wanted, points = []) => {
   const use = s.use[id];
-  // Le thermostat n'existe que sur la carte « État du chauffage ».
+  if (wanted === 'thermostat' && (use || !isWater({ id }))) {
+    const room = s.house.rooms.find((r) => r.id === id);
+    const heated = s.live.decision.heaters.some((h) => h.rooms.includes(id));
+    if (isWater({ id }) || heated) {
+      const svg = room ? thermostatSvg(s, room) : tankSvg(s, { id, name });
+      const now = [name, s.config.look, room ? thermostatOf(s, room).target : null];
+      return [
+        {
+          type: 'image',
+          key: picture(`thermo-${id}`, svg, { now, soon: heated }, s.now),
+          fit: 'contain',
+          alt: cut(`En ce moment : ${name}`, 100),
+        },
+      ];
+    }
+  }
   const kind = wanted && !['auto', 'thermostat'].includes(wanted) ? wanted : 'cadran';
   if (use && Object.hasOwn(GRAPHS, kind)) {
     const ranges = parseRanges(s.config.off_peak);
@@ -716,23 +795,51 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
   return [
     {
       type: 'chart',
-      chart_type: use ? 'bar' : 'line',
+      chart_type: 'line',
       unit: use ? 'kWh' : '°C',
       series: [{ name: cut(name, 24), points: curve }],
     },
   ];
 };
 /** Quand ça a chauffé depuis 24 h, avec température, consigne et fenêtre pour une pièce. */
-export const stateSvg = (s, { id, name }) =>
-  drawState({
+export const stateSvg = (s, { id, name }) => {
+  const shared = {
     name,
-    points: isWater({ id }) ? [] : (s.history[id] ?? []),
-    marks: isWater({ id }) ? [] : (s.marks[id] ?? []),
     spans: s.use[id]?.spans ?? [],
     ranges: parseRanges(s.config.off_peak),
     now: s.now,
     look: s.config.look,
+  };
+  if (isWater({ id })) return drawDay(shared);
+  return drawState({ ...shared, points: s.history[id] ?? [], marks: s.marks[id] ?? [] });
+};
+/** Le cadran du chauffe-eau : allumé ou non, chauffe du jour face au temps prévu, et la prochaine. */
+export const tankSvg = (s, { id, name }) => {
+  const { water, config } = tankOf(s, id);
+  const { trip, phase } = s.live.decision;
+  const off = nextStart(parseRanges(s.config.off_peak), s.now);
+  const away = phase.phase === 'away' && trip?.water > s.now;
+  const next =
+    water.forced || water.on || ['force', 'off'].includes(config.wh_mode)
+      ? null
+      : away && id === 'wh'
+        ? ['Prochaine chauffe', dayClock(trip.water).replace(/ \S+ à/, '')]
+        : off && ['Heures creuses à', clock(off)];
+  const real = realState([water]);
+  return drawTank({
+    name,
+    state: {
+      on: Boolean(water.real),
+      label: water.forced ? 'Arrêt forcé' : real.value.fr,
+    },
+    hours: s.use[id]?.today.hours ?? 0,
+    plan: water.hours ?? 0,
+    spans: s.use[id]?.spans ?? [],
+    next,
+    now: s.now,
+    look: s.config.look,
   });
+};
 const stateImage = (s, found, soon, wanted) => {
   const use = s.use[found.id];
   // Sans choix : la courbe avec la température, ou les plages de chauffe du chauffe-eau.
@@ -745,12 +852,14 @@ const stateImage = (s, found, soon, wanted) => {
         now: s.now,
         look: s.config.look,
       })
-    : stateSvg(s, found);
+    : isWater(found) && wanted !== 'courbe'
+      ? tankSvg(s, found)
+      : stateSvg(s, found);
   const day = kind ? localDay(new Date(s.now)) : null;
   return {
     type: 'image',
     key: picture(
-      `etat-${kind ? `${kind}-` : ''}${found.id}`,
+      `etat-${kind ? `${kind}-` : wanted === 'courbe' ? 'courbe-' : ''}${found.id}`,
       svg,
       { now: [found.name, s.config.look, s.config.off_peak, day], soon },
       s.now,

@@ -282,6 +282,7 @@ export function decide(given) {
       now - (reading.changedAt ?? 0) >= delay * MIN;
     return {
       ...water,
+      hours,
       id: tank.id,
       name: tank.name,
       dev: tank.dev,

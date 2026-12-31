@@ -17,6 +17,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Changed
 
+- Carte « Maison » : les noms et les températures passent sur les côtés et ne cachent plus la maison. Un réglage de la
+  carte propose aussi des numéros, les températures seules, ou les bulles d'avant.
+- Carte « Maison » : l'état de chaque pièce est écrit en mots (assez chaud, chauffe, capteur en panne…).
+- Chauffe-eau : nouveau dessin « En ce moment » (chauffe du jour, temps prévu, prochaine chauffe) et frise des
+  dernières 24 h plus lisible, avec l'heure de chaque chauffe.
+- Choix du graphique : chaque nom donne maintenant un dessin différent, aussi pour le chauffe-eau.
 - « Pour commencer » ne cite plus d'adresse d'exemple.
 
 ## [0.1.23] - 2026-12-31
