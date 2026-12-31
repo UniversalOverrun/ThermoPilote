@@ -65,8 +65,8 @@
         "fr": "Pour commencer"
       },
       "description": {
-        "en": "By default it reads and explains, and controls nothing until you tick \"Control the devices\".\nOpen the interface on your home network: the local address of your Gladys followed by :{{port:interface}}, for example http://192.168.1.10:{{port:interface}}. It does not open through Gladys Plus.\nThese settings are also in the interface, Settings tab. If you changed them there, reload this page before saving.",
-        "fr": "Au départ elle lit et explique, sans rien commander tant que « Commander les appareils » n'est pas coché.\nOuvre l'interface sur le réseau de la maison : l'adresse locale de ta Gladys suivie de :{{port:interface}}, par exemple http://192.168.1.10:{{port:interface}}. Elle ne s'ouvre pas à travers Gladys Plus.\nCes réglages sont aussi dans l'interface, onglet Réglages. Si tu les as changés là-bas, recharge cette page avant d'enregistrer."
+        "en": "By default it reads and explains, and controls nothing until you tick \"Control the devices\".\nOpen the interface on your home network: the local address of your Gladys followed by :{{port:interface}}, for example http://192.168.1.10:{{port:interface}}. The Open button of the Supervision tab works only when you opened Gladys through that local address, not through Gladys Plus.\nThese settings are also in the interface, Settings tab. If you changed them there, reload this page before saving.",
+        "fr": "Au départ elle lit et explique, sans rien commander tant que « Commander les appareils » n'est pas coché.\nOuvre l'interface sur le réseau de la maison : l'adresse locale de ta Gladys suivie de :{{port:interface}}, par exemple http://192.168.1.10:{{port:interface}}. Le bouton « Ouvrir » de l'onglet Supervision marche seulement si tu as ouvert Gladys par cette adresse locale, pas par Gladys Plus.\nCes réglages sont aussi dans l'interface, onglet Réglages. Si tu les as changés là-bas, recharge cette page avant d'enregistrer."
       }
     },
     {

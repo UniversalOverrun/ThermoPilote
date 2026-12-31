@@ -17,7 +17,8 @@ appareils ».
 1. Installe l'intégration, puis ouvre sa **Configuration**. Un mot de passe
    d'interface a été créé : note-le ou change-le.
 2. Dans l'onglet **Supervision**, clique sur **Ouvrir** à côté de l'interface
-   Thermopilote. Tu dois être sur le réseau de la maison.
+   Thermopilote. Tu dois être sur le réseau de la maison et avoir ouvert Gladys par son adresse locale.
+   Depuis Gladys Plus, ce bouton mène à une mauvaise adresse.
 3. Entre le mot de passe, puis relie Gladys avec l'e-mail et le mot de passe d'un
    compte. Ils servent une fois, pour créer une clé d'accès, et ne sont pas gardés.
 4. Dans **Plan**, dessine les pièces, les portes, les capteurs et les chauffages.
