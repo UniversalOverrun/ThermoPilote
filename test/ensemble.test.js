@@ -468,6 +468,56 @@ test('température changée depuis la carte et depuis l’interface', async () =
   await post({ t: usual, how: 'always' });
 });
 
+test('carte thermostat : − et +, changement de mode, retour au réglage normal', async () => {
+  const act = async (key, values = null) => {
+    const done = await gladys.fake.widgetAction('piece', key, { room: 'salon' }, { values });
+    assert.equal(done.success, true, done.error);
+  };
+  const room = () => app.observer.snapshot().live.decision.rooms.salon;
+  const heater = () =>
+    app.observer.snapshot().live.decision.heaters.find((h) => h.rooms.includes('salon'));
+  const card = async () => {
+    const settings = { card: '1', room: 'salon', view: 'etat' };
+    const { data } = await gladys.fake.widgetGet('piece', { settings });
+    const content = data.content ?? data;
+    assert.deepEqual(validateWidgetContent(content), []);
+    assert.ok(content.components.length <= 8);
+    return content.components;
+  };
+  const before = await card();
+  const image = (c) => c.find((x) => x.type === 'image');
+  assert.match(image(before).key, /^thermostat-salon/);
+  assert.equal(image(await card()).key, image(before).key); // rien n'a changé : pas de clignotement
+  const { usual, mode } = room();
+  await act('plus');
+  assert.equal(room().hold.t, usual + 0.5);
+  assert.notEqual(image(await card()).key, image(before).key);
+  await act('moins');
+  await act('moins');
+  assert.equal(room().hold.t, usual - 0.5);
+
+  await act('mode', { mode: 'Arrêt', how: '2' });
+  assert.equal(room().hold.mode, 'Arrêt');
+  assert.equal(heater().target, null);
+  assert.equal(heater().on, false);
+  assert.match(JSON.stringify(await card()), /Mode Arrêt choisi jusqu/);
+  await act('normal');
+  assert.equal(room().hold, null);
+
+  await act('mode', { mode: 'Éco', how: 'always' });
+  assert.equal(app.observer.house.rooms.find((r) => r.id === 'salon').fix, 'Éco');
+  await act('mode', { mode: 'auto', how: 'always' });
+  assert.equal(room().mode, mode);
+  const never = await gladys.fake.widgetAction(
+    'piece',
+    'mode',
+    { room: 'salon' },
+    { values: { mode: 'Arrêt', how: 'always' } },
+  );
+  assert.equal(never.success, false); // un arrêt a toujours une fin
+  assert.match((await api('GET', '/api/graph?of=salon&kind=thermostat')).body.svg, /Thermostat/);
+});
+
 test('carte du chauffe-eau et graphiques au choix', async () => {
   await api('PUT', '/api/house', { ...app.observer.house, wh: { dev: 'c-cuisine' } });
   const pick = await gladys.fake.widgetAction(
@@ -498,13 +548,13 @@ test('carte du chauffe-eau et graphiques au choix', async () => {
     const content = data.content ?? data;
     assert.deepEqual(validateWidgetContent(content), [], `état ${card}`);
     assert.ok(content.components.length <= 8);
-    assert.match(JSON.stringify(content), /Allumé|Éteint|Inconnu/);
+    assert.match(JSON.stringify(content), /Allumé|Éteint|Inconnu|Chauffe/);
     const image = content.components.find((c) => c.type === 'image');
     seen.add(image.key);
     const png = (await gladys.fake.widgetGetImage(image.key)).data.image;
     assert.deepEqual(validateWidgetImage(png), []);
   }
-  assert.equal(seen.size, 10); // chaque choix change vraiment le dessin
+  assert.equal(seen.size, 11); // chaque choix change vraiment le dessin
   assert.match((await api('GET', '/api/graph?of=wh&kind=etat')).body.svg, /Heures creuses/);
   assert.equal((await gladys.fake.widgetAction('piece', 'eau_force', {}, {})).success, true);
   assert.equal(app.observer.config.wh_mode, 'force');

@@ -654,3 +654,31 @@ test('fenêtre : ni le radiateur qui refroidit, ni une fenêtre jamais ouverte',
   const kept = normalizeHouse({ rooms: [room], items: [pane] }).items[0];
   assert.equal(kept.shut, true);
 });
+
+test('humidité lue seulement sur le capteur de température', async () => {
+  const { indexDevices } = await import('../src/lectures.js');
+  const { drawThermostat } = await import('../src/thermostat.js');
+  const f = (selector, category, last_value) => ({
+    selector,
+    category,
+    type: 'decimal',
+    last_value,
+  });
+  const devices = [
+    { name: 'A', features: [f('ta', 'temperature-sensor', 18.7), f('ha', 'humidity-sensor', 60)] },
+    { name: 'B', features: [f('tb', 'temperature-sensor', 19)] },
+  ];
+  const { features } = indexDevices(devices);
+  assert.equal(features.ta.humidity, 60);
+  assert.equal(features.tb.humidity, null);
+  const seen = {
+    name: '<b>',
+    t: 18.7,
+    target: 19,
+    mode: 'Confort',
+    state: { on: true, label: 'Chauffe' },
+  };
+  assert.match(drawThermostat({ ...seen, humidity: 60 }), /18,7 °C.*60 %/);
+  const none = drawThermostat({ ...seen, t: null, target: null, humidity: null });
+  assert.ok(!/ %|NaN|undefined|<b>/.test(none));
+});

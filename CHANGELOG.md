@@ -8,6 +8,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Carte « État du chauffage » d'une pièce : un vrai cadran de thermostat, avec la consigne, la température
+  mesurée, l'humidité si le capteur la donne, chauffe ou éteint, et le mode en cours. Boutons « − 0,5 °C »,
+  « + 0,5 °C » et « Changer de mode ». Les autres graphiques restent au choix. Le cadran est aussi dans
+  l'interface.
 - Plan : une fenêtre sans capteur peut être marquée « ne s'ouvre jamais ». Une baisse de température ne met
   alors plus le chauffage de la pièce en pause.
 

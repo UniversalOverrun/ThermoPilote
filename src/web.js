@@ -3,7 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { GRAPHS, HOUSE_GRAPHS, drawGraph, drawHouseGraph, houseRows } from './graphes.js';
-import { stateSvg } from './widgets.js';
+import { stateSvg, thermostatSvg } from './widgets.js';
 import { parseRanges } from './temps.js';
 import { drawHouse } from './vue.js';
 import { configChange } from './reglages.js';
@@ -120,6 +120,9 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
         return { body: { svg: drawHouseGraph(kind, { ...all, ranges, now, look: config.look }) } };
       }
       const name = id === 'wh' ? 'Chauffe-eau' : house.rooms.find((r) => r.id === id)?.name;
+      const room = house.rooms.find((r) => r.id === id);
+      if (kind === 'thermostat')
+        return { body: { svg: room && state.live ? thermostatSvg(state, room) : '' } };
       if (name && kind === 'etat')
         return { body: { svg: use[id] ? stateSvg(state, { id, name }) : '' } };
       if (!name || !Object.hasOwn(GRAPHS, kind)) return { status: 404, body: { error: 'Inconnu' } };

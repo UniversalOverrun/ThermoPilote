@@ -302,8 +302,9 @@ export function decide(given) {
       ...own,
       state: stateOf(own),
       usual: usualTarget(room, own),
-      hold: held ? { t: hold.t, until: hold.until } : null,
+      hold: held ? { t: hold.t, until: hold.until, mode: hold.mode ?? null } : null,
     };
+    const stopped = held && hold.t === null;
     const airing = Boolean(windows[room.id]?.open);
     if (
       !held &&
@@ -334,13 +335,14 @@ export function decide(given) {
           gap,
           lowTrust,
           airing,
+          stopped,
         });
       else {
         same.items.push(item);
         if (!same.rooms.includes(room)) same.rooms.push(room);
         // Un contacteur partagé suit la pièce qui a le plus besoin de chaleur.
-        if (gap !== null && (same.gap === null || gap > same.gap))
-          Object.assign(same, { room, target, gap, lowTrust, airing });
+        if ((same.stopped && !stopped) || (gap !== null && (same.gap === null || gap > same.gap)))
+          Object.assign(same, { room, target, gap, lowTrust, airing, stopped });
       }
     }
   }
@@ -394,6 +396,7 @@ export function decide(given) {
     if (!h.item.dev) state = 'Aucun contacteur choisi';
     else if (mode === 'Arrêt')
       state = config.summer ? 'Doit rester coupé : c’est l’été' : 'Arrêt demandé';
+    else if (h.stopped) state = 'Arrêt choisi pour cette pièce';
     else if (h.gap === null && !h.blind) state = 'Température inconnue';
     else if (h.blind && !h.wants)
       state = h.before.on ? 'Fin de la chauffe courte' : 'Pause entre deux chauffes courtes';

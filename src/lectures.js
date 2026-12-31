@@ -48,6 +48,10 @@ export function indexDevices(devices, now = Date.now()) {
       const label = several.length > 1 ? `${device.name} (${feature.name})` : device.name;
       const entry = {
         value: feature.last_value,
+        // Humidité donnée par le même capteur que la température.
+        humidity: isTemperature(feature)
+          ? finite(device.features.find((f) => f.category === 'humidity-sensor')?.last_value)
+          : null,
         at: feature.last_value_changed ? new Date(feature.last_value_changed).getTime() : 0,
         unit: feature.unit,
         label,

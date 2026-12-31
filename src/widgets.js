@@ -4,6 +4,7 @@ import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { drawHouse, roomFacts } from './vue.js';
+import { drawThermostat } from './thermostat.js';
 import { toPng } from './image.js';
 import {
   GRAPHS,
@@ -578,7 +579,9 @@ const useText = (use, now) =>
 /** Le graphique choisi sur la carte. Sans mesure de consommation, il reste la température. */
 const graphOf = (s, { id, name }, wanted, points = []) => {
   const use = s.use[id];
-  const kind = wanted && wanted !== 'auto' ? wanted : id === 'wh' ? 'cadran' : 'courbe';
+  // Le thermostat n'existe que sur la carte « État du chauffage ».
+  const kind =
+    wanted && !['auto', 'thermostat'].includes(wanted) ? wanted : id === 'wh' ? 'cadran' : 'courbe';
   if (use && Object.hasOwn(GRAPHS, kind)) {
     const ranges = parseRanges(s.config.off_peak);
     const svg = drawGraph(kind, { use, name, ranges, now: s.now, look: s.config.look });
@@ -674,6 +677,122 @@ const windowState = (s, room) => {
   if (sensors.some((o) => !o.ok)) return [T('Capteur muet', 'Sensor silent'), 'danger'];
   return [T('Fermée', 'Closed'), 'success'];
 };
+/** Ce que montre le cadran de thermostat d'une pièce. */
+export const thermostatOf = (s, room) => {
+  const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(room.id));
+  const own = s.live.decision.rooms[room.id];
+  const temp = s.live.temps[room.id];
+  const seen = heaters.filter((h) => h.real != null);
+  const on = seen.some((h) => h.real);
+  const heats = seen.some((h) => h.real && (h.realPower == null || h.realPower >= 50));
+  return {
+    name: room.name,
+    t: temp?.t ?? null,
+    estimated: Boolean(temp?.estimated),
+    humidity: s.live.humidity?.[room.id] ?? null,
+    target: heaters[0]?.target ?? null,
+    mode: own?.hold?.mode ?? own?.mode ?? null,
+    state: {
+      on,
+      label: s.live.windows[room.id]
+        ? 'Fenêtre ouverte'
+        : !seen.length
+          ? 'État inconnu'
+          : heats
+            ? 'Chauffe'
+            : on
+              ? 'Allumé'
+              : 'Éteint',
+    },
+  };
+};
+export const thermostatSvg = (s, room) =>
+  drawThermostat({ ...thermostatOf(s, room), look: s.config.look });
+const heldText = (hold, now) =>
+  hold.mode
+    ? `Mode ${hold.mode} choisi ${untilText(hold.until, now)}`
+    : `Température choisie ${untilText(hold.until, now)}`;
+const ROOM_MODES = [
+  ['auto', T('Automatique (activités)', 'Automatic (activities)')],
+  ['Confort', T('Confort', 'Comfort')],
+  ['Nuit', T('Nuit', 'Night')],
+  ['Éco', T('Éco', 'Eco')],
+  ['Absence', T('Absence', 'Away')],
+  ['Hors-gel', T('Hors-gel', 'Frost protection')],
+  ['Arrêt', T('Arrêt', 'Off')],
+];
+const STEPS = { moins: -0.5, plus: 0.5 };
+/** Carte « Thermostat » : le cadran, puis de vrais boutons, car une image ne réagit pas au toucher. */
+const thermostatCard = (s, found) => {
+  const shown = thermostatOf(s, found);
+  const own = s.live.decision.rooms[found.id];
+  const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
+  const [open, openColor] = windowState(s, found);
+  const items = new Set(
+    s.house.items.filter((i) => roomOf(s.house, i)?.id === found.id).map((i) => i.id),
+  );
+  const wrong = s.live.faults.find((f) => items.has(f.key.split(':')[1]));
+  const params = { room: found.id };
+  const { t, humidity, name, ...now } = shown;
+  return {
+    components: [
+      { type: 'text', variant: 'heading', text: cut(found.name, 40) },
+      {
+        type: 'image',
+        // Allumé, consigne et mode : tout de suite. La température mesurée : au plus toutes les 5 min.
+        key: picture(
+          `thermostat-${found.id}`,
+          drawThermostat({ ...shown, look: s.config.look }),
+          { now: [name, now, s.config.look], soon: [t, humidity == null] },
+          s.now,
+        ),
+        fit: 'contain',
+        alt: cut(`Thermostat : ${found.name}, ${shown.mode ?? ''}, ${shown.state.label}`, 100),
+      },
+      { type: 'status', items: [{ label: T('Fenêtre', 'Window'), value: open, color: openColor }] },
+      {
+        type: 'text',
+        variant: 'body',
+        text: cut(
+          `${wrong ? `À vérifier : ${wrong.text}. ` : ''}${own?.hold ? heldText(own.hold, s.now) : (own?.why ?? '')}. ${[...new Set(heaters.map((h) => h.state))].join('. ')}.`,
+          300,
+        ),
+      },
+      ...(own && holdable(own)
+        ? [
+            button(T('− 0,5 °C', '− 0.5 °C'), 'moins', { params }),
+            button(T('+ 0,5 °C', '+ 0.5 °C'), 'plus', { params, style: 'primary' }),
+            button(T('Changer de mode', 'Change mode'), 'mode', {
+              params,
+              fields: [
+                {
+                  key: 'mode',
+                  type: 'select',
+                  required: true,
+                  label: T('Mode', 'Mode'),
+                  default: 'auto',
+                  options: options(ROOM_MODES),
+                },
+                {
+                  key: 'how',
+                  type: 'select',
+                  required: true,
+                  label: T('Durée', 'Duration'),
+                  default: 'change',
+                  options: options(DURATIONS),
+                },
+              ],
+            }),
+            ...(own?.hold
+              ? [button(T('Réglage normal', 'Back to normal'), 'normal', { params })]
+              : []),
+          ]
+        : own && own.usual !== null
+          ? heatButtons(own, found, own.usual)
+          : []),
+    ].slice(0, stale(s) ? 7 : 8),
+  };
+};
 /** Carte « État du chauffage » : allumé ou non, températures, fenêtre, et quand ça a chauffé. */
 const stateCard = (s, found, graph) => {
   const temp = s.live.temps[found.id];
@@ -686,7 +805,7 @@ const stateCard = (s, found, graph) => {
     s.house.items.filter((i) => roomOf(s.house, i)?.id === found.id).map((i) => i.id),
   );
   const wrong = s.live.faults.find((f) => items.has(f.key.split(':')[1]));
-  const held = own?.hold ? `Température choisie ${untilText(own.hold.until, s.now)}. ` : '';
+  const held = own?.hold ? `${heldText(own.hold, s.now)}. ` : '';
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
@@ -716,7 +835,7 @@ const stateCard = (s, found, graph) => {
           ...(real.power == null
             ? []
             : [{ label: T('Puissance en ce moment', 'Power now'), value: watts(real.power) }]),
-          ...(own ? [{ label: T('Mode', 'Mode'), value: cut(own.mode, 40) }] : []),
+          ...(own ? [{ label: T('Mode', 'Mode'), value: own.hold?.mode ?? own.mode }] : []),
           ...(s.use[found.id]
             ? [
                 {
@@ -1009,17 +1128,20 @@ const room = withLive((s, { settings }) => {
         ...(s.house.rooms.length ? [roomButton(s, card)] : []),
       ],
     };
-  if (settings?.view === 'etat')
-    return found === WATER_CARD
-      ? waterState(s, settings.graph)
+  if (settings?.view === 'etat') {
+    if (found === WATER_CARD) return waterState(s, settings.graph);
+    const heated = s.live.decision.heaters.some((h) => h.rooms.includes(found.id));
+    return heated && ['auto', 'thermostat'].includes(settings.graph ?? 'auto')
+      ? thermostatCard(s, found)
       : stateCard(s, found, settings.graph);
+  }
   if (found === WATER_CARD) return waterCard(s, settings?.graph);
   const temp = s.live.temps[found.id];
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
   const target = heaters[0]?.target;
   const own = s.live.decision.rooms[found.id];
   const held = own?.hold
-    ? `Température choisie : ${String(own.hold.t).replace('.', ',')} °C ${untilText(own.hold.until, s.now)}, puis ${String(own.usual).replace('.', ',')} °C.\n`
+    ? `${own.hold.mode ? `Mode ${own.hold.mode} choisi` : `Température choisie : ${String(own.hold.t).replace('.', ',')} °C`} ${untilText(own.hold.until, s.now)}, puis ${String(own.usual).replace('.', ',')} °C.\n`
     : '';
   const points = (s.history[found.id] ?? []).map(([t, v]) => ({ t: new Date(t).toISOString(), v }));
   return {
@@ -1041,7 +1163,7 @@ const room = withLive((s, { settings }) => {
               type: 'text',
               variant: 'body',
               text: cut(
-                `${held}${own ? `${own.mode} : ${own.why}. ` : ''}${heaters.map((h) => h.state).join('. ')}.${useText(s.use[found.id], s.now)}`,
+                `${held}${own ? `${own.hold?.mode ?? own.mode} : ${own.why}. ` : ''}${heaters.map((h) => h.state).join('. ')}.${useText(s.use[found.id], s.now)}`,
                 300,
               ),
             },
@@ -1180,6 +1302,25 @@ export const WIDGETS = {
       if (key === 'normal') {
         await observer.setTemperature(params.room, { how: 'normal' });
         return DONE;
+      }
+      if (Object.hasOwn(STEPS, key)) {
+        const own = observer.snapshot().live?.decision.rooms[params.room];
+        const t = own?.hold?.t ?? own?.usual;
+        if (t == null) throw new Error('Le chauffage est sur Arrêt : change d’abord de mode');
+        const said = await observer.setTemperature(params.room, {
+          t: t + STEPS[key],
+          how: 'change',
+        });
+        return T(cut(said, 200), 'Saved');
+      }
+      if (key === 'mode' && values) {
+        const how = known(DURATIONS, values.how);
+        const said = await observer.setMode(params.room, {
+          mode: known(ROOM_MODES, values.mode),
+          how: Number(how) ? 'hours' : how,
+          hours: Number(how) || null,
+        });
+        return T(cut(said, 200), 'Saved');
       }
       if (key === 'temperature' && values) {
         const how = known(DURATIONS, values.how);

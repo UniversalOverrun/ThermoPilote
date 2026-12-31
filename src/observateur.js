@@ -16,7 +16,7 @@ import {
   replayRate,
   trackPauses,
 } from './apprentissage.js';
-import { normalizeConfig, normalizeHouse } from './reglages.js';
+import { FIXED, MODES, normalizeConfig, normalizeHouse } from './reglages.js';
 import { circuitsUsed, countUse, emptyUse, readPast, readSpans, useOf } from './consommation.js';
 import { autoHours, trackWater, waterPlan } from './ballon.js';
 import { circuitsOf, powerOf } from './decision.js';
@@ -343,7 +343,7 @@ export function createObserver({
       if (!hold || !holdOver(hold, decision.rooms[room.id], now)) continue;
       delete memory.holds[room.id];
       previous[`t:${room.id}`] = null;
-      note(now, `t:${room.id}`, `${room.name} : fin de la température choisie, réglage normal`);
+      note(now, `t:${room.id}`, `${room.name} : fin du changement à la main, réglage normal`);
     }
 
     const faults = findFaults({
@@ -429,9 +429,16 @@ export function createObserver({
       while (marks.length > HISTORY || marks[1]?.[0] < now - 24 * HOUR) marks.shift();
     }
 
+    const humidity = {};
+    for (const room of house.rooms) {
+      if (temps[room.id].t === null || temps[room.id].estimated) continue;
+      const sensor = itemsOf(house, room, 'sensor').find((i) => index.features[i.dev]);
+      humidity[room.id] = index.features[sensor?.dev]?.humidity ?? null;
+    }
     live = {
       at: last.at,
       temps,
+      humidity,
       warming,
       sensors,
       windows: windows.rooms,
@@ -715,6 +722,56 @@ export function createObserver({
       if (running) await running;
       await refresh(true);
       return house;
+    },
+    /**
+     * Change le mode d'une pièce : pendant quelques heures, jusqu'au prochain changement, ou pour de
+     * bon. `mode` vaut 'auto' pour revenir au fonctionnement habituel.
+     */
+    async setMode(id, { mode, how, hours }) {
+      const refuse = (text) => Object.assign(new Error(text), { status: 400 });
+      const room = house.rooms.find((r) => r.id === id);
+      const own = live?.decision.rooms[id];
+      if (!room || !own) throw refuse('Pièce inconnue, ou pas encore de décision');
+      if (mode === 'auto' && !(how === 'always' && room.fix))
+        return observer.setTemperature(id, { how: 'normal' });
+      if (mode !== 'auto' && mode !== 'Arrêt' && !MODES.includes(mode))
+        throw refuse('Mode inconnu');
+      const now = clock();
+      if (how === 'always') {
+        const fix = mode === 'auto' ? '' : mode;
+        if (!FIXED.includes(fix)) throw refuse(`Choisis une durée pour le mode ${mode}`);
+        delete memory.holds[id];
+        const said = fix
+          ? `reste en ${fix} quand quelqu’un est là`
+          : 'suit de nouveau les activités';
+        previous[`t:${id}`] = null;
+        note(now, `t:${id}`, `${room.name} : ${said}`);
+        await observer.setHouse({
+          ...house,
+          rooms: house.rooms.map((r) => (r.id === id ? { ...r, fix } : r)),
+        });
+        return `${room.name} ${said}`;
+      }
+      if (!holdable(own)) throw refuse('Personne n’est là : le mode Absence passe devant');
+      if (how !== 'hours' && how !== 'change') throw refuse('Durée inconnue');
+      const t = mode === 'Arrêt' ? null : room.t[MODES.indexOf(mode)];
+      try {
+        const hold = newHold(
+          { t: t ?? 7, hours: how === 'hours' ? Number(hours) : null },
+          own,
+          now,
+        );
+        memory.holds[id] = { ...hold, t, mode };
+      } catch (e) {
+        throw refuse(e.message);
+      }
+      const text = `${mode} ${untilText(memory.holds[id].until, now)}`;
+      previous[`t:${id}`] = null;
+      note(now, `t:${id}`, `${room.name} : ${text}`);
+      await persist(now);
+      if (running) await running;
+      await refresh(true);
+      return text;
     },
     /**
      * Change la température d'une pièce : `how` vaut 'hours' (pendant `hours`), 'change' (jusqu'au

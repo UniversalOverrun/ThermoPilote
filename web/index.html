@@ -1200,7 +1200,7 @@
       const warm = (r, m) => {
         const away = !m.fixed && ['Absence', 'Hors-gel'].includes(m.mode);
         if (m.mode === 'Arrêt') return '';
-        return `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Changer la température</b>${m.hold ? `<p class="note">${deg(m.hold.t)} ${m.hold.until ? 'jusqu’à ' + hh(m.hold.until) : 'jusqu’au prochain changement de mode'}, puis ${deg(m.usual)}.</p><div>${btn('warm:normal', 'Revenir au réglage normal')}</div>` : ''}<label class="row"><input type="number" id="heat" aria-label="Température voulue" style="width:90px" min="5" max="25" step="0.5" value="${V.heat ?? m.hold?.t ?? m.usual}">°C</label>${away ? '<small>Personne n’est là : seul un changement définitif est possible.</small>' : `<div class="row">${btn('warm:change', 'Jusqu’au prochain changement de mode')}</div><div class="row">${btn('warm:hours', 'Pendant')}<input type="number" id="hours" aria-label="Durée en heures" style="width:80px" min="0.5" max="72" step="0.5" value="${V.hours ?? 2}">h</div>`}<div>${btn('warm:always', 'Définitif')}</div><small>Définitif change ${m.t != null ? `la température de l’horaire « ${ACTS[m.act][0]} »` : `le mode ${m.mode}`} de cette pièce.${away ? '' : ' Si tout le monde part, la pièce passe quand même en Absence.'}</small><p class="err" id="heaterr" role="alert"></p></div>`;
+        return `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Changer la température</b>${m.hold ? `<p class="note">${m.hold.mode ? 'Mode ' + m.hold.mode : deg(m.hold.t)} ${m.hold.until ? 'jusqu’à ' + hh(m.hold.until) : 'jusqu’au prochain changement de mode'}, puis ${deg(m.usual)}.</p><div>${btn('warm:normal', 'Revenir au réglage normal')}</div>` : ''}<label class="row"><input type="number" id="heat" aria-label="Température voulue" style="width:90px" min="5" max="25" step="0.5" value="${V.heat ?? m.hold?.t ?? m.usual}">°C</label>${away ? '<small>Personne n’est là : seul un changement définitif est possible.</small>' : `<div class="row">${btn('warm:change', 'Jusqu’au prochain changement de mode')}</div><div class="row">${btn('warm:hours', 'Pendant')}<input type="number" id="hours" aria-label="Durée en heures" style="width:80px" min="0.5" max="72" step="0.5" value="${V.hours ?? 2}">h</div>`}<div>${btn('warm:always', 'Définitif')}</div><small>Définitif change ${m.t != null ? `la température de l’horaire « ${ACTS[m.act][0]} »` : `le mode ${m.mode}`} de cette pièce.${away ? '' : ' Si tout le monde part, la pièce passe quand même en Absence.'}</small><p class="err" id="heaterr" role="alert"></p></div>`;
       };
       const sheet = (r) => {
         const e = temp(r),
@@ -1212,6 +1212,7 @@
         return `<h3>${esc(r.name)}</h3><p><b>${e.t == null ? 'Température inconnue' : `${e.estimated ? '≈ ' : ''}${n1(e.t)} °C`}</b>${H.length && H[0].target != null ? `, vise ${String(H[0].target).replace('.', ',')} °C` : ''}</p>${m ? `<p>${m.mode} : ${esc(m.why)}</p>` : ''}${H.map((h) => `<p>Chauffage : ${real(h)}<br><small>Thermopilote : ${esc(h.state)}</small></p>`).join('') || '<p class="mut">Pas de chauffage dans cette pièce</p>'}${w ? `<p class="note">${esc(w.why)}</p>` : ''}${F.map((f) => `<p class="err">${esc(f.text)}</p>`).join('')}${hereNow(r)}${H.length && m ? warm(r, m) : ''}<div>${btn('edit:' + r.id, 'Modifier sur le plan')}</div>${H.length ? `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Consommation</b>${useOf(r.id)}</div>` : ''}`;
       };
       const GRAPHS = [
+        ['thermostat', 'Thermostat'],
         ['etat', 'Quand ça chauffe'],
         ['cadran', 'Cadran 24 h'],
         ['anneau', 'Creuses et pleines'],
@@ -1254,9 +1255,15 @@
       const useOf = (id) => {
         const u = D.use?.[id];
         if (!u) return '<p class="mut">Pas encore de consommation mesurée.</p>';
-        setTimeout(() => loadGraph(id));
+        setTimeout(() =>
+          loadGraph(id, id === 'wh' && V.graph === 'thermostat' ? 'cadran' : V.graph),
+        );
         const k = (v) => (v < 10 ? n1(v) : Math.round(v)) + ' kWh';
-        return `<div class="row">${GRAPHS.map(([g, l]) => btn('graph:' + g, l, V.graph === g)).join('')}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc"><li><span>Aujourd'hui</span><b>${k(u.today.kwh)}, ${lasts(u.today.hours * 60)}</b></li><li><span>7 jours</span><b>${k(u.week.kwh)}, ${lasts(u.week.hours * 60)}</b></li><li><span>30 jours</span><b>${k(u.month.kwh)}, ${lasts(u.month.hours * 60)}</b></li></ul><small>${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
+        return `<div class="row">${GRAPHS.filter(([g]) => id !== 'wh' || g !== 'thermostat')
+          .map(([g, l]) => btn('graph:' + g, l, V.graph === g))
+          .join(
+            '',
+          )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc"><li><span>Aujourd'hui</span><b>${k(u.today.kwh)}, ${lasts(u.today.hours * 60)}</b></li><li><span>7 jours</span><b>${k(u.week.kwh)}, ${lasts(u.week.hours * 60)}</b></li><li><span>30 jours</span><b>${k(u.month.kwh)}, ${lasts(u.month.hours * 60)}</b></li></ul><small>${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
       };
       const LOOKS = [
         ['maquette', 'Maquette'],

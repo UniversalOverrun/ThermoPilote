@@ -1,0 +1,95 @@
+// Cadran de thermostat : consigne, température mesurée, chauffage allumé ou éteint, et le mode en cours.
+import { lookOf } from './styles.js';
+
+const [W, H] = [960, 540];
+const [LOW, HIGH] = [5, 25]; // °C, les limites des réglages
+const [CX, CY, R] = [300, 270, 214];
+const [START, SWEEP] = [0.335, 0.83]; // ouvert à droite, du bas vers le haut
+
+// Dessins au trait, dans un carré de 24.
+const ICONS = {
+  Arrêt: 'M12 3v9M7.5 6a8 8 0 1 0 9 0',
+  'Hors-gel': 'M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5',
+  Absence:
+    'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M17 8l5 5M22 8l-5 5',
+  Éco: 'M20 4C10 3 5 9 5 18M20 4c1 9-4 14-13 13M4 21l1-3L15 9',
+  Nuit: 'M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z',
+  Confort: 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z',
+};
+const THERMOMETER = 'M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0zM12 9v8';
+const DROP = 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const r1 = (v) => Math.round(v * 10) / 10;
+export const comma = (v) => String(r1(v)).replace('.', ',');
+
+const at = (turn, radius = R) => {
+  const a = (turn - 0.25) * 2 * Math.PI;
+  return [r1(CX + radius * Math.cos(a)), r1(CY + radius * Math.sin(a))];
+};
+const turnOf = (t) => START + (SWEEP * (Math.min(HIGH, Math.max(LOW, t)) - LOW)) / (HIGH - LOW);
+const arc = (from, to, color, width) =>
+  to - from < 0.001
+    ? ''
+    : `<path d="M${at(from).join(' ')}A${R} ${R} 0 ${to - from > 0.5 ? 1 : 0} 1 ${at(to).join(' ')}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;
+
+/**
+ * `state` : { on, label } d'après le contacteur. `mode` : celui de la pièce. `t`, `humidity` et
+ * `target` valent null quand on ne les connaît pas.
+ */
+export function drawThermostat({
+  name,
+  t,
+  estimated,
+  humidity,
+  target,
+  mode,
+  state,
+  look: lookName,
+}) {
+  const look = lookOf(lookName);
+  const g = look.graph;
+  const [strong, plain, soft] = look.ink;
+  const accent = state.on ? g.hp : g.hc;
+  const stopped = mode === 'Arrêt' || target == null;
+  const text = (x, y, value, size, color, { anchor = 'middle', weight = 400 } = {}) =>
+    `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
+  const icon = (path, x, y, size, color, width = 2, fill = 'none') =>
+    `<g transform="translate(${r1(x)} ${r1(y)}) scale(${r1((size / 24) * 100) / 100})"><path d="${path}" fill="${fill}" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+
+  let dial = arc(START, START + SWEEP, g.track, 28);
+  if (!stopped) dial += arc(START, turnOf(target), accent, 28);
+  if (t != null) {
+    const turn = turnOf(t);
+    // Repère de la température mesurée, à l'intérieur de l'arc.
+    dial += `<path d="M${at(turn, R - 26).join(' ')}L${at(turn, R - 48).join(' ')}" stroke="${strong}" stroke-width="7" stroke-linecap="round"/>`;
+  }
+  if (!stopped) {
+    const [x, y] = at(turnOf(target));
+    dial += `<circle cx="${x}" cy="${y}" r="23" fill="${g.panel}" stroke="${accent}" stroke-width="9"/>`;
+  }
+
+  const measured = t == null ? '?' : `${estimated ? '≈ ' : ''}${comma(t)} °C`;
+  const half = measured.length * 10.5;
+  let inside =
+    icon(THERMOMETER, CX - half - 26, CY - 126, 38, soft) +
+    text(CX + 14, CY - 94, measured, 38, plain);
+  if (humidity != null)
+    inside +=
+      icon(DROP, CX - 56, CY - 78, 30, g.hc) +
+      text(CX + 14, CY - 53, `${Math.round(humidity)} %`, 30, soft);
+  inside += text(CX, CY + 50, stopped ? 'Arrêt' : `${comma(target)}°`, stopped ? 78 : 104, strong, {
+    weight: 600,
+  });
+  inside += text(CX, CY + 114, state.label, 36, state.on ? accent : soft, { weight: 600 });
+
+  const [left, top, step] = [600, 42, 78];
+  const modes = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel', 'Arrêt']
+    .map((label, i) => {
+      const y = top + i * step;
+      const active = label === mode;
+      return `${active ? `<rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="${accent}" opacity="0.22"/><rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="none" stroke="${accent}" stroke-width="3"/>` : ''}${icon(ICONS[label], left + 26, y + 15, 38, active ? strong : soft)}${text(left + 88, y + 47, label, 36, active ? strong : soft, { anchor: 'start', weight: active ? 700 : 400 })}`;
+    })
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Thermostat : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${dial}${inside}${modes}</svg>`;
+}

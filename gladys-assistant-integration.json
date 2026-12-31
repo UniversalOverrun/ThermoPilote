@@ -1128,6 +1128,13 @@
               }
             },
             {
+              "value": "thermostat",
+              "label": {
+                "en": "Thermostat (heating state card)",
+                "fr": "Thermostat (carte État du chauffage)"
+              }
+            },
+            {
               "value": "courbe",
               "label": {
                 "en": "Curve",
@@ -1164,8 +1171,8 @@
             }
           ],
           "description": {
-            "en": "For both cards. The energy card shows kWh, the heating state card shows hours of heating.",
-            "fr": "Pour les deux types de carte : en kWh sur Consommation, en heures de chauffe sur État du chauffage."
+            "en": "Automatic: thermostat for the heating state, curve or dial for energy use.",
+            "fr": "Automatique : thermostat sur État du chauffage, courbe ou cadran sur Consommation."
           }
         }
       ]
