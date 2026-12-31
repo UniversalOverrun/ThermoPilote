@@ -8,6 +8,18 @@ const REST = 15 * MIN; // après une reprise, le temps que la pièce se stabilis
 const RISE = 0.3; // la température remonte : la fenêtre est refermée
 const COOLING = HOUR; // radiateur juste coupé : un capteur proche de lui redescend vite, c'est normal
 
+/**
+ * Baisse en 15 minutes qui fait croire à une fenêtre ouverte. En automatique : bien plus que ce que la
+ * pièce perd d'elle-même, chauffage coupé. `tau` : son temps de refroidissement appris, en heures.
+ */
+export function dropLimit(config, { tau = null, inside = null, outside = null } = {}) {
+  if (config.window_drop_mode === 'man') return config.window_drop;
+  if (!tau || inside === null) return 1;
+  // Sans météo, on compte 15 °C d'écart avec dehors.
+  const usual = (Math.max(0, inside - (outside ?? inside - 15)) / tau) * 0.25;
+  return Math.round(Math.min(2, Math.max(0.8, 0.7 + 3 * usual)) * 10) / 10;
+}
+
 /** Pièces qui donnent dehors par cette fenêtre ou cette porte. */
 export const outsideRooms = (house, item) => {
   const pair = sides(house, item);
@@ -71,11 +83,21 @@ export function detectDrop(memory, t, { drop, pause, heating = false }, now) {
  * { [pièce]: { open, by, since, why } } et la liste des capteurs d'ouverture à vérifier. `next` : instant où
  * une fenêtre qui vient de s'ouvrir coupera le chauffage, null s'il n'y en a pas.
  */
-export function readWindows({ house, index, measured, memory, config, heating = {}, now }) {
+export function readWindows({
+  house,
+  index,
+  measured,
+  memory,
+  config,
+  heating = {},
+  drops = {},
+  now,
+}) {
   const rooms = {};
   const sensors = [];
   let next = null;
   for (const room of house.rooms) {
+    const drop = drops[room.id] ?? dropLimit(config);
     const items = house.items.filter(
       (i) =>
         (i.k === 'window' || i.k === 'door') && !i.shut && outsideRooms(house, i).includes(room),
@@ -107,13 +129,13 @@ export function readWindows({ house, index, measured, memory, config, heating = 
     if (open) {
       memory[room.id] = {};
       rooms[room.id] = { open: true, by: 'capteur', since: open.at, why: 'Fenêtre ouverte' };
-    } else if (covered || !config.window_drop) memory[room.id] = {};
+    } else if (covered || !drop) memory[room.id] = {};
     else if (
       detectDrop(
         state,
         measured[room.id] ?? null,
         {
-          drop: config.window_drop,
+          drop,
           pause: config.window_pause,
           heating: Boolean(heating[room.id]),
         },

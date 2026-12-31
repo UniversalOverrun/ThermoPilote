@@ -577,11 +577,36 @@
       "max": 120
     },
     {
+      "key": "window_drop_mode",
+      "type": "select",
+      "label": {
+        "en": "Window without a sensor: assume open when the room cools fast",
+        "fr": "Fenêtre sans capteur : la croire ouverte si la pièce se refroidit vite"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic: computed for each room",
+            "fr": "Automatique : seuil calculé pour chaque pièce"
+          }
+        },
+        {
+          "value": "man",
+          "label": {
+            "en": "Manual",
+            "fr": "Manuel"
+          }
+        }
+      ]
+    },
+    {
       "key": "window_drop",
       "type": "number",
       "label": {
-        "en": "No window sensor: assume open if the room loses (°C in 15 min, 0 = never)",
-        "fr": "Sans capteur de fenêtre : la croire ouverte si la pièce perd (°C en 15 min, 0 = jamais)"
+        "en": "Drop over 15 minutes (°C, 0 = never), only used in manual mode",
+        "fr": "Baisse en 15 minutes (°C, 0 = jamais), utilisée seulement en manuel"
       },
       "default": 1,
       "min": 0,

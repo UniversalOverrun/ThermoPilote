@@ -8,7 +8,9 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Changed
 
-- Libellé plus clair pour la détection d'une fenêtre ouverte sans capteur.
+- Fenêtre ouverte sans capteur : le seuil de baisse est calculé pour chaque pièce, d'après sa façon de refroidir, ou
+  choisi à la main. Un seuil déjà changé à la main est gardé.
+- Interface : l'unité est écrite à côté de chaque valeur.
 
 ## [0.1.27] - 2026-12-31
 

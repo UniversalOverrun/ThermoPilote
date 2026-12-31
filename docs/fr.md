@@ -99,7 +99,7 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   invisible jusqu'à la suivante : garde une marge.
 - **Fenêtre ouverte** : choisis le capteur en touchant la fenêtre sur le plan. Le chauffage est coupé après
   le délai choisi, 5 secondes au départ, et reprend après la fermeture, une fois passée sa durée minimale d'arrêt. Sans capteur,
-  une chute rapide de température met la pièce en pause. Coche « Cette fenêtre ne s'ouvre jamais » pour
+  une chute rapide de température met la pièce en pause. Le seuil est calculé pour chaque pièce, ou choisi à la main. Coche « Cette fenêtre ne s'ouvre jamais » pour
   l'éviter.
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
 - **Heures creuses** : par exemple `22:00-06:00`.

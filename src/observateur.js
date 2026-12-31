@@ -31,7 +31,7 @@ import { autoHours, currentRange, lastHeat, trackWater, waterPlan } from './ball
 import { circuitsOf, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
-import { readWindows } from './fenetres.js';
+import { dropLimit, readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey, switchTo } from './gladys.js';
 import { planOrders, realStates } from './commande.js';
 import { HOUR, MIN, peakNow } from './temps.js';
@@ -108,6 +108,7 @@ export function createObserver({
   let copied = null; // dernière copie envoyée à Gladys : { at, plan }
   let host = { at: -Infinity, ip: null };
   let recheck = null; // relecture peu après un ordre
+  let drops = {}; // baisse qui fait croire à une fenêtre ouverte, par pièce
   let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
   let peeking = false;
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
@@ -224,7 +225,19 @@ export function createObserver({
         ),
       ]),
     );
+    const air = await outside(client, now);
+    drops = Object.fromEntries(
+      house.rooms.map((r) => [
+        r.id,
+        dropLimit(config, {
+          tau: memory.cooling[r.id],
+          inside: measured[r.id] ?? null,
+          outside: air,
+        }),
+      ]),
+    );
     const windows = readWindows({
+      drops,
       house,
       index,
       measured,
@@ -257,7 +270,6 @@ export function createObserver({
       learnPower(memory.power, id, reading, memory.powerSeen);
     }
     await locate(client, now);
-    const air = await outside(client, now);
     if (air !== null) {
       // Moyenne d'une demi-journée environ : la nuit et le jour comptent tous les deux.
       const share = memory.air ? Math.min(1, (now - memory.air.at) / (12 * HOUR)) : 1;
@@ -1098,6 +1110,7 @@ export function createObserver({
           power: memory.power,
           rates: memory.rates,
           delay: meterDelay(config, memory.delay),
+          drops,
           water: memory.water.hours ?? null,
           waterDay: autoHours(memory.water),
           waterUse: waterPlan({ config, house }).use,

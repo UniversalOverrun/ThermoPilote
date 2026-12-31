@@ -31,6 +31,7 @@ export const DEFAULT_CONFIG = {
   away_delay: 10,
   sensor_hours: 12,
   window_delay: 5,
+  window_drop_mode: 'auto',
   window_drop: 1,
   window_pause: 30,
   wh_mode: 'smart',
@@ -71,6 +72,9 @@ export function normalizeConfig(raw = {}) {
       ? Math.min(max, Math.max(min, value))
       : DEFAULT_CONFIG[key];
   }
+  // Avant la 0.1.28 il n'y avait pas de mode : un seuil changé à la main reste choisi à la main.
+  if (raw.window_drop_mode == null && config.window_drop !== DEFAULT_CONFIG.window_drop)
+    config.window_drop_mode = 'man';
   config.ranges = parseRanges(config.off_peak);
   config.nightRanges = parseRanges(config.night);
   // Une seule écriture : l'interface affiche ces plages dans des champs d'heure.
@@ -87,6 +91,7 @@ const CHOICES = {
   wh_time: ['auto', 'man', 'free'],
   wh_use: ['auto', 'morning', 'evening', 'both'],
   wh_power_mode: ['auto', 'man'],
+  window_drop_mode: ['auto', 'man'],
 };
 
 /** Réglages envoyés par l'interface : clés connues, bonnes valeurs, dans les limites de Gladys. */

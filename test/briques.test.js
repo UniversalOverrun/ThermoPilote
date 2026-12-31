@@ -46,7 +46,7 @@ import {
   trackChanges,
 } from '../src/lectures.js';
 import { houseRest, learnDelay, meterDelay } from '../src/puissance.js';
-import { readWindows } from '../src/fenetres.js';
+import { dropLimit, readWindows } from '../src/fenetres.js';
 import { normalizeConfig, normalizeHouse } from '../src/reglages.js';
 
 const now = at('2026-12-30T12:00');
@@ -803,6 +803,22 @@ test('cadran de l’état : heures creuses, pleines et veille bien séparées', 
         assert.match(svg, /hier/);
       }
     }
+});
+
+test('fenêtre sans capteur : seuil calculé par pièce, ou choisi', () => {
+  const auto = normalizeConfig();
+  assert.equal(dropLimit(auto), 1); // rien d'appris
+  const limit = (tau, outside = 5) => dropLimit(auto, { tau, inside: 20, outside });
+  assert.equal(limit(60), 0.9);
+  assert.equal(limit(15), 1.5); // pièce qui perd vite sa chaleur
+  assert.equal(limit(8, -10), 2);
+  assert.equal(limit(15, 20), 0.8); // doux dehors
+  assert.equal(limit(15, null), 1.5);
+  // Un seuil changé avant que le mode existe reste choisi à la main.
+  const old = normalizeConfig({ window_drop: 0 });
+  assert.equal(old.window_drop_mode, 'man');
+  assert.equal(dropLimit(old, { tau: 15, inside: 20 }), 0);
+  assert.equal(normalizeConfig({ window_drop: 1 }).window_drop_mode, 'auto');
 });
 
 test('fenêtre : ni le radiateur qui refroidit, ni une fenêtre jamais ouverte', () => {

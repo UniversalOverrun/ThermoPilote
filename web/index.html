@@ -193,6 +193,15 @@
         gap: 4px;
         font-weight: 500;
       }
+      .unit {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .unit input {
+        flex: 1;
+        min-width: 0;
+      }
       label.c {
         display: flex;
         gap: 10px;
@@ -845,8 +854,8 @@
             l = a.pop();
           a.reduce((o, k) => o[k], S)[l] = v;
         };
-      const num = (p, l, a, b, st = 1) =>
-        `<label class="f">${l}<input type="number" id="${p}" data-s="${p}" data-num min="${a}" max="${b}" step="${st}" value="${get(p)}"></label>`;
+      const num = (p, l, unit, a, b, st = 1) =>
+        `<label class="f">${l}<span class="unit"><input type="number" id="${p}" data-s="${p}" data-num min="${a}" max="${b}" step="${st}" value="${get(p)}">${unit}</span></label>`;
       const rng = (p, l, a, b, st, u) =>
         `<label class="f"><span class="row sp"><span>${l}</span><b><output data-o="${p}">${get(p)}</output> ${u}</b></span><input type="range" id="${p}" data-s="${p}" data-num min="${a}" max="${b}" step="${st}" value="${get(p)}"></label>`;
       const chk = (p, l) =>
@@ -1006,7 +1015,7 @@
             ['man', 'Manuelle'],
           ]) +
           (r.rm === 'man'
-            ? num(`rooms.${i}.rv`, '°C par heure', 0.1, 6, 0.1)
+            ? num(`rooms.${i}.rv`, 'Vitesse choisie', '°C par heure', 0.1, 6, 0.1)
             : `<small>${
                 v
                   ? n1(v) + ' °C par heure, mesurée'
@@ -1304,7 +1313,7 @@
           ['auto', 'Automatique'],
           ['man', 'Choisi à la main'],
           ['free', 'Sans limite : toutes les heures creuses'],
-        ])}${own('wh_time') === 'man' ? num(pre + 'wh_max_hours', 'Maximum par jour (heures)', 0.5, 24, 0.5) : ''}${own('wh_time') === 'auto' ? `<small>Calculé : <b>${lasts(L.waterDay * 60)}</b> par jour, ${L.waterFull ? "d'après les dernières chauffes complètes" : 'en attendant une première chauffe complète'}${D.learned.outside == null ? '' : ` et ${n1(D.learned.outside)} °C dehors ces derniers jours`}.</small>` : ''}${
+        ])}${own('wh_time') === 'man' ? num(pre + 'wh_max_hours', 'Maximum par jour', 'heures', 0.5, 24, 0.5) : ''}${own('wh_time') === 'auto' ? `<small>Calculé : <b>${lasts(L.waterDay * 60)}</b> par jour, ${L.waterFull ? "d'après les dernières chauffes complètes" : 'en attendant une première chauffe complète'}${D.learned.outside == null ? '' : ` et ${n1(D.learned.outside)} °C dehors ces derniers jours`}.</small>` : ''}${
           own('wh_time') === 'free'
             ? ''
             : selc(pre + 'wh_use', "L'eau chaude sert plutôt", [
@@ -1318,14 +1327,14 @@
                 : '')
         }${own('wh_time') === 'free' ? '' : '<small>Placé à la fin des heures creuses. Une fois par semaine, le ballon chauffe complètement, par hygiène.</small>'}${w ? `<small>En ce moment : ${w.on ? 'à chauffer' : 'éteint'}. ${esc(w.why)}${w.wait ? '. ' + esc(w.wait) : ''}</small>` : ''}${halt(id, t?.dev ?? S.wh.dev)}${
           V.more
-            ? `${num(pre + 'wh_empty_hours', 'En automatique, arrêt après une maison vide pendant (heures)', 6, 168)}<b>Puissance du chauffe-eau</b>${selc(
+            ? `${num(pre + 'wh_empty_hours', 'En automatique, arrêt après une maison vide pendant', 'heures', 6, 168)}<b>Puissance du chauffe-eau</b>${selc(
                 pre + 'wh_power_mode',
                 '',
                 [
                   ['auto', 'Mesurée'],
                   ['man', 'Manuelle'],
                 ],
-              )}${own('wh_power_mode') === 'man' ? num(pre + 'wh_power', 'Puissance (W)', 100, 9000) : D.learned.power[id] ? `<small>Valeur mesurée : ${W(D.learned.power[id])}</small>` : num(pre + 'wh_power', 'Pas encore mesurée. En attendant, compter (W)', 100, 9000)}`
+              )}${own('wh_power_mode') === 'man' ? num(pre + 'wh_power', 'Puissance', 'W', 100, 9000) : D.learned.power[id] ? `<small>Valeur mesurée : ${W(D.learned.power[id])}</small>` : num(pre + 'wh_power', 'Pas encore mesurée. En attendant, compter', 'W', 100, 9000)}`
             : ''
         }</div>`;
       };
@@ -1561,7 +1570,7 @@
               '',
             )}</ul>${S.rooms.length ? '' : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`}`,
         temp: () =>
-          `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}</th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div><div class="st"><h2>Vitesse de chauffe</h2><p>Elle sert à démarrer à la bonne heure avant une arrivée ou un retour d'absence. Elle s'affine toute seule à chaque chauffe.</p><div class="half">${S.rooms.map((r, i) => (its(r, 'heater').length ? `<div class="side st"><b>${esc(r.name)}</b>${speed(r, i)}</div>` : '')).join('')}</div></div>`,
+          `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}<br><small>°C</small></th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div><div class="st"><h2>Vitesse de chauffe</h2><p>Elle sert à démarrer à la bonne heure avant une arrivée ou un retour d'absence. Elle s'affine toute seule à chaque chauffe.</p><div class="half">${S.rooms.map((r, i) => (its(r, 'heater').length ? `<div class="side st"><b>${esc(r.name)}</b>${speed(r, i)}</div>` : '')).join('')}</div></div>`,
         absences: () => {
           const A = S.abs,
             d = D.live?.decision,
@@ -1599,15 +1608,25 @@
                   .join('') || '<small>Aucune plage</small>'
               }<div>${btn('addslot:' + k, 'Ajouter une plage')}</div></div>`;
           return `<div class="st"><h2>Réglages</h2><small>Les mêmes que dans la page Configuration de Gladys : un changement ici s'y retrouve, et l'inverse aussi. Avant d'enregistrer dans Gladys, quitte sa page puis rouvre-la depuis la liste des intégrations. Ne l'actualise pas : elle afficherait des valeurs par défaut.</small>${chk('config.control', 'Commander les appareils')}<small>${conf('control') ? 'Thermopilote allume et éteint les chauffages et le chauffe-eau. Si tu décoches, ils restent dans leur état.' : 'Thermopilote observe seulement. Avant de cocher, désactive les autres scènes qui commandent les chauffages ou le chauffe-eau.'}</small>${chk('config.auto', 'Gestion automatique')}${chk('config.summer', 'Été : couper tous les chauffages')}<small>L'été passe avant tout le reste, hors-gel compris. Le chauffe-eau n'est pas concerné.</small></div><div class="st"><h3>Alertes sur ton téléphone</h3>${chk('config.alerts', 'Envoyer les alertes aux scènes de Gladys')}<small>Dans Gladys, crée une scène avec le déclencheur « Alerte Thermopilote », puis l'action « Envoyer un message » avec le texte de l'alerte. Chaque panne est envoyée une seule fois. Une panne urgente toujours là est rappelée toutes les 24 h.</small><div>${btn('alert', "Envoyer une alerte d'essai")}</div></div>
- <div class="half"><div class="side st"><h3>Puissance</h3>${num('config.max_power', 'Puissance maximale (W)', 500, 36000)}</div>
+ <div class="half"><div class="side st"><h3>Puissance</h3>${num('config.max_power', 'Puissance maximale', 'W', 500, 36000)}</div>
  ${tank(null, -1)}
  <div class="side st"><h3>Horaires</h3>${hours('off_peak', 'Heures creuses')}${chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${hours('night', 'Nuit')}</div></div>
 ${S.tanks.length ? `<div class="half">${S.tanks.map(tank).join('')}</div>` : ''}
 ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><small>Dans les réglages d'une carte « Une pièce ou le chauffe-eau », choisis la pièce avec ce nom. Il ne change pas si tu renommes, ajoutes ou supprimes une pièce.</small><ul class="calc">${S.rooms.map((r) => `<li><span>${esc(D.places?.[r.id] || 'Pas encore enregistré')}</span><b>${esc(r.name)}</b></li>`).join('')}</ul></div>` : ''}${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher les réglages fins', V.more)}</div>${
             V.more
-              ? `<div class="half"><div class="side st"><h3>Puissance</h3>${num('config.margin', 'Marge de sécurité (W)', 0, 5000)}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard (min)', 1, 30) : `<small>Valeur utilisée : ${D.learned.delay} min</small>`}</div>
- <div class="side st"><h3>Roulement des chauffages</h3>${num('config.min_on', 'Marche minimale (min)', 1, 120)}${num('config.min_off', 'Arrêt minimal (min)', 1, 120)}${num('config.max_on', 'Marche maximale avant de laisser son tour (min)', 5, 480)}</div>
- <div class="side st"><h3>Présence et capteurs</h3>${num('config.away_delay', 'Délai avant de croire à un départ (min)', 0, 120)}${num('config.sensor_hours', 'Capteur considéré muet après (heures)', 1, 72)}${num('config.window_delay', 'Fenêtre ouverte : couper le chauffage après (secondes)', 2, 120)}${num('config.window_drop', 'Sans capteur de fenêtre : la croire ouverte si la pièce perd (°C en 15 min, 0 = jamais)', 0, 5)}${num('config.window_pause', 'Pause maximale sans capteur de fenêtre (min)', 5, 240)}</div>
+              ? `<div class="half"><div class="side st"><h3>Puissance</h3>${num('config.margin', 'Marge de sécurité', 'W', 0, 5000)}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard', 'min', 1, 30) : `<small>Valeur utilisée : ${D.learned.delay} min</small>`}</div>
+ <div class="side st"><h3>Roulement des chauffages</h3>${num('config.min_on', 'Marche minimale', 'min', 1, 120)}${num('config.min_off', 'Arrêt minimal', 'min', 1, 120)}${num('config.max_on', 'Marche maximale avant de laisser son tour', 'min', 5, 480)}</div>
+ <div class="side st"><h3>Présence et capteurs</h3>${num('config.away_delay', 'Délai avant de croire à un départ', 'min', 0, 120)}${num('config.sensor_hours', 'Capteur considéré muet après', 'heures', 1, 72)}${num('config.window_delay', 'Fenêtre ouverte : couper le chauffage après', 'secondes', 2, 120)}<b>Fenêtre sans capteur : la croire ouverte si la pièce se refroidit vite</b>${two('window_drop_mode', 'Automatique', 'Manuel')}${
+   conf('window_drop_mode') === 'man'
+     ? num('config.window_drop', 'Baisse en 15 minutes. 0 = jamais', '°C', 0, 5, 0.1)
+     : `<small>Calculé pour chaque pièce, d'après sa façon de refroidir. 1 °C tant que ce n'est pas appris.</small><ul class="calc">${S.rooms
+         .filter((r) => D.learned.drops?.[r.id])
+         .map(
+           (r) =>
+             `<li><span>${esc(r.name)}</span><b>${n1(D.learned.drops[r.id])} °C en 15 min</b></li>`,
+         )
+         .join('')}</ul>`
+ }${num('config.window_pause', 'Pause maximale sans capteur de fenêtre', 'min', 5, 240)}</div>
  <form class="side st" id="password"><h3>Mot de passe de l'interface</h3><label class="f">Mot de passe actuel<input type="password" id="pw1" autocomplete="current-password" required></label><label class="f">Nouveau mot de passe<input type="password" id="pw2" autocomplete="new-password" minlength="8" required></label><small>Les autres appareils devront se reconnecter.</small><div>${btn('password', 'Changer', null, 'hot')}</div><p class="err" id="pwerr" role="alert"></p></form></div>`
               : ''
           }`;
