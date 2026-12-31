@@ -145,3 +145,34 @@ export function estimate(house, room, { measured, offsets = {}, heated = null, s
     confidence,
   };
 }
+
+/** Vapeur d'eau que l'air peut contenir à cette température (formule de Magnus). */
+const vapour = (t) => Math.exp((17.62 * t) / (243.12 + t));
+const isBath = (room) => room.types?.includes('bath');
+
+/**
+ * Humidité de chaque pièce : { v, estimated, from }, ou null. `measured` : id → % des capteurs. Sans
+ * mesure, l'air de la pièce voisine est ramené à la température de la pièce : à quantité d'eau égale,
+ * un air plus froid est plus humide. Une salle de bain voisine ne sert qu'en dernier : la douche la
+ * rend bien plus humide que le reste. Sert à l'affichage seulement.
+ */
+export function humidities(house, temps, measured) {
+  const known = (room) => measured[room.id] != null && temps[room.id]?.t != null;
+  const out = {};
+  for (const room of house.rooms) {
+    if (measured[room.id] != null) {
+      out[room.id] = { v: measured[room.id], estimated: false };
+      continue;
+    }
+    const near = neighbours(house, room).filter((n) => known(n.room));
+    const from = (near.find((n) => !isBath(n.room)) ?? near[0])?.room;
+    const t = temps[room.id]?.t;
+    if (!from || t == null) {
+      out[room.id] = null;
+      continue;
+    }
+    const v = (measured[from.id] * vapour(temps[from.id].t)) / vapour(t);
+    out[room.id] = { v: Math.min(99, v), estimated: true, from: from.name };
+  }
+  return out;
+}

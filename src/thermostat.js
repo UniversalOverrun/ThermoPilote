@@ -35,7 +35,7 @@ const arc = (from, to, color, width) =>
 
 /**
  * `state` : { on, label } d'après le contacteur. `mode` : celui de la pièce. `t`, `humidity` et
- * `target` valent null quand on ne les connaît pas.
+ * `target` valent null quand on ne les connaît pas ; `humidity` : { v, estimated }.
  */
 export function drawThermostat({
   name,
@@ -74,10 +74,12 @@ export function drawThermostat({
   let inside =
     icon(THERMOMETER, CX - half - 26, CY - 126, 38, soft) +
     text(CX + 14, CY - 94, measured, 38, plain);
-  if (humidity != null)
+  if (humidity) {
+    const damp = `${humidity.estimated ? '≈ ' : ''}${Math.round(humidity.v)} %`;
     inside +=
-      icon(DROP, CX - 56, CY - 78, 30, g.hc) +
-      text(CX + 14, CY - 53, `${Math.round(humidity)} %`, 30, soft);
+      icon(DROP, CX - damp.length * 8.5 - 22, CY - 78, 30, g.hc) +
+      text(CX + 14, CY - 53, damp, 30, soft);
+  }
   inside += text(CX, CY + 50, stopped ? 'Arrêt' : `${comma(target)}°`, stopped ? 78 : 104, strong, {
     weight: 600,
   });

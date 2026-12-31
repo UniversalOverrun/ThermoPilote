@@ -488,6 +488,13 @@
         esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
         n1 = (v) => v.toFixed(1).replace('.', ','),
         W = (v) => Math.round(v).toLocaleString('fr-FR') + ' W';
+      const damp = (r) => {
+        const h = D.live?.humidity?.[r.id];
+        if (!h) return '';
+        return h.estimated
+          ? `<span>≈ ${Math.round(h.v)} % d'humidité, estimée d'après ${esc(h.from)}</span>`
+          : `<span>${Math.round(h.v)} % d'humidité, mesurée</span>`;
+      };
       const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'],
         DAYS = [
           [1, 'Lun'],
@@ -1033,7 +1040,7 @@
                   .join(' ni ')
               : ''
           }</small>${D.places?.[r.id] ? `<small>Sur les cartes de Gladys : <b>${esc(D.places[r.id])}</b></small>` : ''}${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
- <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
+ <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}${damp(r)}</div>
  ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}${its(r, 'heater').length ? `<div class="st t">${speed(r, x.i)}</div>` : ''}
  <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
         }

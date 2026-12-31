@@ -4,7 +4,7 @@ import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
 import { findFaults } from './defauts.js';
-import { estimate, heatShare, itemsOf, neighbours, roomOf } from './maison.js';
+import { estimate, heatShare, humidities, itemsOf, neighbours, roomOf } from './maison.js';
 import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import {
@@ -466,16 +466,16 @@ export function createObserver({
       while (marks.length > HISTORY || marks[1]?.[0] < now - 24 * HOUR) marks.shift();
     }
 
-    const humidity = {};
+    const damp = {};
     for (const room of house.rooms) {
       if (temps[room.id].t === null || temps[room.id].estimated) continue;
       const sensor = itemsOf(house, room, 'sensor').find((i) => index.features[i.dev]);
-      humidity[room.id] = index.features[sensor?.dev]?.humidity ?? null;
+      damp[room.id] = index.features[sensor?.dev]?.humidity ?? null;
     }
     live = {
       at: last.at,
       temps,
-      humidity,
+      humidity: humidities(house, temps, damp),
       warming,
       sensors,
       windows: windows.rooms,

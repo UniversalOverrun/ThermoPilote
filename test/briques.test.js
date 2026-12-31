@@ -678,7 +678,7 @@ test('humidité lue seulement sur le capteur de température', async () => {
     mode: 'Confort',
     state: { on: true, label: 'Chauffe' },
   };
-  assert.match(drawThermostat({ ...seen, humidity: 60 }), /18,7 °C.*60 %/);
+  assert.match(drawThermostat({ ...seen, humidity: { v: 60 } }), /18,7 °C.*60 %/);
   const none = drawThermostat({ ...seen, t: null, target: null, humidity: null });
   assert.ok(!/ %|NaN|undefined|<b>/.test(none));
 });
@@ -713,4 +713,22 @@ test('puissance en ce moment : partagée, éteinte, ancienne ou inconnue', async
   const lost = powerNow([{ ...fresh, readAt: now - HOUR, changedAt: now - 20 * MIN }], now);
   assert.equal(lost.value, null);
   assert.match(lost.note, /aucune mesure/);
+});
+
+test('humidité estimée : air de la voisine ramené à la température de la pièce, salle de bain en dernier', async () => {
+  const { humidities } = await import('../src/maison.js');
+  const house = maison();
+  const temps = { salon: { t: 20 }, cuisine: { t: 17, estimated: true }, chambre: { t: 20 } };
+  const out = humidities(house, temps, { salon: 50 });
+  assert.deepEqual(out.salon, { v: 50, estimated: false });
+  assert.equal(out.cuisine.from, 'Salon');
+  // 50 % à 20 °C donnent environ 60 % à 17 °C.
+  assert.ok(out.cuisine.v > 59 && out.cuisine.v < 62, String(out.cuisine.v));
+  assert.equal(Math.round(out.chambre.v), 50);
+  assert.equal(humidities(house, temps, {}).cuisine, null);
+  assert.equal(humidities(house, { ...temps, cuisine: { t: null } }, { salon: 50 }).cuisine, null);
+  assert.equal(humidities(house, { ...temps, cuisine: { t: 5 } }, { salon: 90 }).cuisine.v, 99);
+  house.rooms.find((r) => r.id === 'cuisine').types = ['bath'];
+  const both = humidities(house, temps, { cuisine: 90, chambre: 45 });
+  assert.equal(both.salon.from, 'Chambre');
 });

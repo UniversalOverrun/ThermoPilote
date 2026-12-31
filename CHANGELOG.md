@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Humidité de chaque pièce sur les cartes et dans l'interface. Sans capteur d'humidité, elle est estimée (« ≈ »)
+  d'après une pièce voisine, à titre d'indication : elle ne commande rien.
+
 ## [0.1.25] - 2026-12-31
 
 ### Changed

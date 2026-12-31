@@ -133,7 +133,7 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   plusieurs chambres ou toilettes, l'onglet **Réglages** de l'interface dit laquelle est
   « Chambre 1 », « Chambre 2 »… Ce nom ne change pas quand tu ajoutes ou renommes une pièce.
   Deux types de carte : **Consommation** (puissance en ce moment, aujourd'hui, hier, et un graphique au choix) et **État du chauffage** : un cadran de
-  thermostat avec la consigne, la température mesurée, l'humidité si le capteur la donne, chauffe ou éteint,
+  thermostat avec la consigne, la température mesurée, l'humidité (« ≈ » si elle est estimée d'après une pièce voisine), chauffe ou éteint,
   et le mode. Une image ne réagit pas au toucher : utilise les boutons **− 0,5 °C**, **+ 0,5 °C** et
   **Changer de mode**. Un changement tient jusqu'au prochain changement de mode, ou le temps que tu
   choisis ; un arrêt a toujours une fin. Les autres graphiques restent au choix. Ajoute la carte deux fois

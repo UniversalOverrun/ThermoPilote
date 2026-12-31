@@ -903,6 +903,11 @@ const stopped = (heaters) => {
     text: `Arrêt forcé${all ? '' : ` de ${count} chauffage${count > 1 ? 's' : ''} sur ${heaters.length}`} : coupe le disjoncteur avant toute intervention. `,
   };
 };
+/** Humidité d'une pièce, « ≈ » quand elle est estimée d'après une voisine. */
+const dampness = (s, room) => {
+  const humidity = s.live.humidity?.[room.id];
+  return humidity ? `${humidity.estimated ? '≈ ' : ''}${Math.round(humidity.v)} %` : null;
+};
 /** Ce que montre le cadran de thermostat d'une pièce. */
 export const thermostatOf = (s, room) => {
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(room.id));
@@ -979,7 +984,7 @@ const thermostatCard = (s, found) => {
         key: picture(
           `thermostat-${found.id}`,
           drawThermostat({ ...shown, look: s.config.look }),
-          { now: [name, now, s.config.look], soon: [t, humidity == null] },
+          { now: [name, now, s.config.look], soon: [t, humidity ? humidity.estimated : null] },
           s.now,
         ),
         fit: 'contain',
@@ -1073,6 +1078,9 @@ const stateCard = (s, found, graph) => {
         type: 'status',
         items: [
           { label: T('Fenêtre', 'Window'), value: open, color: openColor },
+          ...(dampness(s, found)
+            ? [{ label: T('Humidité', 'Humidity'), value: dampness(s, found) }]
+            : []),
           ...(real.power == null
             ? []
             : [{ label: T('Puissance en ce moment', 'Power now'), value: watts(real.power) }]),
@@ -1446,6 +1454,15 @@ const room = withLive((s, { settings }) => {
           label: temp?.estimated ? T('Estimée', 'Estimated') : T('Mesurée', 'Measured'),
           value: degrees(temp).slice(0, 12),
         },
+        ...(dampness(s, found)
+          ? [
+              {
+                type: 'value',
+                label: T('Humidité', 'Humidity'),
+                value: dampness(s, found),
+              },
+            ]
+          : []),
         ...graphOf(s, found, settings?.graph, points),
       ],
     };
