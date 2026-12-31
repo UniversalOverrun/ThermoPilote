@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-31
+
 ### Changed
 
 - Modes d'emploi en images, avec des flèches numérotées.
@@ -356,7 +358,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.24...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.25...HEAD
+[0.1.25]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.23...v0.1.24
 [0.1.23]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.21...v0.1.22
