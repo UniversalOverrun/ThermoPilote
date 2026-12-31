@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-31
+
 ### Added
 
 - L'escalier compte comme passage de chaleur entre deux étages. La pièce reliée est
@@ -50,6 +52,7 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/UniversalOverrun/ThermoPilote/releases/tag/v0.1.1
