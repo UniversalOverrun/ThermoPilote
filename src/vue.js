@@ -146,17 +146,32 @@ export function roomFacts({ house, live }, room) {
     t: temp?.t ?? null,
     estimated: Boolean(temp?.estimated),
     target: targets.length ? Math.max(...targets) : null,
+    heated: heaters.length > 0,
     heating: heaters.some((h) => isRunning(live, h)),
     window: Boolean(live?.windows?.[room.id]),
     alert: (live?.faults ?? []).some((f) => items.has(f.key.split(':')[1])),
   };
 }
 
-const ICONS = {
-  heating: ['#ff8a3c', 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z'],
-  window: ['#8fdcff', 'M4 3h16v18H4zM12 3v18M4 12h16'],
-  alert: ['#ff6b78', 'M12 3l10 18H2zM12 10v5M12 17.5v1'],
+const FLAME = 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z';
+/** Flamme pleine et orange : ça chauffe. Vide et grise : éteint. (x, y) : coin en haut à gauche. */
+const flame = (on, x, y, size) =>
+  `<g data-flame="${on ? 'on' : 'off'}" transform="translate(${r1(x)} ${r1(y)}) scale(${r1((size / 24) * 100) / 100})"><path d="${FLAME}" fill="${on ? '#ff7a1a' : 'none'}" stroke="${on ? '#e85d04' : '#84909a'}" stroke-width="${on ? 1.4 : 2.2}" stroke-linejoin="round"/></g>`;
+
+const SIGNS = {
+  alert: ['#e5394a', 'M12 5v9M12 18.4v.2', 3.6],
+  window: ['#1e9bd7', 'M6 5h12v14H6zM12 5v14M6 12h12', 2],
 };
+/** Pastilles à cheval sur le coin en haut à droite d'une bulle : elles ne cachent ni nom ni valeur. */
+const signs = (facts, x, y, r) =>
+  Object.keys(SIGNS)
+    .filter((key) => facts[key])
+    .map((key, i) => {
+      const [color, d, width] = SIGNS[key];
+      const cx = x - i * r * 2.1;
+      return `<g data-sign="${key}"><circle cx="${r1(cx)}" cy="${r1(y)}" r="${r1(r)}" fill="${color}" stroke="#ffffff" stroke-width="2"/><g transform="translate(${r1(cx - r * 0.8)} ${r1(y - r * 0.8)}) scale(${r1(((r * 1.6) / 24) * 100) / 100})"><path d="${d}" fill="none" stroke="#ffffff" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
+    })
+    .join('');
 
 /**
  * `names` : 'bulles', 'cotes' (noms sur les côtés), 'numeros' ou 'chiffres' (températures seules).
@@ -578,16 +593,12 @@ function columns(boxes, { look }) {
     const strong = line === look.chip.line ? look.title : line;
     const row = (v, dy, size, color, weight) =>
       `<text x="${x + 16}" y="${r1(y - h / 2 + dy * f)}" font-size="${r1(size * f)}" font-weight="${weight}" fill="${color}">${esc(v)}</text>`;
-    const icons = Object.keys(ICONS)
-      .filter((key) => facts[key])
-      .map((key, i) => {
-        const [color, d] = ICONS[key];
-        return `<g transform="translate(${r1(x + 250 - (44 + i * 40) * f)} ${r1(y + h / 2 - 50 * f)}) scale(${r1(14 * f) / 10})"><path d="${d}" fill="${key === 'heating' ? color : 'none'}" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
-      })
-      .join('');
+    const value = warmth(facts);
+    const base = 52 + name.length * 34;
+    const icons = `${facts.heated ? flame(facts.heating, x + 250 - 10 - 44 * f, y - h / 2 + (base - 39) * f, 44 * f) : ''}${signs(facts, x + 246, y - h / 2 + 3, 19 * f)}`;
     return [
       `<path d="M${edge} ${y}L${at.join(' ')}" stroke="${strong}" stroke-width="2.5" opacity="0.75"/><circle cx="${at[0]}" cy="${at[1]}" r="9" fill="${strong}" stroke="#ffffff" stroke-width="2.5"/>`,
-      `<g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="250" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(warmth(facts), 52 + name.length * 34, icons ? 42 : 50, look.ink[0], 700)}${icons}</g>`,
+      `<g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="250" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(value, base, facts.heated && value.length > 5 ? 42 : 50, look.ink[0], 700)}${icons}</g>`,
     ];
   });
   return drawn.map((d) => d[0]).join('') + drawn.map((d) => d[1]).join('');
@@ -598,8 +609,10 @@ function badges(labels, { width, height, look, busy, titles, kind }) {
   const f = Math.min(1, Math.max(0.65, Math.sqrt(9 / labels.length)));
   const boxes = labels.map(({ room, at, facts, rank }) => {
     const value = kind === 'numeros' ? String(rank) : warmth(facts);
-    const w = Math.max(66, value.length * 28 + 24) * f;
-    return { room, facts, at, value, x: at[0], y: at[1], h: 66 * f, w };
+    // La flamme va avec la température ; un numéro reste seul, la liste dit le reste.
+    const lit = kind !== 'numeros' && facts.heated;
+    const w = Math.max(66, value.length * 28 + 24 + (lit ? 34 : 0)) * f;
+    return { room, facts, at, value, lit, x: at[0], y: at[1], h: 66 * f, w };
   });
   arrange(boxes, { width, height, busy, titles });
   return boxes
@@ -609,7 +622,7 @@ function badges(labels, { width, height, look, busy, titles, kind }) {
       const link = far
         ? `<path d="M${b.at.join(' ')}L${r1(b.x)} ${r1(b.y)}" stroke="${look.title}" stroke-width="2.5"/><circle cx="${b.at[0]}" cy="${b.at[1]}" r="6" fill="${look.title}"/>`
         : '';
-      return `${link}<g data-room="${esc(b.room.id)}"><rect x="${r1(b.x - b.w / 2)}" y="${r1(b.y - b.h / 2)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${r1(b.h / 2)}" fill="${look.chip.fill}" fill-opacity="0.95" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 5}"/><text x="${r1(b.x)}" y="${r1(b.y + 16 * f)}" text-anchor="middle" font-size="${r1(44 * f)}" font-weight="700" fill="${look.ink[0]}">${esc(b.value)}</text></g>`;
+      return `${link}<g data-room="${esc(b.room.id)}"><rect x="${r1(b.x - b.w / 2)}" y="${r1(b.y - b.h / 2)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${r1(b.h / 2)}" fill="${look.chip.fill}" fill-opacity="0.95" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 5}"/>${b.lit ? flame(b.facts.heating, b.x + b.w / 2 - 50 * f, b.y - 21 * f, 40 * f) : ''}<text x="${r1(b.x - (b.lit ? 17 * f : 0))}" y="${r1(b.y + 16 * f)}" text-anchor="middle" font-size="${r1(44 * f)}" font-weight="700" fill="${look.ink[0]}">${esc(b.value)}</text></g>`;
     })
     .join('');
 }
@@ -623,10 +636,9 @@ function tags(labels, { width, height, text: asked, look, busy, titles }) {
     const name = wrap(room.name);
     const temp = facts.t == null ? '?' : `${facts.estimated ? '≈ ' : ''}${one(facts.t)}°`;
     const goal = facts.target == null ? '' : `vise ${String(facts.target).replace('.', ',')}°`;
-    const icons = Object.keys(ICONS).filter((key) => facts[key]);
     const w = Math.max(
       ...name.map((line) => line.length * small * 0.68),
-      temp.length * big * 0.66 + icons.length * big * 0.95,
+      temp.length * big * 0.66 + (facts.heated ? big * 0.95 : 0),
       goal.length * small * 0.62,
     );
     return {
@@ -634,7 +646,6 @@ function tags(labels, { width, height, text: asked, look, busy, titles }) {
       name,
       temp,
       goal,
-      icons,
       facts,
       at,
       w: w + 26 * text,
@@ -660,14 +671,8 @@ function tags(labels, { width, height, text: asked, look, busy, titles }) {
         const low = (b.name.length - 1) * 20;
         const { alert, heating, window } = b.facts;
         const line = alert ? '#ff6b78' : window ? '#8fdcff' : heating ? '#ff8a3c' : look.chip.line;
-        const icon = 24 * text;
-        const icons = b.icons
-          .map((key, n) => {
-            const [color, d] = ICONS[key];
-            const px = x + b.w - 11 * text - (b.icons.length - n) * (icon + 5 * text);
-            return `<g transform="translate(${r1(px)} ${r1(y + (27 + low) * text)}) scale(${r1((icon / 24) * 100) / 100})"><path d="${d}" fill="${key === 'heating' ? color : 'none'}" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
-          })
-          .join('');
+        const icon = 27 * text;
+        const icons = `${b.facts.heated ? flame(b.facts.heating, x + b.w - 5 * text - icon, y + (26 + low) * text, icon) : ''}${signs(b.facts, x + b.w - 5 * text, y + 4 * text, 10 * text)}`;
         const row = (value, dy, size, color, weight) =>
           `<text x="${r1(x + 13 * text)}" y="${r1(y + dy * text)}" font-size="${size}" font-weight="${weight}" fill="${color}">${esc(value)}</text>`;
         return `<g data-room="${esc(b.room.id)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${look.chip.round * text}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1 : 2.5}"/>${b.name.map((line, n) => row(line, 21 + n * 20, small, look.ink[1], 600)).join('')}${row(b.temp, 50 + low, big, look.ink[0], 700)}${b.goal ? row(b.goal, 70 + low, small, look.ink[2], 400) : ''}${icons}</g>`;

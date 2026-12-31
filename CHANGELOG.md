@@ -6,6 +6,13 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Carte Maison : une flamme à côté de chaque température dit si le chauffage est allumé (orange) ou éteint (grise). Les
+  alertes sont une pastille sur le coin de la bulle : elles ne couvrent plus la température.
+- Carte Maison : l'état du chauffage reste écrit quand un capteur est en panne ; la panne est signalée sous la liste.
+  Une pièce sans chauffage garde sa bulle mais n'est plus dans la liste, sauf avec les numéros.
+
 ## [0.1.28] - 2026-12-31
 
 ### Changed

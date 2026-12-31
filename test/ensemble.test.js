@@ -689,6 +689,35 @@ test('carte Maison : quatre façons de nommer les pièces', async () => {
   assert.equal(new Set(Object.values(texts).map((t) => t.image)).size, 4);
   assert.match(texts.numeros.rows[0].label.fr ?? texts.numeros.rows[0].label, /^1 · /);
   assert.ok(texts.chiffres.rows.every((r) => r.label));
+
+  // Pièce sans chauffage : une bulle sans flamme, pas de ligne, sauf avec des numéros.
+  const s = app.observer.snapshot();
+  const plan = {
+    ...s.house,
+    rooms: [...s.house.rooms, { ...s.house.rooms[0], id: 'wc', name: 'Toilettes', x: 30, w: 2 }],
+  };
+  const shown = async (names, over = {}) => {
+    const fake = { snapshot: () => ({ ...s, house: plan, live: { ...s.live, ...over } }) };
+    const { components } = await WIDGETS.maison.get(fake, { settings: { names } });
+    return JSON.stringify(components.filter((c) => c.type !== 'image'));
+  };
+  assert.doesNotMatch(await shown('cotes'), /Toilettes/);
+  assert.match(await shown('numeros'), /Toilettes/);
+  const [first] = s.live.decision.heaters;
+  const heaters = [{ ...first, real: true, realPower: 1000 }, ...s.live.decision.heaters.slice(1)];
+  const over = { decision: { ...s.live.decision, heaters }, windows: {} };
+  const svg = drawHouse({ ...s, house: plan, live: { ...s.live, ...over } }, { names: 'cotes' });
+  assert.match(svg, />Toilettes</);
+  assert.equal(svg.match(/data-flame="on"/g).length, 1);
+  assert.equal(svg.match(/data-flame/g).length, s.house.rooms.length);
+  // Capteur en panne : l'état du chauffage reste écrit, la panne est en dessous.
+  const sensor = s.house.items.find((i) => i.k === 'sensor');
+  const broken = await shown('cotes', {
+    ...over,
+    faults: [{ key: `capteur:${sensor.id}`, text: 'x' }],
+  });
+  assert.match(broken, /· chauffe vers/);
+  assert.match(broken, / : capteur en panne/);
 });
 
 test('l’interface s’ouvre par sa vraie adresse, même depuis Gladys Plus', async () => {

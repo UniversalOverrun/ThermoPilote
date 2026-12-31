@@ -227,7 +227,10 @@ const FAULTS = {
   temperature: 'sans température',
   fenetre: 'capteur de fenêtre en panne',
 };
-/** L'état d'une pièce en quelques mots : { group, text, color }. */
+/**
+ * L'état d'une pièce en quelques mots : { group, text, color, fault }. Une panne ne remplace pas l'état
+ * du chauffage : elle passe le point en rouge et s'écrit à part (`fault`).
+ */
 export function roomState(s, room) {
   const facts = roomFacts(s, room);
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(room.id));
@@ -239,9 +242,17 @@ export function roomState(s, room) {
       .map((i) => i.id),
   );
   const wrong = s.live.faults.find((f) => items.has(f.key.split(':')[1]))?.key.split(':')[0];
-  if (forced) return { group: 'forced', text: 'arrêt forcé', color: wrong ? 'danger' : 'warning' };
-  if (wrong)
-    return { group: 'wrong', text: FAULTS[wrong] ?? 'chauffage à vérifier', color: 'danger' };
+  const state = heatState(s, { facts, heaters, forced, goal });
+  if (!wrong) return state;
+  const known = wrong === 'capteur' && facts.estimated ? ', température estimée' : '';
+  return {
+    ...state,
+    color: 'danger',
+    fault: `${FAULTS[wrong] ?? 'chauffage à vérifier'}${known}`,
+  };
+}
+function heatState(s, { facts, heaters, forced, goal }) {
+  if (forced) return { group: 'forced', text: 'arrêt forcé', color: 'warning' };
   if (facts.window) return { group: 'window', text: 'fenêtre ouverte', color: 'info' };
   if (facts.heating) return { group: 'heating', text: `chauffe${goal}`, color: 'warning' };
   if (!heaters.length) return { group: 'none', text: 'sans chauffage', color: 'neutral' };
@@ -266,17 +277,19 @@ const GROUPS = {
 /** Une ligne par état, avec le nom des pièces. */
 function byState(rooms) {
   return Object.entries(GROUPS).flatMap(([group, label]) => {
-    const own = rooms.filter((r) => r.group === group);
+    // Une pièce en panne est aussi dans la ligne de son chauffage.
+    const own = rooms.filter((r) => r.group === group || (group === 'wrong' && r.fault));
     if (!own.length && group !== 'heating') return [];
     const names = own.map((r) => r.name).join(', ');
     const value = !own.length
       ? 'aucune pièce'
       : group === 'wrong' && own.length === 1
-        ? cut(`${names} : ${own[0].text}`, 40)
+        ? cut(`${names} : ${(own[0].fault ?? own[0].text).split(',')[0]}`, 40)
         : names.length <= 24
           ? names
           : `${own.length} pièces`;
-    return [{ label, value, color: own[0]?.color ?? 'neutral' }];
+    const color = own.find((r) => !r.fault)?.color ?? own[0]?.color ?? 'neutral';
+    return [{ label, value, color: group === 'wrong' ? 'danger' : color }];
   });
 }
 
@@ -302,14 +315,29 @@ const house = withLive((s, { settings }) => {
     id: room.id,
     name: room.name,
   }));
+  // Une pièce sans chauffage garde sa bulle, mais n'a rien à dire dans la liste. Avec des numéros, la
+  // liste reste entière : elle donne le nom de chaque numéro.
+  const heated = rooms.filter((r) => r.group !== 'none');
+  const listed = names === 'numeros' || !heated.length ? rooms : heated;
   const rows =
     names === 'chiffres'
-      ? byState(rooms)
-      : rooms.slice(0, 10).map(({ id, name, text, color }, n) => ({
+      ? byState(listed)
+      : listed.slice(0, 10).map(({ id, name, text, color }, n) => ({
           label: cut(names === 'numeros' ? `${n + 1} · ${name}` : name, 40),
           value: cut(`${degrees(s.live.temps[id])} · ${text}`, 40),
           color,
         }));
+  // Gladys n'accepte qu'un long texte par carte, déjà pris en haut : ici, 80 caractères au plus.
+  const broken = rooms.filter((r) => r.fault);
+  const same = new Set(broken.map((r) => r.fault)).size === 1;
+  const who = broken.map((r) => r.name).join(', ');
+  // La liste par état dit déjà la panne d'une seule pièce.
+  const note =
+    broken.length > (names === 'chiffres' ? 1 : 0)
+      ? cut(same ? `${who} : ${broken[0].fault}` : `À vérifier : ${who}`, 80)
+      : '';
+  // Avec les boutons de mode, la carte est pleine : la note passe dans le texte du haut.
+  const full = !s.config.auto && !s.config.summer;
   const facts = s.house.rooms.map((r) => roomFacts(s, r));
   const reasons = {
     now: [
@@ -333,7 +361,7 @@ const house = withLive((s, { settings }) => {
             ? SUMMER_ON
             : SUMMER
           : cut(
-              `${s.config.control ? '' : 'Observation. '}${houseText(s)} ${stopsText(s)}`.trim(),
+              `${s.config.control ? '' : 'Observation. '}${houseText(s)} ${stopsText(s)}${full && note ? `${note}.` : ''}`.trim(),
               300,
             ),
       },
@@ -349,6 +377,7 @@ const house = withLive((s, { settings }) => {
               ),
             },
             { type: 'status', items: rows },
+            ...(note && !full ? [{ type: 'text', variant: 'caption', text: note }] : []),
           ]
         : []),
       ...(s.config.auto || s.config.summer
