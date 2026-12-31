@@ -79,18 +79,27 @@ test('le tour passe à une autre pièce après la durée maximale', () => {
   assert.deepEqual(on(decide(entree({ now, virtual, temps }))), ['h1']);
 });
 
-test('une pièce sans température ne chauffe pas et une estimation douteuse protège du gel', () => {
-  const d = decide(
-    entree({
-      temps: {
-        salon: { t: null },
-        cuisine: { t: 15, estimated: true, confidence: 20 },
-        chambre: { t: 25 },
-      },
-    }),
-  );
-  assert.deepEqual(on(d), []);
-  assert.equal(d.heaters.find((h) => h.id === 'h2').target, 7);
+test('aucune température : 15 min de chauffe par heure ; une estimation douteuse protège du gel', () => {
+  const temps = {
+    salon: { t: null },
+    cuisine: { t: 15, estimated: true, confidence: 20 },
+    chambre: { t: 25 },
+  };
+  const now = at('2026-12-30T10:00');
+  const run = (before, more = {}) =>
+    decide(entree({ temps, now, virtual: before ? { h1: before } : {}, ...more }));
+  const since = (minutes) => now - minutes * MIN;
+  const first = run(null);
+  assert.deepEqual(on(first), ['h1']);
+  assert.equal(first.heaters.find((h) => h.id === 'h2').target, 7);
+  assert.match(first.heaters.find((h) => h.id === 'h1').state, /15 min par heure/);
+  assert.deepEqual(on(run({ on: true, since: since(14) })), ['h1']);
+  assert.deepEqual(on(run({ on: true, since: since(15) })), []);
+  assert.deepEqual(on(run({ on: false, since: since(44) })), []);
+  assert.deepEqual(on(run({ on: false, since: since(45) })), ['h1']);
+  // L'été et la puissance maximale passent avant.
+  assert.deepEqual(on(run(null, { config: config({ summer: true }) })), []);
+  assert.deepEqual(on(run(null, { meter: 5900 })), []);
 });
 
 test('compteur muet : marge agrandie', () => {
@@ -396,6 +405,12 @@ test('mode par pièce : occupants, activité et horaires', () => {
   assert.equal(run('2026-12-30T10:30', work('week')).salon.mode, 'Confort');
   assert.equal(run('2026-12-30T10:30', work('end')).salon.mode, 'Éco');
   assert.match(run('2026-12-30T09:10', work('all'), { temps }).salon.why, /vers 10h00/);
+  for (const minute of ['09:11', '09:33', '09:56', '09:59'])
+    assert.match(
+      run(`2026-12-30T${minute}`, work('all'), { temps }).salon.why,
+      /vers 10h00/,
+      minute,
+    );
   assert.equal(run('2026-12-30T08:30', work('all'), { temps }).salon.mode, 'Éco');
   // Une nuit de semaine commencée le vendredi continue le samedi matin.
   const sleep = { chambre: [use('sleep', { how: 'man', h: [['22:00', '07:00']], days: 'week' })] };

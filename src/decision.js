@@ -15,6 +15,9 @@ const HYSTERESIS = 0.2;
 // sinon deux pièces proches se passeraient la main toutes les 5 minutes.
 const KEEP = 3; // demi-degrés
 const OCCUPIED = 3; // demi-degrés
+// Aucune température, même estimée : une chauffe courte chaque heure protège du gel, sans jamais
+// laisser le radiateur allumé sans fin.
+export const BLIND = { on: 15, off: 45 }; // minutes
 
 export const powerOf = (item, learned) =>
   (item.pm !== 'man' && learned[item.id]) || Number(item.w) || 0;
@@ -300,18 +303,25 @@ export function decide(input) {
   const heaters = [...circuitsToDecide.values()].map((c) => {
     const known = c.items.map((i) => virtual[i.id]).filter(Boolean);
     const before = known.sort((a, b) => b.since - a.since)[0] ?? { on: false, since: 0 };
+    const age = (now - before.since) / MIN;
+    const blind = c.gap === null && c.target !== null;
+    const turn = before.on
+      ? age < BLIND.on
+      : !before.since || age >= Math.max(BLIND.off, config.min_off);
     return {
       ...c,
       item: c.items[0],
+      blind,
       power: circuitPower(c.items, learned.power ?? {}),
       before,
-      age: (now - before.since) / MIN,
-      wants: c.gap !== null && c.gap > (before.on ? -HYSTERESIS : HYSTERESIS),
+      age,
+      wants: blind ? turn : c.gap !== null && c.gap > (before.on ? -HYSTERESIS : HYSTERESIS),
     };
   });
 
   const waiting = heaters.some((h) => h.wants && !h.before.on);
   const rank = (h) => {
+    if (h.blind) return h.wants ? 0 : 4; // chauffe courte : elle ne doit pas attendre son tour sans fin
     if (h.before.on && h.age < config.min_on && h.gap !== null && !h.airing) return 0; // durée minimale de marche
     if (h.before.on && h.age >= config.max_on && waiting) return 3; // laisse son tour
     return h.wants ? 1 : 4;
@@ -340,7 +350,9 @@ export function decide(input) {
     if (!h.item.dev) state = 'Aucun contacteur choisi';
     else if (mode === 'Arrêt')
       state = config.summer ? 'Doit rester coupé : c’est l’été' : 'Arrêt demandé';
-    else if (h.gap === null) state = 'Température inconnue';
+    else if (h.gap === null && !h.blind) state = 'Température inconnue';
+    else if (h.blind && !h.wants)
+      state = h.before.on ? 'Fin de la chauffe courte' : 'Pause entre deux chauffes courtes';
     else if (!h.wants && !mustStay)
       state = h.airing ? 'Fenêtre ouverte : chauffage en pause' : 'Assez chaud';
     else if (mustRest) state = `Repos encore ${Math.ceil(config.min_off - h.age)} min`;
@@ -366,10 +378,12 @@ export function decide(input) {
       on,
       state: h.lowTrust
         ? `${state} (température trop incertaine : protection contre le gel)`
-        : state,
+        : h.blind && h.item.dev && mode !== 'Arrêt'
+          ? `${state} (température inconnue : ${BLIND.on} min par heure)`
+          : state,
       power: h.power,
       target: h.target,
-      unknown: h.gap === null && h.target !== null,
+      unknown: h.blind,
       real: reading?.on ?? null,
       realPower: reading?.power ?? null,
     });

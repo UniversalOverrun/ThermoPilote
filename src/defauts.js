@@ -1,4 +1,5 @@
 // Défauts visibles dans les lectures réelles.
+import { BLIND } from './decision.js';
 import { MIN } from './temps.js';
 
 const LONG_PAUSE = 30; // minutes
@@ -40,6 +41,12 @@ export function findFaults({
     // Un contacteur partagé ne donne qu'un seul défaut.
     if (!h.dev || seen.has(h.dev)) continue;
     seen.add(h.dev);
+    const rooms = house.heaters.filter((o) => o.dev === h.dev).map((o) => o.roomId);
+    if (rooms.every((id) => temps[id]?.t == null))
+      add(
+        `temperature:${h.id}`,
+        `${h.room} : aucune température, même estimée. ${config.summer ? 'Vérifie le capteur' : `Chauffe courte de ${BLIND.on} min par heure en attendant`}`,
+      );
     if (!r?.known) {
       add(`chauffage:${h.id}`, `${h.room} : contacteur introuvable dans Gladys`);
       continue;

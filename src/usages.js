@@ -277,9 +277,12 @@ export function roomMode({ room, home, plan, people, config, phase, habits, temp
         : Math.min(LONGEST, Math.max(5, temp == null ? 30 : ((target - temp) / rate) * 60));
     for (let t = from; t <= now + lead * MIN; t += STEP) {
       if (!activeAt(hours, t)) continue;
+      // Heure exacte du début : trouvée par pas de 5 min, elle glisserait à chaque minute.
+      let start = Math.floor(t / MIN) * MIN;
+      while (start - MIN >= (present ? now : from) && activeAt(hours, start - MIN)) start -= MIN;
       found.push({
         ...own,
-        why: `${label} vers ${clock(t)} : chauffage lancé en avance`,
+        why: `${label} vers ${clock(start)} : chauffage lancé en avance`,
         early: true,
       });
       break;

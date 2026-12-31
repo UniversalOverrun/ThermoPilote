@@ -32,8 +32,7 @@ function circuits({ house, decision, orders, whReading, whPower, meter, config, 
       dev: h.dev,
       id: h.id,
       name: h.rooms.map((id) => house.rooms.find((r) => r.id === id)?.name).join(' et '),
-      // Sans température, Thermopilote laisse le radiateur comme il est.
-      want: h.unknown ? null : h.on,
+      want: h.on,
       real: h.real,
       power: h.power,
     }));

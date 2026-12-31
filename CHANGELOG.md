@@ -11,8 +11,14 @@ Les changements visibles de Thermopilote. Le format suit
 - Image de couverture, description complète dans la Configuration de Gladys et présentation en images
   sur GitHub.
 
+### Fixed
+
+- L'heure d'une activité à venir ne glisse plus de minute en minute dans le journal.
+
 ### Changed
 
+- Pièce sans aucune température, même estimée : chauffe courte de 15 min par heure et alerte, au lieu de
+  laisser le radiateur dans son dernier état.
 - Chauffe-eau en automatique : si un départ d'un jour ou plus est prévu pendant les heures creuses, l'eau
   n'est pas chauffée juste avant.
 

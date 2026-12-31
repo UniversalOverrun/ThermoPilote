@@ -71,7 +71,7 @@ compteur saute. Thermopilote fait passer chacun à son tour.
   chauffage de la pièce continue de fonctionner avec elle.
 - Quand le capteur revient, sa vraie mesure reprend sa place toute seule.
 - **La limite :** une estimation est moins précise qu'un capteur. Si aucune pièce voisine n'a de mesure
-  valide, la température est inconnue : le radiateur reste alors dans son dernier état.
+  valide, la pièce chauffe 15 minutes par heure, avec une alerte.
 
 ### Autres pannes et imprévus
 

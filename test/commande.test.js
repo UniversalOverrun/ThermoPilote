@@ -178,14 +178,24 @@ test('Gladys coupée : aucun ordre, puis la commande reprend seule', async () =>
   assert.ok(w.peak <= 3500);
 });
 
-test('capteur muet sans estimation possible : le radiateur est laissé comme il est', async () => {
-  const { w } = await vie({});
+test('aucune température : jamais allumé sans fin, chauffe courte chaque heure et alerte', async () => {
+  const { w, faults } = await vie({});
   w.mute = ['salon', 'cuisine', 'chambre'];
   w.on['c-salon'] = true;
-  const count = w.orders.length;
-  await w.run(60);
-  assert.equal(w.on['c-salon'], true);
-  assert.equal(w.orders.slice(count).filter((o) => o.dev !== 'c-eau').length, 0);
+  w.changed['c-salon'] = w.now;
+  await w.run(5);
+  const minutes = Object.fromEntries(Object.keys(ROOM).map((dev) => [dev, 0]));
+  let longest = 0;
+  let row = 0;
+  await w.run(240, () => {
+    for (const dev of Object.keys(ROOM)) if (w.on[dev]) minutes[dev] += 0.5;
+    row = w.on['c-salon'] ? row + 0.5 : 0;
+    longest = Math.max(longest, row);
+  });
+  assert.ok(longest <= 18, `${longest} min de suite`);
+  for (const [dev, m] of Object.entries(minutes)) assert.ok(m >= 45 && m <= 80, `${dev} ${m} min`);
+  assert.ok(w.peak <= 3500);
+  assert.ok(faults().some((t) => /aucune température, même estimée/.test(t)));
 });
 
 test('été : tout est éteint et le reste, même rallumé par ailleurs ; l’autre commande est signalée', async () => {

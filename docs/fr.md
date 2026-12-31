@@ -11,7 +11,7 @@ appareils ».
 - **Absences** : dates et heures de départ et de retour, maison chaude au retour.
 - **Maison en 3D** : tu la dessines, et chaque pièce montre sa température.
 - **Capteur en panne** : signalé, puis remplacé par une estimation (« ≈ ») d'après une pièce voisine. La
-  pièce reste chauffée. Sans aucune mesure voisine, le radiateur reste dans son dernier état.
+  pièce reste chauffée. Sans aucune mesure voisine, elle chauffe 15 min par heure, avec une alerte.
 - **Alertes** : radiateur à 0 W, contacteur collé, fenêtre ouverte.
 
 ## Mise en route
@@ -39,7 +39,8 @@ appareils ».
   confirmé.
 - Un ordre sans effet est renvoyé, puis signalé. Un contacteur changé plusieurs fois par une autre
   commande est signalé aussi.
-- Un radiateur sans température connue, même estimée, est laissé comme il est.
+- Une pièce sans aucune température, même estimée, chauffe 15 min par heure, avec une alerte : assez
+  contre le gel, sans jamais rester allumée sans fin.
 - Si Thermopilote ou Gladys s'arrête, ou si tu décoches, chaque appareil reste dans son dernier état.
   Garde donc le thermostat de chaque radiateur réglé à une température raisonnable.
 

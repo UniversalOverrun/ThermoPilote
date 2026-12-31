@@ -10,7 +10,7 @@ going over the limit you choose. It follows presence, off-peak hours and habits,
 - **Absences**: start and end with date and time. The home is warm when you return.
 - **Home**: draw floors, rooms and heaters, then see it in 3D with every temperature.
 - **Broken sensor**: reported, then replaced by an estimate ("≈") from a neighbouring room, so the room
-  stays heated. With no neighbouring reading, the heater keeps its last state.
+  stays heated. With no neighbouring reading, it heats 15 min per hour, with an alert.
 - **Alerts**: heater at 0 W, stuck switch, open window.
 
 Before controlling devices, turn off your older heating scenes. **If Thermopilote or Gladys stops, each
