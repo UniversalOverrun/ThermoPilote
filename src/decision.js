@@ -1,5 +1,5 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
-import { currentRange, waterHours, waterSlot } from './ballon.js';
+import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ballon.js';
 import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { lockTrip, planTrip, tripPhase } from './absence.js';
@@ -149,6 +149,9 @@ export function decideWater(input) {
   return { ...slot, why: slot.why ?? base.why };
 }
 
+/** Un départ dans les deux heures qui suivent la plage en cours : l'eau chauffée ne servirait presque pas. */
+const LEAVING = 2 * HOUR;
+
 function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
   const cheap = inRanges(config.ranges, now);
   const wait = 'Attend les prochaines heures creuses';
@@ -173,13 +176,23 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
     return { on: false, why: `Personne depuis ${Math.floor(emptyHours)} h : arrêt automatique` };
   }
   if (!cheap) return { on: false, why: wait };
-  // Départ pendant cette plage, pour un jour au moins : l'eau refroidirait sans servir.
-  if (
-    phase.phase === 'before' &&
-    trip.hours >= 24 &&
-    trip.from < currentRange(config.ranges, now).end
-  )
-    return { on: false, why: `Départ ${dayClock(trip.from)} : inutile de chauffer l’eau avant` };
+  if (phase.phase === 'before') {
+    const range = currentRange(config.ranges, now);
+    const leaves = `Départ ${dayClock(trip.from)}`;
+    // Départ pendant cette plage, pour un jour au moins : l'eau refroidirait sans servir.
+    if (trip.hours >= 24 && trip.from < range.end)
+      return { on: false, why: `${leaves} : inutile de chauffer l’eau avant` };
+    // Départ bientôt, et une autre chauffe complète avant le retour : une seule suffit.
+    const again =
+      trip.water !== null &&
+      cheapHours(config.ranges, Math.max(range.end, trip.from), trip.back) >=
+        waterHours(config, water);
+    if (trip.from < range.end + LEAVING && again && stillWarm(water, range))
+      return {
+        on: false,
+        why: `${leaves}. L’eau chauffera pendant l’absence, ${dayClock(trip.water)}, pour le retour`,
+      };
+  }
   const session = water.hot && now - (water.hotAt ?? 0) < 4 * HOUR;
   if (session) return { on: true, daily: true, why: 'Heures creuses, ballon déjà chaud' };
   return {

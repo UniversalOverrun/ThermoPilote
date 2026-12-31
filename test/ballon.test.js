@@ -195,3 +195,20 @@ test('automatique : les horaires « Se laver » choisis décident de la plage', 
     true,
   );
 });
+
+test('retient la dernière chauffe d’une plage précédente', async () => {
+  const { trackWater, currentRange, stillWarm } = await import('../src/ballon.js');
+  const { parseRanges } = await import('../src/temps.js');
+  const ranges = parseRanges('01:52-06:52, 13:52-15:52');
+  const plan = { first: ranges[0], split: false };
+  const memory = {};
+  const heat = (text) => {
+    const now = new Date(text).getTime();
+    trackWater(memory, { ranges, plan, reading: { on: true, power: 2300 }, now });
+    return stillWarm(memory, currentRange(ranges, now));
+  };
+  assert.equal(heat('2026-12-28T05:00'), false); // jamais chauffé avant
+  assert.equal(heat('2026-12-31T04:00'), false); // trois jours sans chauffe
+  assert.equal(heat('2026-12-31T04:01'), false); // et une minute de chauffe ne suffit pas
+  assert.equal(heat('2026-12-31T14:00'), true); // chauffé la nuit même
+});

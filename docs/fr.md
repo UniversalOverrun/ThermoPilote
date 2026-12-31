@@ -63,7 +63,8 @@ appareils ».
   la plage suivante. Une fois par semaine, le ballon chauffe jusqu'à la coupure de son thermostat.
 - **Chauffe-eau** : automatique (l'intégration décide selon la présence et les
   absences prévues), heures creuses si présence, heures creuses même absent,
-  marche forcée ou arrêt.
+  marche forcée ou arrêt. En automatique, juste avant un départ prévu, il ne chauffe pas si une autre
+  chauffe complète est prévue avant le retour, sauf s'il n'a pas chauffé depuis plus de 24 h.
 - **Vitesse de chauffe** (onglet Températures) : mesurée toute seule quand la pièce a un capteur, ou
   choisie à la main. Sans mesure, 1 °C par heure. Elle sert avant une arrivée et un retour d'absence.
 - **Roulement** : durée minimale de marche et d'arrêt, durée maximale avant de

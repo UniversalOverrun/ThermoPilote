@@ -213,6 +213,38 @@ test('chauffe-eau : rien juste avant un départ d’un jour ou plus', () => {
   assert.equal(water('16:00', '14:10', { d2: '2026-12-31', h2: '23:00' }).on, true);
 });
 
+test('chauffe-eau : une seule chauffe quand une autre est prévue avant le retour', () => {
+  const ranges = '01:52-06:52, 13:52-15:52';
+  const now = at('2026-12-31T14:37');
+  const night = at('2026-12-31T05:00');
+  const short = { ...abs, h1: '16:00', d2: '2027-01-01', h2: '12:00' }; // 20 h d'absence
+  const water = (memory, more = {}, over = {}) =>
+    decide(
+      entree({
+        house: maison({ abs: { ...short, ...more } }),
+        config: config({ off_peak: ranges, wh_time: 'free' }),
+        learned: { water: memory },
+        now,
+        ...over,
+      }),
+    ).water;
+  const skipped = water({ heatAt: night });
+  assert.equal(skipped.on, false);
+  assert.match(skipped.why, /Départ .*16h00.*chauffera pendant l’absence/);
+  // Tout le monde est parti en avance : pareil.
+  assert.equal(water({ heatAt: night }, {}, { people: absent, emptyHours: 1 }).on, false);
+  // Ballon froid ou inconnu : il chauffe, et ne s'arrête pas dès la première minute.
+  assert.equal(water({}).on, true);
+  assert.equal(water({ heatAt: now - MIN, heatBefore: now - 72 * HOUR }).on, true);
+  assert.equal(water({ day: { used: 1.1 } }).on, false);
+  // Retour avant la nuit, ou départ bien plus tard : l'eau chauffe maintenant.
+  assert.equal(water({ heatAt: night }, { d2: '2026-12-31', h2: '23:00' }).on, true);
+  assert.equal(water({ heatAt: night }, { h1: '20:00' }).on, true);
+  // Pendant l'absence, la chauffe de la nuit a bien lieu.
+  const later = { people: absent, emptyHours: 10, now: at('2027-01-01T06:00') };
+  assert.equal(water({ heatAt: night }, {}, later).on, true);
+});
+
 test('absence prévue : relance avant le retour, puis fin', () => {
   const house = maison({ abs });
   const back = at('2027-01-02T15:00');

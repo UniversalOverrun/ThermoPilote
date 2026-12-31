@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Chauffe-eau en automatique : juste avant un départ prévu, il ne chauffe plus si une autre chauffe complète
+  est prévue avant le retour, même pour une absence de moins d'un jour. S'il n'a pas chauffé depuis plus de
+  24 h, il chauffe quand même : tu ne pars pas sans eau chaude.
+
 ## [0.1.19] - 2026-12-31
 
 ### Added

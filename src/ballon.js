@@ -68,6 +68,22 @@ export function currentRange(ranges, now) {
   return { start, end };
 }
 
+/**
+ * Reste-t-il sans doute de l'eau chaude ? Oui si le ballon a chauffé dans les 24 h avant cette plage,
+ * ou déjà une heure aujourd'hui. Sans information, non : mieux vaut chauffer.
+ */
+export function stillWarm(water, range) {
+  const last = water.heatAt >= range.start ? water.heatBefore : water.heatAt;
+  return range.start - (last ?? 0) < 24 * HOUR || (water.day?.used ?? 0) >= 1;
+}
+
+/** Heures creuses entre deux moments. */
+export function cheapHours(ranges, from, to) {
+  let minutes = 0;
+  for (let t = from; t < to; t += 5 * MIN) if (inRanges(ranges, t)) minutes += 5;
+  return minutes / 60;
+}
+
 /** L'eau du réseau suit la température des derniers jours : plus froide en hiver. */
 const cold = (outside) => Math.min(22, Math.max(5, 4 + 0.7 * outside));
 const need = (outside) => (outside == null ? null : HOT - cold(outside));
@@ -101,6 +117,11 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, now 
   if (reading.power === null || reading.power >= 50) {
     day.used += step / HOUR;
     day.heat = now;
+    // Dernière chauffe de cette plage, et dernière chauffe d'une plage d'avant.
+    const end = range?.end ?? null;
+    if (memory.heatRange !== end)
+      Object.assign(memory, { heatBefore: memory.heatAt, heatRange: end });
+    memory.heatAt = now;
     return;
   }
   // Alimenté sans consommer, avec une mesure plus récente que l'allumage : son thermostat a coupé.
