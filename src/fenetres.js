@@ -3,6 +3,7 @@ import { sides } from './maison.js';
 import { HOUR, MIN } from './temps.js';
 
 const LOOK = 15 * MIN; // durée sur laquelle on cherche la chute
+const USUAL = 2 * HOUR; // durée qui donne la température habituelle du moment
 const REST = 15 * MIN; // après une reprise, le temps que la pièce se stabilise
 const RISE = 0.3; // la température remonte : la fenêtre est refermée
 const COOLING = HOUR; // radiateur juste coupé : un capteur proche de lui redescend vite, c'est normal
@@ -36,7 +37,8 @@ export function readOpening(index, item, now) {
 
 /**
  * Chute rapide : `heating` dit si la pièce chauffe en ce moment. Dans l'heure qui suit l'arrêt du
- * radiateur, il faut une chute deux fois plus forte pour croire à une fenêtre. `memory` garde
+ * radiateur, ou quand la pièce revient d'un pic de chaleur (soleil, porte ouverte sur une pièce plus
+ * chaude), il faut une chute deux fois plus forte pour croire à une fenêtre. `memory` garde
  * les dernières mesures et la pause en cours de la pièce.
  */
 export function detectDrop(memory, t, { drop, pause, heating = false }, now) {
@@ -48,12 +50,20 @@ export function detectDrop(memory, t, { drop, pause, heating = false }, now) {
     Object.assign(memory, { since: null, restAt: now, points: [] });
     return false;
   }
-  memory.points = (memory.points ?? []).filter((p) => p[0] >= now - LOOK);
+  memory.points = (memory.points ?? []).filter((p) => p[0] >= now - USUAL);
   if (t === null || now - (memory.restAt ?? 0) < REST) return false;
   memory.points.push([now, t]);
-  const top = Math.max(...memory.points.map((p) => p[1]));
+  const recent = memory.points.filter((p) => p[0] >= now - LOOK).map((p) => p[1]);
+  const top = Math.max(...recent);
+  // Température du milieu, avant la chute. Trop peu de mesures : rien à comparer.
+  const older = memory.points
+    .filter((p) => p[0] < now - LOOK)
+    .map((p) => p[1])
+    .sort((a, b) => a - b);
+  const usual = older.length < 3 ? top : older[Math.floor(older.length / 2)];
   const cooling = !heating && now - (memory.hotAt ?? -Infinity) < COOLING;
-  if (top - t < drop * (cooling ? 2 : 1) - 1e-6) return false;
+  const peak = usual - t < drop - 1e-6;
+  if (top - t < drop * (cooling || peak ? 2 : 1) - 1e-6) return false;
   Object.assign(memory, { since: now, from: top, low: t, points: [] });
   return true;
 }

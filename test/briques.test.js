@@ -637,8 +637,20 @@ test('fenêtre : ni le radiateur qui refroidit, ni une fenêtre jamais ouverte',
   look(20, 200, true);
   look(19.8, 265);
   assert.equal(look(19.2, 275).by, 'chute');
+  // Pic de chaleur sans radiateur : la pièce revient à sa température habituelle, sans fenêtre.
+  memory.c = {};
+  for (let m = 300; m < 400; m += 5) look(19.7, m);
+  for (const [m, t] of [
+    [400, 20.1],
+    [405, 20.2],
+    [410, 20],
+    [415, 19.8],
+    [420, 19.6],
+  ])
+    assert.equal(look(t, m), undefined);
+  assert.equal(look(19.1, 425).by, 'chute');
   pane.shut = true;
-  assert.equal(look(15, 280), undefined);
+  assert.equal(look(15, 430), undefined);
   const kept = normalizeHouse({ rooms: [room], items: [pane] }).items[0];
   assert.equal(kept.shut, true);
 });
