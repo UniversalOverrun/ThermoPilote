@@ -573,8 +573,8 @@
         "fr": "Fenêtre ouverte : couper le chauffage après (secondes)"
       },
       "default": 5,
-      "min": 0,
-      "max": 600
+      "min": 2,
+      "max": 120
     },
     {
       "key": "window_drop",

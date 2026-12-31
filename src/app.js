@@ -205,10 +205,11 @@ export async function createApp({
   });
 
   const timer = setInterval(() => observer.refresh(), period);
-  // Les capteurs de fenêtre seuls, plus souvent : deux fois pendant le délai choisi (5 s : toutes les 2,5 s).
+  // Les capteurs de fenêtre seuls, plus souvent : au rythme du délai choisi. L'heure de
+  // l'ouverture est connue de Gladys : le chauffage est donc coupé à la fin du délai, pas au tour d'après.
   let glance = null;
   const look = () => {
-    const wait = Math.min(15, Math.max(1, observer.config.window_delay / 2)) * 1000;
+    const wait = observer.config.window_delay * 1000;
     glance = setTimeout(async () => {
       await observer.peek();
       if (glance) look();

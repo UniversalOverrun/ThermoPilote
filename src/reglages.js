@@ -52,7 +52,7 @@ const LIMITS = {
   max_on: [5, 480],
   away_delay: [0, 120],
   sensor_hours: [1, 72],
-  window_delay: [0, 600],
+  window_delay: [2, 120],
   window_drop: [0, 5],
   window_pause: [5, 240],
   wh_max_hours: [0.5, 24],

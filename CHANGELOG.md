@@ -24,7 +24,7 @@ Les changements visibles de Thermopilote. Le format suit
 ### Added
 
 - Réglage « Fenêtre ouverte : couper le chauffage après (secondes) », 5 par défaut (1 minute avant). Les capteurs de
-  fenêtre, et eux seuls, sont lus deux fois pendant ce délai : toutes les 2,5 secondes au départ. Après une coupure, le radiateur garde son temps de repos : une
+  fenêtre, et eux seuls, sont lus à ce rythme (2 à 120 secondes). Après une coupure, le radiateur garde son temps de repos : une
   porte-fenêtre qu'on traverse ne le fait pas clignoter.
 - Case « Bouche de VMC dans cette pièce » : sa perte de chaleur compte dans la température estimée.
 
