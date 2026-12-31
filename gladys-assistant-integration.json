@@ -1159,7 +1159,7 @@
               "value": "courbe",
               "label": {
                 "en": "Curve",
-                "fr": "Courbe"
+                "fr": "Courbe : température, ou kWh par jour"
               }
             },
             {
@@ -1192,8 +1192,8 @@
             }
           ],
           "description": {
-            "en": "Automatic: thermostat for the heating state, curve or dial for energy use.",
-            "fr": "Automatique : thermostat sur État du chauffage, courbe ou cadran sur Consommation."
+            "en": "Automatic: thermostat for the heating state, 24 h dial for energy use.",
+            "fr": "Automatique : thermostat sur État du chauffage, cadran 24 h sur Consommation."
           }
         }
       ]

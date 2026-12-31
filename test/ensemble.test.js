@@ -452,10 +452,17 @@ test('température changée depuis la carte et depuis l’interface', async () =
   const { usual } = room();
   assert.equal((await act('temperature', { t: '21', how: '2' })).success, true);
   assert.equal(room().hold.t, 21);
-  const { data } = await gladys.fake.widgetGet('piece', { settings: { card: '1', room: 'salon' } });
+  const { data } = await gladys.fake.widgetGet('piece', {
+    settings: { card: '1', room: 'salon', view: 'etat', graph: 'courbe' },
+  });
   const content = data.content ?? data;
   assert.deepEqual(validateWidgetContent(content), []);
-  assert.match(JSON.stringify(content), /Température choisie : 21 °C jusqu/);
+  assert.match(JSON.stringify(content), /Température choisie jusqu/);
+  // La carte « Consommation » ne parle que de consommation.
+  const plain = (await gladys.fake.widgetGet('piece', { settings: { card: '1', room: 'salon' } }))
+    .data;
+  assert.match(JSON.stringify(plain), /En ce moment.*Aujourd’hui.*Hier/);
+  assert.ok(!/°C|Consigne|Mesurée|"temperature"/.test(JSON.stringify(plain)));
   assert.equal((await act('normal')).success, true);
   assert.equal(room().hold, null);
 

@@ -682,3 +682,17 @@ test('humidité lue seulement sur le capteur de température', async () => {
   const none = drawThermostat({ ...seen, t: null, target: null, humidity: null });
   assert.ok(!/ %|NaN|undefined|<b>/.test(none));
 });
+
+test('puissance en ce moment : partagée, éteinte, ancienne ou inconnue', async () => {
+  const { powerNow } = await import('../src/widgets.js');
+  const now = Date.now();
+  const on = { real: true, realPower: 1400, readAt: now - MIN, changedAt: now - HOUR };
+  assert.deepEqual(powerNow([on], now), { value: 1400, note: '' });
+  assert.equal(powerNow([{ ...on, share: 0.5 }], now).value, 700);
+  // Éteint : la mesure date d'avant l'arrêt. Mais un contacteur collé se voit.
+  assert.equal(powerNow([{ ...on, real: false, changedAt: now }], now).value, 0);
+  assert.equal(powerNow([{ ...on, real: false }], now).value, 1400);
+  assert.match(powerNow([{ ...on, readAt: now - 40 * MIN }], now).note, /il y a 40 min/);
+  assert.equal(powerNow([{ ...on, realPower: null }], now).value, null);
+  assert.equal(powerNow([{ real: null, realPower: null }], now).value, null);
+});

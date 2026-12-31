@@ -83,7 +83,7 @@ appareils ».
 - **Une pièce ou le chauffe-eau** : choisis la pièce dans les réglages de la carte. S'il y a
   plusieurs chambres ou toilettes, l'onglet **Réglages** de l'interface dit laquelle est
   « Chambre 1 », « Chambre 2 »… Ce nom ne change pas quand tu ajoutes ou renommes une pièce.
-  Deux types de carte : **Consommation** (graphique au choix) et **État du chauffage** : un cadran de
+  Deux types de carte : **Consommation** (puissance en ce moment, aujourd'hui, hier, et un graphique au choix) et **État du chauffage** : un cadran de
   thermostat avec la consigne, la température mesurée, l'humidité si le capteur la donne, chauffe ou éteint,
   et le mode. Une image ne réagit pas au toucher : utilise les boutons **− 0,5 °C**, **+ 0,5 °C** et
   **Changer de mode**. Un changement tient jusqu'au prochain changement de mode, ou le temps que tu
@@ -134,7 +134,7 @@ enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les r
 
 ## Températures, consommation et graphiques
 
-- **Changer la température** : sur la carte d'une pièce ou dans l'onglet **Maison**, pour de bon,
+- **Changer la température** : sur la carte « État du chauffage » d'une pièce ou dans l'onglet **Maison**, pour de bon,
   pendant quelques heures, ou jusqu'au prochain changement de mode. Une fenêtre ouverte ou le départ
   de tout le monde passe avant.
 - **Été** : « Couper tous les chauffages » dans les réglages, ou « Été : tout couper » sur la carte **Réglages rapides**, passe

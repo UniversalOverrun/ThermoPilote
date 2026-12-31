@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Carte « Consommation » d'une pièce : seulement la consommation. Trois cases, « En ce moment », « Aujourd'hui »
+  et « Hier », le graphique, puis 7 jours, 30 jours et la moyenne par jour. La température et ses boutons
+  restent sur « État du chauffage ». Même logique pour le chauffe-eau. Une mesure ancienne est signalée.
+
 ## [0.1.21] - 2026-12-31
 
 ### Added

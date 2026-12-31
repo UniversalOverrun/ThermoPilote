@@ -291,6 +291,8 @@ export function decide(given) {
       reading,
       real: reading?.on ?? null,
       realPower: reading?.power ?? null,
+      readAt: reading?.powerAt ?? null,
+      changedAt: reading?.changedAt ?? null,
     };
   });
   const [water] = tanks;
@@ -499,6 +501,8 @@ export function decide(given) {
       forced: h.forced,
       real: reading?.on ?? null,
       realPower: reading?.power ?? null,
+      readAt: reading?.powerAt ?? null,
+      changedAt: reading?.changedAt ?? null,
     });
   }
 
