@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-12-31
+
 ### Fixed
 
 - Deux réglages changés à moins de 10 secondes d'écart : les cartes du tableau de bord suivent aussi
@@ -167,7 +169,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.10...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.11...HEAD
+[0.1.11]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.7...v0.1.8
