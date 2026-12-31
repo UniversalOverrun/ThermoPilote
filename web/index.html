@@ -1062,6 +1062,15 @@
             '',
           )}</div><small>${!t.length ? 'Choisis un type : il sert à estimer qui est où. Plusieurs sont possibles.' : r.types ? 'Plusieurs types sont possibles. Le nom reste libre.' : "Deviné d'après le nom. Touche un type pour corriger."}</small></div>`;
       };
+      const useAt = (v) => {
+        const [k, j] = v.split(':');
+        return S.rooms[k].uses[j];
+      };
+      const estimate = (u) => {
+        const { h, days } = D.estimates[u.act];
+        u.h = h.map((slot) => [...slot]);
+        u.days = days;
+      };
       const use = (r, k, u, j) => {
         const p = `rooms.${k}.uses.${j}.`,
           at = k + ':' + j;
@@ -1073,7 +1082,14 @@
             '',
           )}</select>${btn('rmuse:' + at, 'Retirer')}</div><div class="row" role="group" aria-label="Qui">${btn('who:' + at + ':', 'Tout le monde', !u.who.length)}${S.people.map((q) => btn('who:' + at + ':' + q.id, esc(q.name), u.who.includes(q.id))).join('')}</div><div class="row">${btn('uhow:' + at + ':auto', 'Horaires estimés', u.how === 'auto')}${btn('uhow:' + at + ':man', 'Horaires choisis', u.how === 'man')}</div><label class="row">Température<input type="number" style="width:90px" id="${p}t" data-s="${p}t" data-num data-none min="5" max="25" step="0.5" placeholder="${r.t[u.act === 'sleep' ? 1 : 0]}" value="${u.t ?? ''}">°C<small>Vide : celle du mode ${u.act === 'sleep' ? 'Nuit' : 'Confort'}</small></label>${
           u.how === 'man'
-            ? `<div class="row"><input type="time" aria-label="Début" id="${p}a" data-s="${p}a" value="${u.a}">à<input type="time" aria-label="Fin" id="${p}b" data-s="${p}b" value="${u.b}"><select id="${p}days" data-s="${p}days" aria-label="Jours">${[
+            ? `${u.h
+                .map(
+                  ([a, b], n) =>
+                    `<div class="row"><input type="time" aria-label="Début ${n + 1}" id="${p}h.${n}.0" data-s="${p}h.${n}.0" value="${a}">à<input type="time" aria-label="Fin ${n + 1}" id="${p}h.${n}.1" data-s="${p}h.${n}.1" value="${b}">${btn(`udel:${at}:${n}`, 'Retirer')}${a === b ? '<small>Début et fin identiques : plage ignorée</small>' : ''}</div>`,
+                )
+                .join(
+                  '',
+                )}<div class="row">${u.h.length < 6 ? btn('uadd:' + at, 'Ajouter une plage') : ''}${btn('uest:' + at, 'Reprendre les heures estimées')}<select id="${p}days" data-s="${p}days" aria-label="Jours">${[
                 ['all', 'Tous les jours'],
                 ['week', 'En semaine'],
                 ['end', 'Le week-end'],
@@ -1083,7 +1099,7 @@
                     `<option value="${v}" ${u.days === v ? 'selected' : ''}>${l}</option>`,
                 )
                 .join('')}</select></div>`
-            : `<small>Estimation : ${ACTS[u.act][1]}, quand la personne est à la maison.</small>`
+            : `<small>Estimation : ${ACTS[u.act][1]}, quand la personne est à la maison. Pour changer ces heures, touche « Horaires choisis ».</small>`
         }</div>`;
       };
       const link = () =>
@@ -1653,8 +1669,7 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
             act,
             who: [],
             how: 'auto',
-            a: '18:00',
-            b: '22:00',
+            h: [],
             days: 'all',
             t: null,
           }));
@@ -1665,8 +1680,7 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
             act: usual(S.rooms[k])[0] ?? 'live',
             who: [],
             how: 'auto',
-            a: '18:00',
-            b: '22:00',
+            h: [],
             days: 'all',
             t: null,
           });
@@ -1687,16 +1701,18 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
           const [k, j, how] = v.split(':');
           const u = S.rooms[k].uses[j];
           u.how = how;
-          // Des heures logiques pour commencer, à ajuster ensuite.
-          if (how === 'man' && u.a === '18:00' && u.b === '22:00')
-            [u.a, u.b] = {
-              sleep: ['22:00', '08:00'],
-              live: ['08:00', '22:00'],
-              cook: ['18:00', '20:30'],
-              eat: ['12:00', '13:30'],
-              work: ['08:30', '18:00'],
-              wash: ['06:30', '09:00'],
-            }[u.act];
+          // On part des heures estimées, à ajuster ensuite. Un choix d'avant est gardé.
+          if (how === 'man' && !u.h.length) estimate(u);
+        },
+        uest: (v) => estimate(useAt(v)),
+        uadd: (v) => {
+          const { h } = useAt(v);
+          if (h.length < 6) h.push(h.length ? ['12:00', '14:00'] : ['18:00', '22:00']);
+        },
+        udel: (v) => {
+          const u = useAt(v);
+          u.h.splice(v.split(':')[2], 1);
+          if (!u.h.length) u.how = 'auto';
         },
         who: (v) => {
           const [k, j, id] = v.split(':'),
@@ -1926,6 +1942,7 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
       const typed = (t) => t.dataset?.s && ['date', 'time'].includes(t.type);
       const commit = (t) => {
         clearTimeout(idle);
+        if (!t.value && /\.h\.\d+\.\d$/.test(t.dataset.s)) return;
         if (t.value !== get(t.dataset.s)) store(t);
       };
       document.addEventListener('change', (e) => {

@@ -93,6 +93,22 @@ export function configChange(raw) {
   return change;
 }
 
+/**
+ * Plages choisies à la main d'une activité. Vide : rien de choisi, l'estimation s'applique.
+ * Avant la 0.1.9 il n'y en avait qu'une (a, b), remplie par défaut même sans rien choisir.
+ */
+function slots({ h, a, b, how }) {
+  const all = Array.isArray(h)
+    ? h
+    : how === 'man' || a !== '18:00' || b !== '22:00'
+      ? [[a, b]]
+      : [];
+  return all
+    .slice(0, 6)
+    .map((slot) => [hour(slot?.[0], null), hour(slot?.[1], null)])
+    .filter(([from, to]) => from && to);
+}
+
 export const emptyHouse = () => ({
   version: 1,
   levels: ['Rez-de-chaussée'],
@@ -156,8 +172,7 @@ export function normalizeHouse(raw = {}) {
           act: use.act,
           who: list(use.who, 20).filter((who) => ids.has(who)),
           how: oneOf(use.how, ['auto', 'man'], 'auto'),
-          a: hour(use.a, '18:00'),
-          b: hour(use.b, '22:00'),
+          h: slots(use),
           days: oneOf(use.days, DAYS, 'all'),
           // null : la température du mode s'applique.
           t: use.t == null || use.t === '' ? null : number(use.t, 5, 25, null),

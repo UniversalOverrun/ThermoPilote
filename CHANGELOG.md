@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Les horaires choisis d'une activité partent des heures estimées et acceptent plusieurs plages.
+  Les horaires estimés restent disponibles, et ceux déjà enregistrés sont gardés.
+
 ## [0.1.8] - 2026-12-31
 
 ### Fixed

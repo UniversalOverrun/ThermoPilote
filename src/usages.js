@@ -1,6 +1,6 @@
 // Mode de chaque pièce, selon qui l'utilise, pour quoi et à quelles heures.
 import { nextArrival } from './presence.js';
-import { MIN, clock, parseRanges } from './temps.js';
+import { MIN, clock, formatRanges, parseRanges } from './temps.js';
 
 /** Activités proposées. `auto` : heures habituelles, faute de savoir qui est dans la pièce. */
 export const ACTIVITIES = {
@@ -20,7 +20,10 @@ const PAUSE = { man: 180, auto: 360 }; // minutes
 
 /** Plages et jours d'une activité. Dormir suit l'horaire de nuit, vivre le reste du temps. */
 export function hoursOf(use, nightRanges) {
-  if (use.how === 'man') return { ranges: parseRanges(`${use.a}-${use.b}`), days: use.days };
+  if (use.how === 'man') {
+    const ranges = parseRanges(use.h.map((slot) => slot.join('-')).join(','));
+    if (ranges.length) return { ranges, days: use.days };
+  }
   const known = ACTIVITIES[use.act];
   if (known.auto) return { ranges: parseRanges(known.auto), days: known.days ?? 'all' };
   const night = nightRanges.length ? nightRanges : parseRanges('22:30-06:30');
@@ -31,6 +34,16 @@ export function hoursOf(use, nightRanges) {
     days: 'all',
   };
 }
+
+/** Heures estimées de chaque activité, pour les afficher et servir de départ à un choix manuel. */
+export const estimates = (nightRanges) =>
+  Object.fromEntries(
+    Object.keys(ACTIVITIES).map((act) => {
+      const { ranges, days } = hoursOf({ act, how: 'auto' }, nightRanges);
+      const h = formatRanges(ranges).split(', ').filter(Boolean);
+      return [act, { h: h.map((slot) => slot.split('-')), days }];
+    }),
+  );
 
 export function activeAt({ ranges, days }, time) {
   const date = new Date(time);

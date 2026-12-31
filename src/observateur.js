@@ -9,7 +9,7 @@ import { normalizeConfig, normalizeHouse } from './reglages.js';
 import { circuitsUsed, countUse, emptyUse, readPast, useOf } from './consommation.js';
 import { circuitsOf, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
-import { ACTIVITIES, guessTypes, learnWords, unknownRooms } from './usages.js';
+import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey } from './gladys.js';
 import { HOUR, MIN } from './temps.js';
@@ -574,6 +574,7 @@ export function createObserver({
           house.rooms.map((r) => [r.id, guessTypes(r.name, house.words)]),
         ),
         unknown: unknownRooms(house),
+        estimates: estimates(config.nightRanges),
         config: shown,
         lost: memory.lost ? { at: memory.lost.at, lines: memory.lost.lines } : null,
         linked: Boolean(access),

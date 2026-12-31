@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import { forGood, holdOver, newHold } from '../src/consigne.js';
 import { decide } from '../src/decision.js';
-import { closestType, guessTypes, learnWords, typesOf, unknownRooms } from '../src/usages.js';
+import {
+  closestType,
+  estimates,
+  guessTypes,
+  hoursOf,
+  learnWords,
+  typesOf,
+  unknownRooms,
+} from '../src/usages.js';
 import { HOUR, MIN } from '../src/temps.js';
 import { normalizeHouse } from '../src/reglages.js';
 
@@ -332,14 +340,14 @@ test('mode par pièce : occupants, activité et horaires', () => {
   // Sans activité, la pièce suit la maison.
   assert.equal(run('2026-12-30T10:00', {}).salon.mode, 'Confort');
   // Horaires choisis, chauffés en avance, et jours de la semaine (le 30/12/2026 est un mercredi).
-  const work = (days) => ({ salon: [use('work', { how: 'man', a: '10:00', b: '12:00', days })] });
+  const work = (days) => ({ salon: [use('work', { how: 'man', h: [['10:00', '12:00']], days })] });
   const temps = { salon: { t: 18 }, cuisine: { t: 18 }, chambre: { t: 18 } };
   assert.equal(run('2026-12-30T10:30', work('week')).salon.mode, 'Confort');
   assert.equal(run('2026-12-30T10:30', work('end')).salon.mode, 'Éco');
   assert.match(run('2026-12-30T09:10', work('all'), { temps }).salon.why, /vers 10h00/);
   assert.equal(run('2026-12-30T08:30', work('all'), { temps }).salon.mode, 'Éco');
   // Une nuit de semaine commencée le vendredi continue le samedi matin.
-  const sleep = { chambre: [use('sleep', { how: 'man', a: '22:00', b: '07:00', days: 'week' })] };
+  const sleep = { chambre: [use('sleep', { how: 'man', h: [['22:00', '07:00']], days: 'week' })] };
   assert.equal(run('2027-01-02T03:00', sleep).chambre.mode, 'Nuit');
   assert.equal(run('2027-01-03T03:00', sleep).chambre.mode, 'Éco');
   // Un mode choisi à la main passe avant tout.
@@ -489,7 +497,7 @@ test('avance calculée : la même que celle qui décide', () => {
 
 test('température par horaire, et température choisie pour un temps', () => {
   const now = at('2026-12-30T10:00');
-  const use = { act: 'live', who: [], how: 'man', a: '08:00', b: '12:00', days: 'all', t: 20.5 };
+  const use = { act: 'live', who: [], how: 'man', h: [['08:00', '12:00']], days: 'all', t: 20.5 };
   const base = maison();
   const house = { ...base, rooms: base.rooms.map((r, i) => (i ? r : { ...r, uses: [use] })) };
   const run = (over = {}) => decide(entree({ house, now, ...over }));
@@ -516,4 +524,37 @@ test('température par horaire, et température choisie pour un temps', () => {
   assert.equal(forGood(house, 'cuisine', plain, 20).rooms[1].t[0], 20);
   assert.throws(() => newHold({ t: 40, hours: 2 }, own, now), /entre 5 et 25/);
   assert.throws(() => newHold({ t: 20, hours: 0 }, own, now), /durée/);
+});
+
+test('horaires choisis : plusieurs plages, estimation si rien n’est choisi, anciens réglages gardés', () => {
+  const uses = (list) => maison({ rooms: [{ id: 'r', name: 'x', uses: list }] }).rooms[0].uses;
+  const [many, old, auto, kept] = uses([
+    {
+      act: 'eat',
+      how: 'man',
+      h: [
+        ['07:00', '08:00'],
+        ['12:00', '13:00'],
+        ['tard', '1'],
+      ],
+    },
+    { act: 'eat', how: 'man', a: '18:00', b: '22:00' },
+    { act: 'eat', how: 'auto', a: '18:00', b: '22:00' },
+    { act: 'eat', how: 'auto', a: '11:00', b: '12:00' },
+  ]);
+  assert.deepEqual(many.h, [
+    ['07:00', '08:00'],
+    ['12:00', '13:00'],
+  ]);
+  assert.deepEqual([old.h, auto.h, kept.h], [[['18:00', '22:00']], [], [['11:00', '12:00']]]);
+  assert.deepEqual(
+    hoursOf(many, []).ranges.map((r) => r.from),
+    [420, 720],
+  );
+  const night = [{ from: 1380, to: 420 }];
+  const all = estimates(night);
+  assert.deepEqual(all.sleep.h, [['23:00', '07:00']]);
+  assert.equal(all.eat.h.length, 3);
+  assert.equal(all.work.days, 'week');
+  assert.deepEqual(hoursOf({ act: 'eat', how: 'man', h: [] }, night), hoursOf(auto, night));
 });
