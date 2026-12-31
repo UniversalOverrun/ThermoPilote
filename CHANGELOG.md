@@ -8,6 +8,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Copie du plan, des appareils choisis, des horaires et de ce qui est appris dans la base de Gladys, donc dans ses
+  sauvegardes. Après une restauration sur une autre machine, tout revient seul : il reste à relier Gladys.
 - Bouton « Ouvrir l'interface » sur la carte Maison : il mène à la vraie adresse, même depuis Gladys Plus, si le
   téléphone ou l'ordinateur a accès au réseau de la maison.
 - La vraie adresse de l'interface est écrite en haut de la Configuration et dans la Supervision. Elle sert surtout

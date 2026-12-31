@@ -156,6 +156,13 @@ export async function createApp({
     if (mood && next !== mood) for (const key of ['maison', 'energie', 'piece']) nudge(key);
     mood = next;
   });
+  // Les sauvegardes de Gladys prennent sa base, pas nos fichiers : on y garde une copie.
+  observer.onChange(() => {
+    if (!gladys.connected) return;
+    observer
+      .backUp((copie) => gladys.setConfig({ copie }))
+      .catch((e) => log.warn(`Copie non gardée dans Gladys : ${e.message}`));
+  });
   observer.onChange(() => status().catch((e) => log.warn(`État non envoyé : ${e.message}`)));
 
   async function applyConfig(raw) {
@@ -179,7 +186,9 @@ export async function createApp({
     try {
       status.last = null;
       await device.announce();
-      await applyConfig(await gladys.getConfig());
+      const raw = await gladys.getConfig();
+      if (await observer.restore(raw.copie)) log.info('Plan retrouvé dans la copie de Gladys');
+      await applyConfig(raw);
       if (!relayReady) {
         await gladys.startContainer('interface', {
           env: {

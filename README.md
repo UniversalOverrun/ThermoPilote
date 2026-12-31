@@ -134,7 +134,8 @@ sujet GitHub (topic) qui l'y ferait entrer.
 - Elle allume et éteint. Elle ne règle ni le fil pilote, ni la température d'un thermostat connecté.
 - L'interface marche sur le réseau de la maison, pas à travers Gladys Plus. Les cartes, si.
 - L'interface est en français.
-- Ses données ne sont pas dans la sauvegarde de Gladys.
+- Le plan, les appareils et les horaires sont copiés dans la sauvegarde de Gladys. Après une restauration sur
+  une autre machine, il faut relier Gladys de nouveau.
 
 ## Accès à Gladys
 

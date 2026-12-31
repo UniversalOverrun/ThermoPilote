@@ -123,7 +123,9 @@ Il n'y a jamais « Cloud » : tout passe par ton réseau.
 - « ≈ » veut dire que la température est estimée à partir d'une pièce voisine.
 - Les habitudes demandent quelques semaines avant de servir.
 - L'interface ne s'ouvre pas à travers Gladys Plus. Les cartes, si.
-- Les données de Thermopilote ne sont pas dans la sauvegarde de Gladys.
+- Une copie du plan, des appareils, des horaires et de ce qui est appris est gardée dans Gladys, donc dans ses
+  sauvegardes. Après une restauration sur une autre machine, il reste à relier Gladys. Le journal et les
+  températures changées pour quelques heures ne sont pas copiés.
 
 ## Réglages
 

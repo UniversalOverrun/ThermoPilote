@@ -1,4 +1,5 @@
 // Boucle principale : lire Gladys, apprendre, décider, noter. Jamais de commande.
+import { DAY, makeCopy, readCopy } from './copie.js';
 import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
@@ -91,6 +92,8 @@ export function createObserver({
   let saved = 0;
   let weather = { at: -Infinity, t: null };
   let port = null;
+  let fresh = true; // aucun plan sur cette machine
+  let copied = null; // dernière copie envoyée à Gladys : { at, plan }
   let host = { at: -Infinity, ip: null };
   let recheck = null; // relecture peu après un ordre
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
@@ -659,13 +662,43 @@ export function createObserver({
 
   const observer = {
     async load() {
-      house = normalizeHouse(await store.read('maison', {}));
+      const own = await store.read('maison', null);
+      fresh = own === null;
+      house = normalizeHouse(own ?? {});
       access = await store.read('acces', null);
       memory = { ...memory, ...(await store.read('memoire', {})) };
       journal = await store.read('journal', []);
     },
     refresh,
     persist,
+    /** Au démarrage : retrouve le plan dans la copie de Gladys, mais jamais par-dessus un plan d'ici. */
+    async restore(text) {
+      const found = readCopy(text);
+      copied = {
+        at: found?.at ?? 0,
+        plan: found ? JSON.stringify(found.house) : '',
+        tried: 0,
+      };
+      if (!fresh || !found) return false;
+      fresh = false;
+      house = normalizeHouse(found.house);
+      memory = { ...memory, ...found.learned };
+      rev = Math.max(rev + 1, clock());
+      const day = new Date(found.at).toLocaleDateString('fr-FR');
+      note(clock(), 'copie', `Plan, appareils et réglages retrouvés dans la copie du ${day}`);
+      await Promise.all([store.write('maison', house), persist()]);
+      return true;
+    },
+    /** Copie à garder dans Gladys : dès que le plan change, sinon une fois par jour. */
+    async backUp(save) {
+      const now = clock();
+      if (!copied || !house.rooms.length || now - copied.tried < MIN) return;
+      const plan = JSON.stringify(house);
+      if (plan === copied.plan && now - copied.at < DAY) return;
+      copied.tried = now;
+      await save(makeCopy(now, house, memory));
+      copied = { at: now, plan, tried: now };
+    },
     onChange: (listener) => listeners.add(listener),
     async setConfig(raw) {
       config = normalizeConfig(raw);
@@ -758,6 +791,7 @@ export function createObserver({
           if (id !== 'wh' && !ids.has(id)) delete memory[group][id];
       }
       for (const id of Object.keys(memory.waters)) if (!ids.has(id)) delete memory.waters[id];
+      fresh = false;
       await store.write('maison', house);
       // Le passage en cours utilise peut-être l'ancienne maison : on en refait un complet.
       if (running) await running;

@@ -3,6 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { gunzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
@@ -10,6 +11,7 @@ import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/int
 import './aide.js';
 import { maison } from './aide.js';
 import { createApp } from '../src/app.js';
+import { createObserver } from '../src/observateur.js';
 import { createRelay } from '../relais.js';
 import { connection } from '../src/appareil.js';
 import { indexDevices } from '../src/lectures.js';
@@ -26,6 +28,7 @@ let gladys;
 let directory;
 let url;
 let cookie = '';
+let sent = false; // une copie du plan est arrivée dans Gladys
 
 const feature = (selector, category, type, last_value, extra = {}) => ({
   name: type,
@@ -113,6 +116,11 @@ before(async () => {
       manifest.config_schema.filter((f) => f.default !== undefined).map((f) => [f.key, f.default]),
     ),
   });
+  const { setConfig } = gladys;
+  gladys.setConfig = (change) => {
+    sent ||= Boolean(change.copie);
+    return setConfig.call(gladys, change);
+  };
   gladys.startContainer = async (name, { env }) => {
     relay = createRelay({
       target: env.THERMOPILOTE_CIBLE.replace(/gladys-[^:]+/, '127.0.0.1'),
@@ -755,6 +763,42 @@ test('réglages : l’interface et la Configuration Gladys se suivent', async ()
   assert.equal((await api('PUT', '/api/config', { margin: 300 })).status, 502);
   gladys.setConfig = setConfig;
   assert.equal(app.observer.config.margin, 200);
+});
+
+test('sauvegarde de Gladys : sur une machine vide, le plan revient tout seul, sans la clé', async () => {
+  const read = (text) => JSON.parse(gunzipSync(Buffer.from(text, 'base64')));
+  let copie;
+  await app.observer.restore(undefined);
+  await app.observer.backUp(async (text) => void (copie = text));
+  assert.ok(copie.length < 20e3, `${copie.length} caractères`);
+  assert.doesNotMatch(JSON.stringify(read(copie)), /CLE-SECRETE/);
+  assert.ok(sent, 'une copie est partie toute seule');
+
+  const files = {};
+  const store = {
+    read: async (n, or) => files[n] ?? or,
+    write: async (n, v) => void (files[n] = v),
+  };
+  const other = createObserver({ store, base: 'http://x', log: silent });
+  await other.load();
+  assert.equal(await other.restore(copie), true);
+  assert.deepEqual(other.house, app.observer.house);
+  assert.deepEqual(files.maison, app.observer.house);
+  assert.equal(other.snapshot().linked, false);
+  // Rien de changé : pas de nouvelle copie.
+  await other.backUp(() => assert.fail('copie inutile'));
+
+  // Un plan déjà là n'est jamais remplacé ; une copie absente ou abîmée est ignorée.
+  const again = createObserver({ store, base: 'http://x', log: silent });
+  await again.load();
+  assert.equal(await again.restore(copie), false);
+  for (const bad of [undefined, 'abîmée', Buffer.from('{}').toString('base64')]) {
+    const empty = { read: async (n, or) => or, write: async () => assert.fail('rien à écrire') };
+    const lone = createObserver({ store: empty, base: 'http://x', log: silent });
+    await lone.load();
+    assert.equal(await lone.restore(bad), false);
+    await lone.backUp(() => assert.fail('plan vide copié'));
+  }
 });
 
 test('AUCUNE commande n’a été envoyée à Gladys', () => {

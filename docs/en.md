@@ -65,7 +65,8 @@ It never shows "Cloud": everything stays on your network.
 - "≈" means the temperature is estimated from a neighbouring room.
 - Habits need a few weeks before they are used.
 - The interface does not open through Gladys Plus. The cards do.
-- Thermopilote data is not part of the Gladys backup.
+- A copy of the plan, devices, schedules and learned values is kept in Gladys, so it is part of its backups.
+  After a restore on another machine, only the link to Gladys has to be made again.
 
 ## Settings
 
