@@ -1,4 +1,5 @@
 // Cartes du tableau de bord. Boutons de mode visibles seulement en gestion manuelle.
+import { placeName } from './cartes.js';
 import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf } from './maison.js';
@@ -411,7 +412,8 @@ const plain = (name) =>
 /**
  * Pièce d'une carte : celle choisie sur la carte, sinon celle du nom tapé, sinon une pièce
  * chauffée différente pour chaque numéro. Gladys n'accepte pas de liste remplie par une
- * intégration dans les réglages d'une carte : le choix se fait donc par un bouton.
+ * intégration dans les réglages d'une carte : les places fixes de cartes.js y suppléent. Les anciens
+ * numéros restent valables, avec leur choix fait sur la carte.
  */
 export const WATER_CARD = { id: 'wh', name: 'Chauffe-eau' };
 export function cardRoom(house, { card = '1', room: name } = {}) {
@@ -419,6 +421,8 @@ export function cardRoom(house, { card = '1', room: name } = {}) {
   const chosen = house.rooms.find((r) => r.id === house.cards[card]);
   if (chosen) return chosen;
   const wanted = plain(name);
+  if (!CARDS.includes(card) && !wanted)
+    return card === 'wh' ? WATER_CARD : house.rooms.find((r) => r.place === card);
   if (wanted) {
     const same = house.rooms.find((r) => plain(r.name) === wanted);
     const close = house.rooms.filter((r) => plain(r.name).startsWith(wanted));
@@ -429,9 +433,9 @@ export function cardRoom(house, { card = '1', room: name } = {}) {
   return [...heated, ...rest][Number(card) - 1];
 }
 
-const roomButton = (s, card, found) =>
+const roomButton = (s, card) =>
   button(T('Choisir quoi afficher', 'Pick what to show'), 'piece', {
-    style: found ? 'secondary' : 'primary',
+    style: 'primary',
     params: { card },
     fields: [
       {
@@ -439,7 +443,6 @@ const roomButton = (s, card, found) =>
         type: 'select',
         required: true,
         label: T('Pièce', 'Room'),
-        ...(found ? { default: found.id } : {}),
         options: [
           ...s.house.rooms.map((r) => ({ value: r.id, label: { fr: r.name, en: r.name } })),
           ...(s.house.wh.dev ? [{ value: 'wh', label: T('Chauffe-eau', 'Water heater') }] : []),
@@ -604,7 +607,7 @@ const waterAction = async (observer, key, values) => {
   await observer.saveConfig(change);
   return DONE;
 };
-const waterCard = (s, card, graph) => {
+const waterCard = (s, graph) => {
   const { water } = s.live.decision;
   const use = s.use.wh;
   const state =
@@ -643,7 +646,6 @@ const waterCard = (s, card, graph) => {
         ),
       },
       ...waterButtons(s),
-      roomButton(s, card, WATER_CARD),
     ],
   };
 };
@@ -689,8 +691,30 @@ const heatButtons = (own, found, target) => [
 ];
 
 const room = withLive((s, { settings }) => {
-  const card = CARDS.includes(settings?.card) ? settings.card : '1';
+  const card =
+    settings?.card === 'wh' || placeName(settings?.card)
+      ? settings.card
+      : CARDS.includes(settings?.card)
+        ? settings.card
+        : '1';
   const found = cardRoom(s.house, { ...settings, card });
+  const place = placeName(card);
+  if (!found && place && s.house.rooms.length)
+    return {
+      components: [
+        {
+          type: 'text',
+          variant: 'body',
+          text: T(
+            cut(
+              `Aucune pièce « ${place.fr} ». Modifie la carte et choisis : ${s.house.rooms.map((r) => `${placeName(r.place)?.fr ?? '?'} = ${r.name}`).join(', ')}.`,
+              300,
+            ),
+            cut(`No room "${place.en}". Edit the card and pick another one.`, 300),
+          ),
+        },
+      ],
+    };
   if (!found)
     return {
       components: [
@@ -704,7 +728,7 @@ const room = withLive((s, { settings }) => {
         ...(s.house.rooms.length ? [roomButton(s, card)] : []),
       ],
     };
-  if (found === WATER_CARD) return waterCard(s, card, settings?.graph);
+  if (found === WATER_CARD) return waterCard(s, settings?.graph);
   const temp = s.live.temps[found.id];
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
   const target = heaters[0]?.target;
@@ -741,7 +765,6 @@ const room = withLive((s, { settings }) => {
       ...(own && own.usual !== null && heaters.length
         ? heatButtons(own, found, own.hold?.t ?? own.usual)
         : []),
-      roomButton(s, card, found),
     ],
   };
 });

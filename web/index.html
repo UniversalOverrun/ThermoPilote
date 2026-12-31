@@ -974,7 +974,7 @@
                   .map((q) => esc(q.name))
                   .join(' ni ')
               : ''
-          }</small>${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
+          }</small>${D.places?.[r.id] ? `<small>Sur les cartes de Gladys : <b>${esc(D.places[r.id])}</b></small>` : ''}${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
  <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
  ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}<div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
  <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
@@ -1465,7 +1465,7 @@
          : '')
  }${conf('wh_time') === 'free' ? '' : '<small>Placé à la fin des heures creuses. Une fois par semaine, le ballon chauffe complètement, par hygiène.</small>'}${D.live ? `<small>En ce moment : ${D.live.decision.water.on ? 'à chauffer' : 'éteint'}. ${esc(D.live.decision.water.why)}${D.live.decision.water.wait ? '. ' + esc(D.live.decision.water.wait) : ''}</small>` : ''}</div>
  <div class="side st"><h3>Horaires</h3>${hours('off_peak', 'Heures creuses')}${chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${hours('night', 'Nuit')}</div></div>
-${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher les réglages fins', V.more)}</div>${
+${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><small>Dans les réglages d'une carte « Une pièce ou le chauffe-eau », choisis la pièce avec ce nom. Il ne change pas si tu renommes, ajoutes ou supprimes une pièce.</small><ul class="calc">${S.rooms.map((r) => `<li><span>${esc(D.places?.[r.id] || 'Pas encore enregistré')}</span><b>${esc(r.name)}</b></li>`).join('')}</ul></div>` : ''}${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher les réglages fins', V.more)}</div>${
             V.more
               ? `<div class="half"><div class="side st"><h3>Puissance</h3>${num('config.margin', 'Marge de sécurité (W)', 0, 5000)}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard (min)', 1, 30) : `<small>Valeur utilisée : ${D.learned.delay} min</small>`}</div>
  <div class="side st"><h3>Roulement des chauffages</h3>${num('config.min_on', 'Marche minimale (min)', 1, 120)}${num('config.min_off', 'Arrêt minimal (min)', 1, 120)}${num('config.max_on', 'Marche maximale avant de laisser son tour (min)', 5, 480)}</div>

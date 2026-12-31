@@ -61,8 +61,9 @@ appareils ».
 - **Énergie et chauffe-eau** : puissance prévue, puissance restante, tour des
   chauffages.
 - **Absence** : jour et heure de départ et de retour, choix du hors-gel.
-- **Une pièce** : touche « Choisir la pièce » sur la carte. Pour plusieurs pièces, donne un
-  numéro de carte différent à chacune.
+- **Une pièce ou le chauffe-eau** : choisis la pièce dans les réglages de la carte. S'il y a
+  plusieurs chambres ou toilettes, l'onglet **Réglages** de l'interface dit laquelle est
+  « Chambre 1 », « Chambre 2 »… Ce nom ne change pas quand tu ajoutes ou renommes une pièce.
 - **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
   avance, défauts.
 
@@ -110,6 +111,6 @@ enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les r
 - **Température d'un horaire** : dans **Activités**. Vide, celle du mode s'applique.
 - **Consommation** : calculée avec la puissance mesurée par chaque contacteur. L'historique gardé par
   Gladys est relu une fois, sur 30 jours au plus.
-- **Chauffe-eau** : ajoute une carte « Une pièce ou le chauffe-eau », puis choisis « Chauffe-eau »
-  avec son bouton. Le graphique se choisit dans les réglages de chaque carte.
+- **Chauffe-eau** : ajoute une carte « Une pièce ou le chauffe-eau » et garde « Chauffe-eau »
+  dans ses réglages. Le graphique s'y choisit aussi.
 - **Style** : dans **Réglages**, avec un aperçu de ta maison.

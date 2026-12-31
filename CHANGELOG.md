@@ -6,6 +6,19 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Carte « Une pièce ou le chauffe-eau » : la pièce se choisit dans les réglages de la carte (Chambre 1,
+  Chambre 2, Toilettes 1…). L'onglet Réglages de l'interface dit quelle pièce porte chaque nom.
+
+### Changed
+
+- Le bouton « Choisir quoi afficher » disparaît de la carte. Les cartes déjà posées gardent leur pièce.
+
+### Fixed
+
+- Maison en 3D : les bulles des pièces ne se cachent plus entre elles et le nom des pièces est entier.
+
 ## [0.1.15] - 2026-12-31
 
 ### Added

@@ -1,5 +1,6 @@
 // Boucle principale : lire Gladys, apprendre, décider, noter. Jamais de commande.
 import { decide } from './decision.js';
+import { placeName } from './cartes.js';
 import { findFaults } from './defauts.js';
 import { estimate, heatShare, itemsOf, neighbours, roomOf } from './maison.js';
 import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
@@ -542,7 +543,14 @@ export function createObserver({
         throw Object.assign(new Error(text), { status: 409 });
       }
       writer = by;
-      house = normalizeHouse(raw);
+      // La place d'une pièce sur les cartes est tenue ici : une page ouverte avant ne la change pas.
+      const places = new Map(house.rooms.map((r) => [r.id, r.place]));
+      house = normalizeHouse({
+        ...raw,
+        rooms: Array.isArray(raw?.rooms)
+          ? raw.rooms.map((r) => ({ ...r, place: places.get(r?.id) ?? '' }))
+          : [],
+      });
       house.words = learnWords(house.rooms, house.words);
       rev = Math.max(rev + 1, Date.now());
       const ids = new Set([...house.rooms, ...house.items].map((o) => o.id));
@@ -655,6 +663,7 @@ export function createObserver({
           house.rooms.map((r) => [r.id, guessTypes(r.name, house.words)]),
         ),
         unknown: unknownRooms(house),
+        places: Object.fromEntries(house.rooms.map((r) => [r.id, placeName(r.place)?.fr ?? ''])),
         estimates: estimates(config.nightRanges),
         config: shown,
         lost: memory.lost ? { at: memory.lost.at, lines: memory.lost.lines } : null,

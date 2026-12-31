@@ -249,12 +249,26 @@ export function drawHouse(state, options = {}) {
   const isHot = (id) =>
     live?.decision?.heaters.some((d) => d.ids.includes(id) && isRunning(live, d));
   const labels = [];
+  const busy = []; // radiateurs et escaliers, à laisser visibles
   const links = [];
   const spots = levels.map((_, i) => project(i));
+  const plans = [];
+  /** Ce point du dessin tombe-t-il sur un étage, murs compris ? */
+  const covered = (px, py) =>
+    plans.some((cells, i) =>
+      [0, WALL].some((z) => {
+        const [ox, oy] = best.place(i);
+        const a = ((px - best.dx) / k - ox) / AX;
+        const b = ((py - best.dy) / k - oy + z * AZ) / AY;
+        const [x, y] = [(a + b) / 2, (b - a) / 2];
+        return cells.some((c) => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
+      }),
+    );
 
-  const drawn = levels.map(({ name, l }, i) => {
+  const drawn = levels.map(({ l }, i) => {
     const P = spots[i];
     const { cells, walls } = wallsOf(house, l);
+    plans[i] = cells;
     const items = house.items.filter((o) => o.l === l);
     let base = '';
     for (const c of walls.filter((s) => s.before && !s.after)) {
@@ -333,6 +347,14 @@ export function drawHouse(state, options = {}) {
         const [a, b] = o.v ? [0.09, 0.5] : [0.5, 0.09];
         const colors = hot ? ['#ffd2a6', '#e2551b', '#ff7a33'] : look.off;
         const [cx, cy] = P(o.x, o.y);
+        busy.push(
+          around([
+            P(o.x - a, o.y - b, 0),
+            P(o.x + a, o.y + b, 0.6),
+            P(o.x - a, o.y + b, 0.6),
+            P(o.x + a, o.y - b, 0.6),
+          ]),
+        );
         const glow = hot
           ? `<ellipse cx="${cx}" cy="${cy}" rx="${r1(1.05 * AX * k)}" ry="${r1(1.05 * AY * k)}" fill="#ffb066" opacity="0.38"/>`
           : '';
@@ -348,20 +370,21 @@ export function drawHouse(state, options = {}) {
             : box(P, [o.x - p - 0.2, o.y - 0.35, 0], [o.x - p, o.y + 0.35, z], look.step);
         }
         add(o.x, o.y, steps);
+        const [sa, sb] = o.v ? [0.35, 0.6] : [0.6, 0.35];
+        busy.push(
+          around([
+            P(o.x - sa, o.y - sb, 0.9),
+            P(o.x + sa, o.y + sb, 0),
+            P(o.x - sa, o.y + sb, 0),
+            P(o.x + sa, o.y - sb, 0),
+          ]),
+        );
         // L'escalier relie deux étages écartés sur le dessin.
         const other = levels.findIndex((q) => q.l === l + 1);
         if (other >= 0) links.push([P(o.x, o.y, 0.9), spots[other](o.x, o.y)]);
       }
     }
     parts.sort((a, b) => a[0] - b[0]);
-    // Nom de l'étage sous le bord avant gauche, là où rien n'est dessiné.
-    const [tx, ty] = P(w * 0.32, h, -SLAB);
-    const label = cut(name, 22);
-    const long = label.length * 13 * text;
-    const title =
-      levels.length > 1
-        ? `<text x="${r1(Math.max(8, tx - long))}" y="${r1(Math.min(height - 8, ty + 34 * text))}" font-size="${20 * text}" font-weight="600" fill="${look.title}">${esc(label)}</text>`
-        : '';
     // Superposés : des traits montrent où l'étage se pose sur celui du dessous.
     let drops = '';
     if (piled && i) {
@@ -374,7 +397,7 @@ export function drawHouse(state, options = {}) {
       for (const p of [far(([x, y]) => y - x), far(([x, y]) => x - y), far(([x, y]) => x + y)])
         drops += `<path d="M${P(...p, -SLAB).join(' ')}L${spots[i - 1](...p).join(' ')}" stroke="${look.title}" stroke-width="2" stroke-dasharray="7 6" opacity="0.8"/>`;
     }
-    return { svg: drops + base + floors + parts.map((p) => p[1]).join(''), title };
+    return { svg: drops + base + floors + parts.map((p) => p[1]).join('') };
   });
 
   const dashed = links
@@ -383,20 +406,130 @@ export function drawHouse(state, options = {}) {
         `<path d="M${a.join(' ')}L${b.join(' ')}" stroke="${look.link}" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round" opacity="0.8"/>`,
     )
     .join('');
-  return `${open}${drawn.map((d) => d.svg).join('')}${dashed}${drawn.map((d) => d.title).join('')}${tags(labels, width, height, text, look)}</svg>`;
+  // Nom de chaque étage le long d'un bord avant, là où il ne recouvre aucun étage.
+  const titles = [];
+  if (levels.length > 1)
+    levels.forEach(({ name }, i) => {
+      const label = cut(name, 22);
+      const size = { w: label.length * 12.5 * text, h: 24 * text };
+      const spot = (px, py) => ({
+        ...size,
+        x: Math.min(width - size.w / 2 - 8, Math.max(size.w / 2 + 8, px)),
+        y: Math.min(height - size.h / 2 - 6, Math.max(size.h / 2 + 6, py)),
+      });
+      const P = spots[i];
+      const choices = [0.32, 0.6, 0.1, 0.85].flatMap((f) => {
+        const [lx, ly] = P(w * f, h, -SLAB);
+        const [rx, ry] = P(w, h * f, -SLAB);
+        const gap = size.w / 2 + 6;
+        return [spot(lx - gap, ly + 26 * text), spot(rx + gap, ry + 26 * text)];
+      });
+      const [bx, by] = P(0, h, WALL);
+      choices.push(spot(bx, by - 22 * text));
+      const hits = (c) => {
+        let n = titles.some((o) => overlap(c, o, 6) > 0) ? 20 : 0;
+        for (const fx of [-0.5, -0.25, 0, 0.25, 0.5])
+          for (const fy of [-0.5, 0.5]) if (covered(c.x + fx * c.w, c.y + fy * c.h)) n += 1;
+        return n;
+      };
+      const at = choices.map((c) => [hits(c), c]).reduce((p, q) => (q[0] < p[0] ? q : p))[1];
+      titles.push({ ...at, label });
+    });
+  const names = titles
+    .map(
+      (t) =>
+        `<text x="${r1(t.x)}" y="${r1(t.y + 7 * text)}" text-anchor="middle" font-size="${20 * text}" font-weight="600" fill="${look.title}">${esc(t.label)}</text>`,
+    )
+    .join('');
+  return `${open}${drawn.map((d) => d.svg).join('')}${dashed}${names}${tags(labels, { width, height, text, look, busy, titles })}</svg>`;
 }
 
-/** Étiquettes des pièces, écartées les unes des autres et gardées dans le cadre. */
-function tags(labels, width, height, text, look) {
+/** Rectangle qui entoure des points. */
+function around(points) {
+  const [xs, ys] = [points.map((p) => p[0]), points.map((p) => p[1])];
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+}
+/** Surface commune de deux rectangles (centre, largeur, hauteur), avec un écart à garder. */
+function overlap(a, b, gap = 0) {
+  const dx = (a.w + b.w) / 2 + gap - Math.abs(a.x - b.x);
+  const dy = (a.h + b.h) / 2 + gap - Math.abs(a.y - b.y);
+  return dx > 0 && dy > 0 ? Math.min(dx, a.w, b.w) * Math.min(dy, a.h, b.h) : 0;
+}
+/** Un trait passe-t-il dans ce rectangle ? */
+const crosses = ([ax, ay], b, box) => {
+  for (let f = 0.1; f < 1; f += 0.1)
+    if (
+      Math.abs(ax + (b.x - ax) * f - box.x) < box.w / 2 &&
+      Math.abs(ay + (b.y - ay) * f - box.y) < box.h / 2
+    )
+      return true;
+  return false;
+};
+
+/** Nom entier, sur deux lignes s'il est long. */
+export function wrap(name, max = 15) {
+  if (name.length <= max) return [name];
+  const words = name.split(/\s+/);
+  let first = '';
+  while (words.length && `${first} ${words[0]}`.trim().length <= max)
+    first = `${first} ${words.shift()}`.trim();
+  if (!first) return [cut(name, max + 3)];
+  return words.length ? [first, cut(words.join(' '), max + 3)] : [first];
+}
+
+const STEP = 18;
+const REACH = 16; // pas autour de la pièce
+/**
+ * Place chaque bulle au plus près de sa pièce, sans toucher une autre bulle ni un nom d'étage, et en
+ * laissant voir radiateurs et escaliers quand c'est possible.
+ */
+function arrange(boxes, { width, height, busy, titles }) {
+  const cost = (b, x, y, ready) => {
+    const here = { x, y, w: b.w, h: b.h };
+    let sum = Math.hypot(x - b.at[0], (y - b.at[1]) * 1.2);
+    for (const o of ready) {
+      const area = overlap(here, o, 8);
+      if (area) sum += 1e4 + area * 10;
+      // Ni trait sous une bulle, ni bulle sur le trait d'une autre.
+      if (o.at && (crosses(b.at, here, o) || crosses(o.at, o, here))) sum += 250;
+    }
+    for (const t of titles) if (overlap(here, t, 4)) sum += 5e3;
+    for (const o of busy) sum += overlap(here, o) * 0.12;
+    return sum;
+  };
+  for (let round = 0; round < 4; round += 1) {
+    let moved = false;
+    for (const b of boxes) {
+      const ready = boxes.filter((o) => o !== b && (round || o.done));
+      let found = null;
+      for (let i = -REACH; i <= REACH; i += 1)
+        for (let j = -REACH; j <= REACH; j += 1) {
+          const x = Math.min(width - b.w / 2 - 6, Math.max(b.w / 2 + 6, b.at[0] + i * STEP));
+          const y = Math.min(height - b.h / 2 - 6, Math.max(b.h / 2 + 6, b.at[1] + j * STEP));
+          if (found && Math.hypot(x - b.at[0], (y - b.at[1]) * 1.2) >= found[0]) continue;
+          const value = cost(b, x, y, ready);
+          if (!found || value < found[0]) found = [value, x, y];
+        }
+      if (found[1] !== b.x || found[2] !== b.y || !b.done) moved = true;
+      [b.x, b.y, b.done] = [found[1], found[2], true];
+    }
+    if (round && !moved) break;
+  }
+}
+
+/** Étiquettes des pièces. Avec beaucoup de pièces, elles sont un peu plus petites. */
+function tags(labels, { width, height, text: asked, look, busy, titles }) {
+  const text = asked * Math.min(1, Math.max(0.72, Math.sqrt(9 / Math.max(1, labels.length))));
   const big = 30 * text;
   const small = 18 * text;
   const boxes = labels.map(({ room, at, facts }) => {
-    const name = cut(room.name, 18);
+    const name = wrap(room.name);
     const temp = facts.t == null ? '?' : `${facts.estimated ? '≈ ' : ''}${one(facts.t)}°`;
     const goal = facts.target == null ? '' : `vise ${String(facts.target).replace('.', ',')}°`;
     const icons = Object.keys(ICONS).filter((key) => facts[key]);
     const w = Math.max(
-      name.length * small * 0.68,
+      ...name.map((line) => line.length * small * 0.68),
       temp.length * big * 0.66 + icons.length * big * 0.95,
       goal.length * small * 0.62,
     );
@@ -409,35 +542,12 @@ function tags(labels, width, height, text, look) {
       facts,
       at,
       w: w + 26 * text,
-      h: (goal ? 78 : 58) * text,
+      h: ((goal ? 78 : 58) + (name.length - 1) * 20) * text,
       x: at[0],
       y: at[1],
     };
   });
-  for (let turn = 0; turn < 200; turn += 1) {
-    let moved = false;
-    for (const [i, a] of boxes.entries())
-      for (const b of boxes.slice(i + 1)) {
-        const dx = (a.w + b.w) / 2 + 6 - Math.abs(a.x - b.x);
-        const dy = (a.h + b.h) / 2 + 6 - Math.abs(a.y - b.y);
-        if (dx <= 0 || dy <= 0) continue;
-        moved = true;
-        if (dx < dy) {
-          const way = a.x <= b.x ? 1 : -1;
-          a.x -= (way * dx) / 2;
-          b.x += (way * dx) / 2;
-        } else {
-          const way = a.y <= b.y ? 1 : -1;
-          a.y -= (way * dy) / 2;
-          b.y += (way * dy) / 2;
-        }
-      }
-    for (const b of boxes) {
-      b.x = Math.min(width - b.w / 2 - 4, Math.max(b.w / 2 + 4, b.x));
-      b.y = Math.min(height - b.h / 2 - 4, Math.max(b.h / 2 + 4, b.y));
-    }
-    if (!moved) break;
-  }
+  arrange(boxes, { width, height, busy, titles });
   const lines = boxes
     .filter((b) => Math.abs(b.x - b.at[0]) > b.w / 2 || Math.abs(b.y - b.at[1]) > b.h / 2)
     .map(
@@ -451,6 +561,7 @@ function tags(labels, width, height, text, look) {
       .map((b) => {
         const x = b.x - b.w / 2;
         const y = b.y - b.h / 2;
+        const low = (b.name.length - 1) * 20;
         const { alert, heating, window } = b.facts;
         const line = alert ? '#ff6b78' : window ? '#8fdcff' : heating ? '#ff8a3c' : look.chip.line;
         const icon = 24 * text;
@@ -458,12 +569,12 @@ function tags(labels, width, height, text, look) {
           .map((key, n) => {
             const [color, d] = ICONS[key];
             const px = x + b.w - 11 * text - (b.icons.length - n) * (icon + 5 * text);
-            return `<g transform="translate(${r1(px)} ${r1(y + 27 * text)}) scale(${r1((icon / 24) * 100) / 100})"><path d="${d}" fill="${key === 'heating' ? color : 'none'}" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
+            return `<g transform="translate(${r1(px)} ${r1(y + (27 + low) * text)}) scale(${r1((icon / 24) * 100) / 100})"><path d="${d}" fill="${key === 'heating' ? color : 'none'}" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
           })
           .join('');
         const row = (value, dy, size, color, weight) =>
           `<text x="${r1(x + 13 * text)}" y="${r1(y + dy * text)}" font-size="${size}" font-weight="${weight}" fill="${color}">${esc(value)}</text>`;
-        return `<g data-room="${esc(b.room.id)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${look.chip.round * text}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1 : 2.5}"/>${row(b.name, 21, small, look.ink[1], 600)}${row(b.temp, 50, big, look.ink[0], 700)}${b.goal ? row(b.goal, 70, small, look.ink[2], 400) : ''}${icons}</g>`;
+        return `<g data-room="${esc(b.room.id)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${look.chip.round * text}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1 : 2.5}"/>${b.name.map((line, n) => row(line, 21 + n * 20, small, look.ink[1], 600)).join('')}${row(b.temp, 50 + low, big, look.ink[0], 700)}${b.goal ? row(b.goal, 70 + low, small, look.ink[2], 400) : ''}${icons}</g>`;
       })
       .join('')
   );

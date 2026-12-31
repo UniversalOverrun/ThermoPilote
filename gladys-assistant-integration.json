@@ -373,8 +373,20 @@
       },
       "default": "auto",
       "options": [
-        { "value": "auto", "label": { "en": "Automatic", "fr": "Automatique" } },
-        { "value": "man", "label": { "en": "Chosen", "fr": "Choisi à la main" } },
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic",
+            "fr": "Automatique"
+          }
+        },
+        {
+          "value": "man",
+          "label": {
+            "en": "Chosen",
+            "fr": "Choisi à la main"
+          }
+        },
         {
           "value": "free",
           "label": {
@@ -398,17 +410,44 @@
     {
       "key": "wh_use",
       "type": "select",
-      "label": { "en": "Hot water is mostly used", "fr": "L'eau chaude sert plutôt" },
+      "label": {
+        "en": "Hot water is mostly used",
+        "fr": "L'eau chaude sert plutôt"
+      },
       "description": {
         "en": "Used when there are several off-peak ranges: the tank heats at the end of the range just before. Automatic: from the washing hours you chose, otherwise the longest range.",
         "fr": "Utile s'il y a plusieurs plages d'heures creuses : le ballon chauffe à la fin de la plage juste avant. Automatique : d'après les horaires « Se laver » que tu as choisis, sinon la plage la plus longue."
       },
       "default": "auto",
       "options": [
-        { "value": "auto", "label": { "en": "Automatic", "fr": "Automatique" } },
-        { "value": "morning", "label": { "en": "In the morning", "fr": "Le matin" } },
-        { "value": "evening", "label": { "en": "In the evening", "fr": "Le soir" } },
-        { "value": "both", "label": { "en": "Morning and evening", "fr": "Matin et soir" } }
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic",
+            "fr": "Automatique"
+          }
+        },
+        {
+          "value": "morning",
+          "label": {
+            "en": "In the morning",
+            "fr": "Le matin"
+          }
+        },
+        {
+          "value": "evening",
+          "label": {
+            "en": "In the evening",
+            "fr": "Le soir"
+          }
+        },
+        {
+          "value": "both",
+          "label": {
+            "en": "Morning and evening",
+            "fr": "Matin et soir"
+          }
+        }
       ]
     },
     {
@@ -573,103 +612,366 @@
           "key": "card",
           "type": "select",
           "label": {
-            "en": "Card number (a different one for each room)",
-            "fr": "Numéro de la carte (un différent par pièce)"
+            "en": "What to show",
+            "fr": "Pièce à afficher"
           },
-          "default": "1",
+          "default": "wh",
           "options": [
+            {
+              "value": "wh",
+              "label": {
+                "en": "Water heater",
+                "fr": "Chauffe-eau"
+              }
+            },
+            {
+              "value": "living1",
+              "label": {
+                "fr": "Salon 1",
+                "en": "Living room 1"
+              }
+            },
+            {
+              "value": "living2",
+              "label": {
+                "fr": "Salon 2",
+                "en": "Living room 2"
+              }
+            },
+            {
+              "value": "kitchen1",
+              "label": {
+                "fr": "Cuisine 1",
+                "en": "Kitchen 1"
+              }
+            },
+            {
+              "value": "kitchen2",
+              "label": {
+                "fr": "Cuisine 2",
+                "en": "Kitchen 2"
+              }
+            },
+            {
+              "value": "dining1",
+              "label": {
+                "fr": "Salle à manger 1",
+                "en": "Dining room 1"
+              }
+            },
+            {
+              "value": "bedroom1",
+              "label": {
+                "fr": "Chambre 1",
+                "en": "Bedroom 1"
+              }
+            },
+            {
+              "value": "bedroom2",
+              "label": {
+                "fr": "Chambre 2",
+                "en": "Bedroom 2"
+              }
+            },
+            {
+              "value": "bedroom3",
+              "label": {
+                "fr": "Chambre 3",
+                "en": "Bedroom 3"
+              }
+            },
+            {
+              "value": "bedroom4",
+              "label": {
+                "fr": "Chambre 4",
+                "en": "Bedroom 4"
+              }
+            },
+            {
+              "value": "bedroom5",
+              "label": {
+                "fr": "Chambre 5",
+                "en": "Bedroom 5"
+              }
+            },
+            {
+              "value": "bedroom6",
+              "label": {
+                "fr": "Chambre 6",
+                "en": "Bedroom 6"
+              }
+            },
+            {
+              "value": "bedroom7",
+              "label": {
+                "fr": "Chambre 7",
+                "en": "Bedroom 7"
+              }
+            },
+            {
+              "value": "bedroom8",
+              "label": {
+                "fr": "Chambre 8",
+                "en": "Bedroom 8"
+              }
+            },
+            {
+              "value": "bath1",
+              "label": {
+                "fr": "Salle de bain 1",
+                "en": "Bathroom 1"
+              }
+            },
+            {
+              "value": "bath2",
+              "label": {
+                "fr": "Salle de bain 2",
+                "en": "Bathroom 2"
+              }
+            },
+            {
+              "value": "bath3",
+              "label": {
+                "fr": "Salle de bain 3",
+                "en": "Bathroom 3"
+              }
+            },
+            {
+              "value": "bath4",
+              "label": {
+                "fr": "Salle de bain 4",
+                "en": "Bathroom 4"
+              }
+            },
+            {
+              "value": "wc1",
+              "label": {
+                "fr": "Toilettes 1",
+                "en": "Toilet 1"
+              }
+            },
+            {
+              "value": "wc2",
+              "label": {
+                "fr": "Toilettes 2",
+                "en": "Toilet 2"
+              }
+            },
+            {
+              "value": "wc3",
+              "label": {
+                "fr": "Toilettes 3",
+                "en": "Toilet 3"
+              }
+            },
+            {
+              "value": "wc4",
+              "label": {
+                "fr": "Toilettes 4",
+                "en": "Toilet 4"
+              }
+            },
+            {
+              "value": "office1",
+              "label": {
+                "fr": "Bureau 1",
+                "en": "Office 1"
+              }
+            },
+            {
+              "value": "office2",
+              "label": {
+                "fr": "Bureau 2",
+                "en": "Office 2"
+              }
+            },
+            {
+              "value": "office3",
+              "label": {
+                "fr": "Bureau 3",
+                "en": "Office 3"
+              }
+            },
+            {
+              "value": "hall1",
+              "label": {
+                "fr": "Palier ou couloir 1",
+                "en": "Landing or hallway 1"
+              }
+            },
+            {
+              "value": "hall2",
+              "label": {
+                "fr": "Palier ou couloir 2",
+                "en": "Landing or hallway 2"
+              }
+            },
+            {
+              "value": "hall3",
+              "label": {
+                "fr": "Palier ou couloir 3",
+                "en": "Landing or hallway 3"
+              }
+            },
+            {
+              "value": "hall4",
+              "label": {
+                "fr": "Palier ou couloir 4",
+                "en": "Landing or hallway 4"
+              }
+            },
+            {
+              "value": "other1",
+              "label": {
+                "fr": "Autre pièce 1",
+                "en": "Other room 1"
+              }
+            },
+            {
+              "value": "other2",
+              "label": {
+                "fr": "Autre pièce 2",
+                "en": "Other room 2"
+              }
+            },
+            {
+              "value": "other3",
+              "label": {
+                "fr": "Autre pièce 3",
+                "en": "Other room 3"
+              }
+            },
+            {
+              "value": "other4",
+              "label": {
+                "fr": "Autre pièce 4",
+                "en": "Other room 4"
+              }
+            },
+            {
+              "value": "other5",
+              "label": {
+                "fr": "Autre pièce 5",
+                "en": "Other room 5"
+              }
+            },
+            {
+              "value": "other6",
+              "label": {
+                "fr": "Autre pièce 6",
+                "en": "Other room 6"
+              }
+            },
+            {
+              "value": "other7",
+              "label": {
+                "fr": "Autre pièce 7",
+                "en": "Other room 7"
+              }
+            },
+            {
+              "value": "other8",
+              "label": {
+                "fr": "Autre pièce 8",
+                "en": "Other room 8"
+              }
+            },
             {
               "value": "1",
               "label": {
-                "en": "Card 1",
-                "fr": "Carte 1"
+                "fr": "Ancien numéro 1",
+                "en": "Former number 1"
               }
             },
             {
               "value": "2",
               "label": {
-                "en": "Card 2",
-                "fr": "Carte 2"
+                "fr": "Ancien numéro 2",
+                "en": "Former number 2"
               }
             },
             {
               "value": "3",
               "label": {
-                "en": "Card 3",
-                "fr": "Carte 3"
+                "fr": "Ancien numéro 3",
+                "en": "Former number 3"
               }
             },
             {
               "value": "4",
               "label": {
-                "en": "Card 4",
-                "fr": "Carte 4"
+                "fr": "Ancien numéro 4",
+                "en": "Former number 4"
               }
             },
             {
               "value": "5",
               "label": {
-                "en": "Card 5",
-                "fr": "Carte 5"
+                "fr": "Ancien numéro 5",
+                "en": "Former number 5"
               }
             },
             {
               "value": "6",
               "label": {
-                "en": "Card 6",
-                "fr": "Carte 6"
+                "fr": "Ancien numéro 6",
+                "en": "Former number 6"
               }
             },
             {
               "value": "7",
               "label": {
-                "en": "Card 7",
-                "fr": "Carte 7"
+                "fr": "Ancien numéro 7",
+                "en": "Former number 7"
               }
             },
             {
               "value": "8",
               "label": {
-                "en": "Card 8",
-                "fr": "Carte 8"
+                "fr": "Ancien numéro 8",
+                "en": "Former number 8"
               }
             },
             {
               "value": "9",
               "label": {
-                "en": "Card 9",
-                "fr": "Carte 9"
+                "fr": "Ancien numéro 9",
+                "en": "Former number 9"
               }
             },
             {
               "value": "10",
               "label": {
-                "en": "Card 10",
-                "fr": "Carte 10"
+                "fr": "Ancien numéro 10",
+                "en": "Former number 10"
               }
             },
             {
               "value": "11",
               "label": {
-                "en": "Card 11",
-                "fr": "Carte 11"
+                "fr": "Ancien numéro 11",
+                "en": "Former number 11"
               }
             },
             {
               "value": "12",
               "label": {
-                "en": "Card 12",
-                "fr": "Carte 12"
+                "fr": "Ancien numéro 12",
+                "en": "Former number 12"
               }
             }
-          ]
+          ],
+          "description": {
+            "en": "Several bedrooms or toilets? The interface, Settings tab, shows which room each number is. The card shows its real name.",
+            "fr": "Plusieurs chambres ou toilettes ? L'onglet Réglages de l'interface dit quelle pièce porte chaque numéro. La carte affiche son vrai nom."
+          }
         },
         {
           "key": "room",
           "type": "string",
           "label": {
-            "en": "Room name (optional: it can be picked on the card)",
-            "fr": "Nom de la pièce (facultatif : il se choisit sur la carte)"
+            "en": "Or the exact room name (optional)",
+            "fr": "Ou le nom exact de la pièce (facultatif)"
           }
         },
         {

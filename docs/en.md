@@ -66,5 +66,6 @@ happens, the interface offers to put them back.
 - Each activity of a room can have its own temperature.
 - Energy use comes from the power measured by each switch. The history kept by Gladys is read once,
   up to 30 days.
-- To show the water heater, add a "One room or the water heater" card and pick it with its button.
+- To show the water heater, add a "One room or the water heater" card and pick it in the card settings.
+  With several bedrooms, the **Réglages** tab tells which one is "Bedroom 1", "Bedroom 2"…
   The chart is chosen in the settings of each card, and the drawing style in **Réglages**.

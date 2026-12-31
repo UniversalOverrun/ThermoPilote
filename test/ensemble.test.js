@@ -234,10 +234,19 @@ test('carte « Une pièce » : la pièce se choisit dans une liste sur la carte'
     const c = content.components;
     return {
       title: c.find((x) => x.variant === 'heading')?.text,
-      list: c.find((x) => x.type === 'button').action.fields[0].options.map((o) => o.label.fr),
+      list: c
+        .find((x) => x.type === 'button' && x.action.key === 'piece')
+        ?.action.fields[0].options.map((o) => o.label.fr),
+      text: c.find((x) => x.variant === 'body')?.text.fr,
     };
   };
-  // Sans rien choisir, chaque numéro montre déjà une pièce différente.
+  // La pièce se choisit dans les réglages de la carte : plus de bouton dessus.
+  assert.equal((await card({ card: 'bedroom1' })).title, 'Chambre');
+  assert.equal((await card({ card: 'kitchen1' })).title, 'Cuisine');
+  assert.equal((await card({ card: 'kitchen1' })).list, undefined);
+  assert.equal((await card({ card: 'bedroom1', room: 'CUIS' })).title, 'Cuisine');
+  assert.match((await card({ card: 'bedroom7' })).text, /Aucune pièce « Chambre 7 ».*Chambre 1 = /);
+  // Anciennes cartes. Sans rien choisir, chaque numéro montre déjà une pièce différente.
   assert.equal((await card({ card: '1' })).title, 'Salon');
   assert.equal((await card({ card: '2' })).title, 'Cuisine');
   assert.deepEqual((await card({ card: '9' })).list, [
@@ -468,7 +477,7 @@ test('carte du chauffe-eau et graphiques au choix', async () => {
     { values: { room: 'wh' } },
   );
   assert.equal(pick.success, true, pick.error);
-  for (const card of ['3', '1'])
+  for (const card of ['wh', '3', '1'])
     for (const graph of ['auto', 'courbe', 'cadran', 'anneau', 'anneaux', 'barres']) {
       const { data } = await gladys.fake.widgetGet('piece', { settings: { card, graph } });
       const content = data.content ?? data;

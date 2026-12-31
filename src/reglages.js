@@ -1,6 +1,7 @@
 // Réglages : ceux de la page Configuration de Gladys (config) et ceux de l'interface (house).
 import { formatRanges, parseRanges } from './temps.js';
 
+import { givePlaces } from './cartes.js';
 import { LOOKS } from './styles.js';
 import { ACTIVITIES, DAYS, ROOM_TYPES } from './usages.js';
 
@@ -160,41 +161,46 @@ export function normalizeHouse(raw = {}) {
   const levels = list(raw.levels, 12).map((name) => text(name, 40));
   const top = Math.max(0, (levels.length || 1) - 1);
   const ids = new Set(list(raw.people, 20).map((person, i) => id(person?.id, `personne${i}`)));
+  const words = Object.fromEntries(
+    Object.entries(raw.words ?? {})
+      .filter(([word]) => /^[a-z0-9]{2,24}$/.test(word))
+      .slice(-100)
+      .map(([word, types]) => [word, roomTypes(types)]),
+  );
   return {
     version: 1,
     levels: levels.length ? levels : base.levels,
-    rooms: list(raw.rooms, 60).map((room, i) => ({
-      id: id(room?.id, `piece${i}`),
-      l: number(room?.l, 0, top, 0),
-      name: text(room?.name, 24) || 'Sans nom',
-      x: number(room?.x, 0, 28, 0),
-      y: number(room?.y, 0, 18, 0),
-      w: number(room?.w, 0.5, 28, 3),
-      h: number(room?.h, 0.5, 18, 3),
-      t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
-      rk: number(room?.rk, 0, 99, i + 1),
-      // Mode fixe quand quelqu'un est là : '' suit les activités.
-      fix: oneOf(room?.fix, FIXED, ''),
-      // null : pas encore choisi, deviné d'après le nom.
-      types: Array.isArray(room?.types) ? roomTypes(room.types) : null,
-      uses: list(room?.uses, 8)
-        .filter((use) => Object.hasOwn(ACTIVITIES, use?.act ?? ''))
-        .map((use) => ({
-          act: use.act,
-          who: list(use.who, 20).filter((who) => ids.has(who)),
-          how: oneOf(use.how, ['auto', 'man'], 'auto'),
-          h: slots(use),
-          days: oneOf(use.days, DAYS, 'all'),
-          // null : la température du mode s'applique.
-          t: use.t == null || use.t === '' ? null : number(use.t, 5, 25, null),
-        })),
-    })),
-    words: Object.fromEntries(
-      Object.entries(raw.words ?? {})
-        .filter(([word]) => /^[a-z0-9]{2,24}$/.test(word))
-        .slice(-100)
-        .map(([word, types]) => [word, roomTypes(types)]),
+    rooms: givePlaces(
+      list(raw.rooms, 60).map((room, i) => ({
+        id: id(room?.id, `piece${i}`),
+        l: number(room?.l, 0, top, 0),
+        name: text(room?.name, 24) || 'Sans nom',
+        place: text(room?.place, 12),
+        x: number(room?.x, 0, 28, 0),
+        y: number(room?.y, 0, 18, 0),
+        w: number(room?.w, 0.5, 28, 3),
+        h: number(room?.h, 0.5, 18, 3),
+        t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
+        rk: number(room?.rk, 0, 99, i + 1),
+        // Mode fixe quand quelqu'un est là : '' suit les activités.
+        fix: oneOf(room?.fix, FIXED, ''),
+        // null : pas encore choisi, deviné d'après le nom.
+        types: Array.isArray(room?.types) ? roomTypes(room.types) : null,
+        uses: list(room?.uses, 8)
+          .filter((use) => Object.hasOwn(ACTIVITIES, use?.act ?? ''))
+          .map((use) => ({
+            act: use.act,
+            who: list(use.who, 20).filter((who) => ids.has(who)),
+            how: oneOf(use.how, ['auto', 'man'], 'auto'),
+            h: slots(use),
+            days: oneOf(use.days, DAYS, 'all'),
+            // null : la température du mode s'applique.
+            t: use.t == null || use.t === '' ? null : number(use.t, 5, 25, null),
+          })),
+      })),
+      words,
     ),
+    words,
     // Pièce affichée par chaque carte « Une pièce » du tableau de bord : { numéro: pièce }.
     cards: Object.fromEntries(
       Object.entries(raw.cards ?? {})
