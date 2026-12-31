@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-31
+
 ### Changed
 
 - Chauffe-eau en automatique : juste avant un départ prévu, il ne chauffe plus si une autre chauffe complète
@@ -291,7 +293,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.19...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.20...HEAD
+[0.1.20]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.16...v0.1.17
