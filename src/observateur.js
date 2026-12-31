@@ -7,6 +7,7 @@ import { confirmPresence, habitsReady, learnPresence, readPeople } from './prese
 import { learnOffsets, learnPower, learnRate, learnWater, trackPauses } from './apprentissage.js';
 import { normalizeConfig, normalizeHouse } from './reglages.js';
 import { circuitsUsed, countUse, emptyUse, readPast, useOf } from './consommation.js';
+import { autoHours, trackWater, waterPlan } from './ballon.js';
 import { circuitsOf, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
@@ -67,6 +68,7 @@ export function createObserver({
   let whole = null; // dernière lecture complète : { at, devices }
   let watched = 0; // dernier passage de quelqu'un sur l'interface
   let saved = 0;
+  let weather = { at: -Infinity, t: null };
   let recheck = null; // relecture peu après un ordre
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
@@ -184,6 +186,13 @@ export function createObserver({
     if (whReading) {
       learnPower(memory.power, 'wh', whReading, memory.powerSeen);
       learnWater(memory.water, whReading, now);
+      trackWater(memory.water, {
+        ranges: config.ranges,
+        plan: waterPlan({ config, house }),
+        reading: whReading,
+        outside: await outside(client, now),
+        now,
+      });
     }
     learnDelay(memory.delay, {
       circuits: circuitsOf({
@@ -271,6 +280,7 @@ export function createObserver({
     });
     memory.virtual = decision.virtual;
     memory.balance = decision.balance;
+    memory.water.run = decision.water.on ? (decision.water.run ?? null) : null;
     for (const room of house.rooms) {
       const hold = memory.holds[room.id];
       if (!hold || !holdOver(hold, decision.rooms[room.id], now)) continue;
@@ -358,6 +368,13 @@ export function createObserver({
       faults,
     };
     if (now - saved >= 15 * MIN) await persist(now);
+  }
+
+  /** Température dehors, d'après la météo de Gladys, lue une fois par heure. Sans météo : null. */
+  async function outside(client, now) {
+    if (now - weather.at < HOUR) return weather.t;
+    weather = { at: now, t: await client.outside().catch(() => null) };
+    return weather.t;
   }
 
   /** Envoie les ordres du moment, arrêts d'abord. Au premier échec, le prochain passage réessaie. */
@@ -655,6 +672,10 @@ export function createObserver({
           rates: memory.rates,
           delay: meterDelay(config, memory.delay),
           water: memory.water.hours ?? null,
+          waterDay: autoHours(memory.water),
+          waterUse: waterPlan({ config, house }).use,
+          waterFull: memory.water.full?.length ?? 0,
+          outside: memory.water.outside ?? null,
           habits: memory.habits.slots ?? {},
           habitsSince: memory.habits.since ?? null,
           habitsReady: habitsReady(memory.habits, clock()),

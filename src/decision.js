@@ -1,4 +1,5 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
+import { waterHours, waterSlot } from './ballon.js';
 import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { planTrip, tripPhase } from './absence.js';
@@ -102,17 +103,25 @@ export function chooseMode({ house, config, people, habits, trip, phase, temps, 
 }
 
 /** Le chauffe-eau devrait-il chauffer ? */
-export function decideWater({ config, home, emptyHours, trip, phase, water, now }) {
+export function decideWater(input) {
+  const base = wantWater(input);
+  // Le temps du jour ne limite que la chauffe ordinaire, en heures creuses.
+  if (!base.on || !base.daily) return { on: base.on, why: base.why };
+  const slot = waterSlot(input);
+  return { ...slot, why: slot.why ?? base.why };
+}
+
+function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
   const cheap = inRanges(config.ranges, now);
   const wait = 'Attend les prochaines heures creuses';
   if (config.wh_mode === 'off') return { on: false, why: 'Arrêt choisi à la main' };
   if (config.wh_mode === 'force') return { on: true, why: 'Marche forcée' };
   if (config.wh_mode === 'hc')
-    return cheap ? { on: true, why: 'Heures creuses' } : { on: false, why: wait };
+    return cheap ? { on: true, daily: true, why: 'Heures creuses' } : { on: false, why: wait };
   if (config.wh_mode === 'auto') {
     if (!home) return { on: false, why: 'Personne à la maison' };
     return cheap
-      ? { on: true, why: 'Heures creuses et quelqu’un est là' }
+      ? { on: true, daily: true, why: 'Heures creuses et quelqu’un est là' }
       : { on: false, why: wait };
   }
   if (phase.phase === 'away' || phase.phase === 'restart') {
@@ -127,9 +136,10 @@ export function decideWater({ config, home, emptyHours, trip, phase, water, now 
   }
   if (!cheap) return { on: false, why: wait };
   const session = water.hot && now - (water.hotAt ?? 0) < 4 * HOUR;
-  if (session) return { on: true, why: 'Heures creuses, ballon déjà chaud' };
+  if (session) return { on: true, daily: true, why: 'Heures creuses, ballon déjà chaud' };
   return {
     on: true,
+    daily: true,
     why: home
       ? 'Heures creuses'
       : 'Heures creuses. Personne pour le moment, mais aucune absence en cours',
@@ -158,7 +168,7 @@ export function decide(input) {
   const delay = input.delay ?? 5;
   const home = people.some((p) => p.in) || !people.length;
   const trip = house.abs.on
-    ? planTrip(house.abs, config.ranges, input.thermal, learned.water?.hours ?? 3)
+    ? planTrip(house.abs, config.ranges, input.thermal, waterHours(config, learned.water))
     : null;
   const phase = tripPhase(
     house.abs,
@@ -169,6 +179,7 @@ export function decide(input) {
   const { mode, why } = chooseMode({ ...input, trip, phase, rates: learned.rates ?? {} });
   const water = decideWater({
     config,
+    house,
     home,
     emptyHours: input.emptyHours ?? 0,
     trip,

@@ -1,0 +1,197 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { at, config, entree, maison } from './aide.js';
+import { decide } from '../src/decision.js';
+import { autoHours, dayStart, trackWater, waterPlan } from '../src/ballon.js';
+import { HOUR, MIN } from '../src/temps.js';
+
+const RANGES = '00:52-05:52, 13:52-16:52';
+
+/** Un ballon qui se vide un peu chaque jour. `need(jour)` : heures de chauffe à fournir. */
+function vie({
+  conf = {},
+  days = 1,
+  need = () => 2,
+  memory = {},
+  from = '2026-12-10T00:00',
+  cut = () => false,
+  outside = null,
+  house = maison(),
+}) {
+  const c = config({ off_peak: RANGES, wh_time: 'auto', ...conf });
+  let on = false;
+  let changedAt = 0;
+  let missing = 0;
+  const log = [];
+  const start = at(from);
+  let day = -1;
+  for (let now = start; now < start + days * 24 * HOUR; now += MIN / 2) {
+    const d = Math.floor((now - start) / (24 * HOUR));
+    if (d !== day) missing += need((day = d));
+    const heating = on && missing > 0;
+    if (heating) missing -= 0.5 / 60;
+    const reading = { on, power: heating ? 2300 : 0, powerAt: now, changedAt };
+    trackWater(memory, {
+      ranges: c.ranges,
+      plan: waterPlan({ config: c, house }),
+      reading,
+      outside,
+      now,
+    });
+    const { water } = decide(
+      entree({ house, config: c, now, whReading: reading, learned: { water: memory } }),
+    );
+    memory.run = water.on ? (water.run ?? null) : null;
+    const want = water.on && !cut(now);
+    if (want !== on) {
+      on = want;
+      changedAt = now;
+      log.push({ at: now, on, why: water.why });
+    }
+  }
+  return { log, memory, missing };
+}
+const hour = (t) => new Date(t).toTimeString().slice(0, 5);
+const spans = (log) => {
+  const list = [];
+  for (let i = 0; i + 1 < log.length; i += 2)
+    list.push(`${hour(log[i].at)}-${hour(log[i + 1].at)}`);
+  return list;
+};
+
+test('temps choisi : une seule chauffe, à la fin des heures creuses', () => {
+  const { log } = vie({ conf: { wh_time: 'man', wh_max_hours: 3 }, need: () => 9 });
+  assert.deepEqual(spans(log), ['02:52-05:52']);
+});
+
+test('ballon chaud avant la fin : arrêt, et rien l’après-midi', () => {
+  const { log, memory } = vie({ conf: { wh_time: 'man', wh_max_hours: 3 }, need: () => 2 });
+  assert.equal(log.length, 2);
+  assert.equal(hour(log[0].at), '02:52');
+  assert.ok(memory.day.hot && Math.abs(memory.day.used - 2) < 0.05);
+});
+
+test('chauffe interrompue : le reste est rattrapé à la fin de la plage suivante', () => {
+  const stop = at('2026-12-10T04:52');
+  const { log } = vie({
+    conf: { wh_time: 'man', wh_max_hours: 3 },
+    need: () => 9,
+    cut: (now) => now >= stop && now < stop + 2 * HOUR,
+  });
+  assert.deepEqual(spans(log), ['02:52-04:52', '15:52-16:52']);
+});
+
+test('automatique : le temps suit les chauffes complètes et ne laisse pas l’eau tiède', () => {
+  const small = vie({ days: 6, need: () => 1.5 });
+  assert.ok(
+    autoHours(small.memory) >= 1.5 && autoHours(small.memory) <= 2,
+    String(autoHours(small.memory)),
+  );
+  // La maison se met à consommer plus : le temps augmente jusqu'à suffire.
+  const more = vie({ days: 12, need: () => 4, memory: small.memory, from: '2026-12-16T00:00' });
+  assert.ok(autoHours(more.memory) >= 4);
+  assert.ok(more.missing < 0.5, `il manque ${more.missing} h`);
+});
+
+test('dehors plus froid : plus de temps ; sans météo : aucune correction', () => {
+  const full = [{ h: 3, need: 60 - (4 + 0.7 * 15) }];
+  const mild = autoHours({ full, outside: 15 });
+  assert.ok(autoHours({ full, outside: 0 }) > mild);
+  assert.equal(autoHours({ full, outside: null }), 3.5);
+  assert.equal(autoHours({}), 3);
+});
+
+test('une fois par semaine : chauffe jusqu’à la coupure du thermostat, même avec un temps court', () => {
+  const { log, memory } = vie({
+    conf: { wh_time: 'man', wh_max_hours: 1 },
+    days: 9,
+    need: (d) => (d < 9 ? 1.3 : 0),
+  });
+  const week = log.filter((l) => /semaine/.test(l.why));
+  assert.equal(week.length, 1);
+  assert.equal(hour(week[0].at), '00:52');
+  assert.ok(memory.fullAt > at('2026-12-17T00:00'));
+});
+
+test('marche forcée, arrêt et sans limite : le temps du jour ne change rien', () => {
+  const water = (over, now = at('2026-12-30T01:30')) =>
+    decide(
+      entree({
+        now,
+        config: config({ off_peak: RANGES, wh_time: 'man', wh_max_hours: 1, ...over }),
+      }),
+    ).water;
+  assert.equal(water({ wh_mode: 'force' }).on, true);
+  assert.equal(water({ wh_mode: 'off' }).on, false);
+  assert.equal(water({ wh_time: 'free' }).on, true);
+  const wait = water({});
+  assert.equal(wait.on, false);
+  assert.match(wait.why, /Chauffera de 04h52 à 05h52/);
+});
+
+test('le jour du ballon commence avec sa première plage, même à cheval sur minuit', () => {
+  const { ranges } = config({ off_peak: '22:30-06:30' });
+  assert.equal(
+    dayStart(waterPlan({ config: { ranges, wh_use: 'auto' } }).first, at('2026-12-30T03:00')),
+    at('2026-12-29T22:30'),
+  );
+  assert.equal(
+    dayStart(waterPlan({ config: { ranges, wh_use: 'auto' } }).first, at('2026-12-30T23:00')),
+    at('2026-12-30T22:30'),
+  );
+  assert.equal(dayStart(null, 0), null);
+});
+
+test('eau du matin, du soir ou des deux : la bonne plage, le même temps par jour', () => {
+  const run = (wh_use, over = {}) =>
+    spans(
+      vie({
+        conf: { wh_time: 'man', wh_max_hours: 2, wh_use, ...over },
+        days: 2,
+        from: '2026-12-10T12:00',
+        need: () => 9,
+      }).log,
+    );
+  assert.deepEqual(run('morning').slice(-2), ['03:52-05:52', '03:52-05:52']);
+  assert.deepEqual(run('evening'), ['14:52-16:52', '14:52-16:52']);
+  assert.deepEqual(run('both').slice(-2), ['15:52-16:52', '04:52-05:52']);
+  // Une seule plage : le choix ne change rien.
+  for (const use of ['morning', 'evening', 'both'])
+    assert.deepEqual(
+      run(use, { off_peak: '22:00-06:00' }),
+      ['04:00-06:00'].concat('04:00-06:00'),
+      use,
+    );
+});
+
+test('matin et soir : l’eau chaude du matin n’empêche pas la chauffe de l’après-midi', () => {
+  const memory = {};
+  const { log } = vie({
+    conf: { wh_time: 'man', wh_max_hours: 4, wh_use: 'both' },
+    need: () => 1,
+    memory,
+  });
+  assert.equal(log.filter((l) => l.on).length, 2);
+});
+
+test('automatique : les horaires « Se laver » choisis décident de la plage', () => {
+  const c = config({ off_peak: RANGES });
+  const plan = (h) => {
+    const house = maison();
+    // Mode fixe : les horaires servent quand même au chauffe-eau.
+    house.rooms[0].fix = 'Éco';
+    house.rooms[0].uses = h && [{ act: 'wash', how: 'man', h, who: [] }];
+    return waterPlan({ config: { ...c, wh_use: 'auto' }, house });
+  };
+  assert.equal(plan(null).use, null);
+  assert.equal(plan(null).first.to, 5 * 60 + 52);
+  assert.equal(plan([['06:30', '08:00']]).first.to, 5 * 60 + 52);
+  assert.equal(plan([['19:00', '21:00']]).first.to, 16 * 60 + 52);
+  assert.equal(
+    plan([
+      ['06:30', '08:00'],
+      ['19:00', '21:00'],
+    ]).split,
+    true,
+  );
+});

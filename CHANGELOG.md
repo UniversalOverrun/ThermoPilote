@@ -6,6 +6,14 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Chauffe-eau : temps de chauffe maximum par jour, placé à la fin des heures creuses. Automatique,
+  d'après les dernières chauffes complètes et le froid dehors (météo de Gladys si elle existe), ou
+  choisi à la main. Une fois par semaine, le ballon chauffe complètement.
+- Chauffe-eau : eau utilisée plutôt le matin, le soir ou les deux, pour choisir la plage d'heures creuses.
+- Une pièce en mode fixe garde ses activités et leurs horaires visibles : ils servent au chauffe-eau.
+
 ## [0.1.14] - 2026-12-31
 
 ### Fixed

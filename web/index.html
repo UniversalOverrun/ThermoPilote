@@ -836,8 +836,8 @@
             l = a.pop();
           a.reduce((o, k) => o[k], S)[l] = v;
         };
-      const num = (p, l, a, b) =>
-        `<label class="f">${l}<input type="number" id="${p}" data-s="${p}" data-num min="${a}" max="${b}" value="${get(p)}"></label>`;
+      const num = (p, l, a, b, st = 1) =>
+        `<label class="f">${l}<input type="number" id="${p}" data-s="${p}" data-num min="${a}" max="${b}" step="${st}" value="${get(p)}"></label>`;
       const rng = (p, l, a, b, st, u) =>
         `<label class="f"><span class="row sp"><span>${l}</span><b><output data-o="${p}">${get(p)}</output> ${u}</b></span><input type="range" id="${p}" data-s="${p}" data-num min="${a}" max="${b}" step="${st}" value="${get(p)}"></label>`;
       const chk = (p, l) =>
@@ -1022,8 +1022,10 @@
         const L = usual(r);
         if (r.uses?.length) return '';
         if (!L.length)
-          return `<small>${!typesOf(r).length ? 'Type inconnu : la pièce suit le mode de la maison. Choisis son type sur le plan.' : typesOf(r).every((t) => ['hall', 'wc'].includes(t)) ? 'Lieu de passage (estimé) : elle reste en Éco en journée.' : 'La pièce suit le mode de la maison.'}</small>`;
-        return `<ul>${L.map((a) => `<li><b>${ACTS[a][0]}</b> <span class="mut">(estimé)</span><br><small>Tout le monde, ${ACTS[a][1].replace('nuit', `nuit (${esc(D.config.night)})`)}</small></li>`).join('')}</ul><small>Appliqué automatiquement au mode de la pièce.</small><div>${btn('keep:' + k, 'Modifier')}</div>`;
+          return r.fix
+            ? ''
+            : `<small>${!typesOf(r).length ? 'Type inconnu : la pièce suit le mode de la maison. Choisis son type sur le plan.' : typesOf(r).every((t) => ['hall', 'wc'].includes(t)) ? 'Lieu de passage (estimé) : elle reste en Éco en journée.' : 'La pièce suit le mode de la maison.'}</small>`;
+        return `<ul>${L.map((a) => `<li><b>${ACTS[a][0]}</b> <span class="mut">(estimé)</span><br><small>Tout le monde, ${ACTS[a][1].replace('nuit', `nuit (${esc(D.config.night)})`)}</small></li>`).join('')}</ul>${r.fix ? '' : '<small>Appliqué automatiquement au mode de la pièce.</small>'}<div>${btn('keep:' + k, 'Modifier')}</div>`;
       };
       // Même contenu sur le plan et dans l'onglet Activités.
       const fixed = (r, k) =>
@@ -1037,11 +1039,9 @@
           .map(([v, l]) => btn(`fix:${k}:${v}`, l, (r.fix || '') === v))
           .join(
             '',
-          )}</div>${r.fix ? `<small>${String(r.t[MODES.indexOf(r.fix)]).replace('.', ',')} °C quand quelqu'un est là, sans suivre les activités ni la nuit.${r.fix === 'Hors-gel' ? '' : ' Quand tout le monde est absent, elle passe en Absence.'} Les activités de cette pièce sont gardées pour plus tard.</small>` : ''}`;
+          )}</div>${r.fix ? `<small>${String(r.t[MODES.indexOf(r.fix)]).replace('.', ',')} °C quand quelqu'un est là, sans suivre les activités ni la nuit.${r.fix === 'Hors-gel' ? '' : ' Quand tout le monde est absent, elle passe en Absence.'} Les activités ci-dessous ne changent pas son chauffage : elles servent au chauffe-eau (« Se laver ») et à deviner où est chacun.</small>` : ''}`;
       const activities = (r, k) =>
-        r.fix
-          ? fixed(r, k)
-          : `${fixed(r, k)}${guessed(r, k)}${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div>`;
+        `${fixed(r, k)}${guessed(r, k)}${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div>`;
       const hereNow = (r) => {
         const l = D.live?.decision?.likely ?? {},
           who = S.people.filter((q) => l[q.id]?.rooms.includes(r.id)).map((q) => q.name);
@@ -1098,7 +1098,7 @@
           .map(([v, [l]]) => `<option value="${v}" ${u.act === v ? 'selected' : ''}>${l}</option>`)
           .join(
             '',
-          )}</select>${btn('rmuse:' + at, 'Retirer')}</div><div class="row" role="group" aria-label="Qui">${btn('who:' + at + ':', 'Tout le monde', !u.who.length)}${S.people.map((q) => btn('who:' + at + ':' + q.id, esc(q.name), u.who.includes(q.id))).join('')}</div><div class="row">${btn('uhow:' + at + ':auto', 'Horaires estimés', u.how === 'auto')}${btn('uhow:' + at + ':man', 'Horaires choisis', u.how === 'man')}</div><label class="row">Température<input type="number" style="width:90px" id="${p}t" data-s="${p}t" data-num data-none min="5" max="25" step="0.5" placeholder="${r.t[u.act === 'sleep' ? 1 : 0]}" value="${u.t ?? ''}">°C<small>Vide : celle du mode ${u.act === 'sleep' ? 'Nuit' : 'Confort'}</small></label>${
+          )}</select>${btn('rmuse:' + at, 'Retirer')}</div><div class="row" role="group" aria-label="Qui">${btn('who:' + at + ':', 'Tout le monde', !u.who.length)}${S.people.map((q) => btn('who:' + at + ':' + q.id, esc(q.name), u.who.includes(q.id))).join('')}</div><div class="row">${btn('uhow:' + at + ':auto', 'Horaires estimés', u.how === 'auto')}${btn('uhow:' + at + ':man', 'Horaires choisis', u.how === 'man')}</div>${r.fix ? '' : `<label class="row">Température<input type="number" style="width:90px" id="${p}t" data-s="${p}t" data-num data-none min="5" max="25" step="0.5" placeholder="${r.t[u.act === 'sleep' ? 1 : 0]}" value="${u.t ?? ''}">°C<small>Vide : celle du mode ${u.act === 'sleep' ? 'Nuit' : 'Confort'}</small></label>`}${
           u.how === 'man'
             ? `${u.h
                 .map(
@@ -1447,7 +1447,23 @@
    ['hc', 'Heures creuses, même en absence'],
    ['force', 'Marche forcée'],
    ['off', 'Arrêt'],
- ])}${D.live ? `<small>En ce moment : ${D.live.decision.water.on ? 'à chauffer' : 'éteint'}. ${esc(D.live.decision.water.why)}${D.live.decision.water.wait ? '. ' + esc(D.live.decision.water.wait) : ''}</small>` : ''}</div>
+ ])}${selc('config.wh_time', 'Temps de chauffe par jour', [
+   ['auto', 'Automatique'],
+   ['man', 'Choisi à la main'],
+   ['free', 'Sans limite : toutes les heures creuses'],
+ ])}${conf('wh_time') === 'man' ? num('config.wh_max_hours', 'Maximum par jour (heures)', 0.5, 24, 0.5) : ''}${conf('wh_time') === 'auto' ? `<small>Calculé : <b>${lasts(D.learned.waterDay * 60)}</b> par jour, ${D.learned.waterFull ? "d'après les dernières chauffes complètes" : 'en attendant une première chauffe complète'}${D.learned.outside == null ? '' : ` et ${n1(D.learned.outside)} °C dehors ces derniers jours`}.</small>` : ''}${
+   conf('wh_time') === 'free'
+     ? ''
+     : selc('config.wh_use', "L'eau chaude sert plutôt", [
+         ['auto', 'Automatique'],
+         ['morning', 'Le matin'],
+         ['evening', 'Le soir'],
+         ['both', 'Matin et soir : temps partagé'],
+       ]) +
+       (conf('wh_use') === 'auto'
+         ? `<small>En ce moment : <b>${{ morning: 'le matin', evening: 'le soir', both: 'matin et soir' }[D.learned.waterUse] ?? 'la plage la plus longue'}</b>, d'après ${D.learned.waterUse ? 'tes horaires « Se laver »' : 'tes heures creuses. Choisis des horaires « Se laver » dans Activités pour préciser'}.</small>`
+         : '')
+ }${conf('wh_time') === 'free' ? '' : '<small>Placé à la fin des heures creuses. Une fois par semaine, le ballon chauffe complètement, par hygiène.</small>'}${D.live ? `<small>En ce moment : ${D.live.decision.water.on ? 'à chauffer' : 'éteint'}. ${esc(D.live.decision.water.why)}${D.live.decision.water.wait ? '. ' + esc(D.live.decision.water.wait) : ''}</small>` : ''}</div>
  <div class="side st"><h3>Horaires</h3>${hours('off_peak', 'Heures creuses')}${chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${hours('night', 'Nuit')}</div></div>
 ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher les réglages fins', V.more)}</div>${
             V.more

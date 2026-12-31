@@ -508,10 +508,36 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
     },
   ];
 };
+const USES = [
+  ['auto', T('Automatique', 'Automatic')],
+  ['morning', T('Le matin', 'In the morning')],
+  ['evening', T('Le soir', 'In the evening')],
+  ['both', T('Matin et soir', 'Morning and evening')],
+];
 const waterButtons = (s) => [
   s.config.wh_mode === 'force'
     ? button(T('Chauffe-eau en auto', 'Water heater auto'), 'eau_auto')
     : button(T('Chauffer l’eau', 'Heat water now'), 'eau_force'),
+  button(T('Autres réglages', 'More settings'), 'eau_plus', {
+    fields: [
+      {
+        key: 'wh_power',
+        type: 'number',
+        min: 0,
+        max: 9000,
+        label: T('Puissance (W), 0 = automatique', 'Power (W), 0 = automatic'),
+        default: s.config.wh_power_mode === 'auto' ? 0 : s.config.wh_power,
+      },
+      {
+        key: 'wh_empty_hours',
+        type: 'number',
+        min: 6,
+        max: 168,
+        label: T('Arrêt après (h) sans personne', 'Stop after (h) with nobody'),
+        default: s.config.wh_empty_hours,
+      },
+    ],
+  }),
   button(T('Réglages', 'Settings'), 'eau', {
     fields: [
       {
@@ -531,39 +557,49 @@ const waterButtons = (s) => [
         default: s.config.off_peak,
       },
       {
-        key: 'wh_power',
+        key: 'hours',
         type: 'number',
         min: 0,
-        max: 9000,
-        label: T('Puissance (W), 0 = automatique', 'Power (W), 0 = automatic'),
-        default: s.config.wh_power_mode === 'auto' ? 0 : s.config.wh_power,
+        max: 24,
+        label: T('Heures par jour, 0 = automatique', 'Hours per day, 0 = automatic'),
+        default: { auto: 0, free: 24 }[s.config.wh_time] ?? s.config.wh_max_hours,
       },
       {
-        key: 'wh_empty_hours',
-        type: 'number',
-        min: 6,
-        max: 168,
-        label: T('Arrêt après (h) sans personne', 'Stop after (h) with nobody'),
-        default: s.config.wh_empty_hours,
+        key: 'use',
+        type: 'select',
+        label: T('L’eau chaude sert plutôt', 'Hot water is mostly used'),
+        default: s.config.wh_use,
+        options: options(USES),
       },
     ],
   }),
 ];
 const waterAction = async (observer, key, values) => {
-  const mode = { eau_auto: 'smart', eau_force: 'force', eau: values?.wh_mode }[key];
-  const change = { wh_mode: known(WATER, mode) };
-  if (key === 'eau') {
-    const { off_peak, wh_power, wh_empty_hours } = values;
-    if (off_peak !== undefined) {
-      if (!parseRanges(off_peak).length)
-        throw new Error('Écris les heures creuses comme ceci : 22:00-06:00');
-      change.off_peak = formatRanges(parseRanges(off_peak));
-    }
+  const change = {};
+  if (key === 'eau_plus' && values) {
+    const { wh_power, wh_empty_hours } = values;
     if (wh_power != null) {
       change.wh_power_mode = Number(wh_power) > 0 ? 'man' : 'auto';
       if (Number(wh_power) > 0) change.wh_power = Number(wh_power);
     }
     if (wh_empty_hours != null) change.wh_empty_hours = Number(wh_empty_hours);
+  } else {
+    const mode = { eau_auto: 'smart', eau_force: 'force', eau: values?.wh_mode }[key];
+    change.wh_mode = known(WATER, mode);
+  }
+  if (key === 'eau') {
+    const { off_peak, hours, use } = values;
+    if (use) change.wh_use = known(USES, use);
+    if (off_peak !== undefined) {
+      if (!parseRanges(off_peak).length)
+        throw new Error('Écris les heures creuses comme ceci : 22:00-06:00');
+      change.off_peak = formatRanges(parseRanges(off_peak));
+    }
+    if (hours != null) {
+      const h = Number(hours);
+      change.wh_time = h <= 0 ? 'auto' : h >= 24 ? 'free' : 'man';
+      if (change.wh_time === 'man') change.wh_max_hours = h;
+    }
   }
   await observer.saveConfig(change);
   return DONE;
@@ -586,7 +622,17 @@ const waterCard = (s, card, graph) => {
   return {
     components: [
       { type: 'text', variant: 'heading', text: 'Chauffe-eau' },
-      ...useTiles(use),
+      ...(use
+        ? [
+            {
+              type: 'status',
+              items: useTiles(use).map(({ label, value, unit }) => ({
+                label,
+                value: `${value}${unit ? ` ${unit}` : ''}`,
+              })),
+            },
+          ]
+        : []),
       ...graphOf(s, WATER_CARD, graph),
       {
         type: 'text',

@@ -546,7 +546,7 @@ test('réglages : l’interface et la Configuration Gladys se suivent', async ()
 
 test('AUCUNE commande n’a été envoyée à Gladys', () => {
   const allowed =
-    /^(GET \/api\/v1\/(device|user|device_feature\/aggregated_states)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
+    /^(GET \/api\/v1\/(device|user|house|device_feature\/aggregated_states)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
   assert.deepEqual(
     seen.filter((r) => !allowed.test(r)),
     [],

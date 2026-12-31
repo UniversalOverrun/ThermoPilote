@@ -361,6 +361,57 @@
       "max": 168
     },
     {
+      "key": "wh_time",
+      "type": "select",
+      "label": {
+        "en": "Water heating time per day",
+        "fr": "Temps de chauffe de l'eau par jour"
+      },
+      "description": {
+        "en": "Heating is placed at the end of the off-peak hours. Automatic: from the last full heatings, longer when it is cold outside. Once a week, the tank heats fully.",
+        "fr": "La chauffe est placée à la fin des heures creuses. Automatique : d'après les dernières chauffes complètes, plus long quand il fait froid dehors. Une fois par semaine, le ballon chauffe complètement."
+      },
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": { "en": "Automatic", "fr": "Automatique" } },
+        { "value": "man", "label": { "en": "Chosen", "fr": "Choisi à la main" } },
+        {
+          "value": "free",
+          "label": {
+            "en": "No limit: all off-peak hours",
+            "fr": "Sans limite : toutes les heures creuses"
+          }
+        }
+      ]
+    },
+    {
+      "key": "wh_max_hours",
+      "type": "number",
+      "label": {
+        "en": "Maximum time per day (hours), used when chosen",
+        "fr": "Temps maximum par jour (heures), utilisé si choisi à la main"
+      },
+      "default": 3,
+      "min": 0.5,
+      "max": 24
+    },
+    {
+      "key": "wh_use",
+      "type": "select",
+      "label": { "en": "Hot water is mostly used", "fr": "L'eau chaude sert plutôt" },
+      "description": {
+        "en": "Used when there are several off-peak ranges: the tank heats at the end of the range just before. Automatic: from the washing hours you chose, otherwise the longest range.",
+        "fr": "Utile s'il y a plusieurs plages d'heures creuses : le ballon chauffe à la fin de la plage juste avant. Automatique : d'après les horaires « Se laver » que tu as choisis, sinon la plage la plus longue."
+      },
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": { "en": "Automatic", "fr": "Automatique" } },
+        { "value": "morning", "label": { "en": "In the morning", "fr": "Le matin" } },
+        { "value": "evening", "label": { "en": "In the evening", "fr": "Le soir" } },
+        { "value": "both", "label": { "en": "Morning and evening", "fr": "Matin et soir" } }
+      ]
+    },
+    {
       "key": "wh_power_mode",
       "type": "select",
       "label": {

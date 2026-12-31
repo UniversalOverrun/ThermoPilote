@@ -41,6 +41,13 @@ appareils ».
   une chute rapide de température met la pièce en pause.
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
 - **Heures creuses** : par exemple `22:00-06:00`.
+- **L'eau chaude sert plutôt** le matin, le soir ou les deux : avec plusieurs plages d'heures creuses,
+  le ballon chauffe dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En
+  automatique, ce sont les horaires « Se laver » choisis dans **Activités**, sinon la plus longue plage.
+- **Temps de chauffe de l'eau** : au plus tant d'heures par jour, à la fin des heures creuses. En
+  automatique, il vient des dernières chauffes complètes : 3 h pour commencer, plus quand il fait
+  froid dehors ou quand la dernière chauffe n'a pas suffi. Une chauffe interrompue est rattrapée dans
+  la plage suivante. Une fois par semaine, le ballon chauffe jusqu'à la coupure de son thermostat.
 - **Chauffe-eau** : automatique (l'intégration décide selon la présence et les
   absences prévues), heures creuses si présence, heures creuses même absent,
   marche forcée ou arrêt.

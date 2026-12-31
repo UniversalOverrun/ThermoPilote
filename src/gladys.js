@@ -102,6 +102,17 @@ export function reader(base, key, fetcher) {
       const [found] = await get(`/api/v1/device_feature/aggregated_states?${query}`);
       return found?.values ?? [];
     },
+    /** Température dehors en °C, d'après la météo de la première maison qui en a une. */
+    async outside() {
+      for (const { selector } of (await get('/api/v1/house')).slice(0, 3)) {
+        const now = await get(`/api/v1/house/${encodeURIComponent(selector)}/weather`).catch(
+          () => null,
+        );
+        const t = now?.temperature;
+        if (typeof t === 'number') return now.units === 'us' ? ((t - 32) * 5) / 9 : t;
+      }
+      return null;
+    },
     /** Utilisateurs et présence. `atHome` : sélecteurs des personnes présentes. */
     async users() {
       const users = await get('/api/v1/user?fields=id,firstname,selector,current_house_id');

@@ -29,6 +29,9 @@ export const DEFAULT_CONFIG = {
   window_drop: 1,
   window_pause: 30,
   wh_mode: 'smart',
+  wh_time: 'auto',
+  wh_max_hours: 3,
+  wh_use: 'auto',
   wh_power_mode: 'auto',
   wh_power: 2300,
   wh_empty_hours: 24,
@@ -46,6 +49,7 @@ const LIMITS = {
   sensor_hours: [1, 72],
   window_drop: [0, 5],
   window_pause: [5, 240],
+  wh_max_hours: [0.5, 24],
   wh_power: [100, 9000],
   wh_empty_hours: [6, 168],
 };
@@ -74,6 +78,8 @@ const CHOICES = {
   floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
   wh_mode: ['smart', 'auto', 'hc', 'force', 'off'],
+  wh_time: ['auto', 'man', 'free'],
+  wh_use: ['auto', 'morning', 'evening', 'both'],
   wh_power_mode: ['auto', 'man'],
 };
 
