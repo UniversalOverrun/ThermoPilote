@@ -107,6 +107,44 @@ test('modes : présence, nuit, absence et manuel', () => {
   assert.deepEqual(on(decide(entree(arret))), []);
 });
 
+test('été : aucun chauffage, quoi qu’il arrive, mais le chauffe-eau continue', () => {
+  const froid = { salon: { t: 3 }, cuisine: { t: 3 }, chambre: { t: 3 } };
+  const now = at('2026-12-30T10:00');
+  const allume = { on: true, since: now - 60e3 };
+  const base = {
+    now,
+    temps: froid,
+    config: config({ summer: true, wh_mode: 'force' }),
+    virtual: { h1: allume, h2: allume, h3: allume },
+    holds: { salon: { t: 25, until: now + 36e5 } },
+  };
+  const parti = { on: true, d1: '2026-12-29', h1: '10:00', d2: '2027-01-05', h2: '18:00' };
+  const cas = [
+    {},
+    { people: absent },
+    { house: maison({ abs: { ...parti, how: 'frost' } }) },
+    { house: maison({ abs: { ...parti, d2: '2026-12-30', h2: '10:30' } }) },
+    {
+      house: maison({ manual: 'Confort' }),
+      config: config({ summer: true, auto: false, wh_mode: 'force' }),
+    },
+    { house: maison({ rooms: maison().rooms.map((r) => ({ ...r, fix: 'Confort' })) }) },
+    { house: maison({ rooms: maison().rooms.map((r) => ({ ...r, types: ['living'] })) }) },
+  ];
+  for (const [i, over] of cas.entries()) {
+    const d = decide(entree({ ...base, ...over }));
+    assert.deepEqual(on(d), [], `cas ${i}`);
+    assert.equal(d.mode, 'Arrêt');
+    assert.ok(
+      d.heaters.every((h) => h.target === null && h.state === 'Doit rester coupé : c’est l’été'),
+    );
+    assert.ok(Object.values(d.rooms).every((r) => r.hold === null));
+    assert.equal(d.water.on, true);
+  }
+  // Sans l'été, les mêmes entrées font bien chauffer : l'essai ci-dessus prouve quelque chose.
+  assert.ok(on(decide(entree({ ...base, config: config() }))).length > 0);
+});
+
 test('anticipation : horaires fixes et avance de 5 minutes', () => {
   const house = maison({
     habit: 'fix',

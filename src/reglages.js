@@ -10,6 +10,7 @@ export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
 
 export const DEFAULT_CONFIG = {
   auto: true,
+  summer: false,
   look: 'maquette',
   floors: 'superposes',
   max_power: 6000,

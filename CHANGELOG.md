@@ -8,6 +8,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Réglage « Été : couper tous les chauffages » : il passe avant tout le reste, hors-gel compris, sans
+  toucher au chauffe-eau. Un chauffage encore allumé dans Gladys est signalé.
 - Une pièce peut garder le même mode, par exemple Éco, tant que quelqu'un est là : ni les activités
   ni la nuit ne le changent. Quand tout le monde est absent, elle passe en Absence.
 

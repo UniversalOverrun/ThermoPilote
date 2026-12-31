@@ -151,6 +151,19 @@ export const moodOf = (s) =>
     s.live.decision.water.real,
   ]);
 
+const SUMMER = T(
+  'Été : tous les chauffages devraient être coupés. Observation : Thermopilote n’envoie encore aucune commande, coupe-les aussi dans Gladys.',
+  'Summer: all heaters should be off. Observation: Thermopilote sends no command yet, turn them off in Gladys too.',
+);
+const summerButton = (s) =>
+  button(
+    s.config.summer
+      ? T('Fin de l’été', 'End of summer')
+      : T('Été : tout couper', 'Summer: all off'),
+    'ete',
+    { params: { on: !s.config.summer }, confirm: true },
+  );
+
 const house = withLive((s) => {
   const d = s.live.decision;
   const rows = s.house.rooms.slice(0, 10).map((room) => {
@@ -183,6 +196,7 @@ const house = withLive((s) => {
   const reasons = {
     now: [
       s.rev,
+      s.config.summer,
       s.config.look,
       s.config.floors,
       facts.map((f) => f.window),
@@ -192,7 +206,11 @@ const house = withLive((s) => {
   };
   return {
     components: [
-      { type: 'text', variant: 'body', text: cut(`Observation. Mode ${d.mode} : ${d.why}`, 300) },
+      {
+        type: 'text',
+        variant: 'body',
+        text: s.config.summer ? SUMMER : cut(`Observation. Mode ${d.mode} : ${d.why}`, 300),
+      },
       ...(rows.length
         ? [
             {
@@ -207,7 +225,7 @@ const house = withLive((s) => {
             { type: 'status', items: rows },
           ]
         : []),
-      ...(s.config.auto
+      ...(s.config.auto || s.config.summer
         ? []
         : MODES.map(([key, mode]) =>
             button(mode, key, { style: s.house.manual === mode ? 'primary' : 'secondary' }),
@@ -342,7 +360,9 @@ const absence = withLive((s) => {
                 { label: T('Retour', 'Return'), value: dayClock(trip.back) },
                 {
                   label: T('Relance du chauffage', 'Heating restarts'),
-                  value: dayClock(trip.start),
+                  value: s.config.summer
+                    ? T('Aucune, c’est l’été', 'None, summer')
+                    : dayClock(trip.start),
                 },
                 {
                   label: T('Prochaine chauffe de l’eau', 'Next water heating'),
@@ -625,7 +645,9 @@ const room = withLive((s, { settings }) => {
             },
           ]
         : []),
-      ...(own && heaters.length ? heatButtons(own, found, own.hold?.t ?? own.usual) : []),
+      ...(own && own.usual !== null && heaters.length
+        ? heatButtons(own, found, own.hold?.t ?? own.usual)
+        : []),
       roomButton(s, card, found),
     ],
   };
@@ -648,7 +670,11 @@ const settings = withLive((s) => ({
       items: [
         {
           label: T('Gestion', 'Control'),
-          value: s.config.auto ? T('Automatique', 'Automatic') : T('Manuelle', 'Manual'),
+          value: s.config.summer
+            ? T('Arrêt pour l’été', 'Off for summer')
+            : s.config.auto
+              ? T('Automatique', 'Automatic')
+              : T('Manuelle', 'Manual'),
         },
         { label: T('Puissance maximale', 'Maximum power'), value: watts(s.config.max_power) },
         {
@@ -669,6 +695,7 @@ const settings = withLive((s) => ({
       'gestion',
       { params: { auto: !s.config.auto } },
     ),
+    summerButton(s),
     button(T('Modifier', 'Edit'), 'reglages', {
       fields: [
         {
@@ -773,7 +800,8 @@ export const WIDGETS = {
   reglages: {
     get: settings,
     async action(observer, key, params, values) {
-      if (key === 'gestion') await observer.saveConfig({ auto: Boolean(params.auto) });
+      if (key === 'ete') await observer.saveConfig({ summer: Boolean(params.on) });
+      else if (key === 'gestion') await observer.saveConfig({ auto: Boolean(params.auto) });
       else if (key === 'reglages' && values) {
         await patch(observer, {
           adv: values.adv_auto ? 'auto' : 'fix',

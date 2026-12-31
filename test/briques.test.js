@@ -358,14 +358,14 @@ test('micro-pauses d’un radiateur : ni panne, ni place libérée, vitesse de c
     changedAt: at0 - HOUR,
   });
   const heater = { id: 'h', dev: 'c', room: 'Salon', roomId: 's', eco: 17 };
-  const faults = (power, m, t = 16) =>
+  const faults = (power, m, t = 16, over = {}) =>
     findFaults({
       house: { heaters: [heater] },
       temps: { s: { t } },
       sensors: [],
       readings: { h: reading(power, m) },
       meter: null,
-      config: normalizeConfig(),
+      config: normalizeConfig(over),
       learned: { pauses, power: { h: 1400 } },
       now: at0 + m * MIN,
     });
@@ -382,6 +382,8 @@ test('micro-pauses d’un radiateur : ni panne, ni place libérée, vitesse de c
   assert.deepEqual(faults(0, 45, 17.5), []);
   track(1413, 46);
   assert.deepEqual(faults(1413, 46), []);
+  // En été, un chauffage encore allumé est signalé, même s'il ne consomme rien.
+  assert.match(faults(0, 46, 25, { summer: true })[0].text, /encore allumé dans Gladys/);
 
   // Pause vue par le contacteur, reprise vue d'abord par le compteur : rien n'est coupé.
   const run = (power, meter, m, balance) =>

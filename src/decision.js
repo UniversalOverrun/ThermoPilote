@@ -69,6 +69,9 @@ export function anticipation({ house, habits, temps, rates, now }) {
 
 /** Mode de la maison, avec la raison en une phrase. */
 export function chooseMode({ house, config, people, habits, trip, phase, temps, rates, now }) {
+  // L'été passe avant tout, hors-gel compris : aucun chauffage ne doit s'allumer.
+  if (config.summer)
+    return { mode: 'Arrêt', why: 'Été, tous les chauffages devraient être coupés' };
   const home = people.some((p) => p.in) || !people.length;
   if (phase.phase === 'away') return { mode: trip.frost ? 'Hors-gel' : 'Absence', why: phase.text };
   if (phase.phase === 'restart')
@@ -312,7 +315,8 @@ export function decide(input) {
     const mustStay = h.before.on && h.age < config.min_on && h.gap !== null && !h.airing;
     const mustRest = !h.before.on && h.before.since > 0 && h.age < config.min_off;
     if (!h.item.dev) state = 'Aucun contacteur choisi';
-    else if (mode === 'Arrêt') state = 'Arrêt demandé';
+    else if (mode === 'Arrêt')
+      state = config.summer ? 'Doit rester coupé : c’est l’été' : 'Arrêt demandé';
     else if (h.gap === null) state = 'Température inconnue';
     else if (!h.wants && !mustStay)
       state = h.airing ? 'Fenêtre ouverte : chauffage en pause' : 'Assez chaud';

@@ -55,6 +55,19 @@
       "default": true
     },
     {
+      "key": "summer",
+      "type": "boolean",
+      "label": {
+        "en": "Summer: all heaters off",
+        "fr": "Été : couper tous les chauffages"
+      },
+      "description": {
+        "en": "Comes before everything else, frost protection included. The water heater is not affected. This version sends no command yet: turn the heaters off in Gladys too.",
+        "fr": "Passe avant tout le reste, hors-gel compris. Le chauffe-eau n'est pas concerné. Cette version n'envoie encore aucune commande : coupe aussi les chauffages dans Gladys."
+      },
+      "default": false
+    },
+    {
       "key": "look",
       "type": "select",
       "label": {

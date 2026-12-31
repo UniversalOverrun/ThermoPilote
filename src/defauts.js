@@ -44,6 +44,13 @@ export function findFaults({
       add(`chauffage:${h.id}`, `${h.room} : contacteur introuvable dans Gladys`);
       continue;
     }
+    if (config.summer && r.on) {
+      add(
+        `chauffage:${h.id}`,
+        `${h.room} : encore allumé dans Gladys alors que les chauffages doivent être coupés pour l’été`,
+      );
+      continue;
+    }
     if (r.power === null) continue;
     const settled = now - r.changedAt > 5 * MIN;
     const t = temps[h.roomId];

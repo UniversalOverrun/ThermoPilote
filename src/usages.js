@@ -227,7 +227,8 @@ const names = (people) => people.map((p) => p.name).join(' et ');
  * sont celles estimées d'après le type de la pièce qui s'appliquent. Un mode fixe les remplace.
  */
 export function roomMode({ room, home, plan, people, config, phase, habits, temp, rate, now }) {
-  if (!config.auto || phase.phase === 'away' || phase.phase === 'restart') return home;
+  if (config.summer || !config.auto || phase.phase === 'away' || phase.phase === 'restart')
+    return home;
   if (room.fix)
     // Hors-gel est déjà plus bas qu'Absence.
     return home.mode === 'Absence' && room.fix !== 'Hors-gel'

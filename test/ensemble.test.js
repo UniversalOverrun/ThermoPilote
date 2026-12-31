@@ -271,6 +271,21 @@ test('cartes avec la maison : contenu accepté par Gladys', async () => {
   assert.equal(modes(await get('maison')), 0);
   assert.equal((await gladys.fake.widgetAction('maison', 'eco', {}, {})).success, false);
 
+  const ete = (value) => gladys.fake.widgetAction('reglages', 'ete', { on: value }, {});
+  assert.equal((await ete(true)).success, true);
+  assert.equal(app.observer.config.summer, true);
+  assert.match(
+    (await get('maison'))[0].text.fr,
+    /^Été : tous les chauffages devraient être coupés/,
+  );
+  for (const key of Object.keys(WIDGETS)) await get(key);
+  assert.equal(
+    app.observer.snapshot().live.decision.heaters.some((h) => h.on),
+    false,
+  );
+  assert.equal((await ete(false)).success, true);
+  assert.equal(app.observer.snapshot().live.decision.mode === 'Arrêt', false);
+
   assert.equal(
     (await gladys.fake.widgetAction('reglages', 'gestion', { auto: false }, {})).success,
     true,
