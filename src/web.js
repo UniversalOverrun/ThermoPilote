@@ -77,7 +77,8 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
     },
     'GET /api/state': async () => ({ body: observer.snapshot() }),
     'PUT /api/house': async (req) => {
-      await observer.setHouse(await readJson(req));
+      const from = new URL(req.url, 'http://x').searchParams.get('rev');
+      await observer.setHouse(await readJson(req), from === null ? undefined : Number(from));
       return { body: observer.snapshot() };
     },
     'POST /api/link': async (req) => {

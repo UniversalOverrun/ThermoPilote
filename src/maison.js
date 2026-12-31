@@ -39,7 +39,7 @@ export const itemsOf = (house, room, kind) =>
 const SIDE = 0.3;
 
 /** Pièces visibles de part et d'autre d'un point de mur (`v` : mur vertical). */
-const sides = (house, { l, v, x, y }) =>
+export const sides = (house, { l, v, x, y }) =>
   [-SIDE, SIDE].map((d) => roomOf(house, { l, x: v ? x + d : x, y: v ? y : y + d }));
 
 /** Longueur du mur commun visible, en mètres. On suit les murs de la plus petite pièce. */

@@ -6,8 +6,21 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Fenêtre ouverte : le chauffage de la pièce se met en pause, hors-gel gardé. La
+  fenêtre est suivie par son capteur d'ouverture. Sans capteur, avec une pile vide ou
+  un capteur en panne, une chute rapide de température prend le relais.
+- Une fenêtre ouverte n'a plus le même dessin qu'une fenêtre fermée sur le plan.
+- Retard du compteur de la maison, automatique (5 minutes au moins) ou choisi.
+
 ### Fixed
 
+- Une mesure en retard ne fait plus partir ni couper un chauffage : un nouveau départ
+  attend que la place soit sûre, et le ballon garde sa puissance réservée.
+- Toucher le plan sans rien déplacer n'enregistre plus rien, et une page restée
+  ouverte ne peut plus remplacer un plan plus récent.
+- Une mesure basse pendant un arrêt du thermostat ne fausse plus la puissance apprise.
 - Les heures et les dates se tapent au clavier : « 15 » ne devient plus « 05 ».
 - Un bouton touché juste après une saisie réagit du premier coup.
 

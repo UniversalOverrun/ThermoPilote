@@ -86,6 +86,42 @@
       "max": 5000
     },
     {
+      "key": "meter_delay_mode",
+      "type": "select",
+      "label": {
+        "en": "House meter delay",
+        "fr": "Retard du compteur de la maison"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic: at least 5 min",
+            "fr": "Automatique : 5 min au moins"
+          }
+        },
+        {
+          "value": "man",
+          "label": {
+            "en": "Manual",
+            "fr": "Manuel"
+          }
+        }
+      ]
+    },
+    {
+      "key": "meter_delay",
+      "type": "number",
+      "label": {
+        "en": "Manual delay (min)",
+        "fr": "Retard manuel (min)"
+      },
+      "default": 5,
+      "min": 1,
+      "max": 30
+    },
+    {
       "key": "s_turns",
       "type": "section",
       "label": {
@@ -291,6 +327,28 @@
       "default": 12,
       "min": 1,
       "max": 72
+    },
+    {
+      "key": "window_drop",
+      "type": "number",
+      "label": {
+        "en": "Open window: fast drop over 15 min (°C, 0 = off)",
+        "fr": "Fenêtre ouverte : chute rapide en 15 min (°C, 0 = non)"
+      },
+      "default": 1,
+      "min": 0,
+      "max": 5
+    },
+    {
+      "key": "window_pause",
+      "type": "number",
+      "label": {
+        "en": "Longest pause without a window sensor (min)",
+        "fr": "Pause maximale sans capteur de fenêtre (min)"
+      },
+      "default": 30,
+      "min": 5,
+      "max": 240
     }
   ],
   "containers": [

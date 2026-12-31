@@ -1,0 +1,93 @@
+// Fenêtre ouverte : par son capteur s'il répond, sinon par une chute rapide de température.
+import { sides } from './maison.js';
+import { HOUR, MIN } from './temps.js';
+
+const LOOK = 15 * MIN; // durée sur laquelle on cherche la chute
+const REST = 15 * MIN; // après une reprise, le temps que la pièce se stabilise
+const RISE = 0.3; // la température remonte : la fenêtre est refermée
+const SETTLE = MIN; // une porte-fenêtre juste traversée ne coupe rien
+
+/** Pièces qui donnent dehors par cette fenêtre ou cette porte. */
+export const outsideRooms = (house, item) => {
+  const pair = sides(house, item);
+  return item.k === 'window'
+    ? [...new Set(pair.filter(Boolean))]
+    : pair.filter((r, i) => r && !pair[1 - i]);
+};
+
+/**
+ * État d'un capteur d'ouverture. Il ne parle souvent que quand la fenêtre bouge, donc son silence
+ * seul ne prouve rien : on regarde aussi la pile et les autres valeurs du même appareil.
+ */
+export function readOpening(index, item, now) {
+  const f = index.features[item.dev];
+  if (!f) return { ok: false, why: 'introuvable dans Gladys' };
+  if (f.value === null || f.value === undefined) return { ok: false, why: 'sans aucune valeur' };
+  if (f.battery) return { ok: false, why: 'pile vide' };
+  const silent = now - f.alive;
+  const limit = f.talks ? 2 * 24 * HOUR : 7 * 24 * HOUR;
+  if (silent > limit)
+    return { ok: false, why: `sans nouvelle depuis ${Math.floor(silent / (24 * HOUR))} jours` };
+  // Gladys : un capteur d'ouverture vaut 0 quand c'est ouvert, les autres valent 1.
+  const open = Number(f.value) === (f.opening ? 0 : 1);
+  return { ok: true, open: item.inv ? !open : open, at: f.since ?? f.at };
+}
+
+/** Chute rapide : `memory` garde les dernières mesures et la pause en cours de la pièce. */
+export function detectDrop(memory, t, { drop, pause }, now) {
+  if (memory.since) {
+    memory.low = t === null ? memory.low : Math.min(memory.low, t);
+    const closed = t !== null && t >= memory.low + RISE;
+    if (!closed && now - memory.since < pause * MIN) return true;
+    Object.assign(memory, { since: null, restAt: now, points: [] });
+    return false;
+  }
+  memory.points = (memory.points ?? []).filter((p) => p[0] >= now - LOOK);
+  if (t === null || now - (memory.restAt ?? 0) < REST) return false;
+  memory.points.push([now, t]);
+  const top = Math.max(...memory.points.map((p) => p[1]));
+  if (top - t < drop - 1e-6) return false;
+  Object.assign(memory, { since: now, from: top, low: t, points: [] });
+  return true;
+}
+
+/** { [pièce]: { open, by, since, why } } et la liste des capteurs d'ouverture à vérifier. */
+export function readWindows({ house, index, measured, memory, config, now }) {
+  const rooms = {};
+  const sensors = [];
+  for (const room of house.rooms) {
+    const items = house.items.filter(
+      (i) => (i.k === 'window' || i.k === 'door') && outsideRooms(house, i).includes(room),
+    );
+    if (!items.length) continue;
+    const reads = items
+      .filter((i) => i.k === 'window' && i.dev)
+      .map((i) => ({ id: i.id, room: room.name, ...readOpening(index, i, now) }));
+    sensors.push(...reads);
+    const open = reads.find((r) => r.ok && r.open && now - r.at >= SETTLE);
+    // Un capteur sûr par fenêtre suffit ; sinon la chute de température prend le relais.
+    const covered = items.every(
+      (i) => i.k === 'window' && reads.some((r) => r.id === i.id && r.ok),
+    );
+    const state = (memory[room.id] ??= {});
+    if (open) {
+      memory[room.id] = {};
+      rooms[room.id] = { open: true, by: 'capteur', since: open.at, why: 'Fenêtre ouverte' };
+    } else if (covered || !config.window_drop) memory[room.id] = {};
+    else if (
+      detectDrop(
+        state,
+        measured[room.id] ?? null,
+        { drop: config.window_drop, pause: config.window_pause },
+        now,
+      )
+    )
+      rooms[room.id] = {
+        open: true,
+        by: 'chute',
+        since: state.since,
+        why: 'Chute rapide de température, fenêtre sans doute ouverte',
+      };
+  }
+  return { rooms, sensors };
+}

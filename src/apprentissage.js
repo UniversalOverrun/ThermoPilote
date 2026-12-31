@@ -5,10 +5,18 @@ const ema = (old, value, k) => (old === undefined ? value : old + (value - old) 
 const between = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /** Retient la puissance d'un appareil allumé. Une mesure proche de 0 W ne compte jamais. */
-export function learnPower(memory, id, reading) {
+export function learnPower(memory, id, reading, seen = {}) {
   if (!reading.on || reading.power === null || reading.power < 50) return;
   if (reading.powerAt < reading.changedAt) return; // mesure prise avant l'allumage
+  // Une même mesure relue dix fois n'apprend qu'une fois.
+  const last = seen[id];
+  if (last?.at && last.at === reading.powerAt) return;
   const old = memory[id];
+  const low = old !== undefined && reading.power < old * 0.6;
+  seen[id] = { at: reading.powerAt, low: low ? (last?.low ?? reading.powerAt) : null };
+  // Bien plus bas que d'habitude : montée en puissance, ou un seul des deux radiateurs en marche.
+  // On n'y croit qu'après 3 jours sans jamais revoir la puissance habituelle.
+  if (low && reading.powerAt - seen[id].low < 72 * HOUR) return;
   // Monte vite, descend lentement : on préfère surestimer un peu.
   memory[id] = Math.round(
     ema(old, reading.power, old !== undefined && reading.power < old ? 0.05 : 0.5),

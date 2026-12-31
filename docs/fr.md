@@ -19,6 +19,11 @@ explique ce qu'il ferait. **Cette version n'allume et n'éteint rien.**
 
 ## Les réglages
 
+- **Retard du compteur** : une mesure peut arriver plusieurs minutes après l'allumage. Un
+  nouveau chauffage attend que la place soit sûre. Un four allumé entre deux mesures reste
+  invisible jusqu'à la suivante : garde une marge.
+- **Fenêtre ouverte** : choisis le capteur en touchant la fenêtre sur le plan. Sans capteur,
+  une chute rapide de température met la pièce en pause.
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
 - **Heures creuses** : par exemple `22:00-06:00`.
 - **Chauffe-eau** : automatique (l'intégration décide selon la présence et les

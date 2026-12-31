@@ -56,7 +56,9 @@ const devices = () => [
   ...['salon', 'cuisine', 'chambre', 'eau'].map((n) => ({
     name: `Contacteur ${n}`,
     features: [
-      feature(`c-${n}`, 'switch', 'binary', n === 'salon' ? 1 : 0),
+      feature(`c-${n}`, 'switch', 'binary', n === 'salon' ? 1 : 0, {
+        last_value_changed: new Date(Date.now() - 36e5).toISOString(),
+      }),
       feature(`p-${n}`, 'switch', 'power', n === 'salon' ? 1380 : 0),
     ],
   })),

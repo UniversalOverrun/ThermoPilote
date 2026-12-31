@@ -11,7 +11,15 @@ import {
   readPeople,
 } from '../src/presence.js';
 import { learnOffsets, learnPower, learnRate, learnWater } from '../src/apprentissage.js';
-import { indexDevices, readHeater, readMeter, readTemperature } from '../src/lectures.js';
+import {
+  indexDevices,
+  readHeater,
+  readMeter,
+  readTemperature,
+  trackChanges,
+} from '../src/lectures.js';
+import { houseRest, learnDelay, meterDelay } from '../src/puissance.js';
+import { readWindows } from '../src/fenetres.js';
 import { normalizeConfig, normalizeHouse } from '../src/reglages.js';
 
 const now = at('2026-12-30T12:00');
@@ -208,4 +216,123 @@ test('escalier et ouverture : passages de chaleur plus forts qu’une porte', ()
   stairs.to = 'c';
   assert.deepEqual(of(chambre)[0], ['s', 'stairs']);
   assert.equal(normalizeHouse({ items: [stairs] }).items[0].to, 'c');
+});
+
+test('puissance : une mesure basse ne fait pas oublier la puissance habituelle', () => {
+  const m = { h: 1400 };
+  const seen = {};
+  const read = (power, t) =>
+    learnPower(m, 'h', { on: true, power, powerAt: now + t * MIN, changedAt: now }, seen);
+  for (let i = 1; i < 30; i += 1) read(106, i);
+  assert.equal(m.h, 1400);
+  for (let i = 0; i < 9; i += 1) read(1300, 40);
+  assert.equal(m.h, 1395); // la même mesure relue n'apprend qu'une fois
+  read(700, 60);
+  read(700, 60 + 73 * 60);
+  assert.ok(m.h < 1395);
+});
+
+test('compteur en retard : allumage, extinction, puis tout à jour', () => {
+  const run = (circuit, meter, meterAt, t, balance) =>
+    houseRest({ circuits: [circuit], meter, meterAt, delay: 5, balance, now: t });
+  const off = { on: false, power: 0, powerAt: now, changedAt: now - HOUR, expected: 1400 };
+  let r = run(off, 1000, now, now);
+  assert.deepEqual([r.keep, r.start, r.late], [1000, 1000, false]);
+
+  // Allumé, mesuré par son contacteur, mais le compteur dit encore 1000 W : rien ne se libère.
+  const t1 = now + MIN;
+  const on = { on: true, power: 1400, powerAt: t1, changedAt: t1, expected: 1400 };
+  r = run(on, 1000, now, t1, r.balance);
+  assert.deepEqual([r.keep, r.start, r.late], [1000, 1000, true]);
+  // Le compteur arrive : tant qu'on n'est pas sûr, un départ compte le pire cas.
+  r = run(on, 2400, now + 4 * MIN, now + 4 * MIN, r.balance);
+  assert.deepEqual([r.keep, r.start], [1000, 2400]);
+  r = run(on, 2400, now + 9 * MIN, now + 9 * MIN, r.balance);
+  assert.deepEqual([r.keep, r.start, r.late], [1000, 1000, false]);
+
+  // Éteint, mais le compteur contient encore le chauffage : pas de surcharge imaginaire.
+  const t2 = now + 10 * MIN;
+  const cut = { on: false, power: 1400, powerAt: t2 - MIN, changedAt: t2, expected: 1400 };
+  r = run(cut, 2400, now + 9 * MIN, t2, r.balance);
+  assert.deepEqual([r.keep, r.start], [1000, 2400]);
+  const done = { ...cut, power: 0, powerAt: t2 + MIN };
+  r = run(done, 1000, t2 + MIN, t2 + 2 * MIN, r.balance);
+  r = run(done, 1000, t2 + 5 * MIN, t2 + 6 * MIN, r.balance);
+  r = run(done, 1000, t2 + 8 * MIN, t2 + 8 * MIN, r.balance);
+  assert.deepEqual([r.keep, r.start, r.late], [1000, 1000, false]);
+});
+
+test('retard du compteur appris, sauf choix à la main', () => {
+  const m = {};
+  const c = { key: 'p', on: false, changedAt: now, expected: 1400 };
+  learnDelay(m, { circuits: [c], meter: 500, meterAt: now, now });
+  assert.equal(meterDelay({}, m), 5);
+  for (let i = 1; i <= 3; i += 1) {
+    const t = now + i * HOUR;
+    const change = { ...c, on: i % 2 === 1, changedAt: t };
+    const after = i % 2 === 1 ? 1900 : 500;
+    learnDelay(m, { circuits: [change], meter: 2400 - after, meterAt: t - MIN, now: t });
+    learnDelay(m, { circuits: [change], meter: after, meterAt: t + 6 * MIN, now: t + 6 * MIN });
+  }
+  assert.deepEqual(m.samples, [6, 6, 6]);
+  assert.equal(meterDelay({}, m), 8);
+  assert.equal(meterDelay({ meter_delay_mode: 'man', meter_delay: 3 }, m), 3);
+});
+
+test('une valeur reçue de nouveau n’est pas un changement', () => {
+  const memory = {};
+  const read = (value, at) => {
+    const index = { features: { c: { value, at } } };
+    trackChanges(index, ['c'], memory);
+    return index.features.c.since;
+  };
+  assert.equal(read(1, 10), 10);
+  assert.equal(read(1, 20), 10);
+  assert.equal(read(0, 30), 30);
+});
+
+test('fenêtre : capteur, capteur en panne, chute rapide', () => {
+  const room = { id: 'c', name: 'Chambre', l: 0, x: 0, y: 0, w: 4, h: 4 };
+  const pane = { id: 'f', k: 'window', l: 0, x: 2, y: 0, v: 0, dev: 'o' };
+  const house = { rooms: [room], items: [pane] };
+  const conf = normalizeConfig();
+  const memory = {};
+  const sensor = (value, over = {}) => ({
+    features: { o: { value, at: 0, since: 0, alive: now, talks: true, opening: true, ...over } },
+  });
+  const look = (index, t, m = 0) =>
+    readWindows({
+      house,
+      index,
+      measured: t === null ? {} : { c: t },
+      memory,
+      config: conf,
+      now: now + m * MIN,
+    });
+  assert.equal(look(sensor(0), 19).rooms.c.by, 'capteur');
+  assert.deepEqual(look(sensor(1), 19).rooms, {});
+  // Capteur sûr et fermé : une chute de température ne suffit pas.
+  look(sensor(1), 19, 1);
+  assert.deepEqual(look(sensor(1), 17, 5).rooms, {});
+  // Pile vide, muet, ou absent : la chute prend le relais.
+  for (const index of [
+    sensor(1, { battery: true }),
+    sensor(0, { alive: now - 3 * 24 * HOUR }),
+    { features: {} },
+  ]) {
+    memory.c = {};
+    assert.equal(look(index, 19, 10).sensors[0].ok, false);
+    assert.deepEqual(look(index, 18.6, 14).rooms, {});
+    assert.equal(look(index, 17.9, 18).rooms.c.by, 'chute');
+    assert.ok(look(index, 17.2, 25).rooms.c);
+    assert.deepEqual(look(index, 17.5, 30).rooms, {}); // elle remonte : refermée
+  }
+  // Un refroidissement normal ne compte pas, et la pause finit toute seule.
+  memory.c = {};
+  pane.dev = '';
+  const none = { features: {} };
+  for (let i = 0; i < 180; i += 5) assert.deepEqual(look(none, 19 - i / 120, i).rooms, {});
+  assert.ok(look(none, 15, 182).rooms.c);
+  assert.ok(look(none, 15, 200).rooms.c);
+  assert.deepEqual(look(none, 15, 212).rooms, {});
 });

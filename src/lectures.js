@@ -9,6 +9,12 @@ const isTemperature = (f) => f.category === 'temperature-sensor' && f.type === '
 const isPresence = (f) =>
   (f.category === 'presence-sensor' || f.type === 'binary' || f.type === 'push') && !isSwitch(f);
 
+const isOpening = (f) =>
+  f.category === 'opening-sensor' || (f.type === 'binary' && isPresence(f) && !isBatteryLow(f));
+const isBatteryLow = (f) => f.category === 'battery-low';
+const isEmptyBattery = (f) =>
+  f.category === 'battery' && f.type === 'integer' && f.last_value !== null && f.last_value <= 1;
+
 /** Valeur actuelle en clair, pour reconnaître le bon appareil dans une liste. */
 function describe(feature, entry, now) {
   const value = finite(entry.value);
@@ -21,16 +27,20 @@ function describe(feature, entry, now) {
   }
   if (isPower(feature)) return `${Math.round(value * (entry.unit === 'kilowatt' ? 1000 : 1))} W`;
   if (isSwitch(feature)) return value === 1 ? 'allumé' : 'éteint';
+  if (feature.category === 'opening-sensor') return value === 0 ? 'ouvert' : 'fermé';
   return value === 1 ? 'actif' : 'inactif';
 }
 
 /** Index des fonctionnalités par sélecteur, et listes proposées dans l'interface. */
 export function indexDevices(devices, now = Date.now()) {
   const features = {};
-  const choices = { sensor: [], heater: [], meter: [], presence: [] };
+  const choices = { sensor: [], heater: [], meter: [], presence: [], window: [] };
   for (const device of devices ?? []) {
     if (isOwn(device)) continue;
     const power = device.features?.find(isPower);
+    const heard = (device.features ?? []).map((f) =>
+      f.last_value_changed ? new Date(f.last_value_changed).getTime() : 0,
+    );
     for (const feature of device.features ?? []) {
       const several = device.features.filter(
         (f) => f.category === feature.category && f.type === feature.type,
@@ -41,6 +51,11 @@ export function indexDevices(devices, now = Date.now()) {
         at: feature.last_value_changed ? new Date(feature.last_value_changed).getTime() : 0,
         unit: feature.unit,
         label,
+        opening: feature.category === 'opening-sensor',
+        // Dernier signe de vie de l'appareil, toutes valeurs confondues, et pile vide.
+        alive: Math.max(0, ...heard),
+        talks: heard.length > 1,
+        battery: device.features.some(isEmptyBattery),
         // Le contacteur est relié à la mesure de puissance du même appareil, si elle est unique.
         power:
           isSwitch(feature) && power && device.features.filter(isPower).length === 1
@@ -59,11 +74,27 @@ export function indexDevices(devices, now = Date.now()) {
       if (isSwitch(feature)) choices.heater.push(choice);
       if (isPower(feature)) choices.meter.push(choice);
       if (isPresence(feature)) choices.presence.push(choice);
+      if (isOpening(feature)) choices.window.push(choice);
     }
   }
   for (const list of Object.values(choices))
     list.sort((a, b) => a.label.localeCompare(b.label, 'fr'));
   return { features, choices };
+}
+
+/**
+ * Gladys note l'heure de chaque valeur reçue, même identique. Ici on garde l'heure du vrai
+ * changement pour les appareils choisis : `memory` est { [sélecteur]: { v, at } }.
+ */
+export function trackChanges(index, selectors, memory) {
+  const used = new Set(selectors.filter(Boolean));
+  for (const key of Object.keys(memory)) if (!used.has(key)) delete memory[key];
+  for (const key of used) {
+    const feature = index.features[key];
+    if (!feature) continue;
+    if (memory[key]?.v !== feature.value) memory[key] = { v: feature.value, at: feature.at };
+    feature.since = memory[key].at;
+  }
 }
 
 const finite = (value) =>
@@ -94,16 +125,16 @@ export function readHeater(index, selector) {
     label: feature.label,
     measure: feature.power ?? selector,
     on: finite(feature.value) === null ? null : Number(feature.value) === 1,
-    changedAt: feature.at,
+    changedAt: feature.since ?? feature.at,
     power: power === null ? null : power * factor,
     powerAt: measured?.at ?? 0,
   };
 }
 
-/** Puissance totale de la maison, ou null si le compteur est absent ou muet depuis 10 minutes. */
-export function readMeter(index, selector, now) {
+/** Puissance totale de la maison, ou null si le compteur est absent ou muet trop longtemps. */
+export function readMeter(index, selector, now, delay = 5) {
   const feature = index.features[selector];
   const value = feature ? finite(feature.value) : null;
-  if (value === null || now - feature.at > 10 * MIN) return null;
+  if (value === null || now - feature.at > Math.max(10, 2 * delay) * MIN) return null;
   return value * (feature.unit === 'kilowatt' ? 1000 : 1);
 }

@@ -1,7 +1,17 @@
 // Défauts visibles dans les lectures réelles.
 import { MIN } from './temps.js';
 
-export function findFaults({ house, temps, sensors, readings, meter, config, learned, now }) {
+export function findFaults({
+  house,
+  temps,
+  sensors,
+  openings = [],
+  readings,
+  meter,
+  config,
+  learned,
+  now,
+}) {
   const faults = [];
   const add = (key, text) => faults.push({ key, text });
   for (const s of sensors) {
@@ -14,6 +24,13 @@ export function findFaults({ house, temps, sensors, readings, meter, config, lea
       add(`capteur:${s.id}`, `${s.room} : le capteur donne une valeur impossible`);
     if (s.state === 'absent' && s.dev)
       add(`capteur:${s.id}`, `${s.room} : capteur introuvable dans Gladys`);
+  }
+  for (const o of openings) {
+    if (!o.ok)
+      add(
+        `fenetre:${o.id}`,
+        `${o.room} : capteur de fenêtre ${o.why}. La chute rapide de température prend le relais`,
+      );
   }
   const seen = new Set();
   for (const h of house.heaters) {
@@ -37,14 +54,17 @@ export function findFaults({ house, temps, sensors, readings, meter, config, lea
           : `${h.room} : allumé mais 0 W. Le thermostat du radiateur fait peut-être une pause`,
       );
     }
-    if (r.on === false && settled && r.powerAt > r.changedAt && r.power > 50) {
+    if (r.on === false && settled && r.powerAt - r.changedAt > 5 * MIN && r.power > 50) {
       add(
         `chauffage:${h.id}`,
         `${h.room} : éteint mais il consomme ${Math.round(r.power)} W. Contacteur peut-être collé`,
       );
     }
     const usual = learned.power?.[h.id];
-    if (r.on && usual && r.power >= 50 && r.power < usual * 0.6) {
+    // Une mesure basse isolée est une moyenne prise pendant un arrêt du thermostat.
+    const since = learned.powerSeen?.[h.id]?.low;
+    const lowFor = since ? r.powerAt - since : 0;
+    if (r.on && usual && r.power >= 50 && r.power < usual * 0.6 && lowFor > 20 * MIN) {
       add(
         `chauffage:${h.id}`,
         `${h.room} : ${Math.round(r.power)} W au lieu de ${usual} W. Radiateur réglé plus bas ?`,

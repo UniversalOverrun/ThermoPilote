@@ -4,6 +4,7 @@ import { MODES } from './reglages.js';
 import { planTrip, tripPhase } from './absence.js';
 import { nextArrival } from './presence.js';
 import { itemsOf } from './maison.js';
+import { circuitRange, houseRest } from './puissance.js';
 
 const HYSTERESIS = 0.2;
 
@@ -18,6 +19,23 @@ export function circuitPower(items, learned) {
   const measured = items.filter((i) => i.pm !== 'man' && learned[i.id]).map((i) => learned[i.id]);
   if (measured.length) return Math.max(...measured);
   return items.reduce((sum, i) => sum + powerOf(i, {}), 0);
+}
+
+/** Circuits mesurés, un par contacteur : deux chauffages sur le même ne comptent qu'une fois. */
+export function circuitsOf({ house, readings, whReading, learned, whPower }) {
+  const groups = new Map();
+  if (whReading) groups.set(whReading.measure ?? whReading, { reading: whReading, items: [] });
+  for (const [id, reading] of Object.entries(readings)) {
+    const key = reading.measure ?? reading;
+    if (!groups.has(key)) groups.set(key, { reading, items: [] });
+    const item = house.items.find((i) => i.id === id);
+    if (item) groups.get(key).items.push(item);
+  }
+  return [...groups].map(([key, { reading, items }]) => ({
+    key,
+    ...reading,
+    expected: reading === whReading ? whPower : circuitPower(items, learned),
+  }));
 }
 
 /** Mode de la maison, avec la raison en une phrase. */
@@ -114,8 +132,10 @@ export function decide(input) {
     whReading,
     learned,
     virtual = {},
+    windows = {},
     now,
   } = input;
+  const delay = input.delay ?? 5;
   const home = people.some((p) => p.in) || !people.length;
   const trip = house.abs.on
     ? planTrip(house.abs, config.ranges, input.thermal, learned.water?.hours ?? 3)
@@ -139,20 +159,28 @@ export function decide(input) {
   const whPower =
     config.wh_power_mode === 'auto' && learned.power?.wh ? learned.power.wh : config.wh_power;
   // Ballon chaud : il reste alimenté mais ne consomme plus, sa puissance n'est pas réservée.
-  const whNeeds =
-    house.wh.dev && water.on && !(water.why.includes('déjà chaud') && !(whReading?.power > 50));
+  // Juste après l'allumage, 0 W veut seulement dire que la mesure n'est pas encore arrivée.
+  const resting =
+    whReading?.on && circuitRange({ ...whReading, expected: whPower }, now, delay * MIN).hi < 50;
+  const whNeeds = house.wh.dev && water.on && !(water.why.includes('déjà chaud') && resting);
 
   // Reste de la maison = compteur - circuits pilotés mesurés.
   // Deux chauffages sur le même contacteur donnent la même mesure : elle ne compte qu'une fois.
-  const circuits = new Map(
-    [whReading, ...Object.values(readings)].filter(Boolean).map((r) => [r.measure ?? r, r]),
-  );
-  const piloted = [...circuits.values()].reduce((sum, r) => sum + Math.max(0, r.power ?? 0), 0);
-  const other = meter === null ? 0 : Math.max(0, meter - piloted);
+  const rest = houseRest({
+    circuits: circuitsOf({ house, readings, whReading, learned: learned.power ?? {}, whPower }),
+    meter,
+    meterAt: input.meterAt,
+    delay,
+    balance: input.balance,
+    now,
+  });
+  const other = rest.keep;
   const margin = meter === null ? Math.max(config.margin * 2, 500) : config.margin;
   // Appareil injoignable ou resté allumé sans mesure : sa puissance est considérée comme prise.
   const limit = config.max_power - margin;
   let left = limit - other - (whNeeds ? whPower : 0);
+  // Un nouveau départ doit tenir même si le compteur n'a pas encore vu les derniers changements.
+  const doubt = rest.start - rest.keep;
 
   const boost =
     config.off_peak_boost && home && phase.phase === 'none'
@@ -162,24 +190,35 @@ export function decide(input) {
   for (const room of house.rooms) {
     const temp = temps[room.id] ?? { t: null };
     let target = mode === 'Arrêt' ? null : room.t[MODES.indexOf(mode)];
+    const airing = Boolean(windows[room.id]?.open);
     if (target !== null && mode === 'Confort' && boost !== null && boost <= 60) target += 1;
     let lowTrust = false;
     if (target !== null && temp.estimated && temp.confidence < 30 && target > room.t[4]) {
       target = room.t[4];
       lowTrust = true;
     }
+    // Fenêtre ouverte : on garde seulement la protection contre le gel.
+    if (airing && target !== null) target = Math.min(target, room.t[4]);
     for (const item of itemsOf(house, room, 'heater')) {
       const gap = temp.t === null || target === null ? null : target - temp.t;
       const key = item.dev || item.id;
       const same = circuitsToDecide.get(key);
       if (!same)
-        circuitsToDecide.set(key, { items: [item], rooms: [room], room, target, gap, lowTrust });
+        circuitsToDecide.set(key, {
+          items: [item],
+          rooms: [room],
+          room,
+          target,
+          gap,
+          lowTrust,
+          airing,
+        });
       else {
         same.items.push(item);
         if (!same.rooms.includes(room)) same.rooms.push(room);
         // Un contacteur partagé suit la pièce qui a le plus besoin de chaleur.
         if (gap !== null && (same.gap === null || gap > same.gap))
-          Object.assign(same, { room, target, gap, lowTrust });
+          Object.assign(same, { room, target, gap, lowTrust, airing });
       }
     }
   }
@@ -198,7 +237,7 @@ export function decide(input) {
 
   const waiting = heaters.some((h) => h.wants && !h.before.on);
   const rank = (h) => {
-    if (h.before.on && h.age < config.min_on && h.gap !== null) return 0; // durée minimale de marche
+    if (h.before.on && h.age < config.min_on && h.gap !== null && !h.airing) return 0; // durée minimale de marche
     if (h.before.on && h.age >= config.max_on && waiting) return 3; // laisse son tour
     return h.wants ? 1 : 4;
   };
@@ -218,22 +257,25 @@ export function decide(input) {
     let on = false;
     let state;
     const reading = readings[h.item.id];
-    const mustStay = h.before.on && h.age < config.min_on && h.gap !== null;
+    const mustStay = h.before.on && h.age < config.min_on && h.gap !== null && !h.airing;
     const mustRest = !h.before.on && h.before.since > 0 && h.age < config.min_off;
     if (!h.item.dev) state = 'Aucun contacteur choisi';
     else if (mode === 'Arrêt') state = 'Arrêt demandé';
     else if (h.gap === null) state = 'Température inconnue';
-    else if (!h.wants && !mustStay) state = 'Assez chaud';
+    else if (!h.wants && !mustStay)
+      state = h.airing ? 'Fenêtre ouverte : chauffage en pause' : 'Assez chaud';
     else if (mustRest) state = `Repos encore ${Math.ceil(config.min_off - h.age)} min`;
-    else if (h.power <= left) {
+    else if (h.power <= left - (h.before.on ? 0 : doubt)) {
       on = true;
       left -= h.power;
       used += h.power;
       state = 'Devrait chauffer';
-    } else
-      state = h.before.on
-        ? 'À couper : puissance dépassée'
-        : 'Attend son tour : pas assez de puissance';
+    } else if (h.before.on) state = 'À couper : puissance dépassée';
+    else
+      state =
+        h.power <= left
+          ? 'Attend que le compteur soit à jour'
+          : 'Attend son tour : pas assez de puissance';
     const after = on === h.before.on ? h.before : { on, since: now };
     for (const item of h.items) next[item.id] = after;
     result.push({
@@ -274,9 +316,12 @@ export function decide(input) {
       water: whNeeds ? whPower : 0,
       heaters: used,
       total: other + (whNeeds ? whPower : 0) + used,
-      left: Math.max(0, left),
+      left: Math.max(0, left - doubt),
+      late: rest.late,
+      delay,
       over: other + (whNeeds ? whPower : 0) > limit,
     },
     virtual: next,
+    balance: rest.balance,
   };
 }

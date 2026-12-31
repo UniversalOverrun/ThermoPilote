@@ -20,6 +20,13 @@ cards are partly translated.
    measurement of a switch is found automatically.
 6. Add the Thermopilote cards to your dashboard.
 
+Good to know:
+
+- Readings can arrive minutes late. A new heater waits until the room for it is certain.
+  An oven switched on between two readings stays invisible until the next one: keep a margin.
+- Select a window on the plan to pick its opening sensor. Without one, a fast temperature
+  drop pauses the room.
+
 ## Connection badge
 
 Add the **Thermopilote** device from the **Discovery** tab. It gives the planned

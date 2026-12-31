@@ -475,9 +475,13 @@
         if (!r.ok) throw Object.assign(new Error(j.error || 'Erreur'), { status: r.status });
         return j;
       };
+      let rev = 0;
       const take = (d) => {
         D = d;
-        if (!dirty && !drag) S = d.house;
+        if (!dirty && !drag && d.rev >= rev) {
+          S = d.house;
+          rev = d.rev;
+        }
         offline = '';
       };
       const save = () => {
@@ -487,12 +491,22 @@
         timer = setTimeout(async () => {
           const mine = dirty;
           try {
-            const d = await api('PUT', '/api/house', S);
+            const d = await api('PUT', '/api/house?rev=' + rev, S);
             if (mine === dirty) dirty = 0;
+            rev = d.rev;
             take(d);
             status = 'Enregistré';
           } catch (e) {
             if (e.status === 401) return login();
+            if (e.status === 409) {
+              dirty = 0;
+              undo.length = 0;
+              V.sel = null;
+              rev = 0;
+              await api('GET', '/api/state').then(take, () => {});
+              status = e.message;
+              return render();
+            }
             status = 'Non enregistré : ' + e.message + '. Nouvel essai dans 10 secondes.';
           }
           refreshView();
@@ -560,6 +574,10 @@
         door: 'moyen, par la porte',
         wall: 'faible, par le mur',
       };
+      const pane = (i, p) => {
+        const o = D.live?.openings?.find((z) => z.id === i.id);
+        return `<label class="f">Capteur d'ouverture (facultatif)${pick(p + 'dev', 'window', "Capteur d'ouverture")}</label>${i.dev ? `<label class="c"><input type="checkbox" id="${p}inv" data-s="${p}inv" ${i.inv ? 'checked' : ''}>Inverser ouvert et fermé</label>` : ''}<small>${!i.dev ? 'Sans capteur, une chute rapide de température met la pièce en pause.' : !o ? '' : o.ok ? `En ce moment : ${o.open ? 'ouverte' : 'fermée'}.` : `Capteur ${esc(o.why)} : la chute rapide de température prend le relais.`}</small>`;
+      };
       const stair = (i, p) => {
         const r = roomOf(i),
           auto = stairTo({ ...i, to: '' }),
@@ -621,7 +639,7 @@
             w = f.w * U,
             cx = (f.x + f.w / 2) * U,
             cy = (f.y + f.h / 2) * U;
-          s += `<g data-r="${k}"><rect x="${r.x * U}" y="${r.y * U}" width="${r.w * U}" height="${r.h * U}" fill="${col(e.t)}" stroke="var(--ink)" stroke-width="${q ? 9 : 6}"/><text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="${w < 150 ? 17 : 22}" font-weight="600">${esc(r.name)}</text><text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="#fff" font-size="20">${e.t == null ? '?' : (e.estimated ? '≈ ' : '') + n1(e.t) + ' °C'}</text></g>`;
+          s += `<g data-r="${k}"><rect x="${r.x * U}" y="${r.y * U}" width="${r.w * U}" height="${r.h * U}" fill="${col(e.t)}" stroke="var(--ink)" stroke-width="${q ? 9 : 6}"/><text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="${w < 150 ? 17 : 22}" font-weight="600">${esc(r.name)}</text><text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="#fff" font-size="20">${e.t == null ? '?' : (e.estimated ? '≈ ' : '') + n1(e.t) + ' °C'}</text>${D.live?.windows?.[r.id] ? `<text x="${cx}" y="${cy + 44}" text-anchor="middle" fill="#ffd9a8" font-size="16" font-weight="600">${D.live.windows[r.id].by === 'chute' ? 'Fenêtre ouverte ?' : 'Fenêtre ouverte'}</text>` : ''}</g>`;
           if (q)
             grip = `<rect data-size="${k}" x="${(r.x + r.w) * U - 18}" y="${(r.y + r.h) * U - 18}" width="36" height="36" rx="5" fill="var(--hot)" stroke="#fff" stroke-width="3"/>`;
         });
@@ -637,8 +655,13 @@
             g = `<g transform="${rot}"><path d="M${x - 20} ${y}h40" stroke="#fff" stroke-width="8"/><path d="M${x - 20} ${y}v-38a38 38 0 0 1 38 38" fill="none" stroke="#fff" stroke-width="2.5"/></g>`;
           if (i.k === 'open')
             g = `<path transform="${rot}" d="M${x - 30} ${y}h60" stroke="#fff" stroke-width="8" stroke-dasharray="8 5"/>`;
-          if (i.k === 'window')
-            g = `<g transform="${rot}"><path d="M${x - 30} ${y}h60" stroke="#9fe0f5" stroke-width="9"/><path d="M${x - 30} ${y}h60" stroke="#12414b" stroke-width="2"/></g>`;
+          if (i.k === 'window') {
+            const o = D.live?.openings?.find((z) => z.id === i.id && z.ok && z.open);
+            // Fermée : un trait dans le mur. Ouverte : le mur est vide et les deux battants sortent.
+            g = o
+              ? `<g data-open transform="${rot}"><path d="M${x - 30} ${y}h60" stroke="#ff8a4c" stroke-width="9"/><path d="M${x - 28} ${y}h56" stroke="var(--soft)" stroke-width="5"/><path d="M${x - 30} ${y}l14 -25M${x + 30} ${y}l-14 -25" stroke="#ff8a4c" stroke-width="5" stroke-linecap="round"/></g>`
+              : `<g transform="${rot}"><path d="M${x - 30} ${y}h60" stroke="#9fe0f5" stroke-width="9"/><path d="M${x - 30} ${y}h60" stroke="#12414b" stroke-width="2"/></g>`;
+          }
           if (i.k === 'stairs')
             g = `<path transform="${rot}" d="M${x - 28} ${y - 16}h56v32h-56zm11 0v32m11-32v32m11-32v32m11-32v32" fill="#ffffff33" stroke="#fff" stroke-width="2"/>`;
           if (i.k === 'sensor') {
@@ -816,7 +839,7 @@
               : ''
           }</small>
  <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
- <div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
+ ${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}<div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
  <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
         }
         if (x?.t === 'i' && S.items[x.i]) {
@@ -824,7 +847,7 @@
             r = roomOf(i),
             p = 'items.' + x.i + '.',
             a = i.k === 'sensor' || i.k === 'heater';
-          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
+          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' ? pane(i, p) : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
         return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire le carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce, choisis « Pièce » puis trace un rectangle.</p>';
       };
@@ -905,7 +928,7 @@
               ['Chauffe-eau', P.water, '#12616f'],
               ...H.filter((h) => h.on).map((h) => [nm(h), h.power, '#c63d0a']),
             ].filter((s) => s[1]);
-          return `<div class="st"><h2>${W(P.total)} prévus sur ${W(P.max)}</h2><div class="bar">${seg.map((s) => `<i style="width:${(s[1] / Math.max(P.max, P.total)) * 100}%;background:${s[2]}" title="${s[0]} ${W(s[1])}">${s[1] / P.max > 0.12 ? s[0] : ''}</i>`).join('')}</div><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : `En vrai, la maison consomme ${W(P.meter)} en ce moment.`}</p>${P.over ? '<p class="err">Trop de puissance : aucun chauffage ne devrait démarrer.</p>' : ''}</div>
+          return `<div class="st"><h2>${W(P.total)} prévus sur ${W(P.max)}</h2><div class="bar">${seg.map((s) => `<i style="width:${(s[1] / Math.max(P.max, P.total)) * 100}%;background:${s[2]}" title="${s[0]} ${W(s[1])}">${s[1] / P.max > 0.12 ? s[0] : ''}</i>`).join('')}</div><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : `En vrai, la maison consomme ${W(P.meter)} en ce moment.`}</p>${P.late ? `<p class="note">Le compteur a jusqu'à ${P.delay} min de retard : aucun nouveau chauffage ne part avant que la place soit sûre.</p>` : ''}${P.over ? '<p class="err">Trop de puissance : aucun chauffage ne devrait démarrer.</p>' : ''}${S.meter ? `<small>Retard du compteur pris en compte : ${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ', automatique'}.</small>` : ''}</div>
  <div class="two"><div class="st"><h3>Ce que Thermopilote ferait</h3><ul><li class="l"><span><span class="dot ${d.water.on ? 'on' : ''}"></span><b>Chauffe-eau</b><br><small>${esc(d.water.why)}</small></span><small>${S.wh.dev ? real(d.water) : 'Aucun appareil choisi'}</small></li>${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ce que fait ton installation actuelle.</small>
  <h3>En cas d'égalité</h3><p class="mut">La pièce la plus loin de sa consigne passe d'abord. À égalité, cet ordre décide.</p><ul>${S.rooms
    .filter((r) => its(r, 'heater').length)
@@ -1386,7 +1409,7 @@
         } else if (V.tool !== 'select') {
           mark();
           const i = { id: uid(V.tool[0]), k: V.tool, l: V.level, x: snap(x), y: snap(y), v: 0 };
-          if (i.k === 'sensor' || i.k === 'heater') i.dev = '';
+          if (['sensor', 'heater', 'window'].includes(i.k)) i.dev = '';
           if (i.k === 'heater') Object.assign(i, { pm: 'auto', w: 1000 });
           if (isW(i)) wall(i);
           if (i.k === 'heater') along(i);
@@ -1452,9 +1475,11 @@
         if (!drag) return;
         if (drag.snapshot && drag.snapshot !== JSON.stringify([S.rooms, S.items]))
           undo.push(drag.snapshot);
+        // Toucher sans rien déplacer n'est pas une modification.
+        const moved = drag.add || drag.snapshot !== JSON.stringify([S.rooms, S.items]);
         if (drag.add) V.tool = 'select';
         drag = null;
-        save();
+        if (moved) save();
         render();
       };
       document.addEventListener('pointerup', end);
@@ -1481,6 +1506,8 @@
         save();
         render();
       });
+      // Une page qui revient au premier plan relit tout de suite l'état de la maison.
+      document.addEventListener('visibilitychange', () => D && tick());
       start();
     </script>
   </body>

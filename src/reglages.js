@@ -8,6 +8,8 @@ export const DEFAULT_CONFIG = {
   auto: true,
   max_power: 6000,
   margin: 200,
+  meter_delay_mode: 'auto',
+  meter_delay: 5,
   min_on: 5,
   min_off: 5,
   max_on: 30,
@@ -16,6 +18,8 @@ export const DEFAULT_CONFIG = {
   night: '22:30-06:30',
   away_delay: 10,
   sensor_hours: 12,
+  window_drop: 1,
+  window_pause: 30,
   wh_mode: 'smart',
   wh_power_mode: 'auto',
   wh_power: 2300,
@@ -26,11 +30,14 @@ export const DEFAULT_CONFIG = {
 const LIMITS = {
   max_power: [500, 36000],
   margin: [0, 5000],
+  meter_delay: [1, 30],
   min_on: [1, 120],
   min_off: [1, 120],
   max_on: [5, 480],
   away_delay: [0, 120],
   sensor_hours: [1, 72],
+  window_drop: [0, 5],
+  window_pause: [5, 240],
   wh_power: [100, 9000],
   wh_empty_hours: [6, 168],
 };
@@ -111,6 +118,7 @@ export function normalizeHouse(raw = {}) {
         y: number(item.y, 0, 18, 0),
         v: item.v ? 1 : 0,
         ...(item.k === 'sensor' || item.k === 'heater' ? { dev: text(item.dev, 200) } : {}),
+        ...(item.k === 'window' ? { dev: text(item.dev, 200), inv: Boolean(item.inv) } : {}),
         ...(item.k === 'stairs' ? { to: id(item.to, '') } : {}),
         ...(item.k === 'heater'
           ? { pm: oneOf(item.pm, ['auto', 'man'], 'auto'), w: number(item.w, 0, 9000, 1000) }

@@ -2,10 +2,13 @@
 import { decide } from './decision.js';
 import { findFaults } from './defauts.js';
 import { estimate, itemsOf, neighbours, roomOf } from './maison.js';
-import { indexDevices, readHeater, readMeter, readTemperature } from './lectures.js';
+import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import { learnOffsets, learnPower, learnRate, learnWater } from './apprentissage.js';
 import { normalizeConfig, normalizeHouse } from './reglages.js';
+import { circuitsOf } from './decision.js';
+import { learnDelay, meterDelay } from './puissance.js';
+import { readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey } from './gladys.js';
 import { HOUR, MIN } from './temps.js';
 
@@ -33,14 +36,21 @@ export function createObserver({
     virtual: {},
     history: {},
     emptySince: null,
+    powerSeen: {},
+    delay: {},
+    balance: {},
+    windows: {},
+    changes: {},
   };
   let journal = [];
   let live = null;
-  let choices = { sensor: [], heater: [], meter: [], presence: [] };
+  let choices = { sensor: [], heater: [], meter: [], presence: [], window: [] };
   let users = [];
   let error = null;
   let running = null;
   let saved = 0;
+  // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
+  let rev = Date.now();
   const runs = {};
   let previous = {};
   const listeners = new Set();
@@ -78,6 +88,14 @@ export function createObserver({
     const index = indexDevices(devices);
     choices = index.choices;
 
+    trackChanges(
+      index,
+      [
+        house.wh.dev,
+        ...house.items.filter((i) => i.k === 'heater' || i.k === 'window').map((i) => i.dev),
+      ],
+      memory.changes,
+    );
     const { sensors, measured } = measure(index, now);
     const readings = {};
     for (const item of house.items) {
@@ -85,14 +103,31 @@ export function createObserver({
         readings[item.id] = readHeater(index, item.dev);
     }
     const whReading = house.wh.dev ? readHeater(index, house.wh.dev) : null;
-    const meter = house.meter ? readMeter(index, house.meter, now) : null;
+    const delay = meterDelay(config, memory.delay);
+    const meter = house.meter ? readMeter(index, house.meter, now, delay) : null;
+    const meterAt = index.features[house.meter]?.at ?? now;
+    const windows = readWindows({ house, index, measured, memory: memory.windows, config, now });
+    const airing = (room) => Boolean(windows.rooms[room.id]);
 
     // Apprentissage
-    for (const [id, reading] of Object.entries(readings)) learnPower(memory.power, id, reading);
+    for (const [id, reading] of Object.entries(readings))
+      learnPower(memory.power, id, reading, memory.powerSeen);
     if (whReading) {
-      learnPower(memory.power, 'wh', whReading);
+      learnPower(memory.power, 'wh', whReading, memory.powerSeen);
       learnWater(memory.water, whReading, now);
     }
+    learnDelay(memory.delay, {
+      circuits: circuitsOf({
+        house,
+        readings,
+        whReading,
+        learned: memory.power,
+        whPower: memory.power.wh ?? config.wh_power,
+      }),
+      meter,
+      meterAt,
+      now,
+    });
     const temps = {};
     const pairs = [];
     for (const room of house.rooms) {
@@ -104,10 +139,11 @@ export function createObserver({
         memory.rates,
         runs,
         room.id,
-        { heating, temperature: measured[room.id] ?? null },
+        { heating, temperature: airing(room) ? null : (measured[room.id] ?? null) },
         now,
       );
-      for (const n of neighbours(house, room)) pairs.push([room.id, n.room.id]);
+      for (const n of neighbours(house, room))
+        if (!airing(room) && !airing(n.room)) pairs.push([room.id, n.room.id]);
       if (measured[room.id] !== undefined) temps[room.id] = { t: measured[room.id] };
       else {
         const own = sensors.filter((s) => s.room === room.name && s.days);
@@ -141,6 +177,10 @@ export function createObserver({
       people: present,
       temps,
       meter,
+      meterAt,
+      delay,
+      balance: memory.balance,
+      windows: windows.rooms,
       readings,
       whReading,
       now,
@@ -150,6 +190,7 @@ export function createObserver({
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
     });
     memory.virtual = decision.virtual;
+    memory.balance = decision.balance;
 
     const faults = findFaults({
       house: {
@@ -165,6 +206,7 @@ export function createObserver({
       },
       temps,
       sensors,
+      openings: windows.sensors,
       readings,
       meter,
       config,
@@ -180,6 +222,14 @@ export function createObserver({
         'eau',
         `Chauffe-eau ${decision.water.on ? 'à chauffer' : 'à laisser éteint'} : ${decision.water.why}`,
       );
+    for (const room of house.rooms) {
+      const w = windows.rooms[room.id];
+      if (w) note(now, `f:${room.id}`, `${room.name} : ${w.why.toLowerCase()}`);
+      else if (previous[`f:${room.id}`]) {
+        note(now, `f:${room.id}`, `${room.name} : fenêtre refermée, chauffage de nouveau possible`);
+        delete previous[`f:${room.id}`];
+      }
+    }
     for (const h of decision.heaters) {
       const names = house.rooms.filter((r) => h.rooms.includes(r.id)).map((r) => r.name);
       note(
@@ -201,7 +251,16 @@ export function createObserver({
       while (points.length > HISTORY || points[0]?.[0] < now - 24 * HOUR) points.shift();
     }
 
-    live = { at: now, temps, sensors, people: present, decision, faults };
+    live = {
+      at: now,
+      temps,
+      sensors,
+      windows: windows.rooms,
+      openings: windows.sensors,
+      people: present,
+      decision,
+      faults,
+    };
     if (now - saved >= 5 * MIN) await persist(now);
   }
 
@@ -246,10 +305,16 @@ export function createObserver({
       return refresh();
     },
     saveConfig,
-    async setHouse(raw) {
+    async setHouse(raw, from) {
+      if (from !== undefined && from !== rev) {
+        const text =
+          'Le plan a changé ailleurs. La dernière version est affichée : refais ta modification';
+        throw Object.assign(new Error(text), { status: 409 });
+      }
       house = normalizeHouse(raw);
+      rev = Math.max(rev + 1, Date.now());
       const ids = new Set([...house.rooms, ...house.items].map((o) => o.id));
-      for (const group of ['power', 'rates', 'virtual', 'history']) {
+      for (const group of ['power', 'powerSeen', 'rates', 'virtual', 'windows', 'history']) {
         for (const id of Object.keys(memory[group]))
           if (id !== 'wh' && !ids.has(id)) delete memory[group][id];
       }
@@ -285,17 +350,22 @@ export function createObserver({
       const { ui_password: _hidden, ranges: _r, nightRanges: _n, ...shown } = config;
       return {
         now: clock(),
+        rev,
         house,
         config: shown,
         linked: Boolean(access),
         account: access?.account ?? null,
         error,
-        live: live && { ...live, decision: { ...live.decision, virtual: undefined } },
+        live: live && {
+          ...live,
+          decision: { ...live.decision, virtual: undefined, balance: undefined },
+        },
         choices,
         users,
         learned: {
           power: memory.power,
           rates: memory.rates,
+          delay: meterDelay(config, memory.delay),
           water: memory.water.hours ?? null,
           habits: memory.habits.slots ?? {},
           habitsSince: memory.habits.since ?? null,

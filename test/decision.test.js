@@ -243,3 +243,62 @@ test('un contacteur partagé entre deux pièces suit la plus froide', () => {
   assert.equal(shared.room, 'cuisine');
   assert.deepEqual(shared.rooms, ['salon', 'cuisine']);
 });
+
+test('compteur en retard : aucun nouveau chauffage ne part, aucun n’est coupé', () => {
+  const now = at('2026-12-30T10:00');
+  const old = now - 60 * MIN;
+  const heater = (on, power, changedAt) => ({ on, power, powerAt: now, changedAt });
+  const base = {
+    now,
+    config: config({ off_peak_boost: false, max_power: 3700 }),
+    temps: { salon: { t: 17 }, cuisine: { t: 18 }, chambre: { t: 20 } },
+    virtual: { h1: { on: true, since: old + 45 * MIN } },
+  };
+  // Le salon vient de s'éteindre en vrai, le compteur le compte encore : 2400 = 1000 + 1400.
+  const late = decide(
+    entree({
+      ...base,
+      meter: 2400,
+      meterAt: now - 3 * MIN,
+      readings: { h1: heater(false, 0, now - MIN), h2: heater(false, 0, old) },
+      balance: { rest: 1000, at: now - MIN, past: [] },
+    }),
+  );
+  assert.deepEqual(on(late), ['h1']);
+  assert.equal(late.heaters.find((h) => h.id === 'h2').state, 'Attend que le compteur soit à jour');
+  assert.equal(late.power.over, false);
+  // Dix minutes plus tard, tout concorde : la cuisine part.
+  const fresh = decide(
+    entree({
+      ...base,
+      meter: 1000,
+      meterAt: now,
+      readings: { h1: heater(false, 0, old), h2: heater(false, 0, old) },
+    }),
+  );
+  assert.deepEqual(on(fresh).sort(), ['h1', 'h2']);
+});
+
+test('le ballon garde sa puissance réservée tant que sa mesure n’est pas arrivée', () => {
+  const learned = { water: { hot: true, hotAt: HC - 10 * MIN } };
+  const reading = (changedAt) => ({ on: true, power: 0, powerAt: HC, changedAt });
+  const water = (r) => decide(entree({ now: HC, learned, whReading: r })).power.water;
+  assert.equal(water(reading(HC - MIN)), 2300);
+  assert.equal(water(reading(HC - 20 * MIN)), 0);
+  assert.equal(water({ on: false, power: 0, powerAt: HC, changedAt: 0 }), 2300);
+});
+
+test('fenêtre ouverte : pause tout de suite, hors-gel gardé', () => {
+  const now = at('2026-12-30T10:00');
+  const input = {
+    now,
+    windows: { salon: { open: true } },
+    virtual: { h1: { on: true, since: now - 2 * MIN } },
+  };
+  const d = decide(entree(input));
+  assert.ok(!on(d).includes('h1'));
+  assert.match(d.heaters.find((h) => h.id === 'h1').state, /Fenêtre ouverte/);
+  assert.ok(on(d).includes('h2'));
+  const temps = { salon: { t: 5 }, cuisine: { t: 20 }, chambre: { t: 20 } };
+  assert.deepEqual(on(decide(entree({ ...input, temps }))), ['h1']);
+});
