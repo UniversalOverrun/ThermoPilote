@@ -65,6 +65,7 @@ export const emptyHouse = () => ({
   levels: ['Rez-de-chaussée'],
   rooms: [],
   words: {},
+  cards: {},
   items: [],
   people: [],
   manual: 'Confort',
@@ -132,6 +133,12 @@ export function normalizeHouse(raw = {}) {
         .filter(([word]) => /^[a-z0-9]{2,24}$/.test(word))
         .slice(-100)
         .map(([word, types]) => [word, roomTypes(types)]),
+    ),
+    // Pièce affichée par chaque carte « Une pièce » du tableau de bord : { numéro: pièce }.
+    cards: Object.fromEntries(
+      Object.entries(raw.cards ?? {})
+        .filter(([card, room]) => /^\d{1,2}$/.test(card) && id(room, ''))
+        .slice(0, 20),
     ),
     items: list(raw.items, 300)
       .filter((item) => KINDS.includes(item?.k))

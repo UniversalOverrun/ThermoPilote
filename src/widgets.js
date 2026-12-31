@@ -1,4 +1,5 @@
 // Cartes du tableau de bord. Boutons de mode visibles seulement en gestion manuelle.
+import { itemsOf } from './maison.js';
 import { HOUR, dayClock, localDay, localTime } from './temps.js';
 
 const T = (fr, en) => ({ fr, en });
@@ -279,22 +280,64 @@ const absence = withLive((s) => {
   };
 });
 
+const CARDS = Array.from({ length: 12 }, (_, i) => String(i + 1));
+const plain = (name) =>
+  String(name ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/**
+ * Pièce d'une carte : celle choisie sur la carte, sinon celle du nom tapé, sinon une pièce
+ * chauffée différente pour chaque numéro. Gladys n'accepte pas de liste remplie par une
+ * intégration dans les réglages d'une carte : le choix se fait donc par un bouton.
+ */
+export function cardRoom(house, { card = '1', room: name } = {}) {
+  const chosen = house.rooms.find((r) => r.id === house.cards[card]);
+  if (chosen) return chosen;
+  const wanted = plain(name);
+  if (wanted) {
+    const same = house.rooms.find((r) => plain(r.name) === wanted);
+    const close = house.rooms.filter((r) => plain(r.name).startsWith(wanted));
+    return same ?? (close.length === 1 ? close[0] : undefined);
+  }
+  const heated = house.rooms.filter((r) => itemsOf(house, r, 'heater').length);
+  const rest = house.rooms.filter((r) => !heated.includes(r));
+  return [...heated, ...rest][Number(card) - 1];
+}
+
+const roomButton = (s, card, found) =>
+  button(T('Choisir la pièce', 'Pick the room'), 'piece', {
+    style: found ? 'secondary' : 'primary',
+    params: { card },
+    fields: [
+      {
+        key: 'room',
+        type: 'select',
+        required: true,
+        label: T('Pièce', 'Room'),
+        ...(found ? { default: found.id } : {}),
+        options: s.house.rooms.map((r) => ({ value: r.id, label: { fr: r.name, en: r.name } })),
+      },
+    ],
+  });
+
 const room = withLive((s, { settings }) => {
-  const wanted = String(settings?.room ?? '')
-    .trim()
-    .toLocaleLowerCase('fr');
-  const found = s.house.rooms.find((r) => r.name.toLocaleLowerCase('fr') === wanted);
+  const card = CARDS.includes(settings?.card) ? settings.card : '1';
+  const found = cardRoom(s.house, { ...settings, card });
   if (!found)
     return {
       components: [
         {
           type: 'text',
           variant: 'body',
-          text: T(
-            'Pièce introuvable. Écris son nom comme sur le plan.',
-            'Room not found. Type its name as on the plan.',
-          ),
+          text: s.house.rooms.length
+            ? T('Quelle pièce afficher ici ?', 'Which room should be shown here?')
+            : T('Dessine d’abord tes pièces dans l’interface.', 'Draw your rooms first.'),
         },
+        ...(s.house.rooms.length ? [roomButton(s, card)] : []),
       ],
     };
   const temp = s.live.temps[found.id];
@@ -341,6 +384,7 @@ const room = withLive((s, { settings }) => {
             },
           ]
         : []),
+      roomButton(s, card, found),
     ],
   };
 });
@@ -461,7 +505,17 @@ export const WIDGETS = {
       return DONE;
     },
   },
-  piece: { get: room },
+  piece: {
+    get: room,
+    async action(observer, key, params, values) {
+      const { rooms, cards } = observer.house;
+      const chosen = rooms.find((r) => r.id === values?.room);
+      if (key !== 'piece' || !chosen || !CARDS.includes(params.card))
+        throw new Error('Pièce inconnue');
+      await patch(observer, { cards: { ...cards, [params.card]: chosen.id } });
+      return T(`Cette carte affiche ${chosen.name}`, `This card shows ${chosen.name}`);
+    },
+  },
   reglages: {
     get: settings,
     async action(observer, key, params, values) {

@@ -421,13 +421,107 @@
       "icon": "thermometer",
       "settings": [
         {
+          "key": "card",
+          "type": "select",
+          "label": {
+            "en": "Card number (a different one for each room)",
+            "fr": "Numéro de la carte (un différent par pièce)"
+          },
+          "default": "1",
+          "options": [
+            {
+              "value": "1",
+              "label": {
+                "en": "Card 1",
+                "fr": "Carte 1"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "Card 2",
+                "fr": "Carte 2"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "Card 3",
+                "fr": "Carte 3"
+              }
+            },
+            {
+              "value": "4",
+              "label": {
+                "en": "Card 4",
+                "fr": "Carte 4"
+              }
+            },
+            {
+              "value": "5",
+              "label": {
+                "en": "Card 5",
+                "fr": "Carte 5"
+              }
+            },
+            {
+              "value": "6",
+              "label": {
+                "en": "Card 6",
+                "fr": "Carte 6"
+              }
+            },
+            {
+              "value": "7",
+              "label": {
+                "en": "Card 7",
+                "fr": "Carte 7"
+              }
+            },
+            {
+              "value": "8",
+              "label": {
+                "en": "Card 8",
+                "fr": "Carte 8"
+              }
+            },
+            {
+              "value": "9",
+              "label": {
+                "en": "Card 9",
+                "fr": "Carte 9"
+              }
+            },
+            {
+              "value": "10",
+              "label": {
+                "en": "Card 10",
+                "fr": "Carte 10"
+              }
+            },
+            {
+              "value": "11",
+              "label": {
+                "en": "Card 11",
+                "fr": "Carte 11"
+              }
+            },
+            {
+              "value": "12",
+              "label": {
+                "en": "Card 12",
+                "fr": "Carte 12"
+              }
+            }
+          ]
+        },
+        {
           "key": "room",
           "type": "string",
           "label": {
-            "en": "Room name, as on the plan",
-            "fr": "Nom de la pièce, comme sur le plan"
-          },
-          "required": true
+            "en": "Room name (optional: it can be picked on the card)",
+            "fr": "Nom de la pièce (facultatif : il se choisit sur la carte)"
+          }
         }
       ]
     },

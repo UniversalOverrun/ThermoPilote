@@ -224,6 +224,32 @@ test('plan : une page ancienne est refusée, la même page enregistre à la suit
   assert.equal((await put(body.rev, 'a')).status, 409);
 });
 
+test('carte « Une pièce » : la pièce se choisit dans une liste sur la carte', async () => {
+  const card = async (settings) => {
+    const { data } = await gladys.fake.widgetGet('piece', { settings });
+    const content = data.content ?? data;
+    assert.deepEqual(validateWidgetContent(content), []);
+    const c = content.components;
+    return {
+      title: c.find((x) => x.variant === 'heading')?.text,
+      list: c.find((x) => x.type === 'button').action.fields[0].options.map((o) => o.label.fr),
+    };
+  };
+  // Sans rien choisir, chaque numéro montre déjà une pièce différente.
+  assert.equal((await card({ card: '1' })).title, 'Salon');
+  assert.equal((await card({ card: '2' })).title, 'Cuisine');
+  assert.deepEqual((await card({ card: '9' })).list, ['Salon', 'Cuisine', 'Chambre']);
+  assert.equal((await card({ card: '9' })).title, undefined);
+  assert.equal((await card({ card: '3', room: 'CUIS' })).title, 'Cuisine');
+  const pick = (n, room) =>
+    gladys.fake.widgetAction('piece', 'piece', { card: n }, { values: { room } });
+  assert.equal((await pick('2', 'chambre')).success, true);
+  assert.equal((await card({ card: '2' })).title, 'Chambre');
+  assert.equal((await card({ card: '1' })).title, 'Salon');
+  assert.equal((await pick('2', 'grenier')).success, false);
+  assert.equal((await pick('__proto__', 'salon')).success, false);
+});
+
 test('cartes avec la maison : contenu accepté par Gladys', async () => {
   const get = async (key) => {
     const { success, data, error } = await gladys.fake.widgetGet(key, {

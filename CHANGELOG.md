@@ -6,6 +6,16 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- La carte « Une pièce » n'oblige plus à taper un nom : la pièce se choisit dans une liste,
+  directement sur la carte.
+
+### Added
+
+- Les activités estimées d'une pièce sont visibles dans l'onglet « Activités », avec leurs
+  heures. Un bouton permet de les garder ou de les changer.
+
 ## [0.1.6] - 2026-12-31
 
 ### Fixed

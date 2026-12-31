@@ -39,7 +39,8 @@ explique ce qu'il ferait. **Cette version n'allume et n'éteint rien.**
 - **Énergie et chauffe-eau** : puissance prévue, puissance restante, tour des
   chauffages.
 - **Absence** : jour et heure de départ et de retour, choix du hors-gel.
-- **Une pièce** : écris son nom comme sur le plan.
+- **Une pièce** : touche « Choisir la pièce » sur la carte. Pour plusieurs pièces, donne un
+  numéro de carte différent à chacune.
 - **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
   avance, défauts.
 
