@@ -11,6 +11,10 @@ Les changements visibles de Thermopilote. Le format suit
 - Modes d'emploi en images, avec des flèches numérotées.
 - Page « Relier Gladys » : elle ne dit plus que Thermopilote n'envoie jamais de commande.
 
+### Fixed
+
+- Bouton « Ouvrir l'interface » de la carte Maison : son lien menait à une page introuvable.
+
 ## [0.1.24] - 2026-12-31
 
 ### Added

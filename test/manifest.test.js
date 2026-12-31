@@ -45,3 +45,10 @@ test('une seule adresse de commande dans le code, celle du contacteur', async ()
     );
   }
 });
+
+test("le bouton d'ouverture vise le dépôt avec les mêmes majuscules que le manifeste", async () => {
+  // GitHub Pages répond 404 si une seule majuscule diffère.
+  const repo = manifest.cover_image.split('/')[4];
+  const source = await read('src/widgets.js');
+  assert.equal(source.match(/github\.io\/([^/]+)\/ouvrir\.html/)[1], repo);
+});
