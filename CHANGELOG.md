@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Carte « Énergie et chauffe-eau » : quand le compteur est en retard, elle montre la puissance disponible estimée
+  (≈) au lieu de « Attente ». Thermopilote attend toujours la mesure avant d'allumer autre chose.
+- Libellés plus courts, pour ne plus être coupés sur un téléphone.
+
 ## [0.1.22] - 2026-12-31
 
 ### Changed

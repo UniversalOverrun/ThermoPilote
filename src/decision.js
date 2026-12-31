@@ -529,6 +529,8 @@ export function decide(given) {
       heaters: used,
       total: other + tankPower + used,
       left: Math.max(0, left - doubt),
+      // Sans la réserve prise en attendant le compteur : seulement pour l'affichage.
+      guess: Math.max(0, left),
       late: rest.late,
       delay,
       over: other + tankPower > limit,

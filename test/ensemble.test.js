@@ -619,6 +619,27 @@ test('carte du chauffe-eau et graphiques au choix', async () => {
   assert.equal((await api('GET', '/api/graph?of=wh&kind=tarte')).status, 404);
 });
 
+test('compteur en retard : puissance disponible estimée ; libellés des cases jamais coupés', async () => {
+  const { WIDGETS } = await import('../src/widgets.js');
+  const s = structuredClone(app.observer.snapshot());
+  Object.assign(s.live.decision.power, { late: true, over: false, left: 0, guess: 2600 });
+  const late = await WIDGETS.energie.get({ snapshot: () => s }, { settings: {} });
+  const tile = late.components.find((c) => c.label?.fr === 'Dispo estimé');
+  assert.match(tile.value, /^≈ 2.600$/);
+  assert.match(JSON.stringify(late), /Compteur en retard : j’attends/);
+  for (const [model, settings] of [
+    ['energie', {}],
+    ['piece', { card: 'wh', view: 'etat' }],
+    ['piece', { card: 'wh' }],
+    ['piece', { card: '1' }],
+    ['piece', { card: '1', view: 'etat', graph: 'cadran' }],
+  ]) {
+    const { data } = await gladys.fake.widgetGet(model, { settings });
+    for (const c of (data.content ?? data).components)
+      if (c.type === 'value') assert.ok(c.label.fr.length <= 15, c.label.fr);
+  }
+});
+
 test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essai', async () => {
   for (const graph of [undefined, 'liste', 'cadran', 'anneau', 'anneaux', 'barres', 'courbe']) {
     const { data } = await gladys.fake.widgetGet('energie', { settings: { graph } });
@@ -650,7 +671,10 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   const { power } = app.observer.snapshot().live.decision;
   const before = { ...power };
   Object.assign(power, { late: true, left: 0, over: false });
-  assert.match(JSON.stringify(await said('energie')), /Compteur pas à jour.*J’attends le compteur/);
+  assert.match(
+    JSON.stringify(await said('energie')),
+    /Dispo estimé.*Compteur en retard : j’attends/,
+  );
   Object.assign(power, before);
   const text = (await said('energie', { graph: 'cadran' })).find((c) => c.type === 'text').text;
   assert.match(text, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\. Chauffe-eau/);

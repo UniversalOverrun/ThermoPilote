@@ -354,8 +354,8 @@ const energy = withLive((s, { settings }) => {
       .join(' + ');
   const image = houseGraph(s, settings?.graph);
   const peak = peakOf(s);
-  // La réserve prise en attendant le compteur n'est pas un vrai manque de puissance.
-  const waiting = power.late && power.left < 100 && !power.over;
+  // La réserve prise en attendant le compteur n'est pas un vrai manque de puissance : on montre une estimation.
+  const waiting = power.late && !power.over;
   const hot = heaters.filter((h) => h.on);
   const heating = hot.length
     ? ` Chauffe : ${hot.map((h) => `${name(h)} ${watts(h.power)}`).join(', ')}.`
@@ -364,23 +364,18 @@ const energy = withLive((s, { settings }) => {
     components: [
       {
         type: 'value',
-        label: T('Consommation prévue', 'Expected use'),
+        label: T('Conso prévue', 'Expected use'),
         value: Math.round(power.total),
         unit: 'W',
         color: power.over ? 'danger' : 'primary',
       },
-      waiting
-        ? {
-            type: 'value',
-            label: T('Compteur pas à jour', 'Meter not up to date'),
-            value: T('Attente', 'Waiting'),
-          }
-        : {
-            type: 'value',
-            label: T('Encore disponible', 'Still available'),
-            value: Math.round(power.left),
-            unit: 'W',
-          },
+      {
+        type: 'value',
+        // 15 caractères au plus : au-delà, un téléphone coupe le libellé.
+        label: waiting ? T('Dispo estimé', 'Est. available') : T('Disponible', 'Available'),
+        value: waiting ? `≈ ${watts(power.guess).slice(0, -2)}` : Math.round(power.left),
+        unit: 'W',
+      },
       ...(power.meter == null
         ? []
         : [
@@ -395,7 +390,7 @@ const energy = withLive((s, { settings }) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${stopsText(s)}${image && peak ? `${peak.long}. ` : ''}${(tanks.length ? tanks : [water]).map((w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.`).join(' ')}${waiting ? ' J’attends le compteur avant d’allumer autre chose.' : ''}${image ? heating : ''}`,
+          `${stopsText(s)}${image && peak ? `${peak.long}. ` : ''}${(tanks.length ? tanks : [water]).map((w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.`).join(' ')}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}${image ? heating : ''}`,
           300,
         ),
       },
@@ -649,9 +644,7 @@ export const powerNow = (list, now) => {
 const useTiles = (use, power) => [
   {
     type: 'value',
-    label: power.estimated
-      ? T('En ce moment (estimé)', 'Right now (estimated)')
-      : T('En ce moment', 'Right now'),
+    label: T('En ce moment', 'Right now'),
     ...(power.value === null
       ? { value: T('Inconnue', 'Unknown') }
       : {
@@ -1196,7 +1189,7 @@ const waterState = (s, found, graph) => {
         ? [
             {
               type: 'value',
-              label: T('Chauffé aujourd’hui', 'Heated today'),
+              label: T('Chauffe du jour', 'Heated today'),
               value: lasting(s.use[found.id].today.hours),
             },
           ]
