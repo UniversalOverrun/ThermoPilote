@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-31
+
 ### Changed
 
 - Une pièce sans capteur est estimée d'après toutes ses voisines mesurées, et plus une seule. Une pièce ouverte compte
@@ -390,7 +392,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.26...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.27...HEAD
+[0.1.27]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.25...v0.1.26
 [0.1.25]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.24...v0.1.25
 [0.1.24]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.23...v0.1.24
