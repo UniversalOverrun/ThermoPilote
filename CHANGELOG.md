@@ -6,6 +6,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Page web : les vignettes de style ne clignotent plus à chaque actualisation.
+
 ## [0.1.11] - 2026-12-31
 
 ### Fixed

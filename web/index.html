@@ -1211,9 +1211,10 @@
       const loadGraph = async (of) => {
         try {
           const { svg } = await api('GET', `/api/graph?of=${of}&kind=${V.graph}`);
+          if (V.graphs?.[of] === svg) return;
           V.graphs = { ...V.graphs, [of]: svg };
           const box = document.querySelector(`[data-graph="${of}"]`);
-          if (box && box.innerHTML !== svg) box.innerHTML = svg;
+          if (box) box.innerHTML = svg;
         } catch (e) {
           if (e.status === 401) login();
         }
@@ -1232,20 +1233,35 @@
         ['plan', 'Plan d’architecte'],
       ];
       // Aperçu de chaque style avec la vraie maison.
+      // Le dessin précédent reste en place jusqu'au suivant : sinon les vignettes clignotent.
+      V.looks = {};
+      let looksFor = null,
+        looksAt = 0,
+        looksBusy = false;
       const loadLooks = async () => {
-        for (const [k] of LOOKS) {
-          const box = document.querySelector(`[data-look="${k}"]`);
-          if (!box || box.innerHTML) continue;
-          try {
-            box.innerHTML = (await api('GET', `/api/view?look=${k}`)).svg;
-          } catch {
-            return;
+        // Ce qui change le dessin tout de suite ; les températures, une fois par minute.
+        const now = JSON.stringify([D.rev, D.config.floors, D.live?.windows]);
+        if (looksBusy || (now === looksFor && Date.now() - looksAt < 6e4)) return;
+        looksBusy = true;
+        try {
+          for (const [k] of LOOKS) {
+            const { svg } = await api('GET', `/api/view?look=${k}`);
+            if (svg === V.looks[k]) continue;
+            V.looks[k] = svg;
+            const box = document.querySelector(`[data-look="${k}"]`);
+            if (box) box.innerHTML = svg;
           }
+          looksFor = now;
+          looksAt = Date.now();
+        } catch {
+          // Le prochain passage réessaie.
+        } finally {
+          looksBusy = false;
         }
       };
       const looks = () => {
         setTimeout(loadLooks);
-        return `<div class="st"><h3>Style de la maison et des graphiques</h3><div class="looks">${LOOKS.map(([k, l]) => `<button type="button" class="b" data-a="cfg:look:${k}" aria-pressed="${conf('look') === k}"><span class="graph" data-look="${k}"></span>${l}</button>`).join('')}</div>${S.levels.length > 1 ? `<div class="row"><b>Étages</b>${btn('cfg:floors:superposes', 'Superposés', conf('floors') === 'superposes')}${btn('cfg:floors:decales', 'Décalés', conf('floors') === 'decales')}</div>` : ''}</div>`;
+        return `<div class="st"><h3>Style de la maison et des graphiques</h3><div class="looks">${LOOKS.map(([k, l]) => `<button type="button" class="b" data-a="cfg:look:${k}" aria-pressed="${conf('look') === k}"><span class="graph" data-look="${k}">${V.looks[k] || ''}</span>${l}</button>`).join('')}</div>${S.levels.length > 1 ? `<div class="row"><b>Étages</b>${btn('cfg:floors:superposes', 'Superposés', conf('floors') === 'superposes')}${btn('cfg:floors:decales', 'Décalés', conf('floors') === 'decales')}</div>` : ''}</div>`;
       };
       const T = {
         vue: () => {
