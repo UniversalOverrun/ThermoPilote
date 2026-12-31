@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Image de couverture, description complète dans la Configuration de Gladys et présentation en images
+  sur GitHub.
+
 ## [0.1.16] - 2026-12-31
 
 ### Added

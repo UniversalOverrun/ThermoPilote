@@ -1,7 +1,19 @@
 # Thermopilote
 
-Thermopilote watches your heaters, water heater and power use, then explains what
-it would do. **This release switches nothing on or off.**
+Thermopilote shares the power of your home between electric heaters and the water heater, without
+going over the limit you choose. It follows presence, off-peak hours and habits, and says why.
+**At first it only watches and explains.** It switches devices only when you tick "Control the devices".
+
+- **Power**: the water heater goes first, then each room in turn. Heater power is learned or typed.
+- **Rooms**: comfort, night, eco, away and frost protection. Heating starts early to be ready on time.
+- **Water heater**: at the end of off-peak hours, for a daily time that is automatic or chosen. Five modes.
+- **Absences**: start and end with date and time. The home is warm when you return.
+- **Home**: draw floors, rooms and heaters, then see it in 3D with every temperature.
+- **Faults**: silent sensor, heater at 0 W, stuck switch, open window.
+
+Before controlling devices, turn off your older heating scenes. **If Thermopilote or Gladys stops, each
+device keeps its last state**, so keep every heater's own thermostat at a sensible temperature. It does
+not replace your electrical panel's protection.
 
 The interface is in French for now. The configuration form and the dashboard
 cards are partly translated.

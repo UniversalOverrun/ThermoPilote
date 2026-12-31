@@ -1,42 +1,122 @@
 # Thermopilote
 
-Une intégration [Gladys Assistant](https://gladysassistant.com) qui répartit la
-puissance entre les chauffages et le chauffe-eau, selon la présence, les heures
-creuses et les habitudes de la maison.
+![Thermopilote : une maison en 3D avec la température de chaque pièce](docs/images/cover.png)
 
-> **Observation d'abord.** Au départ, Thermopilote lit Gladys et montre ce qu'elle ferait, avec la
-> raison. Elle n'allume et n'éteint les appareils que si « Commander les appareils » est coché.
+**Tes chauffages et ton chauffe-eau se partagent la puissance de la maison, sans la dépasser.**
+Thermopilote est une intégration [Gladys Assistant](https://gladysassistant.com). Elle chauffe chaque
+pièce au bon moment, selon qui est là, les heures creuses et les habitudes, et dit toujours pourquoi.
+
+_English: Thermopilote shares the power of your home between electric heaters and the water heater,
+based on presence, off-peak hours and habits. See [docs/en.md](docs/en.md). The interface is in French._
+
+> **Elle observe d'abord.** Au départ, Thermopilote lit Gladys et montre ce qu'elle ferait. Elle
+> n'allume et n'éteint les appareils que si tu coches « Commander les appareils ».
+
+## Pour qui ?
+
+Pour une maison avec des radiateurs électriques et un chauffe-eau, chacun sur un contacteur, une prise
+ou un disjoncteur que Gladys sait déjà allumer et éteindre. Si tout s'allume en même temps, le
+compteur saute. Thermopilote fait passer chacun à son tour.
 
 ## Ce qu'elle fait
 
-- Le chauffe-eau passe en premier, puis les pièces chacune à leur tour, sans
-  dépasser la puissance maximale choisie.
-- Elle apprend la puissance des chauffages, leur vitesse de chauffe et les
-  habitudes de présence. Chaque valeur peut aussi être fixée à la main.
-- Une absence se saisit avec ses dates et ses heures. Le chauffage repart à temps
-  pour le retour.
-- Un capteur muet est remplacé par une température estimée, affichée avec « ≈ ».
-- Les pannes probables sont signalées : capteur muet, radiateur à 0 W, contacteur
-  collé.
+### Puissance
 
-## Où sont les réglages
+- Ne prévoit jamais plus que la puissance maximale choisie, marge de sécurité comprise.
+- Fait passer le chauffe-eau en premier, puis les pièces selon leur besoin et leur priorité.
+- Compte aussi le reste de la maison, si Gladys connaît ton compteur.
+- Apprend la puissance de chaque radiateur, ou garde celle que tu donnes.
+- Évite les allumages trop courts : durée minimale de marche et d'arrêt, durée maximale avant de
+  laisser son tour.
 
-- **Configuration dans Gladys** (la même que l'onglet Réglages de l'interface) : puissance, heures creuses, chauffe-eau, mot de
-  passe de l'interface.
-- **Interface Thermopilote** (onglet Supervision, bouton « Ouvrir ») : plan de la
-  maison, appareils de chaque pièce, personnes, absences, journal. Elle marche sur
-  le réseau de la maison, pas à travers Gladys Plus.
-- **Tableau de bord** : cinq cartes, avec les réglages courants.
+### Chauffage pièce par pièce
 
-La documentation complète est dans [docs/fr.md](docs/fr.md).
+- Cinq modes : Confort, Nuit, Éco, Absence et Hors-gel, avec une température par pièce et par mode.
+- Suit les activités de chaque pièce : dormir, se laver, travailler, cuisiner… Les horaires sont
+  estimés, ou choisis par toi.
+- Une pièce peut rester toujours dans le même mode tant que quelqu'un est là.
+- Apprend la vitesse de chauffe et démarre en avance pour être prête à l'heure.
+- Change une température pour de bon, pour quelques heures ou jusqu'au prochain changement.
+- « Été » coupe tous les chauffages d'un coup. Le chauffe-eau continue.
+
+### Chauffe-eau
+
+- Chauffe à la fin des heures creuses, pour une eau chaude au bon moment.
+- Limite le temps de chauffe par jour. En automatique, ce temps suit les dernières chauffes et le
+  froid dehors. Une fois par semaine, le ballon chauffe complètement.
+- Choisit la plage d'heures creuses selon l'eau utilisée le matin, le soir ou les deux.
+- Cinq fonctionnements : automatique, heures creuses si quelqu'un est là, heures creuses même absent,
+  marche forcée et arrêt.
+
+### Présence et absences
+
+- Suit plusieurs personnes, avec la présence de Gladys ou des horaires.
+- Apprend les heures de retour après quelques semaines.
+- Une absence se saisit avec ses dates et ses heures. La maison est chaude au retour.
+
+### Maison dessinée
+
+- Tu dessines tes étages, pièces, portes, fenêtres, escaliers, capteurs et radiateurs.
+- La maison s'affiche en 3D avec la température de chaque pièce, sur la page web et sur le tableau de
+  bord, dans quatre styles.
+- Une pièce sans capteur a une température estimée d'après les pièces voisines, marquée « ≈ ».
+
+### Quand quelque chose ne va pas
+
+- Signale un capteur muet, un radiateur à 0 W, un contacteur qui ne répond pas ou reste collé.
+- Met une pièce en pause quand sa fenêtre est ouverte, avec un capteur ou sur une chute rapide de
+  température.
+- Renvoie un ordre resté sans effet et ne compte la place comme libre qu'une fois l'arrêt confirmé.
+- Garde un journal de ses décisions, avec leur raison.
+
+## En images
+
+| La maison                                                | Le plan                                                |
+| -------------------------------------------------------- | ------------------------------------------------------ |
+| ![Page web : la maison en 3D](docs/images/interface.png) | ![Page web : le plan à dessiner](docs/images/plan.png) |
+
+Consommation du chauffe-eau, en heures creuses et pleines :
+
+![Cadran de 24 heures et barres sur 14 jours](docs/images/graphiques.png)
+
+Quatre styles au choix :
+
+![Maquette, Épuré, Néon et Plan d'architecte](docs/images/styles.png)
+
+_Images d'une maison d'essai._
+
+## Sur le tableau de bord
+
+Cinq cartes, avec leurs boutons : **Maison**, **Énergie et chauffe-eau**, **Absence**, **Une pièce ou
+le chauffe-eau** et **Réglages rapides**. La carte d'une pièce propose une courbe, un cadran de 24 h, un
+anneau, trois anneaux ou des barres.
 
 ## Installer
 
-Il faut Gladys 5.3 ou plus récent. Dans Gladys, page Intégrations, bouton
-« Installer depuis GitHub », puis l'adresse de ce dépôt.
+Il faut Gladys 5.3 ou plus récent.
 
-Thermopilote est en essai : il n'est volontairement pas dans le catalogue de
-Gladys. Ne pas ajouter le sujet GitHub (topic) qui l'y ferait entrer.
+1. Dans Gladys, page Intégrations, clique sur « Installer depuis GitHub » et colle l'adresse de ce dépôt.
+2. Ouvre l'interface depuis l'onglet Supervision, sur le réseau de la maison. Son mot de passe est dans
+   la Configuration.
+3. Relie Gladys, dessine ta maison et choisis l'appareil de chaque radiateur et de chaque capteur.
+4. Laisse-la observer quelques jours.
+5. Désactive tes anciennes scènes de chauffage, puis coche « Commander les appareils ».
+
+Le détail est dans [docs/fr.md](docs/fr.md).
+
+Thermopilote est en essai : il n'est volontairement pas dans le catalogue de Gladys. Ne pas ajouter le
+sujet GitHub (topic) qui l'y ferait entrer.
+
+## À savoir avant de commencer
+
+- **Si Thermopilote ou Gladys s'arrête, chaque appareil garde son dernier état.** Un radiateur allumé
+  reste allumé. Garde le thermostat de chaque radiateur réglé à une température raisonnable.
+- Elle ne remplace pas la protection de ton tableau électrique. Un four allumé entre deux mesures du
+  compteur reste invisible jusqu'à la suivante : garde une marge.
+- Elle allume et éteint. Elle ne règle ni le fil pilote, ni la température d'un thermostat connecté.
+- L'interface marche sur le réseau de la maison, pas à travers Gladys Plus. Les cartes, si.
+- L'interface est en français.
+- Ses données ne sont pas dans la sauvegarde de Gladys.
 
 ## Accès à Gladys
 

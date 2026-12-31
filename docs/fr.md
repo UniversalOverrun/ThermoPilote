@@ -4,6 +4,14 @@ Thermopilote répartit la puissance entre tes chauffages et ton chauffe-eau. **A
 et explique, sans rien allumer ni éteindre.** Il ne commande que si tu coches « Commander les
 appareils ».
 
+- **Puissance** : le chauffe-eau passe en premier, puis chaque pièce à son tour, sous la limite choisie.
+- **Pièces** : Confort, Nuit, Éco, Absence ou Hors-gel, selon les personnes et les activités. La chauffe
+  démarre en avance pour être prête à l'heure.
+- **Chauffe-eau** : à la fin des heures creuses, avec un temps par jour automatique ou choisi.
+- **Absences** : dates et heures de départ et de retour, maison chaude au retour.
+- **Maison en 3D** : tu la dessines, et chaque pièce montre sa température.
+- **Pannes** : capteur muet, radiateur à 0 W, contacteur collé, fenêtre ouverte.
+
 ## Mise en route
 
 1. Installe l'intégration, puis ouvre sa **Configuration**. Un mot de passe
