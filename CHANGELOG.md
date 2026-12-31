@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-31
+
 ### Added
 
 - Carte « Une pièce ou le chauffe-eau » : la pièce se choisit dans les réglages de la carte (Chambre 1,
@@ -217,7 +219,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.16...HEAD
+[0.1.16]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.12...v0.1.13
