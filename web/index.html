@@ -504,21 +504,73 @@
       };
       const inR = (r, i) =>
         i.l === r.l && i.x >= r.x && i.x <= r.x + r.w && i.y >= r.y && i.y <= r.y + r.h;
-      const roomOf = (i) => S.rooms.find((q) => inR(q, i)),
+      const strict = (r, i) =>
+        inR(r, i) && i.x > r.x && i.x < r.x + r.w && i.y > r.y && i.y < r.y + r.h;
+      const overlap = (a, b) =>
+        a.l === b.l &&
+        Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) &&
+        Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y);
+      const area = (r) => r.w * r.h;
+      // Mêmes règles que src/maison.js : la plus petite pièce passe devant la grande.
+      const roomOf = (i) => {
+          const s = S.rooms.filter((q) => strict(q, i));
+          return (s.length ? s : S.rooms.filter((q) => inR(q, i))).reduce(
+            (a, q) => (a && !(overlap(a, q) && area(q) < area(a)) ? a : q),
+            undefined,
+          );
+        },
         its = (r, k) => S.items.filter((i) => i.k === k && roomOf(i) === r);
-      const near = (a, b) => Math.abs(a - b) < 0.3;
+      const sides = ({ l, v, x, y }) =>
+        [-0.3, 0.3].map((d) => roomOf({ l, x: v ? x + d : x, y: v ? y : y + d }));
       const touch = (a, b) => {
         if (a === b || a.l !== b.l) return 0;
-        const oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y),
-          ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-        if ((near(a.x + a.w, b.x) || near(b.x + b.w, a.x)) && oy > 0.2) return oy;
-        if ((near(a.y + a.h, b.y) || near(b.y + b.h, a.y)) && ox > 0.2) return ox;
-        return 0;
+        const [m, g] = area(a) <= area(b) ? [a, b] : [b, a];
+        let t = 0;
+        [
+          [1, m.x],
+          [1, m.x + m.w],
+          [0, m.y],
+          [0, m.y + m.h],
+        ].forEach(([v, c]) => {
+          const len = v ? m.h : m.w,
+            n = Math.ceil(len * 4);
+          for (let k = 0; k < n; k++) {
+            const p = ((k + 0.5) * len) / n,
+              z = sides({ l: m.l, v, x: v ? c : m.x + p, y: v ? m.y + p : c });
+            if (z.includes(m) && z.includes(g)) t += len / n;
+          }
+        });
+        return t > 0.2 ? t : 0;
       };
-      const edge = (r, i) =>
-        i.l === r.l &&
-        ((i.v && (near(i.x, r.x) || near(i.x, r.x + r.w)) && i.y >= r.y && i.y <= r.y + r.h) ||
-          (!i.v && (near(i.y, r.y) || near(i.y, r.y + r.h)) && i.x >= r.x && i.x <= r.x + r.w));
+      const between = (a, b, i) => {
+        const z = sides(i);
+        return z.includes(a) && z.includes(b);
+      };
+      // Pièces posées devant celle-ci, puis surface et plus grande partie restées visibles.
+      const front = (r) => S.rooms.filter((q) => q !== r && overlap(q, r) && area(q) < area(r));
+      const seen = (r) => {
+        if (!front(r).length) return area(r);
+        let n = 0;
+        for (let x = r.x + 0.125; x < r.x + r.w; x += 0.25)
+          for (let y = r.y + 0.125; y < r.y + r.h; y += 0.25) n += roomOf({ l: r.l, x, y }) === r;
+        return n / 16;
+      };
+      const free = (r) =>
+        front(r).reduce((f, q) => {
+          if (!overlap(f, q)) return f;
+          const R = f.x + f.w,
+            B = f.y + f.h;
+          return (
+            [
+              { ...f, w: q.x - f.x },
+              { ...f, x: q.x + q.w, w: R - q.x - q.w },
+              { ...f, h: q.y - f.y },
+              { ...f, y: q.y + q.h, h: B - q.y - q.h },
+            ]
+              .filter((o) => o.w > 0 && o.h > 0)
+              .reduce((a, o) => (a && area(a) >= area(o) ? a : o), null) || f
+          );
+        }, r);
       const temp = (r) => D.live?.temps?.[r.id] ?? { t: null },
         dec = (i) => D.live?.decision.heaters.find((h) => h.ids.includes(i.id));
       const devName = (list, ref) => D.choices[list].find((c) => c.value === ref)?.label;
@@ -537,14 +589,21 @@
         let s = '';
         for (let i = 0; i <= GW * 2; i++)
           s += `<path d="M${i * 25} 0V${GH * U}${i <= GH * 2 ? `M0 ${i * 25}H${GW * U}` : ''}" stroke="var(--line)" stroke-width="${i % 2 ? 0.4 : 1}"/>`;
-        S.rooms.forEach((r, k) => {
+        let grip = '';
+        const order = S.rooms
+          .map((r, k) => [r, k])
+          .sort((a, b) => area(b[0]) - area(a[0]) || b[1] - a[1]);
+        order.forEach(([r, k]) => {
           if (r.l !== l) return;
           const e = temp(r),
+            f = free(r),
             q = V.sel?.t === 'r' && V.sel.i === k,
-            w = r.w * U,
-            cx = (r.x + r.w / 2) * U,
-            cy = (r.y + r.h / 2) * U;
-          s += `<g data-r="${k}"><rect x="${r.x * U}" y="${r.y * U}" width="${w}" height="${r.h * U}" fill="${col(e.t)}" stroke="var(--ink)" stroke-width="${q ? 9 : 6}"/><text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="${w < 150 ? 17 : 22}" font-weight="600">${esc(r.name)}</text><text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="#fff" font-size="20">${e.t == null ? '?' : (e.estimated ? '≈ ' : '') + n1(e.t) + ' °C'}</text>${q ? `<rect data-size="${k}" x="${(r.x + r.w) * U - 18}" y="${(r.y + r.h) * U - 18}" width="36" height="36" rx="5" fill="var(--hot)" stroke="#fff" stroke-width="3"/>` : ''}</g>`;
+            w = f.w * U,
+            cx = (f.x + f.w / 2) * U,
+            cy = (f.y + f.h / 2) * U;
+          s += `<g data-r="${k}"><rect x="${r.x * U}" y="${r.y * U}" width="${r.w * U}" height="${r.h * U}" fill="${col(e.t)}" stroke="var(--ink)" stroke-width="${q ? 9 : 6}"/><text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="${w < 150 ? 17 : 22}" font-weight="600">${esc(r.name)}</text><text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="#fff" font-size="20">${e.t == null ? '?' : (e.estimated ? '≈ ' : '') + n1(e.t) + ' °C'}</text></g>`;
+          if (q)
+            grip = `<rect data-size="${k}" x="${(r.x + r.w) * U - 18}" y="${(r.y + r.h) * U - 18}" width="36" height="36" rx="5" fill="var(--hot)" stroke="#fff" stroke-width="3"/>`;
         });
         S.items.forEach((i, k) => {
           if (i.l !== l) return;
@@ -570,7 +629,7 @@
             g = `<g transform="${rot}"><rect x="${x - 26}" y="${y - 10}" width="52" height="20" rx="4" fill="${on ? '#ffd9a8' : '#fff'}" stroke="#12414b" stroke-width="2"/><path d="M${x - 16} ${y - 6}v12m8-12v12m8-12v12m8-12v12m8-12v12" stroke="${on ? '#c63d0a' : '#12414b'}" stroke-width="3"/></g>`;
           s += `<g data-i="${k}"><rect x="${x - 24}" y="${y - 24}" width="48" height="48" fill="transparent" ${q ? 'stroke="var(--hot)" stroke-width="3" stroke-dasharray="6 4"' : ''}/>${g}</g>`;
         });
-        return s;
+        return s + grip;
       };
       const TOOLS = [
           ['select', 'Déplacer'],
@@ -720,12 +779,17 @@
               .map((q) => ({
                 q,
                 m: touch(r, q),
-                d: S.items.some(
-                  (i) => (i.k === 'door' || i.k === 'open') && edge(r, i) && edge(q, i),
-                ),
+                d: S.items.some((i) => (i.k === 'door' || i.k === 'open') && between(r, q, i)),
               })),
             rate = D.learned.rates[r.id];
-          return `<h3>${esc(r.name)}</h3><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${n1(r.w)} × ${n1(r.h)} m, soit ${n1(r.w * r.h)} m²</small>
+          return `<h3>${esc(r.name)}</h3><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${n1(r.w)} × ${n1(r.h)} m, soit ${n1(seen(r))} m²${
+            front(r).length
+              ? ', sans ' +
+                front(r)
+                  .map((q) => esc(q.name))
+                  .join(' ni ')
+              : ''
+          }</small>
  <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
  <div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
  <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${o.d ? 'fort, par la porte' : 'faible, par le mur'} (${n1(o.m)} m)</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
@@ -1036,14 +1100,15 @@
         addi: (v) => {
           const [t, k] = v.split(':'),
             r = S.rooms[k],
+            f = free(r),
             n = its(r, t).length;
           mark();
           S.items.push({
             id: uid(t[0]),
             k: t,
             l: r.l,
-            x: r.x + Math.min(r.w - 0.2, 0.6 + n * 0.8),
-            y: t === 'sensor' ? r.y + 0.4 : r.y + r.h - 0.4,
+            x: f.x + Math.min(f.w - 0.2, 0.6 + n * 0.8),
+            y: t === 'sensor' ? f.y + 0.4 : f.y + f.h - 0.4,
             v: 0,
             dev: '',
             ...(t === 'heater' ? { pm: 'auto', w: 1000 } : {}),
@@ -1272,7 +1337,7 @@
               i: V.sel.i,
               dx: x - o.x,
               dy: y - o.y,
-              in: S.items.filter((q) => q.k !== 'door' && q.k !== 'open' && inR(o, q)),
+              in: S.items.filter((q) => q.k !== 'door' && q.k !== 'open' && roomOf(q) === o),
             };
           } else V.sel = null;
           if (drag) drag.snapshot = JSON.stringify([S.rooms, S.items]);

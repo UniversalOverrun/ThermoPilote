@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, maison } from './aide.js';
 import { hoursInside, inRanges, parseRanges, startForHours, HOUR, MIN } from '../src/temps.js';
-import { estimate } from '../src/maison.js';
+import { estimate, neighbours, roomOf } from '../src/maison.js';
 import {
   confirmPresence,
   habitsReady,
@@ -157,4 +157,30 @@ test('les réglages venus du navigateur sont bornés', () => {
   assert.deepEqual(house.people, []);
   assert.equal(normalizeConfig({ max_power: 'abc', min_on: -4 }).max_power, 6000);
   assert.equal(normalizeConfig({ min_on: -4 }).min_on, 1);
+});
+
+test('une petite pièce posée sur le coin d’une grande lui donne une forme en L', () => {
+  for (const flip of [false, true]) {
+    const salon = { id: 's', name: 'Salon', l: 0, x: 0, y: 0, w: 7, h: 5 };
+    const wc = { id: 'w', name: 'Toilette', l: 0, x: 5, y: 0, w: 2, h: 3 };
+    const garage = { id: 'g', name: 'Garage', l: 0, x: 7, y: 0, w: 4, h: 5 };
+    const rooms = flip ? [garage, wc, salon] : [salon, wc, garage];
+    const door = { id: 'd', k: 'door', l: 0, x: 6, y: 3, v: 0 };
+    const front = { id: 'e', k: 'door', l: 0, x: 7, y: 4, v: 1 };
+    const heater = { id: 'h', k: 'heater', l: 0, x: 6, y: 1 };
+    const house = { rooms, items: [door, front, heater] };
+    assert.equal(roomOf(house, heater), wc);
+    assert.equal(roomOf(house, { l: 0, x: 6, y: 4 }), salon);
+    const of = (room) => neighbours(house, room).map((n) => [n.room.id, n.wall, n.door]);
+    assert.deepEqual(of(wc), [
+      ['s', 5, true],
+      ['g', 3, false],
+    ]);
+    assert.deepEqual(of(salon), [
+      ['w', 5, true],
+      ['g', 2, true],
+    ]);
+    const got = estimate(house, wc, { measured: { s: 17.8 } });
+    assert.equal(got.from, 'Salon');
+  }
 });

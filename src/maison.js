@@ -1,7 +1,5 @@
 // Plan de la maison : pièces voisines, portes, et température estimée d'une pièce sans capteur.
 
-const near = (a, b) => Math.abs(a - b) < 0.3;
-
 export const inRoom = (room, item) =>
   item.l === room.l &&
   item.x >= room.x &&
@@ -9,39 +7,74 @@ export const inRoom = (room, item) =>
   item.y >= room.y &&
   item.y <= room.y + room.h;
 
-export const roomOf = (house, item) => house.rooms.find((room) => inRoom(room, item));
+const strictlyIn = (room, item) =>
+  inRoom(room, item) &&
+  item.x > room.x &&
+  item.x < room.x + room.w &&
+  item.y > room.y &&
+  item.y < room.y + room.h;
+
+const overlap = (a, b) =>
+  a.l === b.l &&
+  Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) &&
+  Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y);
+
+/**
+ * Pièce qui contient ce point. Quand deux pièces se superposent, la plus petite gagne :
+ * une pièce posée dans le coin d'une grande donne à la grande une forme en L.
+ */
+export function roomOf(house, item) {
+  const inside = house.rooms.filter((room) => strictlyIn(room, item));
+  const list = inside.length ? inside : house.rooms.filter((room) => inRoom(room, item));
+  return list.reduce(
+    (best, room) =>
+      best && !(overlap(best, room) && room.w * room.h < best.w * best.h) ? best : room,
+    undefined,
+  );
+}
 
 export const itemsOf = (house, room, kind) =>
   house.items.filter((item) => item.k === kind && roomOf(house, item) === room);
 
-/** Longueur du mur commun, en mètres. */
-export function sharedWall(a, b) {
-  if (a === b || a.l !== b.l) return 0;
-  const y = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  const x = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
-  if ((near(a.x + a.w, b.x) || near(b.x + b.w, a.x)) && y > 0.2) return y;
-  if ((near(a.y + a.h, b.y) || near(b.y + b.h, a.y)) && x > 0.2) return x;
-  return 0;
-}
+const SIDE = 0.3;
 
-const onEdge = (room, item) =>
-  item.l === room.l &&
-  (item.v
-    ? (near(item.x, room.x) || near(item.x, room.x + room.w)) &&
-      item.y >= room.y &&
-      item.y <= room.y + room.h
-    : (near(item.y, room.y) || near(item.y, room.y + room.h)) &&
-      item.x >= room.x &&
-      item.x <= room.x + room.w);
+/** Pièces visibles de part et d'autre d'un point de mur (`v` : mur vertical). */
+const sides = (house, { l, v, x, y }) =>
+  [-SIDE, SIDE].map((d) => roomOf(house, { l, x: v ? x + d : x, y: v ? y : y + d }));
+
+/** Longueur du mur commun visible, en mètres. On suit les murs de la plus petite pièce. */
+export function sharedWall(house, a, b) {
+  if (a === b || a.l !== b.l) return 0;
+  const [small, big] = a.w * a.h <= b.w * b.h ? [a, b] : [b, a];
+  const { l, x, y, w, h } = small;
+  let total = 0;
+  for (const [v, c] of [
+    [1, x],
+    [1, x + w],
+    [0, y],
+    [0, y + h],
+  ]) {
+    const length = v ? h : w;
+    const steps = Math.ceil(length * 4);
+    for (let k = 0; k < steps; k += 1) {
+      const p = ((k + 0.5) * length) / steps;
+      const pair = sides(house, v ? { l, v, x: c, y: y + p } : { l, v, x: x + p, y: c });
+      if (pair.includes(small) && pair.includes(big)) total += length / steps;
+    }
+  }
+  return total > 0.2 ? total : 0;
+}
 
 export function neighbours(house, room) {
   return house.rooms
     .map((other) => ({
       room: other,
-      wall: sharedWall(room, other),
-      door: house.items.some(
-        (i) => (i.k === 'door' || i.k === 'open') && onEdge(room, i) && onEdge(other, i),
-      ),
+      wall: sharedWall(house, room, other),
+      door: house.items.some((i) => {
+        if (i.k !== 'door' && i.k !== 'open') return false;
+        const pair = sides(house, i);
+        return pair.includes(room) && pair.includes(other);
+      }),
     }))
     .filter((n) => n.wall > 0)
     .sort((a, b) => b.door - a.door || b.wall - a.wall);

@@ -12,6 +12,7 @@ explique ce qu'il ferait. **Cette version n'allume et n'éteint rien.**
 3. Entre le mot de passe, puis relie Gladys avec l'e-mail et le mot de passe d'un
    compte. Ils servent une fois, pour créer une clé d'accès, et ne sont pas gardés.
 4. Dans **Plan**, dessine les pièces, les portes, les capteurs et les chauffages.
+   Pour une pièce en L, dessine-la en grand, puis pose la petite pièce sur son coin.
 5. Dans **Appareils**, choisis l'appareil Gladys de chaque capteur et de chaque
    chauffage. La mesure de puissance d'un contacteur est trouvée toute seule.
 6. Ajoute les cartes Thermopilote à ton tableau de bord.

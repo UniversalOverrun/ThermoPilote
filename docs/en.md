@@ -15,6 +15,7 @@ cards are partly translated.
 3. Enter the password, then link Gladys with the email and password of an account.
    They are used once to create an access key and are not kept.
 4. In **Plan**, draw the rooms, doors, sensors and heaters.
+   For an L-shaped room, draw it full size, then put the small room over its corner.
 5. In **Appareils**, pick the Gladys device of each sensor and heater. The power
    measurement of a switch is found automatically.
 6. Add the Thermopilote cards to your dashboard.

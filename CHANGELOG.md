@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Une pièce posée sur une autre est bien gérée : la petite passe devant, et la grande
+  prend une forme en L (surface, appareils, murs communs et portes).
+
 ## [0.1.2] - 2026-12-31
 
 ### Added
