@@ -871,6 +871,21 @@
         other: 'Autre',
       };
       const typesOf = (r) => r.types ?? D.guessed?.[r.id] ?? [];
+      // Noms non reconnus : on demande le type le plus proche, puis le mot est retenu.
+      const ask = () =>
+        (D.unknown ?? [])
+          .map((u) => [u, S.rooms.findIndex((r) => r.id === u.id)])
+          .filter(([, k]) => k >= 0 && !S.rooms[k].types)
+          .map(
+            ([u, k]) =>
+              `<div class="note st" role="status"><b>Je ne reconnais pas « ${esc(S.rooms[k].name)} »</b><span>À quoi ressemble le plus cette pièce ?${u.near ? ` Peut-être : ${TYPES[u.near]}.` : ''} Je le retiendrai pour les prochaines.</span><div class="row">${Object.entries(
+                TYPES,
+              )
+                .sort((a, b) => (b[0] === u.near) - (a[0] === u.near))
+                .map(([v, l]) => btn(`type:${k}:${v}`, l, null, v === u.near ? 'hot' : ''))
+                .join('')}</div></div>`,
+          )
+          .join('');
       const kind = (r, k) => {
         const t = typesOf(r);
         return `<div class="st t"><b id="kind${k}">Type de pièce</b><div class="row" role="group" aria-labelledby="kind${k}">${Object.entries(
@@ -1127,7 +1142,7 @@
         document.body.dataset.in = '1';
         head();
         drawing = true;
-        $('#app').innerHTML = T[V.tab]();
+        $('#app').innerHTML = (['maison', 'usages'].includes(V.tab) ? ask() : '') + T[V.tab]();
         drawing = false;
         if (f) document.getElementById(f)?.focus({ preventScroll: true });
       };

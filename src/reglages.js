@@ -64,6 +64,7 @@ export const emptyHouse = () => ({
   version: 1,
   levels: ['Rez-de-chaussée'],
   rooms: [],
+  words: {},
   items: [],
   people: [],
   manual: 'Confort',
@@ -91,6 +92,9 @@ const hour = (value, fallback) =>
 
 const KINDS = ['door', 'open', 'window', 'stairs', 'sensor', 'heater'];
 
+const roomTypes = (value) =>
+  Object.keys(ROOM_TYPES).filter((type) => Array.isArray(value) && value.includes(type));
+
 /** Ne garde que des valeurs connues et bornées : ce contenu vient du navigateur. */
 export function normalizeHouse(raw = {}) {
   const base = emptyHouse();
@@ -111,9 +115,7 @@ export function normalizeHouse(raw = {}) {
       t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
       rk: number(room?.rk, 0, 99, i + 1),
       // null : pas encore choisi, deviné d'après le nom.
-      types: Array.isArray(room?.types)
-        ? Object.keys(ROOM_TYPES).filter((type) => room.types.includes(type))
-        : null,
+      types: Array.isArray(room?.types) ? roomTypes(room.types) : null,
       uses: list(room?.uses, 8)
         .filter((use) => Object.hasOwn(ACTIVITIES, use?.act ?? ''))
         .map((use) => ({
@@ -125,6 +127,12 @@ export function normalizeHouse(raw = {}) {
           days: oneOf(use.days, DAYS, 'all'),
         })),
     })),
+    words: Object.fromEntries(
+      Object.entries(raw.words ?? {})
+        .filter(([word]) => /^[a-z0-9]{2,24}$/.test(word))
+        .slice(-100)
+        .map(([word, types]) => [word, roomTypes(types)]),
+    ),
     items: list(raw.items, 300)
       .filter((item) => KINDS.includes(item?.k))
       .map((item, i) => ({

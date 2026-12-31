@@ -10,6 +10,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Le type de chaque pièce se choisit dans une liste, un ou plusieurs par pièce. Le nom
   devient libre : il ne sert qu'à préremplir un type évident.
+- Un nom non reconnu déclenche une question. Le type le plus proche est proposé, et la
+  réponse est retenue pour les pièces suivantes, dans cette maison seulement.
 
 ## [0.1.4] - 2026-12-31
 

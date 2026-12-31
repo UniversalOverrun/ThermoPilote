@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import { decide } from '../src/decision.js';
-import { guessTypes, typesOf } from '../src/usages.js';
+import { closestType, guessTypes, learnWords, typesOf, unknownRooms } from '../src/usages.js';
 import { HOUR, MIN } from '../src/temps.js';
 import { normalizeHouse } from '../src/reglages.js';
 
@@ -409,4 +409,24 @@ test('type de pièce : choisi dans la liste, sinon deviné seulement s’il est 
   assert.deepEqual(typesOf(room({})), ['kitchen']);
   assert.deepEqual(typesOf(room({ types: ['bedroom', 'bidon'] })), ['bedroom']);
   assert.deepEqual(typesOf(room({ types: [] })), []);
+});
+
+test('nom inconnu : demandé, puis retenu pour les pièces suivantes', () => {
+  const house = (names, words = {}) =>
+    normalizeHouse({ rooms: names.map((n, i) => ({ id: `r${i}`, ...n })), words });
+  const ask = (h) => unknownRooms(h).map((u) => [u.id, u.near]);
+  const names = [{ name: 'Le QG de Léo' }, { name: 'Cuisne' }, { name: 'Salon' }, { name: '12' }];
+  assert.deepEqual(ask(house(names)), [
+    ['r0', null],
+    ['r1', 'kitchen'],
+  ]);
+  const words = learnWords(house([{ ...names[0], types: ['office'] }]).rooms, {});
+  assert.deepEqual(words, { qg: ['office'] });
+  assert.deepEqual(guessTypes('QG de Zoé', words), ['office']);
+  assert.deepEqual(guessTypes('Léo', words), []);
+  assert.deepEqual(ask(house([{ name: 'QG 2' }], words)), []);
+  // Un nom déjà clair ne change pas de sens, même si son type a été corrigé.
+  assert.deepEqual(learnWords(house([{ name: 'Salon', types: ['office'] }]).rooms, {}), {});
+  assert.equal(closestType('Chamonix'), null);
+  assert.deepEqual(house([], { 'x"<': ['office'], ok: ['bidon'] }).words, { ok: [] });
 });

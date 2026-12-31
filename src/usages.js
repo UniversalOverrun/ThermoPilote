@@ -80,20 +80,90 @@ const NAMES = [
   ['hall', /\b(couloir|palier|entree|hall|escalier)\b/],
 ];
 
-/**
- * Le nom est libre et ne sert qu'à préremplir le type quand il est évident.
- * Un nom inconnu donne une liste vide : l'interface demande alors de choisir.
- */
-export function guessTypes(name) {
-  const plain = name
+const plain = (name) =>
+  name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ');
-  return NAMES.filter(([, words]) => words.test(plain)).map(([type]) => type);
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+const SMALL = new Set(
+  'le la les l un une de du des d a au aux et en the of ma mon mes notre petit petite grand grande nouvelle nouveau piece sans nom'.split(
+    ' ',
+  ),
+);
+/** Premier mot utile du nom : « Le QG de Léo » donne « qg », jamais le prénom. */
+const headWord = (name) =>
+  plain(name)
+    .split(' ')
+    .find((word) => word.length > 1 && !SMALL.has(word) && !/^\d+$/.test(word));
+
+/**
+ * Le nom est libre et ne sert qu'à préremplir le type quand il est évident, ou déjà appris
+ * (`words` : { mot: types }). Un nom inconnu donne une liste vide : l'interface demande.
+ */
+export function guessTypes(name, words = {}) {
+  const text = plain(name);
+  const known = NAMES.filter(([, pattern]) => pattern.test(text)).map(([type]) => type);
+  if (known.length) return known;
+  const word = text.split(' ').find((w) => Object.hasOwn(words, w));
+  return word ? words[word] : [];
 }
-export const typesOf = (room) => room.types ?? guessTypes(room.name);
-const usual = (room) => [...new Set(typesOf(room).flatMap((type) => ROOM_TYPES[type]))];
+
+/** Apprend le mot d'un nom inconnu quand son type vient d'être choisi. Reste dans cette maison. */
+export function learnWords(rooms, words) {
+  const next = new Map(Object.entries(words));
+  for (const room of rooms) {
+    const word = headWord(room.name);
+    if (!room.types?.length || !word || guessTypes(room.name).length) continue;
+    next.delete(word);
+    next.set(word, room.types);
+  }
+  return Object.fromEntries([...next].slice(-100));
+}
+
+/** Nombre de lettres à changer pour passer d'un mot à l'autre. */
+function distance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length];
+}
+const SPELLED = {
+  kitchen: ['cuisine'],
+  living: ['salon', 'sejour'],
+  bedroom: ['chambre'],
+  office: ['bureau'],
+  bath: ['douche'],
+  wc: ['toilette'],
+  hall: ['couloir', 'palier'],
+};
+/** Type le plus proche d'un nom mal écrit, seulement proposé. null s'il n'y en a aucun. */
+export function closestType(name) {
+  let best = null;
+  for (const word of plain(name).split(' '))
+    for (const [type, list] of Object.entries(SPELLED))
+      for (const right of list) {
+        const d = distance(word, right);
+        if (d <= (right.length >= 7 ? 2 : 1) && (!best || d < best.d)) best = { type, d };
+      }
+  return best?.type ?? null;
+}
+
+/** Pièces dont le type est à demander, avec la proposition la plus proche. */
+export const unknownRooms = (house) =>
+  house.rooms
+    .filter((r) => !r.types && headWord(r.name) && !guessTypes(r.name, house.words).length)
+    .map((r) => ({ id: r.id, near: closestType(r.name) }));
+
+export const typesOf = (room, words) => room.types ?? guessTypes(room.name, words);
+const usual = (room, words) => [
+  ...new Set(typesOf(room, words).flatMap((type) => ROOM_TYPES[type])),
+];
 
 /**
  * Pièce où chacun est sans doute, en ce moment. La présence connue est celle de la maison : c'est
@@ -104,7 +174,11 @@ export function likelyRooms({ house, people, config, now }) {
   const options = house.rooms.flatMap((room) =>
     room.uses?.length
       ? room.uses.map((use) => ({ room, use }))
-      : usual(room).map((act) => ({ room, use: { act, who: [], how: 'auto' }, guessed: true })),
+      : usual(room, house.words).map((act) => ({
+          room,
+          use: { act, who: [], how: 'auto' },
+          guessed: true,
+        })),
   );
   const active = options
     .filter(({ use }) => activeAt(hoursOf(use, config.nightRanges), now))

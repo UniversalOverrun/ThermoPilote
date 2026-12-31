@@ -8,7 +8,7 @@ import { learnOffsets, learnPower, learnRate, learnWater } from './apprentissage
 import { normalizeConfig, normalizeHouse } from './reglages.js';
 import { circuitsOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
-import { guessTypes } from './usages.js';
+import { guessTypes, learnWords, unknownRooms } from './usages.js';
 import { readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey } from './gladys.js';
 import { HOUR, MIN } from './temps.js';
@@ -323,6 +323,7 @@ export function createObserver({
         throw Object.assign(new Error(text), { status: 409 });
       }
       house = normalizeHouse(raw);
+      house.words = learnWords(house.rooms, house.words);
       rev = Math.max(rev + 1, Date.now());
       const ids = new Set([...house.rooms, ...house.items].map((o) => o.id));
       for (const group of ['power', 'powerSeen', 'rates', 'virtual', 'windows', 'history']) {
@@ -363,7 +364,10 @@ export function createObserver({
         now: clock(),
         rev,
         house,
-        guessed: Object.fromEntries(house.rooms.map((r) => [r.id, guessTypes(r.name)])),
+        guessed: Object.fromEntries(
+          house.rooms.map((r) => [r.id, guessTypes(r.name, house.words)]),
+        ),
+        unknown: unknownRooms(house),
         config: shown,
         linked: Boolean(access),
         account: access?.account ?? null,
