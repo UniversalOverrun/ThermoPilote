@@ -10,6 +10,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Carte « Énergie et chauffe-eau » : mots plus clairs (« Consommation prévue », « Encore disponible »,
   « Lu au compteur »). Quand le compteur est en retard, la carte dit « Attente » au lieu de 0 W.
+- Carte « Énergie et chauffe-eau » : le chauffe-eau est en première ligne de la liste, avec sa vraie puissance.
+- Interface, onglet Énergie : les textes changent quand Thermopilote commande les appareils.
 
 ## [0.1.17] - 2026-12-31
 

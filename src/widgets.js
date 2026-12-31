@@ -299,6 +299,21 @@ const houseGraph = (s, kind) => {
     alt: cut(`${HOUSE_GRAPHS[kind]} : ${names.join(', ')}`, 200),
   };
 };
+/** Ligne du chauffe-eau : ce qu'il fait en vrai, sinon pourquoi il est éteint. */
+const waterRow = (s) => {
+  const { water } = s.live.decision;
+  const heats = water.real && (water.realPower == null || water.realPower >= 50);
+  const value = heats
+    ? `Chauffe${water.realPower == null ? '' : `, ${watts(water.realPower)}`}`
+    : water.real
+      ? 'Allumé, mais ne consomme pas'
+      : water.on
+        ? 'Chauffe demandée'
+        : water.real == null
+          ? 'État inconnu'
+          : 'Éteint';
+  return { label: T('Chauffe-eau', 'Water heater'), value, color: heats ? 'warning' : 'neutral' };
+};
 const energy = withLive((s, { settings }) => {
   const { power, water, heaters } = s.live.decision;
   const name = (h) =>
@@ -360,10 +375,16 @@ const energy = withLive((s, { settings }) => {
               {
                 type: 'status',
                 items: [
+                  ...(s.house.wh.dev ? [waterRow(s)] : []),
                   ...(peak ? [peak.row] : []),
-                  ...heaters.slice(0, peak ? 9 : 10).map((h) => ({
+                  ...heaters.slice(0, 8).map((h) => ({
                     label: cut(name(h), 40),
-                    value: cut(h.on ? `Chauffe, ${watts(h.power)}` : h.state, 40),
+                    value: cut(
+                      h.on
+                        ? `Chauffe, ${watts(h.realPower >= 50 ? h.realPower : h.power)}`
+                        : h.state,
+                      40,
+                    ),
                     color: h.on ? 'warning' : 'neutral',
                   })),
                 ],

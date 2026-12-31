@@ -530,8 +530,11 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
     (await said('maison')).find((c) => c.type === 'value').value.fr,
     /^H\. (creuses|pleines)$/,
   );
-  const list = (await said('energie')).find((c) => c.type === 'status').items[0];
+  const list = (await said('energie')).find((c) => c.type === 'status').items[1];
   assert.match(`${list.label.fr} ${list.value.fr}`, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d$/);
+  const rows = (await said('energie')).find((c) => c.type === 'status').items;
+  assert.equal(rows[0].label.fr, 'Chauffe-eau');
+  assert.ok(rows.length <= 10);
   const { power } = app.observer.snapshot().live.decision;
   const before = { ...power };
   Object.assign(power, { late: true, left: 0, over: false });
