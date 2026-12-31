@@ -14,6 +14,7 @@ import {
   localTime,
   nextStart,
   parseRanges,
+  formatRanges,
 } from './temps.js';
 
 const T = (fr, en) => ({ fr, en });
@@ -155,6 +156,10 @@ const SUMMER = T(
   'Été : tous les chauffages devraient être coupés. Observation : Thermopilote n’envoie encore aucune commande, coupe-les aussi dans Gladys.',
   'Summer: all heaters should be off. Observation: Thermopilote sends no command yet, turn them off in Gladys too.',
 );
+const SUMMER_ON = T(
+  'Été : tous les chauffages restent coupés, même en hors-gel.',
+  'Summer: all heaters stay off, frost protection included.',
+);
 const summerButton = (s) =>
   button(
     s.config.summer
@@ -209,7 +214,11 @@ const house = withLive((s) => {
       {
         type: 'text',
         variant: 'body',
-        text: s.config.summer ? SUMMER : cut(`Observation. Mode ${d.mode} : ${d.why}`, 300),
+        text: s.config.summer
+          ? s.config.control
+            ? SUMMER_ON
+            : SUMMER
+          : cut(`${s.config.control ? '' : 'Observation. '}Mode ${d.mode} : ${d.why}`, 300),
       },
       ...(rows.length
         ? [
@@ -503,7 +512,7 @@ const waterButtons = (s) => [
   s.config.wh_mode === 'force'
     ? button(T('Chauffe-eau en auto', 'Water heater auto'), 'eau_auto')
     : button(T('Chauffer l’eau', 'Heat water now'), 'eau_force'),
-  button(T('Mode du chauffe-eau', 'Water heater mode'), 'eau', {
+  button(T('Réglages', 'Settings'), 'eau', {
     fields: [
       {
         key: 'wh_mode',
@@ -513,12 +522,50 @@ const waterButtons = (s) => [
         default: s.config.wh_mode,
         options: options(WATER),
       },
+      {
+        key: 'off_peak',
+        type: 'string',
+        required: true,
+        label: T('Heures creuses', 'Off-peak hours'),
+        placeholder: T('22:00-06:00, 12:00-14:00', '22:00-06:00, 12:00-14:00'),
+        default: s.config.off_peak,
+      },
+      {
+        key: 'wh_power',
+        type: 'number',
+        min: 0,
+        max: 9000,
+        label: T('Puissance (W), 0 = automatique', 'Power (W), 0 = automatic'),
+        default: s.config.wh_power_mode === 'auto' ? 0 : s.config.wh_power,
+      },
+      {
+        key: 'wh_empty_hours',
+        type: 'number',
+        min: 6,
+        max: 168,
+        label: T('Arrêt après (h) sans personne', 'Stop after (h) with nobody'),
+        default: s.config.wh_empty_hours,
+      },
     ],
   }),
 ];
 const waterAction = async (observer, key, values) => {
   const mode = { eau_auto: 'smart', eau_force: 'force', eau: values?.wh_mode }[key];
-  await observer.saveConfig({ wh_mode: known(WATER, mode) });
+  const change = { wh_mode: known(WATER, mode) };
+  if (key === 'eau') {
+    const { off_peak, wh_power, wh_empty_hours } = values;
+    if (off_peak !== undefined) {
+      if (!parseRanges(off_peak).length)
+        throw new Error('Écris les heures creuses comme ceci : 22:00-06:00');
+      change.off_peak = formatRanges(parseRanges(off_peak));
+    }
+    if (wh_power != null) {
+      change.wh_power_mode = Number(wh_power) > 0 ? 'man' : 'auto';
+      if (Number(wh_power) > 0) change.wh_power = Number(wh_power);
+    }
+    if (wh_empty_hours != null) change.wh_empty_hours = Number(wh_empty_hours);
+  }
+  await observer.saveConfig(change);
   return DONE;
 };
 const waterCard = (s, card, graph) => {
@@ -545,7 +592,7 @@ const waterCard = (s, card, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${state}. Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}.${next ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(use, s.now)}`,
+          `${state}. Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}.${water.wait ? ` ${water.wait}.` : ''}${next ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(use, s.now)}`,
           300,
         ),
       },

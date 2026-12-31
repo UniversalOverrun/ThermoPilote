@@ -1,5 +1,5 @@
-// Accès à Gladys avec la clé du compte choisi. VERSION OBSERVATION : ce fichier ne contient
-// que des lectures. Les deux seuls envois servent à créer puis à retirer la clé d'accès.
+// Accès à Gladys avec la clé du compte choisi : lectures, clé d'accès, et une seule commande,
+// allumer ou éteindre un contacteur. Elle n'est appelée que si « Commander les appareils » est coché.
 
 const TIMEOUT = 15e3;
 
@@ -73,6 +73,15 @@ export async function revokeKey(base, { key, session }, fetcher) {
     fetcher,
   });
 }
+
+/** Allume ou éteint un contacteur. Gladys accepte l'ordre ; l'état lu ensuite le confirme. */
+export const switchTo = (base, key, selector, on, fetcher) =>
+  call(base, `/api/v1/device_feature/${encodeURIComponent(selector)}/value`, {
+    method: 'POST',
+    headers: { Authorization: key },
+    body: { value: on ? 1 : 0 },
+    fetcher,
+  });
 
 export function reader(base, key, fetcher) {
   const get = (path) => call(base, path, { headers: { Authorization: key }, fetcher });

@@ -34,10 +34,12 @@ test('descriptions entre 10 et 100 caractères', () => {
     assert.ok(text.length >= 10 && text.length <= 100);
 });
 
-test('aucune adresse de commande de Gladys dans le code', async () => {
+test('une seule adresse de commande dans le code, celle du contacteur', async () => {
+  const only = 'device_feature/${encodeURIComponent(selector)}/value`';
+  assert.equal((await read('src/gladys.js')).split(only).length, 2);
   for (const name of await readdir(new URL('../src/', import.meta.url))) {
     assert.doesNotMatch(
-      await read(`src/${name}`),
+      (await read(`src/${name}`)).replace(only, ''),
       /device_feature\/(?!aggregated_states\?)|setValue|\/scene\//,
       name,
     );

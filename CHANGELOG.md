@@ -6,6 +6,14 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- « Commander les appareils » : décoché au départ. Coché, Thermopilote allume et éteint les chauffages
+  et le chauffe-eau. Il part de l'état réel, attend qu'un arrêt soit confirmé avant d'allumer autre
+  chose, réessaie un ordre perdu et signale un contacteur qui ne répond pas ou qu'une autre
+  commande change.
+- La carte du chauffe-eau règle aussi les heures creuses, la puissance et l'arrêt sans personne.
+
 ## [0.1.12] - 2026-12-31
 
 ### Fixed

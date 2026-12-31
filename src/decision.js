@@ -1,4 +1,4 @@
-// Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande.
+// Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
 import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { planTrip, tripPhase } from './absence.js';
@@ -10,6 +10,9 @@ import { houseRest } from './puissance.js';
 const HYSTERESIS = 0.2;
 // Quand la puissance manque, une pièce occupée passe devant une pièce vide, sauf si celle-ci est
 // plus loin de sa consigne d'au moins 1,5 °C.
+// Un chauffage en marche garde sa place, sauf si une autre pièce est bien plus froide (1,5 °C de plus) :
+// sinon deux pièces proches se passeraient la main toutes les 5 minutes.
+const KEEP = 3; // demi-degrés
 const OCCUPIED = 3; // demi-degrés
 
 export const powerOf = (item, learned) =>
@@ -296,7 +299,9 @@ export function decide(input) {
     return h.wants ? 1 : 4;
   };
   const steps = (h) =>
-    Math.round((h.gap ?? 0) * 2) + (h.rooms.some((r) => usedBy(r).length) ? OCCUPIED : 0);
+    Math.round((h.gap ?? 0) * 2) +
+    (h.rooms.some((r) => usedBy(r).length) ? OCCUPIED : 0) +
+    (h.before.on && h.wants ? KEEP : 0);
   heaters.sort(
     (a, b) =>
       rank(a) - rank(b) ||
@@ -325,7 +330,7 @@ export function decide(input) {
       on = true;
       left -= h.power;
       used += h.power;
-      state = 'Devrait chauffer';
+      state = config.control ? 'Chauffage demandé' : 'Devrait chauffer';
     } else if (h.before.on) state = 'À couper : puissance dépassée';
     else
       state =
@@ -346,6 +351,7 @@ export function decide(input) {
         : state,
       power: h.power,
       target: h.target,
+      unknown: h.gap === null && h.target !== null,
       real: reading?.on ?? null,
       realPower: reading?.power ?? null,
     });

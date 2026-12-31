@@ -1,7 +1,8 @@
 # Thermopilote
 
-Thermopilote observe tes chauffages, ton chauffe-eau et ta consommation, puis
-explique ce qu'il ferait. **Cette version n'allume et n'éteint rien.**
+Thermopilote répartit la puissance entre tes chauffages et ton chauffe-eau. **Au départ, il observe
+et explique, sans rien allumer ni éteindre.** Il ne commande que si tu coches « Commander les
+appareils ».
 
 ## Mise en route
 
@@ -16,6 +17,20 @@ explique ce qu'il ferait. **Cette version n'allume et n'éteint rien.**
 5. Dans **Appareils**, choisis l'appareil Gladys de chaque capteur et de chaque
    chauffage. La mesure de puissance d'un contacteur est trouvée toute seule.
 6. Ajoute les cartes Thermopilote à ton tableau de bord.
+
+## Passer à la commande
+
+1. Laisse-le observer quelques jours et vérifie que ses choix te conviennent.
+2. Désactive les scènes et les automatismes qui commandent déjà les chauffages ou le chauffe-eau.
+3. Coche **Commander les appareils**, dans les réglages.
+
+- Il part de l'état réel de chaque contacteur et n'allume rien tant qu'un arrêt nécessaire n'est pas
+  confirmé.
+- Un ordre sans effet est renvoyé, puis signalé. Un contacteur changé plusieurs fois par une autre
+  commande est signalé aussi.
+- Un radiateur sans température connue, même estimée, est laissé comme il est.
+- Si Thermopilote ou Gladys s'arrête, ou si tu décoches, chaque appareil reste dans son dernier état.
+  Garde donc le thermostat de chaque radiateur réglé à une température raisonnable.
 
 ## Les réglages
 
@@ -78,8 +93,8 @@ enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les r
   pendant quelques heures, ou jusqu'au prochain changement de mode. Une fenêtre ouverte ou le départ
   de tout le monde passe avant.
 - **Été** : « Couper tous les chauffages » dans les réglages, ou « Été : tout couper » sur la carte **Réglages rapides**, passe
-  avant tout le reste, hors-gel compris. Le chauffe-eau continue. Cette version n'envoie encore aucune
-  commande : coupe aussi les chauffages dans Gladys.
+  avant tout le reste, hors-gel compris. Le chauffe-eau continue. Sans « Commander les
+  appareils », coupe aussi les chauffages dans Gladys.
 - **Mode fixe** : dans **Activités** ou sur le plan, une pièce peut rester en Confort, Nuit, Éco ou
   Hors-gel tant que quelqu'un est là. Sinon elle passe en Absence. Une fenêtre ouverte et la limite de
   puissance passent avant.

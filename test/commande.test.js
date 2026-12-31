@@ -1,0 +1,261 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createObserver } from '../src/observateur.js';
+import { planOrders, realStates } from '../src/commande.js';
+import { MIN } from '../src/temps.js';
+import { maison } from './aide.js';
+
+const silent = { info() {}, warn() {}, error() {}, debug() {} };
+const POWER = { 'c-salon': 1400, 'c-cuisine': 900, 'c-chambre': 1500, 'c-eau': 2300 };
+const ROOM = { 'c-salon': 'salon', 'c-cuisine': 'cuisine', 'c-chambre': 'chambre' };
+
+/**
+ * Une fausse maison qui réagit : température, puissances lues toutes les 3 min, compteur en retard.
+ * `lose(dev, on, t)` : cet ordre se perd-il ?
+ */
+async function vie({ config = {}, house = {}, start = '2026-12-30T12:00', lose = () => false }) {
+  const w = {
+    now: new Date(start).getTime(),
+    on: { 'c-salon': false, 'c-cuisine': false, 'c-chambre': false, 'c-eau': false },
+    t: { salon: 16, cuisine: 16, chambre: 15 },
+    other: 300,
+    down: false,
+    orders: [],
+    changed: {},
+    peak: 0,
+    log: [],
+  };
+  const seen = { power: {}, at: w.now, meter: 300, meterAt: w.now };
+  const f = (selector, category, type, last_value, at) => ({
+    name: type,
+    selector,
+    category,
+    type,
+    last_value,
+    read_only: false,
+    last_value_changed: new Date(at).toISOString(),
+  });
+  const total = () =>
+    w.other + Object.keys(POWER).reduce((sum, d) => sum + (w.on[d] ? POWER[d] : 0), 0);
+  const devices = () => [
+    ...Object.entries(w.t).map(([room, t]) => ({
+      name: room,
+      selector: `d-${room}`,
+      features: w.mute?.includes(room)
+        ? []
+        : [f(`t-${room}`, 'temperature-sensor', 'decimal', t, w.now)],
+    })),
+    ...Object.keys(POWER).map((dev) => ({
+      name: dev,
+      selector: `d-${dev}`,
+      features: [
+        f(dev, 'switch', 'binary', w.on[dev] ? 1 : 0, w.changed[dev] ?? w.now - 36e5),
+        f(`p-${dev}`, 'switch', 'power', seen.power[dev] ?? 0, seen.at),
+      ],
+    })),
+    {
+      name: 'Compteur',
+      selector: 'd-compteur',
+      features: [f('compteur', 'energy-sensor', 'power', seen.meter, seen.meterAt)],
+    },
+  ];
+  const fetcher = async (url, { method, body }) => {
+    const path = new URL(url).pathname;
+    const reply = (value) => ({ ok: true, status: 200, json: async () => value });
+    if (w.down) throw new Error('coupé');
+    if (path.endsWith('/login')) return reply({ access_token: 'j', firstname: 'x' });
+    if (path.endsWith('/api_key')) return reply({ api_key: 'k', session_id: 's' });
+    if (path.endsWith('/user')) return reply([]);
+    if (path.endsWith('/aggregated_states')) return reply([]);
+    const order = /device_feature\/(.+)\/value$/.exec(path);
+    if (order) {
+      assert.equal(method, 'POST');
+      const dev = order[1];
+      const on = JSON.parse(body).value === 1;
+      w.orders.push({ at: w.now, dev, on });
+      if (!lose(dev, on, w) && w.on[dev] !== on) {
+        w.on[dev] = on;
+        w.changed[dev] = w.now;
+        w.log.push({ at: w.now, dev, on });
+      }
+      w.peak = Math.max(w.peak, total());
+      return reply({});
+    }
+    return reply(devices());
+  };
+  const data = {};
+  const observer = createObserver({
+    store: { read: async (k, d) => data[k] ?? d, write: async (k, v) => (data[k] = v) },
+    base: 'http://gladys',
+    fetcher,
+    clock: () => w.now,
+    log: silent,
+  });
+  await observer.load();
+  await observer.setConfig({
+    control: true,
+    off_peak_boost: false,
+    max_power: 3500,
+    margin: 200,
+    wh_power_mode: 'man',
+    wh_power: 2300,
+    ...config,
+  });
+  await observer.link('a@b.c', 'x');
+  await observer.setHouse(maison(house));
+  w.run = async (minutes, each = () => {}) => {
+    for (let i = 0; i < minutes * 2; i++) {
+      w.now += MIN / 2;
+      for (const [dev, room] of Object.entries(ROOM)) w.t[room] += w.on[dev] ? 2 / 120 : -0.6 / 120;
+      if (i % 6 === 0) {
+        seen.at = w.now;
+        for (const d of Object.keys(POWER)) seen.power[d] = w.on[d] ? POWER[d] : 0;
+      }
+      if (i % 4 === 0) Object.assign(seen, { meter: total(), meterAt: w.now });
+      each(i);
+      await observer.refresh();
+      w.peak = Math.max(w.peak, total());
+    }
+  };
+  return { w, observer, total, faults: () => observer.snapshot().live.faults.map((x) => x.text) };
+}
+
+test('deux jours de commande : puissance jamais dépassée, durées tenues, pièces chaudes', async () => {
+  const { w, faults } = await vie({});
+  await w.run(48 * 60);
+  assert.ok(w.peak <= 3500, `pic ${w.peak}`);
+  assert.ok(w.t.salon > 17.5 && w.t.chambre > 15.5, JSON.stringify(w.t));
+  assert.ok(w.log.some((l) => l.dev === 'c-eau' && l.on));
+  const last = {};
+  for (const l of w.log) {
+    const before = last[l.dev];
+    if (before && l.dev !== 'c-eau')
+      assert.ok(l.at - before.at >= 4.5 * MIN, `${l.dev} : ${(l.at - before.at) / MIN} min`);
+    last[l.dev] = l;
+  }
+  // Chaque ordre envoyé change vraiment quelque chose : rien n'est répété pour rien.
+  assert.equal(w.orders.length, w.log.length);
+  assert.deepEqual(faults(), []);
+});
+
+test('un arrêt perdu : rien ne s’allume à sa place, l’ordre est renvoyé puis signalé', async () => {
+  let lost = false;
+  const { w, observer, faults } = await vie({ lose: (dev, on) => lost && !on });
+  await w.run(30);
+  assert.ok(Object.values(w.on).some(Boolean));
+  lost = true;
+  await observer.setConfig({ ...observer.config, wh_mode: 'force' });
+  await w.run(20);
+  assert.ok(w.peak <= 3500, `pic ${w.peak}`);
+  assert.equal(w.on['c-eau'], false);
+  assert.ok(faults().some((t) => /ne répond pas à la demande d’arrêt/.test(t)));
+  lost = false;
+  await w.run(25);
+  assert.equal(w.on['c-eau'], true);
+  assert.ok(w.peak <= 3500);
+  assert.ok(!faults().some((t) => /ne répond pas/.test(t)));
+});
+
+test('Gladys coupée : aucun ordre, puis la commande reprend seule', async () => {
+  const { w, observer } = await vie({});
+  await w.run(30);
+  const count = w.orders.length;
+  w.down = true;
+  await w.run(60);
+  assert.equal(w.orders.length, count);
+  assert.match(observer.snapshot().error, /ne répond pas/);
+  w.down = false;
+  await w.run(60);
+  assert.equal(observer.snapshot().error, null);
+  assert.ok(w.orders.length > count);
+  assert.ok(w.peak <= 3500);
+});
+
+test('capteur muet sans estimation possible : le radiateur est laissé comme il est', async () => {
+  const { w } = await vie({});
+  w.mute = ['salon', 'cuisine', 'chambre'];
+  w.on['c-salon'] = true;
+  const count = w.orders.length;
+  await w.run(60);
+  assert.equal(w.on['c-salon'], true);
+  assert.equal(w.orders.slice(count).filter((o) => o.dev !== 'c-eau').length, 0);
+});
+
+test('été : tout est éteint et le reste, même rallumé par ailleurs ; l’autre commande est signalée', async () => {
+  const { w, observer, faults } = await vie({});
+  await w.run(20);
+  await observer.setConfig({ ...observer.config, summer: true });
+  await w.run(5);
+  for (const dev of Object.keys(ROOM)) assert.equal(w.on[dev], false, dev);
+  await w.run(40, (i) => {
+    if (i % 20 === 0) {
+      w.on['c-salon'] = true;
+      w.changed['c-salon'] = w.now;
+    }
+  });
+  assert.equal(w.on['c-salon'], false);
+  assert.ok(faults().some((t) => /sans Thermopilote/.test(t)));
+});
+
+test('four allumé : les chauffages sont coupés, puis le chauffe-eau en dernier recours', async () => {
+  const { w, observer, total } = await vie({ config: { wh_mode: 'force' } });
+  await w.run(20);
+  assert.equal(w.on['c-eau'], true);
+  w.other = 2600;
+  await w.run(25);
+  assert.equal(w.on['c-eau'], false);
+  assert.ok(total() <= 3500);
+  assert.match(observer.snapshot().live.decision.water.wait, /En pause|Attend/);
+  w.other = 300;
+  await w.run(40);
+  assert.equal(w.on['c-eau'], true);
+});
+
+test('commande décochée : plus aucun ordre', async () => {
+  const { w, observer } = await vie({});
+  await w.run(20);
+  const count = w.orders.length;
+  await observer.setConfig({ ...observer.config, control: false });
+  await w.run(120);
+  assert.equal(w.orders.length, count);
+});
+
+test('réglages effacés par la page de Gladys : la commande et l’été reviennent seuls', async () => {
+  const saved = [];
+  const data = {};
+  const observer = createObserver({
+    store: { read: async (k, d) => d, write: async (k, v) => (data[k] = v) },
+    base: '',
+    log: silent,
+    saveConfig: async (change) => {
+      saved.push(change);
+    },
+  });
+  await observer.load();
+  const labels = { control: { label: 'c' }, summer: { label: 's' }, max_power: { label: 'm' } };
+  await observer.setConfig({ control: true, summer: true, max_power: 9000 });
+  let before = observer.config;
+  await observer.setConfig({});
+  await observer.noteConfig(before, labels);
+  assert.deepEqual(saved, [{ control: true, summer: true }]);
+  // Décoché seul, à la main : on ne le remet pas.
+  await observer.setConfig({ control: true, max_power: 9000 });
+  before = observer.config;
+  await observer.setConfig({ max_power: 9000 });
+  await observer.noteConfig(before, labels);
+  assert.equal(saved.length, 1);
+});
+
+test('ordre en cours : il compte comme l’état réel, le temps d’être confirmé', () => {
+  const now = Date.now();
+  const house = maison();
+  const readings = { h1: { on: false, changedAt: now - 60 * MIN } };
+  const orders = {
+    'c-salon': { want: true, ok: false, first: now - MIN, at: now - MIN, tries: 1 },
+  };
+  const s = realStates({ house, readings, orders, virtual: {}, now });
+  assert.equal(s.h1.on, true);
+  const old = realStates({ house, readings, orders, virtual: {}, now: now + 5 * MIN });
+  assert.equal(old.h1.on, false);
+  assert.equal(typeof planOrders, 'function');
+});

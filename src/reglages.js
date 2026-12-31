@@ -9,6 +9,7 @@ export const FIXED = ['', 'Confort', 'Nuit', 'Éco', 'Hors-gel'];
 export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
 
 export const DEFAULT_CONFIG = {
+  control: false,
   auto: true,
   summer: false,
   look: 'maquette',

@@ -11,13 +11,15 @@ import { circuitsOf, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { readWindows } from './fenetres.js';
-import { createKey, reader, revokeKey } from './gladys.js';
+import { createKey, reader, revokeKey, switchTo } from './gladys.js';
+import { planOrders, realStates } from './commande.js';
 import { HOUR, MIN } from './temps.js';
 import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
 const JOURNAL = 300;
 const FULL = 10 * MIN; // entre deux lectures de tous les appareils de Gladys
 const FRESH = MIN; // une lecture de Gladys plus récente peut resservir
+const AGAIN = 6e3; // un ordre envoyé est vérifié peu après
 const HISTORY = 288; // 24 heures, un point toutes les 5 minutes
 
 export function createObserver({
@@ -40,6 +42,7 @@ export function createObserver({
     presence: {},
     people: {},
     virtual: {},
+    orders: {},
     history: {},
     emptySince: null,
     powerSeen: {},
@@ -63,6 +66,7 @@ export function createObserver({
   let whole = null; // dernière lecture complète : { at, devices }
   let watched = 0; // dernier passage de quelqu'un sur l'interface
   let saved = 0;
+  let recheck = null; // relecture peu après un ordre
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
   let writer = null;
@@ -238,6 +242,15 @@ export function createObserver({
     for (const p of present) learnPresence((memory.people[p.id] ??= {}), p.in, now);
     memory.emptySince = home || !present.length ? null : (memory.emptySince ?? now);
 
+    // En commande, les durées minimales partent de l'état réel des contacteurs.
+    if (config.control)
+      memory.virtual = realStates({
+        house,
+        readings,
+        orders: memory.orders,
+        virtual: memory.virtual,
+        now,
+      });
     const decision = decide({
       house,
       config,
@@ -289,6 +302,9 @@ export function createObserver({
       learned: memory,
       now,
     });
+
+    if (config.control) faults.push(...(await command({ decision, whReading, meter, now })));
+    else memory.orders = {};
 
     // Journal : seulement ce qui change
     note(now, 'mode', `Mode ${decision.mode} : ${decision.why}`);
@@ -345,6 +361,48 @@ export function createObserver({
     };
     if (now - saved >= 15 * MIN) await persist(now);
   }
+
+  /** Envoie les ordres du moment, arrêts d'abord. Au premier échec, le prochain passage réessaie. */
+  async function command({ decision, whReading, meter, now }) {
+    const { send, waits, faults } = planOrders({
+      house,
+      config,
+      decision,
+      whReading,
+      meter,
+      whPower: powerOfWater(),
+      orders: memory.orders,
+      readAt: last.at,
+      now,
+    });
+    for (const h of decision.heaters) if (waits[h.id]) h.state = waits[h.id];
+    if (waits.wh) decision.water.wait = waits.wh;
+    for (const { dev, id, name, on, again } of send) {
+      try {
+        await switchTo(base, access.key, dev, on, fetcher);
+      } catch (e) {
+        if (e.status === 401) throw e;
+        faults.push({ key: `envoi:${id}`, text: `${name} : ordre non envoyé. ${e.message}` });
+        // Gladys ne répond plus : inutile d'attendre pour chaque appareil.
+        if (e.status === 0) break;
+        continue;
+      }
+      if (!again) {
+        previous[`o:${id}`] = null;
+        note(now, `o:${id}`, `Commande : ${name} ${on ? 'allumé' : 'éteint'}`);
+      }
+    }
+    if (send.length && !recheck) {
+      recheck = setTimeout(() => {
+        recheck = null;
+        observer.refresh();
+      }, AGAIN);
+      recheck.unref?.();
+    }
+    return faults;
+  }
+  const powerOfWater = () =>
+    config.wh_power_mode === 'auto' && memory.power.wh ? memory.power.wh : config.wh_power;
 
   /** Relit l'historique par petits morceaux, sans jamais retarder les décisions. */
   function fetchPast(client, index) {
@@ -438,6 +496,10 @@ export function createObserver({
       const own = Object.keys(labels).filter((k) => k !== 'ui_password' && before[k] !== plain[k]);
       const lost = own.filter((k) => config[k] === plain[k]);
       if (!lost.length || own.some((k) => config[k] === before[k])) return null;
+      // Effacés avec d'autres réglages, ces deux-là reviennent tout de suite : sans eux, le chauffage
+      // resterait figé, ou repartirait en été.
+      const vital = lost.filter((k) => ['control', 'summer'].includes(k));
+      const back = lost.length > vital.length ? vital : [];
       memory.lost = {
         at: clock(),
         values: Object.fromEntries(lost.map((k) => [k, before[k]])),
@@ -446,7 +508,9 @@ export function createObserver({
           return `${label} : ${options[before[k]] ?? show(before[k])}`;
         }),
       };
-      return persist();
+      return back.length
+        ? saveConfig(Object.fromEntries(back.map((k) => [k, before[k]]))).then(() => persist())
+        : persist();
     },
     /** Remet les réglages perdus, ou oublie la proposition. */
     async settleLost(back) {

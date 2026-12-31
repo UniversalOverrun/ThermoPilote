@@ -107,7 +107,12 @@ export async function createApp({
     const s = observer.snapshot();
     const ok = s.linked && !s.error;
     const message = ok
-      ? { fr: 'Observation en cours, aucune commande envoyée', en: 'Observing, no command is sent' }
+      ? observer.config.control
+        ? { fr: 'Thermopilote commande les appareils', en: 'Thermopilote controls the devices' }
+        : {
+            fr: 'Observation en cours, aucune commande envoyée',
+            en: 'Observing, no command is sent',
+          }
       : s.linked
         ? { fr: s.error, en: 'Gladys cannot be read' }
         : {

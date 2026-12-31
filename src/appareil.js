@@ -26,7 +26,7 @@ export function describeDevice(gladys) {
   return {
     name: 'Thermopilote',
     external_id: gladys.externalId(ID),
-    model: 'Observation',
+    model: 'Chauffage et chauffe-eau',
     features: [power('prevue', 'Puissance prévue'), power('restante', 'Puissance restante')],
   };
 }

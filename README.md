@@ -4,8 +4,8 @@ Une intégration [Gladys Assistant](https://gladysassistant.com) qui répartit l
 puissance entre les chauffages et le chauffe-eau, selon la présence, les heures
 creuses et les habitudes de la maison.
 
-> **Version observation (0.1.0).** Elle lit Gladys et montre ce qu'elle ferait,
-> avec la raison. Elle n'allume et n'éteint rien.
+> **Observation d'abord.** Au départ, Thermopilote lit Gladys et montre ce qu'elle ferait, avec la
+> raison. Elle n'allume et n'éteint les appareils que si « Commander les appareils » est coché.
 
 ## Ce qu'elle fait
 
@@ -45,8 +45,9 @@ Thermopilote demande donc une seule fois l'e-mail et le mot de passe d'un compte
 Gladys, crée une clé d'accès, puis oublie le mot de passe. La clé reste dans son
 dossier de données et n'est jamais envoyée au navigateur.
 
-Gladys ne propose pas de clé en lecture seule. Dans cette version, c'est le code
-qui se limite à lire, et un test le vérifie à chaque envoi.
+Gladys ne propose pas de clé en lecture seule. La seule commande que le code sait
+envoyer est d'allumer ou d'éteindre un contacteur choisi dans l'interface, et des
+tests vérifient que rien ne part tant que « Commander les appareils » est décoché.
 
 ## Développement
 
