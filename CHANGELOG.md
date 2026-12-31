@@ -13,10 +13,18 @@ Les changements visibles de Thermopilote. Le format suit
   voisine dont la fenêtre est ouverte est écartée s'il y en a une autre. Même principe pour l'humidité.
 - Escalier et pièces superposées : le calcul tient compte du sens, car la chaleur monte, et de la surface commune.
 - Plusieurs capteurs en panne à la fois : des pièces mesurées plus loin servent aussi, avec moins de poids.
+  Elles sont calculées ensemble : le radiateur de l'une réchauffe un peu les autres.
+- Un radiateur qui marche par petits coups compte mieux dans la température estimée. Avant, la pièce semblait trop
+  froide et chauffait trop.
+- Fenêtre ouverte dans une pièce sans capteur de température : l'estimation baisse vers la température dehors, puis
+  remonte peu à peu après la fermeture. Il faut un capteur de fenêtre.
 - Thermopilote apprend à part ce que le chauffage ajoute dans chaque pièce, tant que son capteur marche.
 
 ### Added
 
+- Réglage « Fenêtre ouverte : couper le chauffage après (secondes) », 5 par défaut (1 minute avant). Les capteurs de
+  fenêtre, et eux seuls, sont lus deux fois pendant ce délai : toutes les 2,5 secondes au départ. Après une coupure, le radiateur garde son temps de repos : une
+  porte-fenêtre qu'on traverse ne le fait pas clignoter.
 - Case « Bouche de VMC dans cette pièce » : sa perte de chaleur compte dans la température estimée.
 
 ## [0.1.26] - 2026-12-31

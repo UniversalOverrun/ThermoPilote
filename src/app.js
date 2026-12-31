@@ -205,12 +205,24 @@ export async function createApp({
   });
 
   const timer = setInterval(() => observer.refresh(), period);
+  // Les capteurs de fenêtre seuls, plus souvent : deux fois pendant le délai choisi (5 s : toutes les 2,5 s).
+  let glance = null;
+  const look = () => {
+    const wait = Math.min(15, Math.max(1, observer.config.window_delay / 2)) * 1000;
+    glance = setTimeout(async () => {
+      await observer.peek();
+      if (glance) look();
+    }, wait);
+  };
+  look();
   return {
     observer,
     web,
     async stop() {
       for (const { timer } of nudges.values()) clearTimeout(timer);
       clearInterval(timer);
+      clearTimeout(glance);
+      glance = null;
       await observer.persist();
       web.server.closeAllConnections();
       await new Promise((resolve) => web.server.close(resolve));

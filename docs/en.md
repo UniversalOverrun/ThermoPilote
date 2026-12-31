@@ -89,7 +89,7 @@ Good to know:
 
 - Readings can arrive minutes late. A new heater waits until the room for it is certain.
   An oven switched on between two readings stays invisible until the next one: keep a margin.
-- Select a window on the plan to pick its opening sensor. Without one, a fast temperature
+- Select a window on the plan to pick its opening sensor. Heating pauses after the delay you choose (5 seconds by default). Without one, a fast temperature
   drop pauses the room.
 
 ## Plan an absence

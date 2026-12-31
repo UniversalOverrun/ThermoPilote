@@ -97,7 +97,8 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 - **Retard du compteur** : une mesure peut arriver plusieurs minutes après l'allumage. Un
   nouveau chauffage attend que la place soit sûre. Un four allumé entre deux mesures reste
   invisible jusqu'à la suivante : garde une marge.
-- **Fenêtre ouverte** : choisis le capteur en touchant la fenêtre sur le plan. Sans capteur,
+- **Fenêtre ouverte** : choisis le capteur en touchant la fenêtre sur le plan. Le chauffage est coupé après
+  le délai choisi, 5 secondes au départ, et reprend après la fermeture, une fois passée sa durée minimale d'arrêt. Sans capteur,
   une chute rapide de température met la pièce en pause. Coche « Cette fenêtre ne s'ouvre jamais » pour
   l'éviter.
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
@@ -187,7 +188,8 @@ Il n'y a jamais « Cloud » : tout passe par ton réseau.
 
 - « ≈ » veut dire que la température est estimée à partir des pièces voisines : une pièce ouverte compte plus qu'un
   escalier, une porte ou un mur. Une pièce au-dessus ou en dessous compte un peu.
-  L'interface montre la part de chacune et la confiance. Coche « Bouche de VMC » pour les pièces qui en ont une :
+  L'interface montre la part de chacune et la confiance. Si son capteur de fenêtre signale une ouverture,
+  l'estimation baisse, puis remonte après la fermeture. Coche « Bouche de VMC » pour les pièces qui en ont une :
   onglet **Plan**, puis touche la pièce.
 - Les habitudes demandent quelques semaines avant de servir.
 - L'interface ne s'ouvre pas à travers Gladys Plus. Les cartes, si.

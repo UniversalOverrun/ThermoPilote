@@ -148,9 +148,12 @@ export function learnOffsets(memory, pairs, measured, now, heats = {}) {
   }
 }
 
-/** Écart sans chauffage (`offset`) et effet d'une heure de chauffe (`gain`, null si inconnu). */
+/**
+ * Écart sans chauffage (`offset`) et effet d'une heure de chauffe (`gain`, null si inconnu : l'écart est
+ * alors celui d'une chauffe moyenne, `usual`).
+ */
 export function offsetOf({ v, s, m = 0 }) {
-  if (m < ENOUGH) return { offset: v, gain: null };
+  if (m < ENOUGH) return { offset: v, gain: null, usual: s ? s[0] : 0.3 };
   const [heat, gap, heat2, both] = s;
   const spread = heat2 - heat * heat;
   // Chauffage presque toujours allumé, ou presque jamais : son effet ne se voit pas encore.

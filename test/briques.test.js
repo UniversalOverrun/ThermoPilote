@@ -10,7 +10,7 @@ import {
   HOUR,
   MIN,
 } from '../src/temps.js';
-import { estimate, neighbours, roomOf, sharedFloor } from '../src/maison.js';
+import { chillShare, estimate, heatShare, neighbours, roomOf, sharedFloor } from '../src/maison.js';
 import {
   confirmPresence,
   habitsReady,
@@ -63,13 +63,13 @@ test('heures creuses, y compris après minuit et avec une faute de frappe', () =
 test('estimation : voisine par la porte, écart appris, pas de voisine', () => {
   const house = maison();
   const cuisine = house.rooms[1];
-  const e = estimate(house, cuisine, { measured: { salon: 20 }, heated: 1 });
+  const e = estimate(house, cuisine, { measured: { salon: 20 }, heats: { cuisine: 1 } });
   assert.equal(e.from, 'Salon');
-  assert.equal(e.t, 19.8);
+  assert.ok(Math.abs(e.t - 20.1) < 1e-9, String(e.t));
   const appris = estimate(house, cuisine, {
     measured: { salon: 20 },
     offsets: { 'cuisine>salon': { v: -1.5, n: 9 } },
-    heated: 0.5,
+    heats: { cuisine: 0.3 },
   });
   assert.equal(appris.t, 18.5);
   assert.ok(appris.confidence > e.confidence);
@@ -238,7 +238,7 @@ test('escalier et ouverture : passages de chaleur plus forts qu’une porte', ()
     ['s', 'stairs'],
     ['c', 'wall'],
   ]);
-  assert.equal(estimate(house, cuisine, { measured: { s: 20 } }).t, 19.5);
+  assert.ok(Math.abs(estimate(house, cuisine, { measured: { s: 20 } }).t - 19.5) < 1e-6);
   const both = estimate(house, palier, { measured: { s: 20, c: 15 } });
   assert.equal(both.from, 'Salon et Chambre');
   assert.ok(both.sources[0].share > 0.7 && both.t > 18, JSON.stringify(both));
@@ -370,7 +370,7 @@ test('pièces superposées : surface commune, sens, et étages mal alignés', ()
 
 test('écart appris : l’effet du chauffage est séparé, une ancienne mémoire sert encore', () => {
   const memory = { v: { 'a>b': { v: 1, n: 40 } } };
-  assert.deepEqual(offsetOf(memory.v['a>b']), { offset: 1, gain: null });
+  assert.deepEqual(offsetOf(memory.v['a>b']), { offset: 1, gain: null, usual: 0.3 });
   for (let i = 1; i <= 400; i += 1) {
     const heat = i % 40 < 12 ? 2 : 0;
     learnOffsets(memory, [['a', 'b']], { a: 17 + 1.5 * heat, b: 18 }, now + i * 10 * MIN, {
@@ -384,6 +384,46 @@ test('écart appris : l’effet du chauffage est séparé, une ancienne mémoire
   for (let i = 1; i <= 60; i += 1)
     learnOffsets(cold, [['a', 'b']], { a: 17, b: 18 }, now + i * 10 * MIN);
   assert.deepEqual(offsetOf(cold.v['a>b']), { offset: -1, gain: 0.8 });
+});
+
+test('chauffage par petits coups : il compte, et la pièce d’à côté sans capteur en profite un peu', () => {
+  let heat;
+  for (let m = 0; m < 12 * 60; m += 1) heat = heatShare(heat, m % 6 < 2, now + m * MIN);
+  assert.ok(heat.v > 0.8 && heat.v < 1.2, String(heat.v));
+  const house = maison();
+  const [, cuisine, chambre] = house.rooms;
+  assert.ok(chambre);
+  const guess = (heats) => estimate(house, cuisine, { measured: { salon: 18 }, heats }).t;
+  const [idle, own, other] = [{}, { cuisine: 1 }, { chambre: 1 }].map(guess);
+  assert.ok(own > idle + 0.5 && other >= idle && other < own);
+});
+
+test('fenêtre ouverte sans capteur de température : l’estimation baisse, puis remonte', () => {
+  const house = maison();
+  const cuisine = house.rooms[1];
+  let chill;
+  let t = now;
+  const wait = (minutes, open) => {
+    for (let i = 0; i < minutes; i += 1) chill = chillShare(chill, open, (t += MIN));
+    return estimate(house, cuisine, {
+      measured: { salon: 20 },
+      outside: 5,
+      chills: { cuisine: chill.v },
+      airing: (r) => open && r === cuisine,
+    });
+  };
+  const before = wait(5, false);
+  const short = wait(10, true);
+  const long = wait(50, true);
+  assert.equal(before.chill, 0);
+  assert.ok(short.chill > 0.7 && short.chill < 1.5, String(short.chill));
+  assert.ok(long.t < short.t - 2 && long.t > 12, String(long.t));
+  const after = wait(30, false);
+  assert.ok(after.t > long.t + 1 && after.t < before.t - 1);
+  assert.ok(Math.abs(wait(6 * 60, false).t - before.t) < 0.1);
+  // Plus chaud dehors : l'estimation ne monte pas.
+  const summer = { measured: { salon: 20 }, chills: { cuisine: 0.4 } };
+  assert.equal(estimate(house, cuisine, { ...summer, outside: 28 }).chill, 0);
 });
 
 test('VMC : pièce estimée plus fraîche s’il fait froid dehors, sauf si l’écart est déjà appris', () => {

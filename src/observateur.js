@@ -4,7 +4,15 @@ import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
 import { findFaults } from './defauts.js';
-import { estimate, heatShare, humidities, itemsOf, roomOf, sharedFloor } from './maison.js';
+import {
+  chillShare,
+  estimate,
+  heatShare,
+  humidities,
+  itemsOf,
+  roomOf,
+  sharedFloor,
+} from './maison.js';
 import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import {
@@ -68,6 +76,7 @@ export function createObserver({
     virtual: {},
     orders: {},
     heat: {},
+    chill: {},
     history: {},
     marks: {},
     emptySince: null,
@@ -99,6 +108,8 @@ export function createObserver({
   let copied = null; // dernière copie envoyée à Gladys : { at, plan }
   let host = { at: -Infinity, ip: null };
   let recheck = null; // relecture peu après un ordre
+  let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
+  let peeking = false;
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
   let writer = null;
@@ -223,6 +234,11 @@ export function createObserver({
       now,
     });
     const airing = (room) => Boolean(windows.rooms[room.id]);
+    clearTimeout(settle);
+    if (windows.next !== null) {
+      settle = setTimeout(() => observer.refresh(), windows.next - now + 50);
+      settle.unref?.();
+    }
 
     circuits = circuitsUsed({ ...readings, ...tankReadings });
     countUse(memory.use, circuits, {
@@ -283,14 +299,27 @@ export function createObserver({
     });
     const temps = {};
     const pairs = [];
+    // Le chauffage d'une pièce compte aussi pour l'estimation des autres : on les suit toutes d'abord.
+    const heating = {};
+    const heats = {};
+    const chills = {};
     for (const room of house.rooms) {
-      const heating = itemsOf(house, room, 'heater').some((i) => warming[i.id]);
-      memory.heat[room.id] = heatShare(memory.heat[room.id], heating, now);
+      const heaters = itemsOf(house, room, 'heater');
+      heating[room.id] = heaters.some((i) => warming[i.id]);
+      memory.heat[room.id] = heatShare(memory.heat[room.id], heating[room.id], now);
+      memory.chill[room.id] = chillShare(memory.chill[room.id], airing(room), now);
+      chills[room.id] = memory.chill[room.id].v;
+      if (heaters.length) heats[room.id] = memory.heat[room.id].v;
+    }
+    for (const room of house.rooms) {
       learnRate(
         memory.rates,
         runs,
         room.id,
-        { heating, temperature: airing(room) ? null : (measured[room.id] ?? null) },
+        {
+          heating: heating[room.id],
+          temperature: airing(room) ? null : (measured[room.id] ?? null),
+        },
         now,
       );
       learnCooling(
@@ -298,7 +327,7 @@ export function createObserver({
         coolings,
         room.id,
         {
-          resting: !heating && !airing(room),
+          resting: !heating[room.id] && !airing(room),
           temperature: measured[room.id] ?? null,
           outside: air,
         },
@@ -313,7 +342,8 @@ export function createObserver({
         const guess = estimate(house, room, {
           measured,
           offsets: memory.offsets.v,
-          heated: itemsOf(house, room, 'heater').length ? memory.heat[room.id].v : null,
+          heats,
+          chills,
           airing,
           outside: air,
           silentDays: own.length ? Math.min(...own.map((s) => s.days)) : 0,
@@ -321,18 +351,7 @@ export function createObserver({
         temps[room.id] = guess ? { ...guess, estimated: true } : { t: null };
       }
     }
-    learnOffsets(
-      memory.offsets,
-      pairs,
-      measured,
-      now,
-      Object.fromEntries(
-        house.rooms.map((r) => [
-          r.id,
-          itemsOf(house, r, 'heater').length ? memory.heat[r.id].v : 0,
-        ]),
-      ),
-    );
+    learnOffsets(memory.offsets, pairs, measured, now, heats);
 
     // Présence
     const atHome = people ? people.filter((u) => u.home).map((u) => u.selector) : null;
@@ -706,6 +725,35 @@ export function createObserver({
       journal = await store.read('journal', []);
     },
     refresh,
+    /**
+     * Regarde seulement les capteurs de fenêtre, entre deux lectures : Gladys ne prévient pas quand un
+     * appareil d'une autre intégration change. Une fenêtre qui bouge lance une vraie lecture.
+     */
+    async peek() {
+      const used = [
+        ...new Set(
+          house.items.filter((i) => i.k === 'window' && i.dev && !i.shut).map((i) => i.dev),
+        ),
+      ];
+      if (!access || !used.length || peeking || running) return;
+      peeking = true;
+      try {
+        const { features } = indexDevices(await reader(base, access.key, fetcher).devices(used));
+        const moved = used.some(
+          (dev) =>
+            features[dev] && memory.changes[dev] && features[dev].value !== memory.changes[dev].v,
+        );
+        // Une lecture déjà en route a pu commencer avant le mouvement : on la laisse finir.
+        if (moved) {
+          await running;
+          await refresh();
+        }
+      } catch {
+        // Gladys ne répond pas : la lecture suivante le dira.
+      } finally {
+        peeking = false;
+      }
+    },
     persist,
     /** Au démarrage : retrouve le plan dans la copie de Gladys, mais jamais par-dessus un plan d'ici. */
     async restore(text) {

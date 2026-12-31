@@ -7,7 +7,6 @@ const USUAL = 2 * HOUR; // durée qui donne la température habituelle du moment
 const REST = 15 * MIN; // après une reprise, le temps que la pièce se stabilise
 const RISE = 0.3; // la température remonte : la fenêtre est refermée
 const COOLING = HOUR; // radiateur juste coupé : un capteur proche de lui redescend vite, c'est normal
-const SETTLE = MIN; // une porte-fenêtre juste traversée ne coupe rien
 
 /** Pièces qui donnent dehors par cette fenêtre ou cette porte. */
 export const outsideRooms = (house, item) => {
@@ -68,10 +67,14 @@ export function detectDrop(memory, t, { drop, pause, heating = false }, now) {
   return true;
 }
 
-/** { [pièce]: { open, by, since, why } } et la liste des capteurs d'ouverture à vérifier. */
+/**
+ * { [pièce]: { open, by, since, why } } et la liste des capteurs d'ouverture à vérifier. `next` : instant où
+ * une fenêtre qui vient de s'ouvrir coupera le chauffage, null s'il n'y en a pas.
+ */
 export function readWindows({ house, index, measured, memory, config, heating = {}, now }) {
   const rooms = {};
   const sensors = [];
+  let next = null;
   for (const room of house.rooms) {
     const items = house.items.filter(
       (i) =>
@@ -91,7 +94,11 @@ export function readWindows({ house, index, measured, memory, config, heating = 
         ...readOpening(index, i, now),
       }));
     sensors.push(...reads);
-    const open = reads.find((r) => r.ok && r.open && now - r.at >= SETTLE);
+    // Une porte-fenêtre juste traversée ne coupe rien : c'est le délai choisi.
+    const after = (r) => Math.min(r.at, now) + config.window_delay * 1000;
+    const opened = reads.filter((r) => r.ok && r.open);
+    const open = opened.find((r) => after(r) <= now);
+    if (!open) for (const r of opened) next = Math.min(next ?? Infinity, after(r));
     // Un capteur sûr par fenêtre suffit ; sinon la chute de température prend le relais.
     const covered = items.every(
       (i) => i.k === 'window' && reads.some((r) => r.id === i.id && r.ok),
@@ -120,5 +127,5 @@ export function readWindows({ house, index, measured, memory, config, heating = 
         why: 'Chute rapide de température, fenêtre sans doute ouverte',
       };
   }
-  return { rooms, sensors };
+  return { rooms, sensors, next };
 }

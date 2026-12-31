@@ -67,6 +67,15 @@ async function vie({
       selector: 'd-compteur',
       features: [f('compteur', 'energy-sensor', 'power', seen.meter, seen.meterAt)],
     },
+    ...(w.window
+      ? [
+          {
+            name: 'Fenêtre',
+            selector: 'd-fenetre',
+            features: [f('fenetre', 'opening-sensor', 'binary', w.window.v, w.window.at)],
+          },
+        ]
+      : []),
   ];
   const fetcher = async (url, { method, body }) => {
     const path = new URL(url).pathname;
@@ -298,7 +307,7 @@ test('cuisine sans capteur : elle chauffe pour de bon, et s’arrête aussi', as
     if (learned) await w.run(60);
     w.mute = ['cuisine'];
     const from = learned ? w.now : 0;
-    await w.run(6 * 60, () => {
+    await w.run(10 * 60, () => {
       w.t.salon = 19.1;
     });
     const runs = w.log.filter((l) => l.dev === 'c-cuisine' && l.at >= from);
@@ -306,6 +315,51 @@ test('cuisine sans capteur : elle chauffe pour de bon, et s’arrête aussi', as
     assert.ok(lengths.length >= 2, `appris ${learned} : ${JSON.stringify(runs)}`);
     assert.ok(Math.min(...lengths) >= 10, `appris ${learned} : ${lengths.join()}`);
   }
+});
+
+test('fenêtre : vue tout de suite, coupée après le délai choisi, sans clignoter', async () => {
+  const items = [
+    ...maison().items,
+    { id: 'f1', k: 'window', l: 0, x: 0, y: 2, v: 1, dev: 'fenetre' },
+  ];
+  const { w, observer } = await vie({ config: { max_power: 9000 }, house: { items } });
+  const move = (v) => (w.window = { v, at: w.now });
+  move(1);
+  await w.run(20);
+  assert.equal(w.on['c-salon'], true);
+  // Traversée en 3 secondes : rien ne se passe.
+  move(0);
+  await observer.peek();
+  assert.equal(w.on['c-salon'], true);
+  w.now += 3000;
+  move(1);
+  await observer.peek();
+  assert.equal(w.on['c-salon'], true);
+  // Ouverte pour de bon : coupée au bout de 5 secondes, même en marche depuis peu.
+  move(0);
+  await observer.peek();
+  w.now += 4000;
+  await observer.refresh();
+  assert.equal(w.on['c-salon'], true);
+  w.now += 1000;
+  await observer.refresh();
+  assert.equal(w.on['c-salon'], false);
+  assert.equal(w.on['c-cuisine'], true);
+  // Refermée aussitôt : le radiateur se repose d'abord.
+  move(1);
+  const count = w.log.length;
+  await observer.peek();
+  await w.run(3);
+  assert.equal(w.log.slice(count).filter((l) => l.dev === 'c-salon').length, 0);
+  await w.run(5);
+  assert.equal(w.on['c-salon'], true);
+  // Délai choisi : 2 minutes.
+  await observer.setConfig({ ...observer.config, window_delay: 120 });
+  move(0);
+  await w.run(1.5);
+  assert.equal(w.on['c-salon'], true);
+  await w.run(1);
+  assert.equal(w.on['c-salon'], false);
 });
 
 test('arrêt forcé : éteint tout de suite, jamais rallumé, gardé après un redémarrage', async () => {

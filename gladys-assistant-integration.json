@@ -566,6 +566,17 @@
       "max": 72
     },
     {
+      "key": "window_delay",
+      "type": "number",
+      "label": {
+        "en": "Window open: pause heating after (seconds)",
+        "fr": "Fenêtre ouverte : couper le chauffage après (secondes)"
+      },
+      "default": 5,
+      "min": 0,
+      "max": 600
+    },
+    {
       "key": "window_drop",
       "type": "number",
       "label": {

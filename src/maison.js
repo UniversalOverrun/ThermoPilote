@@ -170,18 +170,21 @@ function defaultsOf(room, n) {
   const part = Math.min(1, n.floor / (room.w * room.h));
   return { offset, confidence: confidence - 15 * (1 - part) };
 }
-const HEATED_BONUS = 0.8; // °C par heure de chauffe
-const MOST = 3;
-const WARMING = 60; // minutes
+// Degrés gagnés par heure de chauffe récente, tant que ce n'est pas appris. Une pièce ouverte sur une
+// autre partage sa chaleur : elle gagne moins.
+const GAIN = 1.1;
+const GAIN_OPEN = 0.65;
+const FADES = 3; // heures : la chaleur d'une chauffe s'en va peu à peu
+const PASSES = 0.3; // part de cette chaleur qui profite à la pièce d'à côté
 
 /**
- * Effet du chauffage dans une pièce sans capteur, en heures de chauffe. Il monte et descend peu à
- * peu : ajouté d'un coup, il coupait le radiateur au bout de 5 minutes. `memory` : { v, at }.
+ * Chauffe récente d'une pièce, en heures, dont l'effet s'efface peu à peu. Un radiateur qui marche par
+ * petits coups compte donc aussi : deux minutes sur six réchauffent la pièce. `memory` : { v, at }.
  */
 export function heatShare(memory = { v: 0, at: null }, heating, now) {
   const minutes = memory.at === null ? 0 : Math.max(0, now - memory.at) / 60e3;
-  const step = Math.min(10, minutes) / WARMING;
-  return { v: Math.min(MOST, Math.max(0, memory.v + (heating ? step : -step))), at: now };
+  const stays = Math.exp(-Math.min(10, minutes) / 60 / FADES);
+  return { v: memory.v * stays + (heating ? FADES * (1 - stays) : 0), at: now };
 }
 
 /**
@@ -224,50 +227,151 @@ const rounded = (near, shares) =>
     .map((n, i) => ({ name: n.room.name, share: Math.round(shares[i] * 100) / 100 }))
     .sort((a, b) => b.share - a.share);
 
+/**
+ * Pièces sans mesure autour de `room`, elle comprise, chacune avec les pièces dont elle dépend : `share`,
+ * écart (`offset`), perte de la VMC (`vmc`) et effet de son chauffage (`heat`). Un écart appris avec des
+ * pièces mesurées passe avant les écarts de départ.
+ */
+function network(house, room, known, open, { measured, offsets, heats, outside }) {
+  const rooms = new Set([room]);
+  const links = new Map();
+  const temps = house.rooms.filter(known).map((r) => measured[r.id]);
+  const inside = temps.reduce((a, b) => a + b, 0) / temps.length;
+  for (const r of rooms) {
+    const heated = heats[r.id];
+    const learned = reach(house, r, known, open).filter((n) => offsets[`${r.id}>${n.room.id}`]);
+    let list;
+    if (learned.length) {
+      list = learned.map((n) => {
+        const { offset, gain, usual } = offsetOf(offsets[`${r.id}>${n.room.id}`]);
+        // Un écart appris sans l'effet du chauffage contient sa moyenne : on la retire. Il contient
+        // aussi l'effet de la VMC, qui tournait pendant l'apprentissage.
+        const heat = heated == null ? 0 : gain === null ? GAIN * (heated - usual) : gain * heated;
+        return { room: n.room, weight: 1 / Math.max(10, n.doubt - 10) ** 2, offset, vmc: 0, heat };
+      });
+    } else {
+      const near = neighbours(house, r);
+      const gain = near.some((n) => n.link === 'open') ? GAIN_OPEN : GAIN;
+      const vmc = vmcLoss(r, inside, outside);
+      list = near
+        .filter((n) => known(n.room) || open(n.room))
+        .map((n) => {
+          const { offset, confidence } = defaultsOf(r, n);
+          return {
+            room: n.room,
+            weight: 1 / (110 - confidence) ** 2,
+            // Entre deux pièces sans mesure, aucune n'est plus froide que l'autre a priori.
+            offset: known(n.room) ? offset : 0,
+            vmc,
+            heat: gain * (heated ?? 0),
+          };
+        });
+    }
+    const total = list.reduce((sum, n) => sum + n.weight, 0);
+    links.set(
+      r,
+      list.map((n) => ({ ...n, share: n.weight / total })),
+    );
+    for (const n of list) if (!known(n.room)) rooms.add(n.room);
+  }
+  return links;
+}
+
+/**
+ * Équilibre entre ces pièces : chacune prend la moyenne de ses voisines. On refait le tour jusqu'à ce
+ * que plus rien ne bouge. Rend, pour `room`, la part de chaque pièce mesurée et les corrections.
+ */
+function settle(links, room, known) {
+  const none = { offset: 0, vmc: 0, heat: 0, shares: new Map() };
+  const state = new Map();
+  for (let turn = 0; turn < 200; turn += 1) {
+    let moved = 0;
+    for (const [r, list] of links) {
+      const next = { offset: 0, vmc: 0, heat: 0, shares: new Map() };
+      for (const n of list) {
+        const other = known(n.room) ? none : (state.get(n.room) ?? none);
+        next.offset += n.share * (n.offset + other.offset);
+        next.vmc += n.share * (n.vmc + other.vmc);
+        next.heat += n.share * (n.heat + PASSES * other.heat);
+        const from = known(n.room) ? [[n.room, 1]] : other.shares;
+        for (const [source, part] of from)
+          next.shares.set(source, (next.shares.get(source) ?? 0) + n.share * part);
+      }
+      const old = state.get(r) ?? none;
+      for (const key of ['offset', 'vmc', 'heat'])
+        moved = Math.max(moved, Math.abs(next[key] - old[key]));
+      for (const [source, part] of next.shares)
+        moved = Math.max(moved, Math.abs(part - (old.shares.get(source) ?? 0)));
+      state.set(r, next);
+    }
+    if (moved < 1e-6) break;
+  }
+  return state.get(room);
+}
+
+const HOLDS = 0.5; // les murs gardent la moitié de la chaleur, même fenêtre longtemps ouverte
+/**
+ * Air froid entré par une fenêtre ouverte, en part de l'écart avec dehors (0 à 0,5) : il monte en une
+ * heure environ, puis s'efface au même rythme une fois la fenêtre fermée. `memory` : { v, at }.
+ */
+export function chillShare(memory = { v: 0, at: null }, open, now) {
+  const minutes = memory.at === null ? 0 : Math.max(0, now - memory.at) / 60e3;
+  const stays = Math.exp(-Math.min(10, minutes) / 60);
+  return { v: memory.v * stays + (open ? HOLDS * (1 - stays) : 0), at: now };
+}
+
 const AGREE = 0.5; // °C d'écart entre voisines : elles se confirment
 const DISAGREE = 3; // °C : elles se contredisent
 
 /**
- * Température d'une pièce sans capteur valide, d'après les pièces mesurées autour d'elle. `measured` :
- * id → °C, `offsets` : écarts habituels appris (« pièce>autre » → { v, n }), `silentDays` : âge de la
- * panne, `airing` : pièces dont la fenêtre est ouverte, écartées s'il en reste une autre, `outside` : °C dehors. Null si les
- * mesures sont trop loin pour être utiles.
+ * Température d'une pièce sans capteur valide. Toutes les pièces sans mesure sont calculées ensemble :
+ * le chauffage de l'une réchauffe un peu les autres. `measured` : id → °C, `offsets` : écarts habituels
+ * appris (« pièce>autre » → { v, n }), `heats` : chauffe récente par pièce (heatShare), `silentDays` :
+ * âge de la panne, `airing` : pièces dont la fenêtre est ouverte, écartées s'il en reste une autre,
+ * `outside` : °C dehors, `chills` : air froid entré par pièce (chillShare). Null si les mesures sont trop loin pour être utiles.
  */
 export function estimate(
   house,
   room,
-  { measured, offsets = {}, heated = null, silentDays = 0, airing = () => false, outside = null },
+  {
+    measured,
+    offsets = {},
+    heats = {},
+    chills = {},
+    silentDays = 0,
+    airing = () => false,
+    outside = null,
+  },
 ) {
-  const known = (r) => measured[r.id] != null;
-  const calm = reach(
-    house,
-    room,
-    (r) => known(r) && !airing(r),
-    (r) => !airing(r),
+  const has = (r) => measured[r.id] != null;
+  let known = (r) => has(r) && !airing(r);
+  let open = (r) => !airing(r);
+  let near = reach(house, room, known, open);
+  if (!near.length) {
+    [known, open] = [has, () => true];
+    near = reach(house, room, known);
+  }
+  // Un écart déjà appris est plus sûr que l'écart de départ.
+  near = near.map((n) =>
+    offsets[`${room.id}>${n.room.id}`] ? { ...n, doubt: Math.max(10, n.doubt - 10) } : n,
   );
-  const near = (calm.length ? calm : reach(house, room, known)).map((n) => {
-    const learned = offsets[`${room.id}>${n.room.id}`];
-    // Un écart déjà appris est plus sûr que l'écart de départ.
-    return learned
-      ? { ...n, ...offsetOf(learned), learned: true, doubt: Math.max(10, n.doubt - 10) }
-      : { ...n, gain: null, learned: false };
-  });
   const best = 100 - Math.min(...near.map((n) => n.doubt));
   if (!near.length || best < 30) return null;
-  const shares = sharesOf(near);
-  const mean = (value) => near.reduce((sum, n, i) => sum + shares[i] * value(n), 0);
-  // Un écart appris sans l'effet du chauffage contient sa moyenne : on la retire, sinon une pièce en
-  // marche semblerait ne jamais se réchauffer.
-  const warmth = (n) =>
-    n.gain === null ? HEATED_BONUS * (heated - (n.learned ? 0.5 : 0)) : n.gain * heated;
-  const heat = heated === null ? 0 : mean(warmth);
-  // Un écart appris contient déjà l'effet de la VMC : elle tournait pendant l'apprentissage.
-  const vmc = (n) => (n.learned ? 0 : vmcLoss(room, measured[n.room.id], outside));
-  const each = (n) => measured[n.room.id] + n.offset - vmc(n);
-  const middle = mean(each);
+  const links = network(house, room, known, open, { measured, offsets, heats, outside });
+  const { offset, vmc, heat, shares } = settle(links, room, known);
+  const parts = [...shares].map(([r, share]) => ({ room: r, share }));
+  const total = parts.reduce((sum, n) => sum + n.share, 0);
+  const mean = (value) => parts.reduce((sum, n) => sum + n.share * value(n), 0) / total;
+  const middle = mean((n) => measured[n.room.id]);
   let confidence = best;
-  if (near.length > 1) {
-    const spread = Math.sqrt(mean((n) => (each(n) - middle) ** 2)) * 2;
+  if (parts.length > 1) {
+    const guess = (n) => {
+      const learned = offsets[`${room.id}>${n.room.id}`];
+      const path = near.find((other) => other.room === n.room);
+      return measured[n.room.id] + (learned ? offsetOf(learned).offset : (path?.offset ?? offset));
+    };
+    const center = mean(guess);
+    const spread = Math.sqrt(mean((n) => (guess(n) - center) ** 2)) * 2;
     const part = Math.min(1, Math.max(0, (DISAGREE - spread) / (DISAGREE - AGREE)));
     // D'accord : jusqu'à 10 points de plus. En désaccord : jusqu'à 20 de moins.
     confidence += -20 + 30 * part;
@@ -275,14 +379,21 @@ export function estimate(
   // Une panne ancienne, ou des pièces en désaccord, ne font pas passer sous 30 : la pièce finirait en
   // protection contre le gel, alors qu'une estimation existe.
   confidence = Math.max(30, confidence - Math.min(10, silentDays));
-  const sources = rounded(near, shares);
+  const sources = rounded(
+    parts,
+    parts.map((n) => n.share / total),
+  );
+  const closed = middle + offset - vmc + heat;
+  // Fenêtre ouverte, ou refermée depuis peu : la pièce s'est rapprochée de la température dehors.
+  const chill = (chills[room.id] ?? 0) * Math.max(0, closed - (outside ?? closed - 10));
   return {
-    t: middle + heat,
+    t: closed - chill,
+    chill,
     from: named(sources),
     sources,
-    offset: mean((n) => n.offset),
+    offset,
     heat,
-    vmc: mean(vmc),
+    vmc,
     confidence: Math.round(Math.min(90, confidence)),
   };
 }
