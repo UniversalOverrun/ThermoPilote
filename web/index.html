@@ -854,9 +854,9 @@
       const ACTS = {
         sleep: ['Dormir', 'pendant ton horaire de nuit'],
         live: ['Vivre, se détendre', 'en dehors de ton horaire de nuit'],
-        cook: ['Cuisiner', '6 h 30 à 8 h 30, 11 h à 13 h 30, 18 h à 20 h 30'],
+        cook: ['Cuisiner', '7 h à 8 h 30, 11 h 45 à 13 h 30, 18 h 30 à 20 h 30'],
         eat: ['Manger', '7 h à 8 h 30, 12 h à 13 h 30, 19 h à 20 h 30'],
-        work: ['Travailler', 'en semaine, 8 h 30 à 12 h 30 et 13 h 30 à 18 h'],
+        work: ['Travailler', 'en semaine, 8 h 30 à 12 h et 13 h 30 à 18 h'],
         wash: ['Se laver', '6 h 30 à 9 h et 18 h 30 à 22 h'],
       };
       const use = (r, k, u, j) => {
@@ -961,8 +961,8 @@
               ...H.filter((h) => h.on).map((h) => [nm(h), h.power, '#c63d0a']),
             ].filter((s) => s[1]);
           return `<div class="st"><h2>${W(P.total)} prévus sur ${W(P.max)}</h2><div class="bar">${seg.map((s) => `<i style="width:${(s[1] / Math.max(P.max, P.total)) * 100}%;background:${s[2]}" title="${s[0]} ${W(s[1])}">${s[1] / P.max > 0.12 ? s[0] : ''}</i>`).join('')}</div><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : `En vrai, la maison consomme ${W(P.meter)} en ce moment.`}</p>${P.late ? `<p class="note">Le compteur a jusqu'à ${P.delay} min de retard : aucun nouveau chauffage ne part avant que la place soit sûre.</p>` : ''}${P.over ? '<p class="err">Trop de puissance : aucun chauffage ne devrait démarrer.</p>' : ''}${S.meter ? `<small>Retard du compteur pris en compte : ${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ', automatique'}.</small>` : ''}</div>
- <div class="two"><div class="st"><h3>Ce que Thermopilote ferait</h3><ul><li class="l"><span><span class="dot ${d.water.on ? 'on' : ''}"></span><b>Chauffe-eau</b><br><small>${esc(d.water.why)}</small></span><small>${S.wh.dev ? real(d.water) : 'Aucun appareil choisi'}</small></li>${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ce que fait ton installation actuelle.</small>
- <h3>En cas d'égalité</h3><p class="mut">La pièce la plus loin de sa consigne passe d'abord. À égalité, cet ordre décide.</p><ul>${S.rooms
+ <div class="two"><div class="st"><h3>Ce que Thermopilote ferait</h3><ul><li class="l"><span><span class="dot ${d.water.on ? 'on' : ''}"></span><b>Chauffe-eau</b><br><small>${esc(d.water.why)}</small></span><small>${S.wh.dev ? real(d.water) : 'Aucun appareil choisi'}</small></li>${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}${h.usedBy.length ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ce que fait ton installation actuelle.</small>
+ <h3>En cas d'égalité</h3><p class="mut">Une pièce sans doute occupée passe d'abord, puis la plus loin de sa consigne. Une pièce vide mais bien plus froide (1,5 °C de plus) passe quand même devant. À égalité, cet ordre décide.</p><ul>${S.rooms
    .filter((r) => its(r, 'heater').length)
    .sort((a, b) => a.rk - b.rk)
    .map(
@@ -1000,7 +1000,16 @@
                 )
                 .join(
                   '',
-                )}</select>${p.how === 'user' ? `<select id="people.${i}.ref" data-s="people.${i}.ref" aria-label="Utilisateur Gladys"><option value="">Choisir un utilisateur</option>${D.users.map((u) => `<option value="${esc(u.selector)}" ${u.selector === p.ref ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}${p.how === 'device' ? `<span style="flex:1 1 220px">${pick(`people.${i}.ref`, 'presence', 'Appareil de présence')}</span>` : ''}${p.how === 'hours' ? `<span class="row"><input type="time" aria-label="Arrivée" id="people.${i}.a" data-s="people.${i}.a" value="${p.a}">à<input type="time" aria-label="Départ" id="people.${i}.b" data-s="people.${i}.b" value="${p.b}"></span>` : ''}${p.how === 'button' ? btn('pin:' + i, here ? 'Présent' : 'Absent', here) : `<span><span class="dot ${here ? 'good' : ''}"></span>${here == null ? 'Inconnu' : here ? 'Présent' : 'Absent'}</span>`}${btn('rmp:' + i, 'Retirer')}</li>`;
+                )}</select>${p.how === 'user' ? `<select id="people.${i}.ref" data-s="people.${i}.ref" aria-label="Utilisateur Gladys"><option value="">Choisir un utilisateur</option>${D.users.map((u) => `<option value="${esc(u.selector)}" ${u.selector === p.ref ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>` : ''}${p.how === 'device' ? `<span style="flex:1 1 220px">${pick(`people.${i}.ref`, 'presence', 'Appareil de présence')}</span>` : ''}${p.how === 'hours' ? `<span class="row"><input type="time" aria-label="Arrivée" id="people.${i}.a" data-s="people.${i}.a" value="${p.a}">à<input type="time" aria-label="Départ" id="people.${i}.b" data-s="people.${i}.b" value="${p.b}"></span>` : ''}${p.how === 'button' ? btn('pin:' + i, here ? 'Présent' : 'Absent', here) : `<span><span class="dot ${here ? 'good' : ''}"></span>${here == null ? 'Inconnu' : here ? 'Présent' : 'Absent'}</span>`}${
+                D.live?.decision?.likely?.[p.id]
+                  ? `<small>Sans doute : ${esc(
+                      S.rooms
+                        .filter((r) => D.live.decision.likely[p.id].rooms.includes(r.id))
+                        .map((r) => r.name)
+                        .join(' ou '),
+                    )}</small>`
+                  : ''
+              }${btn('rmp:' + i, 'Retirer')}</li>`;
             })
             .join('')}</ul><div>${btn('addp', 'Ajouter une personne')}</div></div>
  <div class="two"><div class="st"><h3>Habitudes de présence</h3><div class="row">${btn('habit:auto', 'Apprises', S.habit === 'auto')}${btn('habit:fix', 'Horaires fixes', S.habit === 'fix')}</div>${
@@ -1021,7 +1030,7 @@
  <div class="side st"><h3>Chauffer avant l'arrivée</h3><div class="row">${btn('adv:auto', 'Avance auto', S.adv === 'auto')}${btn('adv:fix', 'Avance fixe', S.adv === 'fix')}</div>${S.adv === 'fix' ? rng('advMin', 'Avance', 5, 240, 5, 'min') : "<p>L'avance suit la vitesse de chauffe apprise dans chaque pièce, avec 1 °C par heure pour commencer.</p>"}</div></div>`;
         },
         usages: () =>
-          `<div class="st"><h2>Qui utilise chaque pièce ?</h2><p>Une pièce passe en absence quand ses occupants sont absents, même si quelqu'un d'autre est à la maison. En dehors des heures d'utilisation, elle reste en Éco. Une pièce sans activité suit le mode de toute la maison.</p>${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}</div><ul>${S.rooms
+          `<div class="st"><h2>Qui utilise chaque pièce ?</h2><p>Une pièce passe en absence quand ses occupants sont absents, même si quelqu'un d'autre est à la maison. Elle passe en Éco seulement si elle reste inutilisée plusieurs heures : refroidir puis réchauffer pour une courte pause gagne très peu. Une pièce sans activité suit le mode de toute la maison.</p>${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}</div><ul>${S.rooms
             .map((r, k) => {
               const m = D.live?.decision?.rooms?.[r.id];
               return `<li class="l" style="align-items:start"><div style="flex:1 1 170px"><h3>${esc(r.name)}</h3><small>${m ? `${m.mode} : ${esc(m.why)}` : esc(S.levels[r.l])}</small></div><div class="st t" style="flex:4 1 290px">${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div></div></li>`;

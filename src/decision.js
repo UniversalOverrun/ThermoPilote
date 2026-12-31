@@ -3,11 +3,14 @@ import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
 import { MODES } from './reglages.js';
 import { planTrip, tripPhase } from './absence.js';
 import { nextArrival } from './presence.js';
-import { roomMode } from './usages.js';
+import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
 import { circuitRange, houseRest } from './puissance.js';
 
 const HYSTERESIS = 0.2;
+// Quand la puissance manque, une pièce occupée passe devant une pièce vide, sauf si celle-ci est
+// plus loin de sa consigne d'au moins 1,5 °C.
+const OCCUPIED = 3; // demi-degrés
 
 export const powerOf = (item, learned) =>
   (item.pm !== 'man' && learned[item.id]) || Number(item.w) || 0;
@@ -189,6 +192,9 @@ export function decide(input) {
       : null;
   const circuitsToDecide = new Map();
   const rooms = {};
+  const likely = likelyRooms({ house, people, config, now });
+  const usedBy = (room) =>
+    people.filter((p) => likely[p.id]?.rooms.includes(room.id)).map((p) => p.name);
   for (const room of house.rooms) {
     const temp = temps[room.id] ?? { t: null };
     const own = roomMode({
@@ -256,7 +262,8 @@ export function decide(input) {
     if (h.before.on && h.age >= config.max_on && waiting) return 3; // laisse son tour
     return h.wants ? 1 : 4;
   };
-  const steps = (h) => Math.round((h.gap ?? 0) * 2);
+  const steps = (h) =>
+    Math.round((h.gap ?? 0) * 2) + (h.rooms.some((r) => usedBy(r).length) ? OCCUPIED : 0);
   heaters.sort(
     (a, b) =>
       rank(a) - rank(b) ||
@@ -298,6 +305,7 @@ export function decide(input) {
       ids: h.items.map((i) => i.id),
       room: h.room.id,
       rooms: h.rooms.map((r) => r.id),
+      usedBy: [...new Set(h.rooms.flatMap(usedBy))],
       on,
       state: h.lowTrust
         ? `${state} (température trop incertaine : protection contre le gel)`
@@ -323,6 +331,7 @@ export function decide(input) {
       realPower: whReading?.power ?? null,
     },
     rooms,
+    likely,
     heaters: result,
     power: {
       max: config.max_power,

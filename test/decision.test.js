@@ -357,3 +357,42 @@ test('mode par pièce : la chambre est chauffée avant le retour habituel de son
   // L'heure est passée et personne n'est venu : on ne chauffe pas une pièce vide.
   assert.equal(mode(now + HOUR), 'Absence');
 });
+
+test('pièce estimée : priorité quand la puissance manque, sans changer les modes', () => {
+  const people = [{ id: 'a', name: 'Ana', in: true }];
+  const run = (time, over = {}) => {
+    const house = normalizeHouse({ ...maison(), people });
+    house.rooms[2].name = 'Bureau';
+    return decide(entree({ house, people, now: at(time), ...over }));
+  };
+  const place = (time) => run(time).likely.a?.rooms;
+  assert.deepEqual(place('2026-12-30T10:00'), ['chambre']); // travail en journée
+  assert.deepEqual(place('2026-12-30T12:10'), ['cuisine']);
+  assert.deepEqual(place('2026-12-30T21:00'), ['salon']);
+  // 1700 W au plus : une seule pièce. L'occupée passe, sauf si une autre est bien plus froide.
+  const tight = { config: config({ off_peak_boost: false, max_power: 1700 }) };
+  const noon = (salon, cuisine) =>
+    on(
+      run('2026-12-30T12:10', {
+        ...tight,
+        temps: { salon: { t: salon }, cuisine: { t: cuisine }, chambre: { t: 20 } },
+      }),
+    );
+  assert.deepEqual(noon(17, 18), ['h2']);
+  assert.deepEqual(noon(15, 18), ['h1']);
+  const modes = (time) => Object.values(run(time).rooms).map((r) => r.mode);
+  assert.deepEqual(modes('2026-12-30T12:10'), ['Confort', 'Confort', 'Confort']);
+});
+
+test('une courte pause ne change pas le mode d’une pièce', () => {
+  const people = [{ id: 'a', name: 'Ana', in: true }];
+  const house = normalizeHouse({ ...maison(), people });
+  const auto = (act) => [{ act, who: [], how: 'auto', days: 'all' }];
+  house.rooms[1].uses = auto('cook');
+  house.rooms[2].uses = auto('sleep');
+  const temps = { salon: { t: 19 }, cuisine: { t: 19 }, chambre: { t: 19 } };
+  const mode = (time) => decide(entree({ house, people, temps, now: at(time) })).rooms;
+  assert.equal(mode('2026-12-30T10:00').cuisine.mode, 'Confort');
+  assert.match(mode('2026-12-30T10:00').cuisine.why, /Courte pause/);
+  assert.equal(mode('2026-12-30T10:00').chambre.mode, 'Éco');
+});
