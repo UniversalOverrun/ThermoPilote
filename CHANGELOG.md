@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-31
+
 ### Added
 
 - Les chauffages et les escaliers se tournent sur le plan. Un chauffage posé près
@@ -37,5 +39,6 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/UniversalOverrun/ThermoPilote/releases/tag/v0.1.1
