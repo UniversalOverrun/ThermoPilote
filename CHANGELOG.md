@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Un capteur muet depuis plusieurs semaines ne fait plus passer sa pièce en protection contre le gel :
+  la température estimée continue de servir.
+
 ## [0.1.13] - 2026-12-31
 
 ### Added

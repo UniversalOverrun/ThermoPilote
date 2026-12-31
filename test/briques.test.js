@@ -477,3 +477,10 @@ test('la clé d’une image ne change que pour une bonne raison', async () => {
   assert.notEqual(lit, later);
   assert.notEqual(show('19,2 fenêtre', 20.5, 'fenêtre', 'chauffe'), lit); // tout de suite
 });
+
+test('capteur muet depuis des mois : l’estimation sert toujours', () => {
+  const house = maison();
+  const room = house.rooms.find((r) => r.id === 'cuisine');
+  const guess = estimate(house, room, { measured: { salon: 18 }, silentDays: 300 });
+  assert.ok(guess.confidence >= 30, String(guess.confidence));
+});

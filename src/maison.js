@@ -125,7 +125,9 @@ export function estimate(
   // Un écart appris contient déjà l'effet habituel du chauffage : pas de bonus en plus.
   const heat = heatedRecently && !learned ? HEATED_BONUS : 0;
   const base = DEFAULTS[near1.link].confidence;
-  const confidence = Math.round(Math.max(20, base - (learned ? 0 : 10) - silentDays));
+  // Une panne ancienne ne rend pas l'estimation pire que dans une pièce sans capteur : sinon la pièce
+  // finirait en protection contre le gel au bout de quelques semaines.
+  const confidence = Math.round(base - (learned ? 0 : 10) - Math.min(10, silentDays));
   return {
     t: measured[near1.room.id] + offset + heat,
     from: near1.room.name,
