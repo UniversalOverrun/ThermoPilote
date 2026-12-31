@@ -230,8 +230,8 @@ export function createObserver({
         `Chauffe-eau ${decision.water.on ? 'à chauffer' : 'à laisser éteint'} : ${decision.water.why}`,
       );
     for (const room of house.rooms) {
-      if (!room.uses.length) continue;
       const own = decision.rooms[room.id];
+      if (own.why === decision.why || !itemsOf(house, room, 'heater').length) continue;
       note(now, `m:${room.id}`, `${room.name} en ${own.mode} : ${own.why}`);
     }
     for (const room of house.rooms) {

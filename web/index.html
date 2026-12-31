@@ -899,8 +899,8 @@
         const L = usual(r);
         if (r.uses?.length) return '';
         if (!L.length)
-          return `<small>${typesOf(r).length ? 'Aucune activité estimée pour ce type de pièce.' : "Choisis d'abord le type de la pièce, sur le plan."}</small>`;
-        return `<ul>${L.map((a) => `<li><b>${ACTS[a][0]}</b> <span class="mut">(estimé)</span><br><small>Tout le monde, ${ACTS[a][1].replace('nuit', `nuit (${esc(D.config.night)})`)}</small></li>`).join('')}</ul><small>Ces estimations décident seulement qui chauffe d'abord quand la puissance manque. La pièce suit le mode de la maison.</small><div>${btn('keep:' + k, 'Utiliser et modifier')}</div>`;
+          return `<small>${!typesOf(r).length ? 'Type inconnu : la pièce suit le mode de la maison. Choisis son type sur le plan.' : typesOf(r).every((t) => ['hall', 'wc'].includes(t)) ? 'Lieu de passage (estimé) : elle reste en Éco en journée.' : 'La pièce suit le mode de la maison.'}</small>`;
+        return `<ul>${L.map((a) => `<li><b>${ACTS[a][0]}</b> <span class="mut">(estimé)</span><br><small>Tout le monde, ${ACTS[a][1].replace('nuit', `nuit (${esc(D.config.night)})`)}</small></li>`).join('')}</ul><small>Appliqué automatiquement au mode de la pièce.</small><div>${btn('keep:' + k, 'Modifier')}</div>`;
       };
       const hereNow = (r) => {
         const l = D.live?.decision?.likely ?? {},
@@ -1103,7 +1103,7 @@
  <div class="side st"><h3>Chauffer avant l'arrivée</h3><div class="row">${btn('adv:auto', 'Avance auto', S.adv === 'auto')}${btn('adv:fix', 'Avance fixe', S.adv === 'fix')}</div>${S.adv === 'fix' ? rng('advMin', 'Avance', 5, 240, 5, 'min') : "<p>L'avance suit la vitesse de chauffe apprise dans chaque pièce, avec 1 °C par heure pour commencer.</p>"}</div></div>`;
         },
         usages: () =>
-          `<div class="st"><h2>Qui utilise chaque pièce ?</h2><p>Une pièce passe en absence quand ses occupants sont absents, même si quelqu'un d'autre est à la maison. Elle passe en Éco seulement si elle reste inutilisée plusieurs heures : refroidir puis réchauffer pour une courte pause gagne très peu. Sans rien remplir, les activités sont estimées d'après le type de pièce. Pour qu'elles changent aussi le mode de la pièce, touche « Utiliser et modifier ».</p>${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}</div><ul>${S.rooms
+          `<div class="st"><h2>Qui utilise chaque pièce ?</h2><p>Une pièce passe en absence quand ses occupants sont absents, même si quelqu'un d'autre est à la maison. Elle passe en Éco seulement si elle reste inutilisée plusieurs heures : refroidir puis réchauffer pour une courte pause gagne très peu. Sans rien remplir, tout est estimé d'après le type de pièce et appliqué automatiquement. Pour qu'une pièce suive simplement le mode de la maison, choisis le type « Autre » sur le plan.</p>${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}</div><ul>${S.rooms
             .map((r, k) => {
               const m = D.live?.decision?.rooms?.[r.id];
               return `<li class="l" style="align-items:start"><div style="flex:1 1 170px"><h3>${esc(r.name)}</h3><small>${

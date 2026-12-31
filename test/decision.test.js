@@ -363,7 +363,7 @@ test('pièce estimée : priorité quand la puissance manque, sans changer les mo
   const people = [{ id: 'a', name: 'Ana', in: true }];
   const run = (time, over = {}) => {
     const house = normalizeHouse({ ...maison(), people });
-    house.rooms[2].types = ['office'];
+    house.rooms.forEach((r, i) => (r.types = [['living'], ['kitchen'], ['office']][i]));
     return decide(entree({ house, people, now: at(time), ...over }));
   };
   const place = (time) => run(time).likely.a?.rooms;
@@ -429,4 +429,34 @@ test('nom inconnu : demandé, puis retenu pour les pièces suivantes', () => {
   assert.deepEqual(learnWords(house([{ name: 'Salon', types: ['office'] }]).rooms, {}), {});
   assert.equal(closestType('Chamonix'), null);
   assert.deepEqual(house([], { 'x"<': ['office'], ok: ['bidon'] }).words, { ok: [] });
+});
+
+test('sans rien remplir, les activités estimées règlent le mode de chaque pièce', () => {
+  const people = [{ id: 'a', name: 'Ana', in: true }];
+  const run = (time, types, over = {}) => {
+    const house = normalizeHouse({ ...maison(), people });
+    house.rooms.forEach((r, i) => (r.types = types[i]));
+    const temps = { salon: { t: 19 }, cuisine: { t: 19 }, chambre: { t: 19 } };
+    const { rooms } = decide(entree({ house, people, temps, now: at(time), ...over }));
+    return Object.values(rooms).map((r) => r.mode);
+  };
+  const types = [['living'], ['kitchen'], ['bedroom']];
+  assert.deepEqual(run('2026-12-30T10:00', types), ['Confort', 'Confort', 'Éco']);
+  // Tout l'après-midi, la cuisine garde son mode entre les deux repas.
+  assert.deepEqual(run('2026-12-30T16:00', types), ['Confort', 'Confort', 'Éco']);
+  assert.deepEqual(run('2026-12-30T23:30', types), ['Éco', 'Éco', 'Nuit']);
+  // Lieu de passage, type « Autre », type inconnu.
+  assert.deepEqual(run('2026-12-30T10:00', [['hall'], ['other'], []]), [
+    'Éco',
+    'Confort',
+    'Confort',
+  ]);
+  const gone = [{ id: 'a', name: 'Ana', in: false }];
+  assert.deepEqual(run('2026-12-30T10:00', types, { people: gone }), [
+    'Absence',
+    'Absence',
+    'Absence',
+  ]);
+  const manual = { config: config({ auto: false }) };
+  assert.deepEqual(run('2026-12-30T10:00', types, manual), ['Confort', 'Confort', 'Confort']);
 });

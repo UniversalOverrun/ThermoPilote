@@ -16,7 +16,7 @@ const STEP = 5 * MIN;
 const LONGEST = 240; // minutes d'avance au plus
 // Refroidir puis réchauffer pour une courte pause ne gagne presque rien et prend de la puissance.
 // Des heures estimées sont moins sûres : il faut une pause plus longue pour changer de mode.
-const PAUSE = { man: 180, auto: 300 }; // minutes
+const PAUSE = { man: 180, auto: 360 }; // minutes
 
 /** Plages et jours d'une activité. Dormir suit l'horaire de nuit, vivre le reste du temps. */
 export function hoursOf(use, nightRanges) {
@@ -161,13 +161,15 @@ export const unknownRooms = (house) =>
     .map((r) => ({ id: r.id, near: closestType(r.name) }));
 
 export const typesOf = (room, words) => room.types ?? guessTypes(room.name, words);
+const PASSING = ['hall', 'wc'];
+const estimated = (act) => ({ act, who: [], how: 'auto' });
 const usual = (room, words) => [
   ...new Set(typesOf(room, words).flatMap((type) => ROOM_TYPES[type])),
 ];
 
 /**
  * Pièce où chacun est sans doute, en ce moment. La présence connue est celle de la maison : c'est
- * une estimation, qui sert à la priorité et ne change jamais le mode d'une pièce.
+ * une estimation, qui sert à la priorité.
  * Rend { [personne]: { act, rooms } }.
  */
 export function likelyRooms({ house, people, config, now }) {
@@ -176,7 +178,7 @@ export function likelyRooms({ house, people, config, now }) {
       ? room.uses.map((use) => ({ room, use }))
       : usual(room, house.words).map((act) => ({
           room,
-          use: { act, who: [], how: 'auto' },
+          use: estimated(act),
           guessed: true,
         })),
   );
@@ -207,13 +209,19 @@ export function likelyRooms({ house, people, config, now }) {
 const names = (people) => people.map((p) => p.name).join(' et ');
 
 /**
- * `home` : mode de toute la maison. Il reste valable pour une pièce sans activité, et pendant
- * une absence prévue, une relance ou un mode choisi à la main.
+ * `home` : mode de toute la maison. Il reste valable pour une pièce de type inconnu ou « Autre », et
+ * pendant une absence prévue, une relance ou un mode choisi à la main. Sans activité remplie, ce
+ * sont celles estimées d'après le type de la pièce qui s'appliquent.
  */
 export function roomMode({ room, home, plan, people, config, phase, habits, temp, rate, now }) {
-  const uses = room.uses ?? [];
-  if (!uses.length || !config.auto || phase.phase === 'away' || phase.phase === 'restart')
-    return home;
+  if (!config.auto || phase.phase === 'away' || phase.phase === 'restart') return home;
+  const uses = room.uses?.length ? room.uses : usual(room, plan.words).map(estimated);
+  if (!uses.length) {
+    // On ne fait que traverser un couloir, un palier ou des toilettes.
+    const types = typesOf(room, plan.words);
+    const passing = types.length > 0 && types.every((type) => PASSING.includes(type));
+    return passing && home.mode === 'Confort' ? { mode: 'Éco', why: 'Lieu de passage' } : home;
+  }
   const threshold = plan.probM === 'man' ? plan.prob / 100 : 0.55;
   const found = [];
   let anyone = false;

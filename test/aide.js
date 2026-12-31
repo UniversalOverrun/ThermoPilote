@@ -12,7 +12,18 @@ export const maison = (over = {}) =>
   normalizeHouse({
     levels: ['RDC'],
     rooms: [
-      { id: 'salon', l: 0, name: 'Salon', x: 0, y: 0, w: 6, h: 5, t: [19, 17, 17, 16, 7], rk: 1 },
+      {
+        id: 'salon',
+        l: 0,
+        name: 'Salon',
+        x: 0,
+        y: 0,
+        w: 6,
+        h: 5,
+        t: [19, 17, 17, 16, 7],
+        types: ['other'],
+        rk: 1,
+      },
       {
         id: 'cuisine',
         l: 0,
@@ -22,6 +33,7 @@ export const maison = (over = {}) =>
         w: 4,
         h: 5,
         t: [19, 17, 17, 16, 7],
+        types: ['other'],
         rk: 2,
       },
       {
@@ -33,6 +45,7 @@ export const maison = (over = {}) =>
         w: 6,
         h: 4,
         t: [19, 18, 17, 16, 7],
+        types: ['other'],
         rk: 3,
       },
     ],
