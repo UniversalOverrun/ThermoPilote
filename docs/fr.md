@@ -72,7 +72,8 @@ appareils ».
 
 - **Maison** : heures creuses ou pleines, mode et températures. Les boutons de mode apparaissent en gestion
   manuelle.
-- **Énergie et chauffe-eau** : puissance prévue, puissance restante, et l'état de chaque pièce. Dans les
+- **Énergie et chauffe-eau** : consommation prévue avec les ordres du moment, puissance encore
+  disponible sous ta limite, total lu au compteur, et l'état de chaque pièce. Dans les
   réglages de la carte, remplace la liste par un graphique avec une couleur par pièce : cadran 24 h,
   parts sur 7 jours, anneaux, barres sur 14 jours ou températures. Au-delà de huit, les dernières pièces
   sont réunies. La carte dit aussi si tu es en heures creuses ou pleines, et jusqu'à quelle heure.

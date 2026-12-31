@@ -532,6 +532,11 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   );
   const list = (await said('energie')).find((c) => c.type === 'status').items[0];
   assert.match(`${list.label.fr} ${list.value.fr}`, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d$/);
+  const { power } = app.observer.snapshot().live.decision;
+  const before = { ...power };
+  Object.assign(power, { late: true, left: 0, over: false });
+  assert.match(JSON.stringify(await said('energie')), /Compteur pas à jour.*J’attends le compteur/);
+  Object.assign(power, before);
   const text = (await said('energie', { graph: 'cadran' })).find((c) => c.type === 'text').text;
   assert.match(text, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\. Chauffe-eau/);
   assert.match((await api('GET', '/api/graph?of=all&kind=barres')).body.svg, /^<svg/);

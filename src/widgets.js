@@ -308,6 +308,8 @@ const energy = withLive((s, { settings }) => {
       .join(' + ');
   const image = houseGraph(s, settings?.graph);
   const peak = peakOf(s);
+  // La réserve prise en attendant le compteur n'est pas un vrai manque de puissance.
+  const waiting = power.late && power.left < 100 && !power.over;
   const hot = heaters.filter((h) => h.on);
   const heating = hot.length
     ? ` Chauffe : ${hot.map((h) => `${name(h)} ${watts(h.power)}`).join(', ')}.`
@@ -316,18 +318,29 @@ const energy = withLive((s, { settings }) => {
     components: [
       {
         type: 'value',
-        label: T('Prévu', 'Planned'),
+        label: T('Consommation prévue', 'Expected use'),
         value: Math.round(power.total),
         unit: 'W',
         color: power.over ? 'danger' : 'primary',
       },
-      { type: 'value', label: T('Restant', 'Left'), value: Math.round(power.left), unit: 'W' },
+      waiting
+        ? {
+            type: 'value',
+            label: T('Compteur pas à jour', 'Meter not up to date'),
+            value: T('Attente', 'Waiting'),
+          }
+        : {
+            type: 'value',
+            label: T('Encore disponible', 'Still available'),
+            value: Math.round(power.left),
+            unit: 'W',
+          },
       ...(power.meter == null
         ? []
         : [
             {
               type: 'value',
-              label: T('Mesuré', 'Measured'),
+              label: T('Lu au compteur', 'On the meter'),
               value: Math.round(power.meter),
               unit: 'W',
             },
@@ -336,7 +349,7 @@ const energy = withLive((s, { settings }) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${image && peak ? `${peak.long}. ` : ''}Chauffe-eau ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why}.${image ? heating : ''}`,
+          `${image && peak ? `${peak.long}. ` : ''}Chauffe-eau ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why}.${waiting ? ' J’attends le compteur avant d’allumer autre chose.' : ''}${image ? heating : ''}`,
           300,
         ),
       },
