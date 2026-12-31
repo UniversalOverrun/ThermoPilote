@@ -10,6 +10,7 @@ Les changements visibles de Thermopilote. Le format suit
 
 - La carte « Une pièce » n'oblige plus à taper un nom : la pièce se choisit dans une liste,
   directement sur la carte.
+- La Configuration donne un exemple avec plusieurs plages pour les heures creuses et la nuit.
 
 ### Added
 

@@ -174,8 +174,12 @@
       "key": "off_peak",
       "type": "string",
       "label": {
-        "en": "Off-peak hours, separated by a comma if several",
-        "fr": "Heures creuses, séparées par une virgule si tu en as plusieurs"
+        "en": "Off-peak hours",
+        "fr": "Heures creuses"
+      },
+      "description": {
+        "en": "Example with one slot: 22:00-06:00. Example with several slots, separated by a comma: 01:00-07:00, 12:30-14:30",
+        "fr": "Exemple avec une seule plage : 22:00-06:00. Exemple avec plusieurs plages, séparées par une virgule : 01:00-07:00, 12:30-14:30"
       },
       "default": "22:00-06:00"
     },
@@ -194,6 +198,10 @@
       "label": {
         "en": "Night hours",
         "fr": "Horaire de nuit"
+      },
+      "description": {
+        "en": "Example: 22:30-06:30. Several slots, separated by a comma: 13:00-14:30, 22:30-06:30",
+        "fr": "Exemple : 22:30-06:30. Plusieurs plages, séparées par une virgule : 13:00-14:30, 22:30-06:30"
       },
       "default": "22:30-06:30"
     },
