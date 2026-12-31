@@ -6,6 +6,16 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Plan : une fenêtre sans capteur peut être marquée « ne s'ouvre jamais ». Une baisse de température ne met
+  alors plus le chauffage de la pièce en pause.
+
+### Fixed
+
+- Fausse fenêtre ouverte : dans l'heure qui suit l'arrêt du radiateur, un capteur proche de lui redescend
+  vite. Il faut maintenant une chute deux fois plus forte pour croire à une fenêtre.
+
 ## [0.1.18] - 2026-12-31
 
 ### Added

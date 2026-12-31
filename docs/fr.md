@@ -50,7 +50,8 @@ appareils ».
   nouveau chauffage attend que la place soit sûre. Un four allumé entre deux mesures reste
   invisible jusqu'à la suivante : garde une marge.
 - **Fenêtre ouverte** : choisis le capteur en touchant la fenêtre sur le plan. Sans capteur,
-  une chute rapide de température met la pièce en pause.
+  une chute rapide de température met la pièce en pause. Coche « Cette fenêtre ne s'ouvre jamais » pour
+  l'éviter.
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
 - **Heures creuses** : par exemple `22:00-06:00`.
 - **L'eau chaude sert plutôt** le matin, le soir ou les deux : avec plusieurs plages d'heures creuses,

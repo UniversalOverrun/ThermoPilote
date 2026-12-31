@@ -221,6 +221,8 @@ export function normalizeHouse(raw = {}) {
         y: number(item.y, 0, 18, 0),
         v: item.v ? 1 : 0,
         ...(item.k === 'sensor' || item.k === 'heater' ? { dev: text(item.dev, 200) } : {}),
+        // Jamais ouverte : une chute de température ne la fera pas croire ouverte.
+        ...((item.k === 'window' || item.k === 'door') && item.shut ? { shut: true } : {}),
         ...(item.k === 'window' ? { dev: text(item.dev, 200), inv: Boolean(item.inv) } : {}),
         ...(item.k === 'stairs' ? { to: id(item.to, '') } : {}),
         ...(item.k === 'heater'

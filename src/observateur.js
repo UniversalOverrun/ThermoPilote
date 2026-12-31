@@ -184,7 +184,23 @@ export function createObserver({
     const delay = meterDelay(config, memory.delay);
     const meter = house.meter ? readMeter(index, house.meter, now, delay) : null;
     const meterAt = index.features[house.meter]?.at ?? now;
-    const windows = readWindows({ house, index, measured, memory: memory.windows, config, now });
+    const heatingNow = Object.fromEntries(
+      house.rooms.map((room) => [
+        room.id,
+        itemsOf(house, room, 'heater').some(
+          (i) => readings[i.id]?.on && (readings[i.id].power ?? 50) >= 50,
+        ),
+      ]),
+    );
+    const windows = readWindows({
+      house,
+      index,
+      measured,
+      memory: memory.windows,
+      config,
+      heating: heatingNow,
+      now,
+    });
     const airing = (room) => Boolean(windows.rooms[room.id]);
 
     circuits = circuitsUsed(readings, whReading);

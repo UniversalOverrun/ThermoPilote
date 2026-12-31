@@ -5,6 +5,7 @@ import { HOUR, MIN } from './temps.js';
 const LOOK = 15 * MIN; // durée sur laquelle on cherche la chute
 const REST = 15 * MIN; // après une reprise, le temps que la pièce se stabilise
 const RISE = 0.3; // la température remonte : la fenêtre est refermée
+const COOLING = HOUR; // radiateur juste coupé : un capteur proche de lui redescend vite, c'est normal
 const SETTLE = MIN; // une porte-fenêtre juste traversée ne coupe rien
 
 /** Pièces qui donnent dehors par cette fenêtre ou cette porte. */
@@ -33,8 +34,13 @@ export function readOpening(index, item, now) {
   return { ok: true, open: item.inv ? !open : open, at: f.since ?? f.at };
 }
 
-/** Chute rapide : `memory` garde les dernières mesures et la pause en cours de la pièce. */
-export function detectDrop(memory, t, { drop, pause }, now) {
+/**
+ * Chute rapide : `heating` dit si la pièce chauffe en ce moment. Dans l'heure qui suit l'arrêt du
+ * radiateur, il faut une chute deux fois plus forte pour croire à une fenêtre. `memory` garde
+ * les dernières mesures et la pause en cours de la pièce.
+ */
+export function detectDrop(memory, t, { drop, pause, heating = false }, now) {
+  if (heating) memory.hotAt = now;
   if (memory.since) {
     memory.low = t === null ? memory.low : Math.min(memory.low, t);
     const closed = t !== null && t >= memory.low + RISE;
@@ -46,20 +52,25 @@ export function detectDrop(memory, t, { drop, pause }, now) {
   if (t === null || now - (memory.restAt ?? 0) < REST) return false;
   memory.points.push([now, t]);
   const top = Math.max(...memory.points.map((p) => p[1]));
-  if (top - t < drop - 1e-6) return false;
+  const cooling = !heating && now - (memory.hotAt ?? -Infinity) < COOLING;
+  if (top - t < drop * (cooling ? 2 : 1) - 1e-6) return false;
   Object.assign(memory, { since: now, from: top, low: t, points: [] });
   return true;
 }
 
 /** { [pièce]: { open, by, since, why } } et la liste des capteurs d'ouverture à vérifier. */
-export function readWindows({ house, index, measured, memory, config, now }) {
+export function readWindows({ house, index, measured, memory, config, heating = {}, now }) {
   const rooms = {};
   const sensors = [];
   for (const room of house.rooms) {
     const items = house.items.filter(
-      (i) => (i.k === 'window' || i.k === 'door') && outsideRooms(house, i).includes(room),
+      (i) =>
+        (i.k === 'window' || i.k === 'door') && !i.shut && outsideRooms(house, i).includes(room),
     );
-    if (!items.length) continue;
+    if (!items.length) {
+      delete memory[room.id];
+      continue;
+    }
     const reads = items
       .filter((i) => i.k === 'window' && i.dev)
       .map((i) => ({
@@ -84,7 +95,11 @@ export function readWindows({ house, index, measured, memory, config, now }) {
       detectDrop(
         state,
         measured[room.id] ?? null,
-        { drop: config.window_drop, pause: config.window_pause },
+        {
+          drop: config.window_drop,
+          pause: config.window_pause,
+          heating: Boolean(heating[room.id]),
+        },
         now,
       )
     )

@@ -605,3 +605,40 @@ test('cadran de l’état : heures creuses, pleines et veille bien séparées', 
       }
     }
 });
+
+test('fenêtre : ni le radiateur qui refroidit, ni une fenêtre jamais ouverte', () => {
+  const room = { id: 'c', name: 'Palier', l: 0, x: 0, y: 0, w: 4, h: 4 };
+  const pane = { id: 'f', k: 'window', l: 0, x: 2, y: 0, v: 0, dev: '' };
+  const house = { rooms: [room], items: [pane] };
+  const memory = {};
+  const look = (t, m, on = false) =>
+    readWindows({
+      house,
+      index: { features: {} },
+      measured: { c: t },
+      memory,
+      config: normalizeConfig({ window_drop: 0.5 }),
+      heating: { c: on },
+      now: now + m * MIN,
+    }).rooms.c;
+  // Radiateur coupé : 20,2 puis 19,6 °C, c'est son arrêt qui se voit.
+  look(20, 0, true);
+  look(20.2, 5, true);
+  assert.equal(look(20, 10), undefined);
+  assert.equal(look(19.6, 15), undefined);
+  // Une vraie fenêtre fait tomber la température bien plus, même juste après.
+  assert.equal(look(18.9, 20).by, 'chute');
+  // Radiateur allumé et température qui tombe : fenêtre, sans attendre.
+  memory.c = {};
+  look(20, 100, true);
+  assert.equal(look(19.4, 105, true).by, 'chute');
+  // Longtemps après la chauffe, le seuil normal revient.
+  memory.c = {};
+  look(20, 200, true);
+  look(19.8, 265);
+  assert.equal(look(19.2, 275).by, 'chute');
+  pane.shut = true;
+  assert.equal(look(15, 280), undefined);
+  const kept = normalizeHouse({ rooms: [room], items: [pane] }).items[0];
+  assert.equal(kept.shut, true);
+});
