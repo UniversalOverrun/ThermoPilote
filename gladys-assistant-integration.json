@@ -711,8 +711,8 @@
         "fr": "Une pièce ou le chauffe-eau"
       },
       "description": {
-        "en": "Temperature, energy use, heating time and the chart you prefer.",
-        "fr": "Température, consommation, temps de chauffe et le graphique que tu préfères."
+        "en": "Heating state or energy use, with the chart you prefer.",
+        "fr": "État du chauffage ou consommation, avec le graphique que tu préfères."
       },
       "icon": "thermometer",
       "settings": [
@@ -1075,6 +1075,35 @@
           }
         },
         {
+          "key": "view",
+          "type": "select",
+          "label": {
+            "en": "Card",
+            "fr": "Type de carte"
+          },
+          "description": {
+            "en": "Add the widget twice to have both cards for the same room.",
+            "fr": "Ajoute la carte deux fois pour avoir les deux sur la même pièce."
+          },
+          "default": "conso",
+          "options": [
+            {
+              "value": "conso",
+              "label": {
+                "en": "Energy use",
+                "fr": "Consommation"
+              }
+            },
+            {
+              "value": "etat",
+              "label": {
+                "en": "Heating state: on or off, target, window",
+                "fr": "État du chauffage : allumé, consigne, fenêtre"
+              }
+            }
+          ]
+        },
+        {
           "key": "room",
           "type": "string",
           "label": {
@@ -1133,7 +1162,11 @@
                 "fr": "Barres sur 14 jours"
               }
             }
-          ]
+          ],
+          "description": {
+            "en": "For the energy card only.",
+            "fr": "Pour la carte Consommation seulement."
+          }
         }
       ]
     },

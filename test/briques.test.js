@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, maison } from './aide.js';
-import { hoursInside, inRanges, parseRanges, startForHours, HOUR, MIN } from '../src/temps.js';
+import {
+  hoursInside,
+  inRanges,
+  parseRanges,
+  peakNow,
+  startForHours,
+  HOUR,
+  MIN,
+} from '../src/temps.js';
 import { estimate, neighbours, roomOf } from '../src/maison.js';
 import {
   confirmPresence,
@@ -10,8 +18,16 @@ import {
   nextArrival,
   readPeople,
 } from '../src/presence.js';
-import { circuitsUsed, countUse, emptyUse, readPast, useOf } from '../src/consommation.js';
-import { GRAPHS, drawGraph } from '../src/graphes.js';
+import {
+  circuitsUsed,
+  countUse,
+  emptyUse,
+  joinSpans,
+  readPast,
+  readSpans,
+  useOf,
+} from '../src/consommation.js';
+import { GRAPHS, drawGraph, drawState } from '../src/graphes.js';
 import { LOOKS } from '../src/styles.js';
 import { findFaults } from '../src/defauts.js';
 import {
@@ -483,4 +499,77 @@ test('capteur muet depuis des mois : l’estimation sert toujours', () => {
   const room = house.rooms.find((r) => r.id === 'cuisine');
   const guess = estimate(house, room, { measured: { salon: 18 }, silentDays: 300 });
   assert.ok(guess.confidence >= 30, String(guess.confidence));
+});
+
+test('périodes de chauffe : pauses courtes réunies, historique relu une fois', async () => {
+  const now = at('2026-12-31T12:00');
+  const m = (n) => now - n * MIN;
+  assert.deepEqual(
+    joinSpans(
+      [
+        [m(30), m(20)],
+        [m(18), m(10)],
+        [m(60), m(50)],
+        [m(3000), m(2900)],
+      ],
+      now,
+    ),
+    [
+      [m(60), m(50)],
+      [m(30), m(10)],
+    ],
+  );
+  const use = emptyUse();
+  let reads = 0;
+  const read = async () => {
+    reads += 1;
+    return [
+      [m(90), 700],
+      [m(87), 700],
+      [m(84), 0],
+      [m(20), 900],
+      [m(17), 0],
+    ].map(([t, value]) => ({ created_at: new Date(t).toISOString(), value }));
+  };
+  await readSpans(use, 'p', { now, read });
+  await readSpans(use, 'p', { now, read });
+  assert.equal(reads, 1);
+  assert.deepEqual(use.spans.p, [
+    [m(90), m(84)],
+    [m(20), m(17)],
+  ]);
+  const points = [
+    [m(300), 18],
+    [m(295), 18.2],
+    [m(5), 18.4],
+  ];
+  for (const look of Object.keys(LOOKS))
+    for (const extra of [
+      {},
+      {
+        points,
+        marks: [
+          [m(2000), 18, 0],
+          [m(100), null, 1],
+          [m(40), 19, 0],
+        ],
+      },
+    ]) {
+      const svg = drawState({ name: '<b>', spans: use.spans.p, ranges: [], now, look, ...extra });
+      assert.doesNotMatch(svg, /NaN|undefined|Infinity|<b>/);
+      assert.match(svg, /Chauffe : 9 min/);
+    }
+});
+
+test('heures creuses ou pleines : état et prochain changement, minuit compris', () => {
+  const ranges = parseRanges('22:52-06:52, 13:52-16:52');
+  const see = (hour) => {
+    const p = peakNow(ranges, at(`2026-12-30T${hour}`));
+    return [p.off, new Date(p.until).toTimeString().slice(0, 5)];
+  };
+  assert.deepEqual(see('13:51'), [false, '13:52']);
+  assert.deepEqual(see('13:52'), [true, '16:52']);
+  assert.deepEqual(see('16:52'), [false, '22:52']);
+  assert.deepEqual(see('23:30'), [true, '06:52']);
+  assert.equal(peakNow([], 0), null);
 });

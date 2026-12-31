@@ -5,9 +5,10 @@ const KEPT = 35; // jours gardés
 const DETAILED = 8; // jours gardés demi-heure par demi-heure
 const HOLD = 10 * MIN; // une mesure plus vieille ne dit plus rien
 const HEATS = 50; // W
+const PAUSE = 4 * MIN; // une pause plus courte (thermostat du radiateur) ne coupe pas la période
 export const PAST = 30; // jours relus dans l'historique de Gladys
 
-export const emptyUse = () => ({ last: null, days: {}, past: {} });
+export const emptyUse = () => ({ last: null, days: {}, past: {}, spans: {} });
 
 /** Ajoute `power` watts entre deux instants, découpés par demi-heure (heures creuses, jour). */
 function add(days, key, from, to, power, ranges) {
@@ -25,6 +26,17 @@ function add(days, key, from, to, power, ranges) {
     }
     t = end;
   }
+}
+
+/** Réunit des périodes de chauffe [début, fin] qui se touchent ou presque, et oublie les vieilles. */
+export function joinSpans(spans, now) {
+  const joined = [];
+  for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const last = joined.at(-1);
+    if (last && from - last[1] <= PAUSE) last[1] = Math.max(last[1], to);
+    else if (to > now - 24 * HOUR) joined.push([from, to]);
+  }
+  return joined;
 }
 
 /** Contacteurs suivis : { clé de la mesure: { on, power, items } }. */
@@ -51,6 +63,8 @@ export function countUse(use, circuits, { ranges, now, watts }) {
     if (!before || now <= before || now - before > HOLD) continue;
     const power = !c.on ? 0 : (c.power ?? c.items.reduce((s, id) => s + watts(id), 0));
     if (power >= 1) add(use.days, key, before, now, power, ranges);
+    if (power >= HEATS)
+      (use.spans ??= {})[key] = joinSpans([...(use.spans[key] ?? []), [before, now]], now);
   }
 }
 
@@ -87,6 +101,29 @@ export async function readPast(use, key, { ranges, now, read, factor = 1 }) {
   }
   past.left -= 1;
   return past.left > 0;
+}
+
+/** Relit une seule fois les périodes de chauffe des dernières 24 h, pour ne pas partir de zéro. */
+export async function readSpans(use, key, { now, read, factor = 1 }) {
+  if (use.spansRead?.[key]) return;
+  let states = [];
+  try {
+    states = await read(key, 1440, 0);
+  } catch (error) {
+    if (![400, 403, 404, 422].includes(error.status)) throw error;
+  }
+  const found = [];
+  let last = null;
+  for (const state of states) {
+    const at = new Date(state.created_at).getTime();
+    const value = Number(state.value) * factor;
+    if (!Number.isFinite(at) || !Number.isFinite(value) || at > now) continue;
+    if (last && at > last.at && last.value >= HEATS)
+      found.push([last.at, Math.min(at, last.at + HOLD)]);
+    last = { at, value };
+  }
+  (use.spans ??= {})[key] = joinSpans([...(use.spans[key] ?? []), ...found], now);
+  (use.spansRead ??= {})[key] = true;
 }
 
 /** Bilan d'une pièce ou du chauffe-eau. Un contacteur partagé est réparti entre ses chauffages. */
@@ -126,6 +163,10 @@ export function useOf(use, circuits, ids, now) {
     days: days.map((d) => ({ day: d.day, ...sum([d]) })),
     // Les 24 dernières heures sur un cadran : après l'heure actuelle, c'est hier.
     dial: Array.from({ length: 48 }, (_, i) => (i <= current ? today : yesterday).slots[i] ?? 0),
+    spans: joinSpans(
+      parts.flatMap(([key]) => use.spans?.[key] ?? []),
+      now,
+    ),
     since: Math.min(...parts.map(([key]) => use.past[key]?.from ?? now)),
     reading: parts.some(([key]) => use.past[key]?.left > 0),
     guessed: parts.some(([, , c]) => c.power === null),

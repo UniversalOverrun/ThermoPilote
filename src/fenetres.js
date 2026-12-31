@@ -65,6 +65,7 @@ export function readWindows({ house, index, measured, memory, config, now }) {
       .map((i) => ({
         id: i.id,
         room: room.name,
+        roomId: room.id,
         inv: Boolean(i.inv),
         ...readOpening(index, i, now),
       }));

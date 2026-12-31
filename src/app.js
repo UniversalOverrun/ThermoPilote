@@ -138,7 +138,7 @@ export async function createApp({
   let mood = null;
   observer.onChange(() => {
     const next = moodOf(observer.snapshot());
-    if (mood && next !== mood) for (const key of ['maison', 'piece']) nudge(key);
+    if (mood && next !== mood) for (const key of ['maison', 'energie', 'piece']) nudge(key);
     mood = next;
   });
   observer.onChange(() => status().catch((e) => log.warn(`État non envoyé : ${e.message}`)));

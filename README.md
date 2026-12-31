@@ -103,7 +103,8 @@ _Images d'une maison d'essai._
 Cinq cartes, avec leurs boutons : **Maison**, **Énergie et chauffe-eau**, **Absence**, **Une pièce ou
 le chauffe-eau** et **Réglages rapides**. La carte Énergie
 peut montrer toute la maison, avec une couleur par pièce. La carte d'une pièce propose une courbe, un cadran de 24 h, un
-anneau, trois anneaux ou des barres.
+anneau, trois anneaux ou des barres. Elle peut aussi montrer l'état du chauffage : allumé ou éteint, température,
+consigne, fenêtre, et les moments où il a chauffé depuis 24 h.
 
 ## Installer
 

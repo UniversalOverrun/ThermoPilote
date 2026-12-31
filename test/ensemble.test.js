@@ -285,7 +285,7 @@ test('cartes avec la maison : contenu accepté par Gladys', async () => {
   assert.equal((await ete(true)).success, true);
   assert.equal(app.observer.config.summer, true);
   assert.match(
-    (await get('maison'))[0].text.fr,
+    (await get('maison')).find((c) => c.type === 'text').text.fr,
     /^Été : tous les chauffages devraient être coupés/,
   );
   for (const key of Object.keys(WIDGETS)) await get(key);
@@ -489,6 +489,17 @@ test('carte du chauffe-eau et graphiques au choix', async () => {
           [],
         );
     }
+  for (const card of ['wh', '3', '1']) {
+    const { data } = await gladys.fake.widgetGet('piece', { settings: { card, view: 'etat' } });
+    const content = data.content ?? data;
+    assert.deepEqual(validateWidgetContent(content), [], `état ${card}`);
+    assert.ok(content.components.length <= 8);
+    assert.match(JSON.stringify(content), /Allumé|Éteint|Inconnu/);
+    const image = content.components.find((c) => c.type === 'image');
+    const png = (await gladys.fake.widgetGetImage(image.key)).data.image;
+    assert.deepEqual(validateWidgetImage(png), []);
+  }
+  assert.match((await api('GET', '/api/graph?of=wh&kind=etat')).body.svg, /Heures creuses/);
   assert.equal((await gladys.fake.widgetAction('piece', 'eau_force', {}, {})).success, true);
   assert.equal(app.observer.config.wh_mode, 'force');
   await api('PUT', '/api/config', { wh_mode: 'smart', look: 'neon' });
@@ -511,6 +522,18 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
     if (graph === undefined || graph === 'liste')
       assert.ok(content.components.some((c) => c.type === 'status'));
   }
+  const said = async (key, settings) => {
+    const { data } = await gladys.fake.widgetGet(key, { settings });
+    return (data.content ?? data).components;
+  };
+  assert.match(
+    (await said('maison')).find((c) => c.type === 'value').value.fr,
+    /^H\. (creuses|pleines)$/,
+  );
+  const list = (await said('energie')).find((c) => c.type === 'status').items[0];
+  assert.match(`${list.label.fr} ${list.value.fr}`, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d$/);
+  const text = (await said('energie', { graph: 'cadran' })).find((c) => c.type === 'text').text;
+  assert.match(text, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\. Chauffe-eau/);
   assert.match((await api('GET', '/api/graph?of=all&kind=barres')).body.svg, /^<svg/);
   const count = gladys.fake.sceneEvents.length;
   assert.equal((await api('POST', '/api/alert', {})).status, 200);

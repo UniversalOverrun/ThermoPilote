@@ -60,6 +60,7 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
     const R = 186;
     let ring = arc(cx, cy, R, 0, 1, g.track, 46);
     let cheap = '';
+    const current = new Date(now).getHours() * 2 + Math.floor(new Date(now).getMinutes() / 30);
     for (let i = 0; i < 48; i += 1) {
       const middleOf = new Date(now).setHours(Math.floor(i / 2), (i % 2) * 30 + 15, 0, 0);
       const inside = inRanges(ranges, middleOf);
@@ -73,7 +74,7 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
           i / 48 + 0.001,
           (i + 1) / 48 - 0.001,
           inside ? g.hc : g.hp,
-          46,
+          i <= current ? 46 : 16,
           `opacity="${r1(0.35 + 0.65 * Math.min(1, minutes / 30))}"`,
         );
     }
@@ -86,7 +87,7 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
     const date = new Date(now);
     const a = ((date.getHours() + date.getMinutes() / 60) / 24 - 0.25) * 2 * Math.PI;
     const hand = `<path d="M${r1(cx + 160 * Math.cos(a))} ${r1(cy + 160 * Math.sin(a))}L${r1(cx + 232 * Math.cos(a))} ${r1(cy + 232 * Math.sin(a))}" stroke="${g.hand}" stroke-width="5" stroke-linecap="round"/>`;
-    return `${open}${ring}${cheap}${hours}${hand}${text(cx, cy + 6, kwh(use.today.kwh), 58, strong, bold)}${text(cx, cy + 40, 'kWh aujourd’hui', 20, soft, middle)}${facts(
+    return `${open}${ring}${cheap}${hours}${hand}${text(cx, cy + 6, kwh(use.today.kwh), 58, strong, bold)}${text(cx, cy + 40, 'kWh aujourd’hui', 20, soft, middle)}${use.dial.some((m, i) => i > current && m >= 1) ? text(cx, 526, 'Trait fin après l’aiguille : hier', 20, soft, middle) : ''}${facts(
       [
         ['Chauffe aujourd’hui', lasting(use.today.hours)],
         ['Heures creuses', `${kwh(use.today.hc)} kWh`, g.hc],
@@ -147,6 +148,108 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
     })
     .join('');
   return `${open}<rect x="50" y="34" width="22" height="22" rx="5" fill="${g.hc}"/>${text(82, 53, 'Heures creuses', 24, plain)}<rect x="300" y="34" width="22" height="22" rx="5" fill="${g.hp}"/>${text(332, 53, 'Heures pleines', 24, plain)}${text(W - 50, 53, `${kwh(days.reduce((s, d) => s + d.kwh, 0))} kWh`, 32, strong, { anchor: 'end', weight: 700 })}${bars}</svg>`;
+}
+
+/**
+ * Dernières 24 h d'un chauffage : quand il chauffe (colonnes), température, consigne et fenêtre.
+ * Sans température (chauffe-eau), les colonnes et les heures creuses suffisent.
+ */
+export function drawState({ name, points = [], marks = [], spans, ranges, now, look: lookName }) {
+  const look = lookOf(lookName);
+  const g = look.graph;
+  const [strong, plain, soft] = look.ink;
+  const text = (x, y, value, size, color, anchor = 'start') =>
+    `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
+  const start = now - 24 * 3600e3;
+  const water = !points.length && !marks.length;
+  const [left, right, high, low] = [water ? 40 : 84, W - 36, 84, 392];
+  const X = (t) => left + ((Math.max(start, t) - start) / (now - start)) * (right - left);
+  const block = (from, to, y, height, color, extra = '') =>
+    to <= start
+      ? ''
+      : `<rect x="${r1(X(from))}" y="${y}" width="${r1(Math.max(3, X(to) - X(from)))}" height="${height}" fill="${color}" ${extra}/>`;
+
+  const steps = marks.map((m, i) => ({
+    from: m[0],
+    to: marks[i + 1]?.[0] ?? now,
+    t: m[1],
+    open: m[2],
+  }));
+  const temps = points.filter(([t]) => t >= start);
+  const values = [...temps.map(([, v]) => v), ...steps.map((s) => s.t).filter((t) => t !== null)];
+  const min = values.length ? Math.floor(Math.min(...values) - 0.5) : 15;
+  const max = values.length ? Math.max(min + 3, Math.ceil(Math.max(...values) + 0.5)) : 21;
+  const Y = (v) => low - ((v - min) / (max - min)) * (low - high);
+
+  let out = '';
+  for (const [from, to] of spans) {
+    out += block(from, to, high, low - high, g.hp, `opacity="${water ? 1 : 0.3}"`);
+    if (!water) out += block(from, to, low + 8, 26, g.hp);
+  }
+  out = `<rect x="${left}" y="${water ? high : low + 8}" width="${right - left}" height="${water ? low - high : 26}" fill="${g.track}" opacity="0.6"/>${out}`;
+  if (!water) {
+    const every = Math.ceil((max - min) / 5);
+    for (let v = min; v <= max; v += every)
+      out += `<path d="M${left} ${r1(Y(v))}H${right}" stroke="${g.track}" stroke-width="1.5"/>${text(left - 12, Y(v) + 8, `${v}°`, 24, soft, 'end')}`;
+  } else
+    for (let t = start; t < now; t += 15 * 60e3)
+      if (inRanges(ranges, t + 1)) out += block(t, Math.min(now, t + 16 * 60e3), low + 8, 12, g.hc);
+  // Heures rondes, toutes les 4 heures.
+  const first = new Date(start);
+  first.setHours(Math.ceil((first.getHours() + 1) / 4) * 4, 0, 0, 0);
+  for (let t = first.getTime(); t < now - 40 * 60e3; t += 4 * 3600e3)
+    out += text(Math.max(left + 24, X(t)), 466, `${new Date(t).getHours()} h`, 24, soft, 'middle');
+  const veil = steps
+    .filter((s) => s.open)
+    .map((s) => block(s.from, s.to, high - 10, 10, g.hc))
+    .join('');
+  let last = 0;
+  const dash = steps
+    .filter((s) => s.t !== null && s.to > start)
+    .map((s) => {
+      const word = last === s.from ? 'L' : 'M';
+      last = s.to;
+      return `${word}${r1(X(s.from))} ${r1(Y(s.t))}H${r1(X(s.to))}`;
+    })
+    .join('');
+  let before = 0;
+  const line = temps
+    .map(([t, v]) => {
+      const word = t - before > 45 * 60e3 ? 'M' : 'L';
+      before = t;
+      return `${word}${r1(X(t))} ${r1(Y(v))}`;
+    })
+    .join('');
+  if (dash)
+    out += `<path d="${dash}" fill="none" stroke="${g.hc}" stroke-width="4" stroke-dasharray="12 8"/>`;
+  if (line)
+    out += `<path d="${line}" fill="none" stroke="${strong}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+  const total = spans.reduce((s, [a, b]) => s + Math.max(0, b - Math.max(start, a)), 0) / 3600e3;
+  const legend = [
+    [`<rect y="-18" width="22" height="22" rx="4" fill="${g.hp}"/>`, `Chauffe : ${lasting(total)}`],
+    ...(water
+      ? [[`<rect y="-13" width="22" height="12" fill="${g.hc}"/>`, 'Heures creuses']]
+      : [
+          [`<path d="M0-7h26" stroke="${strong}" stroke-width="5"/>`, 'Température'],
+          [
+            `<path d="M0-7h28" stroke="${g.hc}" stroke-width="4" stroke-dasharray="12 4"/>`,
+            'Consigne',
+          ],
+          ...(veil
+            ? [[`<rect y="-12" width="22" height="10" fill="${g.hc}"/>`, 'Fenêtre ouverte']]
+            : []),
+        ]),
+  ];
+  let x = left;
+  const top = legend
+    .map(([mark, label]) => {
+      const at = x;
+      x += 36 + label.length * 12.4 + 18;
+      return `<g transform="translate(${r1(at)} 48)">${mark}</g>${text(at + 36, 48, label, 22, plain)}`;
+    })
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Chauffe des dernières 24 h : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${top}${out}${veil}${text(right, 510, 'maintenant', 22, soft, 'end')}${text(left, 510, 'il y a 24 h', 22, soft)}</svg>`;
 }
 
 /** Les mêmes graphiques pour toute la maison, avec une couleur par pièce. */
@@ -272,7 +375,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     const time = date.getHours() + date.getMinutes() / 60;
     const [a, b] = [at(time, 78), at(time, 222)];
     const hand = `<path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.panel}" stroke-width="8"/><path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.hand}" stroke-width="4" stroke-linecap="round"/>`;
-    return `${open}${rings}${cheap}${hours}${hand}${text(cx, cy + 6, kwh(sum((u) => u.today.kwh)), 46, strong, bold)}${text(cx, cy + 32, 'kWh du jour', 18, soft, middle)}${legend('Trait fin : heures creuses', (r) => kwh(r.use.today.kwh))}</svg>`;
+    return `${open}${rings}${cheap}${hours}${hand}${text(cx, cy + 6, kwh(sum((u) => u.today.kwh)), 46, strong, bold)}${text(cx, cy + 32, 'kWh du jour', 18, soft, middle)}${text(W - 20, 526, 'Après l’aiguille : hier', 18, soft, { anchor: 'end' })}${legend('Trait fin : heures creuses', (r) => kwh(r.use.today.kwh))}</svg>`;
   }
 
   if (kind === 'anneau') {

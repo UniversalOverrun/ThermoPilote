@@ -51,6 +51,16 @@ export function nextStart(ranges, time) {
   return null;
 }
 
+/** Heures creuses ou pleines en ce moment, et l'instant du prochain changement. Sans plage : null. */
+export function peakNow(ranges, time) {
+  if (!ranges.length) return null;
+  const off = inRanges(ranges, time);
+  const minute = Math.floor(time / MIN) * MIN;
+  for (let m = 1; m <= 1440; m += 1)
+    if (inRanges(ranges, minute + m * MIN) !== off) return { off, until: minute + m * MIN };
+  return { off, until: null };
+}
+
 /** Heures creuses entre deux instants, par pas de 5 minutes. */
 export function hoursInside(ranges, start, end) {
   let count = 0;

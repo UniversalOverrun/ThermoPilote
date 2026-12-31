@@ -2,7 +2,7 @@
 import { placeName } from './cartes.js';
 import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
-import { itemsOf } from './maison.js';
+import { itemsOf, roomOf } from './maison.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { toPng } from './image.js';
 import {
@@ -10,6 +10,7 @@ import {
   HOUSE_GRAPHS,
   drawGraph,
   drawHouseGraph,
+  drawState,
   houseRows,
   kwh,
   lasting,
@@ -157,6 +158,7 @@ export const moodOf = (s) =>
   JSON.stringify([
     s.house.rooms.map((r) => ({ ...roomFacts(s, r), t: null })),
     s.live.decision.mode,
+    s.peak?.off,
     s.live.decision.water.on,
     s.live.decision.water.real,
   ]);
@@ -177,6 +179,30 @@ const summerButton = (s) =>
     'ete',
     { params: { on: !s.config.summer }, confirm: true },
   );
+
+/** Heures creuses ou pleines, et jusqu'à quand. Mêmes teintes que les graphiques : vert et orange. */
+const peakOf = ({ peak }) => {
+  if (!peak) return null;
+  const until = peak.until && clock(peak.until);
+  const color = peak.off ? 'success' : 'warning';
+  const [fr, en] = peak.off
+    ? ['Heures creuses', 'Off-peak hours']
+    : ['Heures pleines', 'Peak hours'];
+  return {
+    long: until ? `${fr} jusqu’à ${until}` : fr,
+    row: {
+      label: T(fr, en),
+      value: until ? T(`jusqu’à ${until}`, `until ${until}`) : T('toute la journée', 'all day'),
+      color,
+    },
+    tile: {
+      type: 'value',
+      label: until ? T(`Jusqu’à ${until}`, `Until ${until}`) : T('Électricité', 'Electricity'),
+      value: peak.off ? T('H. creuses', 'Off-peak') : T('H. pleines', 'Peak'),
+      color,
+    },
+  };
+};
 
 const house = withLive((s) => {
   const d = s.live.decision;
@@ -220,6 +246,7 @@ const house = withLive((s) => {
   };
   return {
     components: [
+      ...(peakOf(s) ? [peakOf(s).tile] : []),
       {
         type: 'text',
         variant: 'body',
@@ -280,6 +307,7 @@ const energy = withLive((s, { settings }) => {
       .map((r) => r.name)
       .join(' + ');
   const image = houseGraph(s, settings?.graph);
+  const peak = peakOf(s);
   const hot = heaters.filter((h) => h.on);
   const heating = hot.length
     ? ` Chauffe : ${hot.map((h) => `${name(h)} ${watts(h.power)}`).join(', ')}.`
@@ -308,21 +336,24 @@ const energy = withLive((s, { settings }) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `Chauffe-eau ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why}.${image ? heating : ''}`,
+          `${image && peak ? `${peak.long}. ` : ''}Chauffe-eau ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why}.${image ? heating : ''}`,
           300,
         ),
       },
       ...(image
         ? [image]
-        : heaters.length
+        : heaters.length || peak
           ? [
               {
                 type: 'status',
-                items: heaters.slice(0, 10).map((h) => ({
-                  label: cut(name(h), 40),
-                  value: cut(h.on ? `Chauffe, ${watts(h.power)}` : h.state, 40),
-                  color: h.on ? 'warning' : 'neutral',
-                })),
+                items: [
+                  ...(peak ? [peak.row] : []),
+                  ...heaters.slice(0, peak ? 9 : 10).map((h) => ({
+                    label: cut(name(h), 40),
+                    value: cut(h.on ? `Chauffe, ${watts(h.power)}` : h.state, 40),
+                    color: h.on ? 'warning' : 'neutral',
+                  })),
+                ],
               },
             ]
           : []),
@@ -546,6 +577,123 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
     },
   ];
 };
+/** Quand ça a chauffé depuis 24 h, avec température, consigne et fenêtre pour une pièce. */
+export const stateSvg = (s, { id, name }) =>
+  drawState({
+    name,
+    points: id === 'wh' ? [] : (s.history[id] ?? []),
+    marks: id === 'wh' ? [] : (s.marks[id] ?? []),
+    spans: s.use[id]?.spans ?? [],
+    ranges: parseRanges(s.config.off_peak),
+    now: s.now,
+    look: s.config.look,
+  });
+const stateImage = (s, found, soon) => ({
+  type: 'image',
+  key: picture(
+    `etat-${found.id}`,
+    stateSvg(s, found),
+    { now: [found.name, s.config.look, s.config.off_peak], soon },
+    s.now,
+  ),
+  fit: 'contain',
+  alt: cut(`Chauffe des dernières 24 h : ${found.name}`, 100),
+});
+/** Allumé ou éteint en vrai, d'après les contacteurs : { on, color, power }. */
+const realState = (list) => {
+  const seen = list.filter((h) => h.real != null);
+  if (!seen.length) return { value: T('Inconnu', 'Unknown'), color: 'warning', power: null };
+  const on = seen.filter((h) => h.real);
+  const measured = seen.filter((h) => h.realPower != null);
+  return {
+    value: on.length ? T('Allumé', 'On') : T('Éteint', 'Off'),
+    color: on.length ? 'success' : 'neutral',
+    power: measured.length ? measured.reduce((sum, h) => sum + h.realPower, 0) : null,
+  };
+};
+const windowState = (s, room) => {
+  const open = s.live.windows[room.id];
+  if (open)
+    return open.by === 'capteur'
+      ? [T('Ouverte', 'Open'), 'warning']
+      : [T('Sans doute ouverte', 'Probably open'), 'warning'];
+  const sensors = (s.live.openings ?? []).filter((o) => o.roomId === room.id);
+  if (!sensors.length) return [T('Pas de capteur', 'No sensor'), 'neutral'];
+  if (sensors.some((o) => o.ok && o.open)) return [T('Ouverte', 'Open'), 'warning'];
+  if (sensors.some((o) => !o.ok)) return [T('Capteur muet', 'Sensor silent'), 'danger'];
+  return [T('Fermée', 'Closed'), 'success'];
+};
+/** Carte « État du chauffage » : allumé ou non, températures, fenêtre, et quand ça a chauffé. */
+const stateCard = (s, found) => {
+  const temp = s.live.temps[found.id];
+  const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
+  const own = s.live.decision.rooms[found.id];
+  const real = realState(heaters);
+  const [open, openColor] = windowState(s, found);
+  const target = heaters[0]?.target;
+  const items = new Set(
+    s.house.items.filter((i) => roomOf(s.house, i)?.id === found.id).map((i) => i.id),
+  );
+  const wrong = s.live.faults.find((f) => items.has(f.key.split(':')[1]));
+  const held = own?.hold ? `Température choisie ${untilText(own.hold.until, s.now)}. ` : '';
+  return {
+    components: [
+      { type: 'text', variant: 'heading', text: cut(found.name, 40) },
+      ...(heaters.length
+        ? [
+            {
+              type: 'value',
+              label: T('Chauffage', 'Heating'),
+              value: real.value,
+              color: real.color,
+            },
+          ]
+        : []),
+      {
+        type: 'value',
+        label: temp?.estimated ? T('Estimée', 'Estimated') : T('Mesurée', 'Measured'),
+        value: degrees(temp).slice(0, 12),
+      },
+      ...(target == null
+        ? []
+        : [{ type: 'value', label: T('Consigne', 'Target'), value: target, unit: '°C' }]),
+      stateImage(s, found, [real.value.fr, target ?? null, open.fr]),
+      {
+        type: 'status',
+        items: [
+          { label: T('Fenêtre', 'Window'), value: open, color: openColor },
+          ...(real.power == null
+            ? []
+            : [{ label: T('Puissance en ce moment', 'Power now'), value: watts(real.power) }]),
+          ...(own ? [{ label: T('Mode', 'Mode'), value: cut(own.mode, 40) }] : []),
+          ...(s.use[found.id]
+            ? [
+                {
+                  label: T('Chauffé aujourd’hui', 'Heated today'),
+                  value: lasting(s.use[found.id].today.hours),
+                },
+              ]
+            : []),
+        ],
+      },
+      ...(heaters.length
+        ? [
+            {
+              type: 'text',
+              variant: 'body',
+              text: cut(
+                `${wrong ? `À vérifier : ${wrong.text}. ` : ''}${held}${own ? `${own.why}. ` : ''}${[...new Set(heaters.map((h) => h.state))].join('. ')}.`,
+                300,
+              ),
+            },
+          ]
+        : []),
+      ...(own && own.usual !== null && heaters.length
+        ? heatButtons(own, found, own.hold?.t ?? own.usual)
+        : []),
+    ].slice(0, stale(s) ? 7 : 8),
+  };
+};
 const USES = [
   ['auto', T('Automatique', 'Automatic')],
   ['morning', T('Le matin', 'In the morning')],
@@ -685,6 +833,53 @@ const waterCard = (s, graph) => {
   };
 };
 
+const waterState = (s) => {
+  const { water } = s.live.decision;
+  const real = realState([water]);
+  const wrong = s.live.faults.find((f) => f.key.split(':')[1] === 'wh');
+  const next = water.on ? null : nextStart(parseRanges(s.config.off_peak), s.now);
+  return {
+    components: [
+      { type: 'text', variant: 'heading', text: 'Chauffe-eau' },
+      {
+        type: 'value',
+        label: T('Chauffe-eau', 'Water heater'),
+        value: real.value,
+        color: real.color,
+      },
+      ...(real.power == null
+        ? []
+        : [
+            {
+              type: 'value',
+              label: T('Puissance', 'Power'),
+              value: Math.round(real.power),
+              unit: 'W',
+            },
+          ]),
+      ...(s.use.wh
+        ? [
+            {
+              type: 'value',
+              label: T('Chauffé aujourd’hui', 'Heated today'),
+              value: lasting(s.use.wh.today.hours),
+            },
+          ]
+        : []),
+      stateImage(s, WATER_CARD, real.value.fr),
+      {
+        type: 'text',
+        variant: 'body',
+        text: cut(
+          `${wrong ? `À vérifier : ${wrong.text}. ` : ''}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.wait ? ` ${water.wait}.` : ''}${next && !['force', 'off'].includes(s.config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
+          300,
+        ),
+      },
+      waterButtons(s)[0],
+    ],
+  };
+};
+
 const DURATIONS = [
   ['change', T('Jusqu’au prochain changement de mode', 'Until the next mode change')],
   ...[1, 2, 3, 4, 6, 8, 12, 24].map((h) => [
@@ -763,6 +958,7 @@ const room = withLive((s, { settings }) => {
         ...(s.house.rooms.length ? [roomButton(s, card)] : []),
       ],
     };
+  if (settings?.view === 'etat') return found === WATER_CARD ? waterState(s) : stateCard(s, found);
   if (found === WATER_CARD) return waterCard(s, settings?.graph);
   const temp = s.live.temps[found.id];
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));

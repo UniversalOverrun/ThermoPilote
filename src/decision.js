@@ -360,7 +360,11 @@ export function decide(input) {
       on = true;
       left -= h.power;
       used += h.power;
-      state = config.control ? 'Chauffage demandé' : 'Devrait chauffer';
+      state = !h.wants
+        ? `Assez chaud, marche minimale encore ${Math.ceil(config.min_on - h.age)} min`
+        : config.control
+          ? 'Chauffage demandé'
+          : 'Devrait chauffer';
     } else if (h.before.on) state = 'À couper : puissance dépassée';
     else
       state =

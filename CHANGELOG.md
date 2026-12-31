@@ -12,6 +12,11 @@ Les changements visibles de Thermopilote. Le format suit
   fois par panne, avec un rappel toutes les 24 h pour les urgentes. Bouton d'essai dans l'interface.
 - Carte « Énergie et chauffe-eau » : cadran 24 h, parts, anneaux, barres ou températures, avec une couleur
   par pièce. Les mêmes graphiques sont dans l'onglet Énergie. La liste des pièces reste le choix de départ.
+- Carte « Une pièce ou le chauffe-eau » : nouveau type « État du chauffage ». Allumé ou éteint en vrai,
+  température mesurée, consigne, fenêtre, puissance et mode, avec un graphique des 24 dernières heures qui
+  montre quand le chauffage a chauffé. Les cartes déjà posées restent sur « Consommation ».
+- Cartes « Maison » et « Énergie et chauffe-eau » : heures creuses ou pleines en ce moment, avec l'heure du
+  prochain changement.
 - Image de couverture, description complète dans la Configuration de Gladys et présentation en images
   sur GitHub.
 
@@ -21,6 +26,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Changed
 
+- Cadran 24 h : ce qui vient après l'aiguille date d'hier, c'est maintenant dessiné en trait fin et écrit.
+- Un chauffage gardé allumé pour finir sa durée minimale le dit (« Assez chaud, marche minimale »).
 - Pièce sans aucune température, même estimée : chauffe courte de 15 min par heure et alerte, au lieu de
   laisser le radiateur dans son dernier état.
 - Chauffe-eau en automatique : si un départ d'un jour ou plus est prévu pendant les heures creuses, l'eau

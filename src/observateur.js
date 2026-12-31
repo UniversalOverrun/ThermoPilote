@@ -8,7 +8,7 @@ import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } fr
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import { learnOffsets, learnPower, learnRate, learnWater, trackPauses } from './apprentissage.js';
 import { normalizeConfig, normalizeHouse } from './reglages.js';
-import { circuitsUsed, countUse, emptyUse, readPast, useOf } from './consommation.js';
+import { circuitsUsed, countUse, emptyUse, readPast, readSpans, useOf } from './consommation.js';
 import { autoHours, trackWater, waterPlan } from './ballon.js';
 import { circuitsOf, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
@@ -16,7 +16,7 @@ import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './u
 import { readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey, switchTo } from './gladys.js';
 import { planOrders, realStates } from './commande.js';
-import { HOUR, MIN } from './temps.js';
+import { HOUR, MIN, peakNow } from './temps.js';
 import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
 const JOURNAL = 300;
@@ -49,6 +49,7 @@ export function createObserver({
     orders: {},
     heat: {},
     history: {},
+    marks: {},
     emptySince: null,
     powerSeen: {},
     pauses: {},
@@ -368,6 +369,12 @@ export function createObserver({
       if (t !== null && now - (points.at(-1)?.[0] ?? 0) >= 5 * MIN)
         points.push([now, Math.round(t * 10) / 10]);
       while (points.length > HISTORY || points[0]?.[0] < now - 24 * HOUR) points.shift();
+      // Consigne et fenêtre : seuls les changements sont gardés, plus celui d'avant les 24 h.
+      const marks = (memory.marks[room.id] ??= []);
+      const target = decision.heaters.find((h) => h.rooms.includes(room.id))?.target ?? null;
+      const mark = [target, windows.rooms[room.id] ? 1 : 0];
+      if (marks.at(-1)?.slice(1).join() !== mark.join()) marks.push([now, ...mark]);
+      while (marks.length > HISTORY || marks[1]?.[0] < now - 24 * HOUR) marks.shift();
     }
 
     live = {
@@ -439,15 +446,16 @@ export function createObserver({
     reread = (async () => {
       const keys = Object.keys(circuits).filter((key) => circuits[key].power !== null);
       let count = 0;
+      const source = (key) => ({
+        now: clock(),
+        read: client.states,
+        factor: index.features[key]?.unit === 'kilowatt' ? 1000 : 1,
+      });
+      for (const key of keys) await readSpans(memory.use, key, source(key));
       for (const key of keys)
         while (memory.use.past[key]?.left && count < 5) {
           count += 1;
-          await readPast(memory.use, key, {
-            ranges: config.ranges,
-            now: clock(),
-            read: client.states,
-            factor: index.features[key]?.unit === 'kilowatt' ? 1000 : 1,
-          });
+          await readPast(memory.use, key, { ranges: config.ranges, ...source(key) });
         }
     })()
       .catch((e) => log.warn(`Historique non relu : ${e.message}`))
@@ -576,6 +584,7 @@ export function createObserver({
         'virtual',
         'windows',
         'history',
+        'marks',
       ]) {
         for (const id of Object.keys(memory[group]))
           if (id !== 'wh' && !ids.has(id)) delete memory[group][id];
@@ -673,6 +682,7 @@ export function createObserver({
       const { ui_password: _hidden, ranges: _r, nightRanges: _n, ...shown } = config;
       return {
         now: clock(),
+        peak: peakNow(config.ranges, clock()),
         rev,
         house,
         guessed: Object.fromEntries(
@@ -706,6 +716,7 @@ export function createObserver({
           habitsReady: habitsReady(memory.habits, clock()),
         },
         history: memory.history,
+        marks: memory.marks,
         use: {
           ...Object.fromEntries(
             house.rooms.map((r) => [
