@@ -16,6 +16,7 @@ Les changements visibles de Thermopilote. Le format suit
   Elles sont calculées ensemble : le radiateur de l'une réchauffe un peu les autres.
 - Un radiateur qui marche par petits coups compte mieux dans la température estimée. Avant, la pièce semblait trop
   froide et chauffait trop.
+- Chauffe-eau : après un arrêt, il attend lui aussi l'arrêt minimal réglé (5 min) avant de se rallumer.
 - Fenêtre ouverte dans une pièce sans capteur de température : l'estimation baisse vers la température dehors, puis
   remonte peu à peu après la fermeture. Il faut un capteur de fenêtre.
 - Thermopilote apprend à part ce que le chauffage ajoute dans chaque pièce, tant que son capteur marche.

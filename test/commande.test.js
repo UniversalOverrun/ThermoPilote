@@ -537,3 +537,21 @@ test('départ bientôt, juste après une mise à jour : le chauffe-eau en marche
   assert.equal(w.on['c-eau'], false);
   assert.equal((await run(false)).water.on, true); // rien depuis 24 h : il chauffe
 });
+
+test('chauffe-eau arrêté puis relancé : il attend l’arrêt minimal, sa puissance reste réservée', async () => {
+  const { w, observer } = await vie({});
+  const mode = (wh_mode) => observer.setConfig({ ...observer.config, wh_mode });
+  await mode('force');
+  await w.run(20);
+  assert.equal(w.on['c-eau'], true);
+  await mode('off');
+  await w.run(0.5);
+  assert.equal(w.on['c-eau'], false);
+  await mode('force');
+  assert.match(observer.snapshot().live.decision.water.why, /Repos encore 5 min/);
+  await w.run(4);
+  assert.equal(w.on['c-eau'], false);
+  await w.run(2);
+  assert.equal(w.on['c-eau'], true);
+  assert.ok(w.peak <= 3500, `pic ${w.peak}`);
+});

@@ -315,16 +315,24 @@ export function decide(given) {
   let left = limit - other - (water.needs ? water.power : 0);
   // Un nouveau départ doit tenir même si le compteur n'a pas encore vu les derniers changements.
   const doubt = rest.start - rest.keep;
-  // Le premier chauffe-eau passe toujours. Les suivants ne démarrent que s'il reste assez de puissance.
+  // Juste éteint, à la main ou non : il se repose d'abord, comme un chauffage.
+  const resting = (tank) => {
+    const rested = (now - (tank.reading?.changedAt ?? 0)) / MIN;
+    return tank.real === false && tank.reading.changedAt && rested < config.min_off
+      ? `Repos encore ${Math.ceil(config.min_off - rested)} min`
+      : null;
+  };
+  // Le premier chauffe-eau passe toujours : sa puissance reste réservée pendant son repos. Les suivants
+  // ne démarrent que s'il en reste assez.
+  if (water.needs && resting(water))
+    Object.assign(water, { on: false, needs: false, why: resting(water), waiting: true });
   for (const tank of tanks.slice(1)) {
     if (!tank.needs) continue;
-    const rested = (now - (tank.reading?.changedAt ?? 0)) / MIN;
     const wait =
-      !tank.real && tank.reading?.changedAt && rested < config.min_off
-        ? `Repos encore ${Math.ceil(config.min_off - rested)} min`
-        : tank.power > left - (tank.real ? 0 : doubt)
-          ? 'Attend son tour : pas assez de puissance'
-          : null;
+      resting(tank) ??
+      (tank.power > left - (tank.real ? 0 : doubt)
+        ? 'Attend son tour : pas assez de puissance'
+        : null);
     if (wait) Object.assign(tank, { on: false, needs: false, why: wait, waiting: true });
     else left -= tank.power;
   }
