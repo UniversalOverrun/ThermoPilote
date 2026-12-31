@@ -6,6 +6,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Libellé plus clair pour la détection d'une fenêtre ouverte sans capteur.
+
 ## [0.1.27] - 2026-12-31
 
 ### Changed

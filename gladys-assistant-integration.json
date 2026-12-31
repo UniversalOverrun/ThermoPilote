@@ -580,8 +580,8 @@
       "key": "window_drop",
       "type": "number",
       "label": {
-        "en": "Open window: fast drop over 15 min (°C, 0 = off)",
-        "fr": "Fenêtre ouverte : chute rapide en 15 min (°C, 0 = non)"
+        "en": "No window sensor: assume open if the room loses (°C in 15 min, 0 = never)",
+        "fr": "Sans capteur de fenêtre : la croire ouverte si la pièce perd (°C en 15 min, 0 = jamais)"
       },
       "default": 1,
       "min": 0,
