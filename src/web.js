@@ -2,7 +2,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { GRAPHS, drawGraph } from './graphes.js';
+import { GRAPHS, HOUSE_GRAPHS, drawGraph, drawHouseGraph, houseRows } from './graphes.js';
 import { parseRanges } from './temps.js';
 import { drawHouse } from './vue.js';
 import { configChange } from './reglages.js';
@@ -108,9 +108,16 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
     },
     'GET /api/graph': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
-      const { use, house, config, now } = observer.snapshot();
+      const state = observer.snapshot();
+      const { use, house, config, now } = state;
       const id = query.get('of');
       const kind = query.get('kind');
+      if (id === 'all' && Object.hasOwn(HOUSE_GRAPHS, kind)) {
+        const all = houseRows(state);
+        if (!(kind === 'courbe' ? all.temps : all.rows).length) return { body: { svg: '' } };
+        const ranges = parseRanges(config.off_peak);
+        return { body: { svg: drawHouseGraph(kind, { ...all, ranges, now, look: config.look }) } };
+      }
       const name = id === 'wh' ? 'Chauffe-eau' : house.rooms.find((r) => r.id === id)?.name;
       if (!name || !Object.hasOwn(GRAPHS, kind)) return { status: 404, body: { error: 'Inconnu' } };
       const ranges = parseRanges(config.off_peak);
@@ -131,6 +138,13 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
     'PUT /api/config': async (req) => {
       await saveConfig(configChange(await readJson(req)));
       return { body: observer.snapshot() };
+    },
+    'POST /api/alert': async () => {
+      await observer.testAlert().catch((e) => {
+        log.warn(`Alerte d'essai non envoyée : ${e.message}`);
+        throw Object.assign(new Error('Gladys ne répond pas'), { status: 502 });
+      });
+      return { body: { ok: true } };
     },
     'POST /api/lost': async (req) => {
       const { back } = await readJson(req);

@@ -8,6 +8,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Déclencheur de scène « Alerte Thermopilote » : une scène peut envoyer les pannes sur ton téléphone. Une
+  fois par panne, avec un rappel toutes les 24 h pour les urgentes. Bouton d'essai dans l'interface.
+- Carte « Énergie et chauffe-eau » : cadran 24 h, parts, anneaux, barres ou températures, avec une couleur
+  par pièce. Les mêmes graphiques sont dans l'onglet Énergie. La liste des pièces reste le choix de départ.
 - Image de couverture, description complète dans la Configuration de Gladys et présentation en images
   sur GitHub.
 

@@ -13,6 +13,7 @@ export const DEFAULT_CONFIG = {
   control: false,
   auto: true,
   summer: false,
+  alerts: true,
   look: 'maquette',
   floors: 'superposes',
   max_power: 6000,

@@ -50,6 +50,7 @@ export async function createApp({
     base,
     fetcher,
     log,
+    sendAlert: (data) => gladys.publishSceneEvent('alerte', data),
     saveConfig: async (change) => {
       await gladys.setConfig(change);
       await observer.setConfig(await gladys.getConfig());

@@ -79,6 +79,7 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 - Met une pièce en pause quand sa fenêtre est ouverte, avec un capteur ou sur une chute rapide de
   température.
 - Renvoie un ordre resté sans effet et ne compte la place comme libre qu'une fois l'arrêt confirmé.
+- Prévient sur ton téléphone, avec une scène Gladys et le déclencheur « Alerte Thermopilote ».
 - Garde un journal de ses décisions, avec leur raison.
 
 ## En images
@@ -100,7 +101,8 @@ _Images d'une maison d'essai._
 ## Sur le tableau de bord
 
 Cinq cartes, avec leurs boutons : **Maison**, **Énergie et chauffe-eau**, **Absence**, **Une pièce ou
-le chauffe-eau** et **Réglages rapides**. La carte d'une pièce propose une courbe, un cadran de 24 h, un
+le chauffe-eau** et **Réglages rapides**. La carte Énergie
+peut montrer toute la maison, avec une couleur par pièce. La carte d'une pièce propose une courbe, un cadran de 24 h, un
 anneau, trois anneaux ou des barres.
 
 ## Installer

@@ -1,5 +1,6 @@
 // Boucle principale : lire Gladys, apprendre, décider, noter. Jamais de commande.
 import { decide } from './decision.js';
+import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
 import { findFaults } from './defauts.js';
 import { estimate, heatShare, itemsOf, neighbours, roomOf } from './maison.js';
@@ -31,6 +32,7 @@ export function createObserver({
   clock = Date.now,
   log = console,
   saveConfig = async () => {},
+  sendAlert = async () => {},
 }) {
   let house = normalizeHouse();
   let config = normalizeConfig();
@@ -55,6 +57,7 @@ export function createObserver({
     balance: {},
     windows: {},
     changes: {},
+    alerts: {},
     use: emptyUse(),
   };
   let journal = [];
@@ -314,6 +317,16 @@ export function createObserver({
 
     if (config.control) faults.push(...(await command({ decision, whReading, meter, now })));
     else memory.orders = {};
+
+    if (config.alerts)
+      for (const alert of newAlerts(memory.alerts, faults, now))
+        try {
+          await sendAlert(alertData(alert));
+          memory.alerts[alert.key].sent = now;
+        } catch (e) {
+          log.warn(`Alerte non envoyée : ${e.message}`);
+          break;
+        }
 
     // Journal : seulement ce qui change
     note(now, 'mode', `Mode ${decision.mode} : ${decision.why}`);
@@ -653,6 +666,9 @@ export function createObserver({
       return config;
     },
     /** Tout ce que l'interface affiche. La clé d'accès n'en fait jamais partie. */
+    /** Pour essayer sa scène sans attendre une vraie panne. */
+    testAlert: () =>
+      sendAlert(alertData({ urgent: true, text: 'essai, tout va bien', again: false })),
     snapshot() {
       const { ui_password: _hidden, ranges: _r, nightRanges: _n, ...shown } = config;
       return {

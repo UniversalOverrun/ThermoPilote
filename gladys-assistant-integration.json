@@ -117,6 +117,19 @@
       "default": false
     },
     {
+      "key": "alerts",
+      "type": "boolean",
+      "default": true,
+      "label": {
+        "en": "Send alerts to scenes",
+        "fr": "Envoyer les alertes aux scènes"
+      },
+      "description": {
+        "en": "To get them on your phone, create a scene with the \"Thermopilote alert\" trigger and a \"Send a message\" action. Each problem is sent once. Urgent ones come back every 24 h.",
+        "fr": "Pour les recevoir sur ton téléphone, crée une scène avec le déclencheur « Alerte Thermopilote », puis l'action « Envoyer un message ». Chaque panne est envoyée une fois. Les urgentes reviennent toutes les 24 h."
+      }
+    },
+    {
       "key": "look",
       "type": "select",
       "label": {
@@ -618,7 +631,66 @@
         "en": "Planned power, heater turns and water heater.",
         "fr": "Puissance prévue, tour des chauffages et chauffe-eau."
       },
-      "icon": "zap"
+      "icon": "zap",
+      "settings": [
+        {
+          "key": "graph",
+          "type": "select",
+          "label": {
+            "en": "Chart",
+            "fr": "Graphique"
+          },
+          "description": {
+            "en": "One colour per room and for the water heater.",
+            "fr": "Une couleur par pièce et pour le chauffe-eau."
+          },
+          "default": "liste",
+          "options": [
+            {
+              "value": "liste",
+              "label": {
+                "en": "No chart, room list",
+                "fr": "Sans graphique, liste des pièces"
+              }
+            },
+            {
+              "value": "cadran",
+              "label": {
+                "en": "24-hour dial, one ring per room",
+                "fr": "Cadran 24 h, un anneau par pièce"
+              }
+            },
+            {
+              "value": "anneau",
+              "label": {
+                "en": "Share of each room, 7 days",
+                "fr": "Part de chaque pièce, 7 jours"
+              }
+            },
+            {
+              "value": "anneaux",
+              "label": {
+                "en": "Rings: today against a usual day",
+                "fr": "Anneaux : aujourd'hui face à un jour moyen"
+              }
+            },
+            {
+              "value": "barres",
+              "label": {
+                "en": "Bars, 14 days",
+                "fr": "Barres, 14 jours"
+              }
+            },
+            {
+              "value": "courbe",
+              "label": {
+                "en": "Room temperatures, 24 h",
+                "fr": "Températures des pièces, 24 h"
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "absence",
@@ -1076,6 +1148,63 @@
         "fr": "Gestion, puissance maximale, présence et défauts."
       },
       "icon": "sliders"
+    }
+  ],
+  "scene_triggers": [
+    {
+      "key": "alerte",
+      "label": {
+        "en": "Thermopilote alert",
+        "fr": "Alerte Thermopilote"
+      },
+      "description": {
+        "en": "A sensor, a heater or the power needs a check.",
+        "fr": "Un capteur, un chauffage ou la puissance est à vérifier."
+      },
+      "fields": [
+        {
+          "key": "level",
+          "type": "select",
+          "label": {
+            "en": "Only these alerts (empty = all)",
+            "fr": "Seulement ces alertes (vide = toutes)"
+          },
+          "options": [
+            {
+              "value": "urgent",
+              "label": {
+                "en": "Urgent",
+                "fr": "Urgentes"
+              }
+            },
+            {
+              "value": "info",
+              "label": {
+                "en": "To check",
+                "fr": "À vérifier"
+              }
+            }
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "key": "message",
+          "type": "string",
+          "label": {
+            "en": "Alert text",
+            "fr": "Texte de l'alerte"
+          }
+        },
+        {
+          "key": "level",
+          "type": "string",
+          "label": {
+            "en": "Level",
+            "fr": "Niveau"
+          }
+        }
+      ]
     }
   ]
 }

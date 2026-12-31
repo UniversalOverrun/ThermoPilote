@@ -1207,14 +1207,27 @@
           return null;
         }
       };
+      const ALL = [
+        ['cadran', 'Cadran 24 h'],
+        ['anneau', 'Part de chaque pièce'],
+        ['anneaux', 'Face à un jour moyen'],
+        ['barres', '14 jours'],
+        ['courbe', 'Températures'],
+      ];
+      V.all = 'cadran';
+      const everyRoom = () => {
+        if (!Object.values(D.use ?? {}).some(Boolean)) return '';
+        setTimeout(() => loadGraph('all', V.all));
+        return `<div class="st"><h3>Toute la maison, pièce par pièce</h3><div class="row">${ALL.map(([g, l]) => btn('all:' + g, l, V.all === g)).join('')}</div><div class="graph" data-graph="all" style="max-width:760px">${V.graphs?.all || ''}</div></div>`;
+      };
       V.graph = GRAPHS.some(([k]) => k === kept()) ? kept() : 'cadran';
-      const loadGraph = async (of) => {
+      const loadGraph = async (of, kind = V.graph) => {
         try {
-          const { svg } = await api('GET', `/api/graph?of=${of}&kind=${V.graph}`);
+          const { svg } = await api('GET', `/api/graph?of=${of}&kind=${kind}`);
           if (V.graphs?.[of] === svg) return;
           V.graphs = { ...V.graphs, [of]: svg };
           const box = document.querySelector(`[data-graph="${of}"]`);
-          if (box) box.innerHTML = svg;
+          if (box) box.innerHTML = svg || '<p>Pas encore assez de mesures.</p>';
         } catch (e) {
           if (e.status === 401) login();
         }
@@ -1320,7 +1333,7 @@
               ...H.filter((h) => h.on).map((h) => [nm(h), h.power, '#c63d0a']),
             ].filter((s) => s[1]);
           return `<div class="st"><h2>${W(P.total)} prévus sur ${W(P.max)}</h2><div class="bar">${seg.map((s) => `<i style="width:${(s[1] / Math.max(P.max, P.total)) * 100}%;background:${s[2]}" title="${s[0]} ${W(s[1])}">${s[1] / P.max > 0.12 ? s[0] : ''}</i>`).join('')}</div><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : `En vrai, la maison consomme ${W(P.meter)} en ce moment.`}</p>${P.late ? `<p class="note">Le compteur a jusqu'à ${P.delay} min de retard : aucun nouveau chauffage ne part avant que la place soit sûre.</p>` : ''}${P.over ? '<p class="err">Trop de puissance : aucun chauffage ne devrait démarrer.</p>' : ''}${S.meter ? `<small>Retard du compteur pris en compte : ${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ', automatique'}.</small>` : ''}</div>
- <div class="two"><div class="st"><h3>Ce que Thermopilote ferait</h3><ul><li class="l"><span><span class="dot ${d.water.on ? 'on' : ''}"></span><b>Chauffe-eau</b><br><small>${esc(d.water.why)}</small></span><small>${S.wh.dev ? real(d.water) : 'Aucun appareil choisi'}</small></li>${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}${h.usedBy.length ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ce que fait ton installation actuelle.</small>
+ ${everyRoom()}<div class="two"><div class="st"><h3>Ce que Thermopilote ferait</h3><ul><li class="l"><span><span class="dot ${d.water.on ? 'on' : ''}"></span><b>Chauffe-eau</b><br><small>${esc(d.water.why)}</small></span><small>${S.wh.dev ? real(d.water) : 'Aucun appareil choisi'}</small></li>${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}${h.usedBy.length ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ce que fait ton installation actuelle.</small>
  <h3>En cas d'égalité</h3><p class="mut">Une pièce sans doute occupée passe d'abord, puis la plus loin de sa consigne. Une pièce vide mais bien plus froide (1,5 °C de plus) passe quand même devant. À égalité, cet ordre décide.</p><ul>${S.rooms
    .filter((r) => its(r, 'heater').length)
    .sort((a, b) => a.rk - b.rk)
@@ -1439,7 +1452,7 @@
                   )
                   .join('') || '<small>Aucune plage</small>'
               }<div>${btn('addslot:' + k, 'Ajouter une plage')}</div></div>`;
-          return `<div class="st"><h2>Réglages</h2><small>Les mêmes que dans la page Configuration de Gladys : un changement ici s'y retrouve, et l'inverse aussi. Avant d'enregistrer dans Gladys, quitte sa page puis rouvre-la depuis la liste des intégrations. Ne l'actualise pas : elle afficherait des valeurs par défaut.</small>${chk('config.control', 'Commander les appareils')}<small>${conf('control') ? 'Thermopilote allume et éteint les chauffages et le chauffe-eau. Si tu décoches, ils restent dans leur état.' : 'Thermopilote observe seulement. Avant de cocher, désactive les autres scènes qui commandent les chauffages ou le chauffe-eau.'}</small>${chk('config.auto', 'Gestion automatique')}${chk('config.summer', 'Été : couper tous les chauffages')}<small>L'été passe avant tout le reste, hors-gel compris. Le chauffe-eau n'est pas concerné.</small></div>
+          return `<div class="st"><h2>Réglages</h2><small>Les mêmes que dans la page Configuration de Gladys : un changement ici s'y retrouve, et l'inverse aussi. Avant d'enregistrer dans Gladys, quitte sa page puis rouvre-la depuis la liste des intégrations. Ne l'actualise pas : elle afficherait des valeurs par défaut.</small>${chk('config.control', 'Commander les appareils')}<small>${conf('control') ? 'Thermopilote allume et éteint les chauffages et le chauffe-eau. Si tu décoches, ils restent dans leur état.' : 'Thermopilote observe seulement. Avant de cocher, désactive les autres scènes qui commandent les chauffages ou le chauffe-eau.'}</small>${chk('config.auto', 'Gestion automatique')}${chk('config.summer', 'Été : couper tous les chauffages')}<small>L'été passe avant tout le reste, hors-gel compris. Le chauffe-eau n'est pas concerné.</small></div><div class="st"><h3>Alertes sur ton téléphone</h3>${chk('config.alerts', 'Envoyer les alertes aux scènes de Gladys')}<small>Dans Gladys, crée une scène avec le déclencheur « Alerte Thermopilote », puis l'action « Envoyer un message » avec le texte de l'alerte. Chaque panne est envoyée une seule fois. Une panne urgente toujours là est rappelée toutes les 24 h.</small><div>${btn('alert', "Envoyer une alerte d'essai")}</div></div>
  <div class="half"><div class="side st"><h3>Puissance</h3>${num('config.max_power', 'Puissance maximale (W)', 500, 36000)}</div>
  <div class="side st"><h3>Chauffe-eau</h3>${selc('config.wh_mode', 'Fonctionnement', [
    ['smart', "Automatique : l'intégration décide"],
@@ -1576,6 +1589,8 @@ ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><sm
       };
       const quiet = new Set([
         'graph',
+        'alert',
+        'all',
         'ghost',
         'floor',
         'spin',
@@ -1602,6 +1617,10 @@ ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><sm
             // navigation privée : le choix vaut pour cette visite
           }
         },
+        all: (v) => {
+          V.all = v;
+          if (V.graphs) delete V.graphs.all;
+        },
         ghost: () => (V.ghost = V.ghost === false),
         floor: (v) => (V.floor = v === '' ? null : +v),
         spin: (v) => (V.turns = ((V.turns || 0) + +v) % 4),
@@ -1615,6 +1634,20 @@ ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><sm
         more: () => (V.more = !V.more),
         cfg: (v) => saveCfg(...v.split(':')),
         winter: () => saveCfg('summer', false),
+        alert: () => {
+          status = "Envoi de l'essai…";
+          api('POST', '/api/alert', {}).then(
+            () => {
+              status =
+                'Essai envoyé à Gladys. Rien reçu ? Vérifie que ta scène est créée et active';
+              refreshView();
+            },
+            (e) => {
+              status = `Essai non envoyé : ${e.message}`;
+              refreshView();
+            },
+          );
+        },
         lost: (v) => {
           D.lost = null;
           api('POST', '/api/lost', { back: Boolean(v) }).then(

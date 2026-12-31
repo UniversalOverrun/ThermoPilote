@@ -70,14 +70,28 @@ appareils ».
 
 - **Maison** : mode et températures. Les boutons de mode apparaissent en gestion
   manuelle.
-- **Énergie et chauffe-eau** : puissance prévue, puissance restante, tour des
-  chauffages.
+- **Énergie et chauffe-eau** : puissance prévue, puissance restante, et l'état de chaque pièce. Dans les
+  réglages de la carte, remplace la liste par un graphique avec une couleur par pièce : cadran 24 h,
+  parts sur 7 jours, anneaux, barres sur 14 jours ou températures. Au-delà de huit, les dernières pièces
+  sont réunies.
 - **Absence** : jour et heure de départ et de retour, choix du hors-gel.
 - **Une pièce ou le chauffe-eau** : choisis la pièce dans les réglages de la carte. S'il y a
   plusieurs chambres ou toilettes, l'onglet **Réglages** de l'interface dit laquelle est
   « Chambre 1 », « Chambre 2 »… Ce nom ne change pas quand tu ajoutes ou renommes une pièce.
 - **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
   avance, défauts.
+
+## Recevoir les alertes sur ton téléphone
+
+1. Dans Gladys, crée une scène et ajoute le déclencheur **Alerte Thermopilote**. Laisse le filtre vide
+   pour tout recevoir, ou choisis « Urgentes ».
+2. Ajoute l'action **Envoyer un message**, choisis la personne, et mets la variable « Texte de l'alerte ».
+   Le message passe par le moyen déjà réglé dans ta Gladys, comme Telegram.
+3. Dans l'interface, onglet **Réglages**, clique sur **Envoyer une alerte d'essai**.
+
+Une panne est envoyée après 5 minutes, une seule fois. Si elle est urgente et toujours là, elle revient
+toutes les 24 h. Urgent : arrêt ou marche refusés, contacteur collé ou introuvable, puissance dépassée,
+pièce sans aucune température.
 
 ## Le badge de connexion
 

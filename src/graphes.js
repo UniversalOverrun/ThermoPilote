@@ -1,6 +1,7 @@
 // Graphiques de consommation, en SVG 16:9 : cadran de 24 h, anneaux et barres.
 import { lookOf } from './styles.js';
 import { inRanges } from './temps.js';
+import { wrap } from './vue.js';
 
 export const GRAPHS = {
   cadran: 'Cadran 24 h',
@@ -146,4 +147,253 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
     })
     .join('');
   return `${open}<rect x="50" y="34" width="22" height="22" rx="5" fill="${g.hc}"/>${text(82, 53, 'Heures creuses', 24, plain)}<rect x="300" y="34" width="22" height="22" rx="5" fill="${g.hp}"/>${text(332, 53, 'Heures pleines', 24, plain)}${text(W - 50, 53, `${kwh(days.reduce((s, d) => s + d.kwh, 0))} kWh`, 32, strong, { anchor: 'end', weight: 700 })}${bars}</svg>`;
+}
+
+/** Les mêmes graphiques pour toute la maison, avec une couleur par pièce. */
+export const HOUSE_GRAPHS = {
+  cadran: 'Cadran 24 h par pièce',
+  anneau: 'Part de chaque pièce sur 7 jours',
+  anneaux: 'Chaque pièce face à son jour moyen',
+  barres: 'Barres par pièce sur 14 jours',
+  courbe: 'Températures des pièces',
+};
+const SLOTS = 8;
+
+const plus = (a, b) => ({
+  hc: a.hc + b.hc,
+  hp: a.hp + b.hp,
+  kwh: a.kwh + b.kwh,
+  hours: Math.max(a.hours, b.hours),
+});
+/** Au-delà de huit couleurs, on ne les distingue plus : les dernières pièces sont réunies. */
+function gather(rows) {
+  if (rows.length <= SLOTS) return rows;
+  const rest = rows.slice(SLOTS - 1).map((r) => r.use);
+  return [
+    ...rows.slice(0, SLOTS - 1),
+    {
+      name: `${rest.length} autres pièces`,
+      grey: true,
+      use: rest.reduce((a, b) => ({
+        today: plus(a.today, b.today),
+        week: plus(a.week, b.week),
+        month: plus(a.month, b.month),
+        days: a.days.map((d, i) => ({ day: d.day, ...plus(d, b.days[i]) })),
+        dial: a.dial.map((m, i) => Math.max(m, b.dial[i])),
+      })),
+    },
+  ];
+}
+
+/**
+ * `rows` : [{ name, use }], le chauffe-eau d'abord puis les pièces, toujours dans le même ordre pour
+ * que chacune garde sa couleur. `temps` : [{ name, points }] pour la courbe.
+ */
+export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look: lookName }) {
+  const look = lookOf(lookName);
+  const g = look.graph;
+  const [strong, plain, soft] = look.ink;
+  const rows = (kind === 'courbe' ? temps.slice(0, SLOTS) : gather(all)).map((r) => ({
+    ...r,
+    color: r.grey ? '#8f9a9d' : g.rooms[r.slot % SLOTS],
+  }));
+  const text = (x, y, value, size, color, { anchor = 'start', weight = 400 } = {}) =>
+    `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
+  const middle = { anchor: 'middle' };
+  const bold = { anchor: 'middle', weight: 700 };
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(HOUSE_GRAPHS[kind])}"><rect width="${W}" height="${H}" fill="${g.panel}"/>`;
+  const [cx, cy] = [270, 270];
+  /** Colonne de droite : la couleur, le nom entier ou presque, et le chiffre. */
+  const legend = (title, value, from = 560) => {
+    const step = Math.min(58, 440 / rows.length);
+    const size = Math.min(25, step * 0.5);
+    const top = 300 - (step * rows.length) / 2;
+    const room = Math.floor((W - 40 - from - 34 - 14) / (size * 0.58));
+    return `${text(from, Math.max(34, top - 16), title, 20, soft)}${rows
+      .map((r, i) => {
+        const y = top + step * i + step / 2;
+        const said = value(r);
+        // Nom entier, sur deux lignes si la place manque.
+        const lines = wrap(r.name, room - said.length - 1);
+        const small = lines.length > 1 ? size * 0.82 : size;
+        const label = lines
+          .map((line, n) =>
+            text(
+              from + 34,
+              y + 7 + (n - (lines.length - 1) / 2) * small * 1.02,
+              line,
+              r1(small),
+              plain,
+            ),
+          )
+          .join('');
+        return `<rect x="${from}" y="${r1(y - 11)}" width="20" height="20" rx="5" fill="${r.color}"/>${label}${text(W - 40, y + 7, said, size, strong, { anchor: 'end', weight: 700 })}`;
+      })
+      .join('')}`;
+  };
+  const sum = (get) => rows.reduce((total, r) => total + get(r.use), 0);
+
+  if (kind === 'cadran') {
+    const pitch = Math.min(26, 118 / rows.length);
+    const wide = pitch - 3;
+    let rings = '';
+    rows.forEach((r, n) => {
+      const radius = 204 - n * pitch - wide / 2;
+      rings += arc(cx, cy, radius, 0, 1, g.track, r1(wide));
+      r.use.dial.forEach((minutes, i) => {
+        if (minutes >= 1)
+          rings += arc(
+            cx,
+            cy,
+            radius,
+            i / 48 - 0.0003,
+            (i + 1) / 48 + 0.0003,
+            r.color,
+            r1(wide),
+            `opacity="${r1(0.4 + 0.6 * Math.min(1, minutes / 30))}"`,
+          );
+      });
+    });
+    let cheap = '';
+    for (let i = 0; i < 48; i += 1)
+      if (inRanges(ranges, new Date(now).setHours(Math.floor(i / 2), (i % 2) * 30 + 15, 0, 0)))
+        cheap += arc(cx, cy, 214, i / 48 - 0.0005, (i + 1) / 48 + 0.0005, plain, 5);
+    const at = (h, radius) => {
+      const a = (h / 24 - 0.25) * 2 * Math.PI;
+      return [cx + radius * Math.cos(a), cy + radius * Math.sin(a)];
+    };
+    const hours = [0, 3, 6, 9, 12, 15, 18, 21]
+      .map((h) => {
+        const [x, y] = at(h, 240);
+        return text(x, y + 8, h, 22, soft, middle);
+      })
+      .join('');
+    const date = new Date(now);
+    const time = date.getHours() + date.getMinutes() / 60;
+    const [a, b] = [at(time, 78), at(time, 222)];
+    const hand = `<path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.panel}" stroke-width="8"/><path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.hand}" stroke-width="4" stroke-linecap="round"/>`;
+    return `${open}${rings}${cheap}${hours}${hand}${text(cx, cy + 6, kwh(sum((u) => u.today.kwh)), 46, strong, bold)}${text(cx, cy + 32, 'kWh du jour', 18, soft, middle)}${legend('Trait fin : heures creuses', (r) => kwh(r.use.today.kwh))}</svg>`;
+  }
+
+  if (kind === 'anneau') {
+    const total = sum((u) => u.week.kwh);
+    let from = 0;
+    const parts = rows
+      .map((r) => {
+        const share = total > 0 ? r.use.week.kwh / total : 0;
+        const gap = share > 0.012 ? 0.0025 : 0;
+        const svg = arc(cx, cy, 180, from + gap, from + share - gap, r.color, 62);
+        from += share;
+        return svg;
+      })
+      .join('');
+    return `${open}${total > 0 ? '' : arc(cx, cy, 180, 0, 1, g.track, 62)}${parts}${text(cx, cy + 6, kwh(total), 64, strong, bold)}${text(cx, cy + 42, 'kWh sur 7 jours', 22, soft, middle)}${legend('Part de chaque pièce', (r) => `${percent(r.use.week.kwh, total)} %`)}</svg>`;
+  }
+
+  if (kind === 'anneaux') {
+    const mean = (use) => {
+      const before = use.days.slice(-8, -1).filter((d) => d.kwh > 0);
+      return before.length ? before.reduce((s, d) => s + d.kwh, 0) / before.length : 0;
+    };
+    const pitch = Math.min(40, 170 / rows.length);
+    const rings = rows
+      .map((r, n) => {
+        const usual = mean(r.use);
+        const radius = 236 - n * pitch - pitch / 2;
+        const share = usual ? Math.min(1, r.use.today.kwh / usual) : 0;
+        return (
+          arc(cx, cy, r1(radius), 0, 1, g.track, r1(pitch - 4)) +
+          arc(cx, cy, r1(radius), 0, share, r.color, r1(pitch - 4))
+        );
+      })
+      .join('');
+    return `${open}${rings}${legend('Aujourd’hui, face à un jour moyen', (r) => {
+      const usual = mean(r.use);
+      return usual ? `${percent(r.use.today.kwh, usual)} %` : '–';
+    })}</svg>`;
+  }
+
+  const [left, right, low, high] = [60, 590, 470, 60];
+  if (kind === 'courbe') {
+    const start = now - 24 * 3600e3;
+    const lines = rows.map((r) => ({ ...r, points: r.points.filter(([t]) => t >= start) }));
+    const values = lines.flatMap((r) => r.points.map((p) => p[1]));
+    const [min, max] = values.length
+      ? [
+          Math.floor(Math.min(...values)),
+          Math.max(Math.floor(Math.min(...values)) + 2, Math.ceil(Math.max(...values))),
+        ]
+      : [15, 21];
+    const X = (t) => left + ((t - start) / (now - start)) * (right - left);
+    const Y = (v) => low - ((v - min) / (max - min)) * (low - high);
+    const every = Math.ceil((max - min) / 6);
+    let grid = '';
+    for (let v = min; v <= max; v += every)
+      grid += `<path d="M${left} ${r1(Y(v))}H${right}" stroke="${g.track}" stroke-width="1.5"/>${text(left - 10, Y(v) + 7, `${v}°`, 20, soft, { anchor: 'end' })}`;
+    for (let h = 24; h >= 0; h -= 6) {
+      const t = now - h * 3600e3;
+      grid += text(X(t), low + 32, `${new Date(t).getHours()} h`, 20, soft, middle);
+    }
+    const curves = lines
+      .map((r) => {
+        let last = 0;
+        // Un trou de plus de 45 min reste un trou.
+        const d = r.points
+          .map(([t, v]) => {
+            const word = t - last > 45 * 60e3 ? 'M' : 'L';
+            last = t;
+            return `${word}${r1(X(t))} ${r1(Y(v))}`;
+          })
+          .join('');
+        return d
+          ? `<path d="${d}" fill="none" stroke="${r.color}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`
+          : '';
+      })
+      .join('');
+    return `${open}${grid}${curves}${legend(temps.length > SLOTS ? `Températures, ${SLOTS} pièces sur ${temps.length}` : 'Températures sur 24 h', (r) => (r.points.length ? `${r.points.at(-1)[1].toFixed(1).replace('.', ',')}°` : '?'), 630)}</svg>`;
+  }
+
+  const count = 14;
+  const days = Array.from({ length: count }, (_, i) => {
+    const parts = rows.map((r) => ({ color: r.color, ...r.use.days.at(i - count) }));
+    return { day: parts[0].day, parts, total: parts.reduce((s, p) => s + p.kwh, 0) };
+  });
+  const top = Math.max(1, ...days.map((d) => d.total));
+  const step = (right - 40) / count;
+  const bars = days
+    .map((d, i) => {
+      const x = 40 + i * step + step * 0.14;
+      const width = step * 0.72;
+      let y = 440;
+      const parts = d.parts
+        .map((p) => {
+          const size = (p.kwh / top) * 340;
+          y -= size;
+          return size < 0.5
+            ? ''
+            : `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(width)}" height="${r1(size > 4 ? size - 2 : size)}" fill="${p.color}"/>`;
+        })
+        .join('');
+      const date = new Date(`${d.day}T12:00`);
+      return `${parts}${d.total > 0 ? text(x + width / 2, y - 8, kwh(d.total), 17, plain, middle) : ''}${text(x + width / 2, 468, 'DLMMJVS'[date.getDay()], 20, i === count - 1 ? strong : soft, middle)}${text(x + width / 2, 492, date.getDate(), 17, soft, middle)}`;
+    })
+    .join('');
+  return `${open}${bars}${legend('kWh sur 14 jours', (r) => kwh(r.use.days.slice(-count).reduce((s, d) => s + d.kwh, 0)), 630)}</svg>`;
+}
+
+/** Ce que `drawHouseGraph` attend, à partir de l'état affiché. */
+export function houseRows({ house, use, history }) {
+  // Une pièce garde sa couleur d'un graphique à l'autre : la première est celle du chauffe-eau.
+  const rooms = [...house.rooms]
+    .sort((a, b) => Boolean(use[b.id]) - Boolean(use[a.id]))
+    .map((r, i) => ({ id: r.id, name: r.name, slot: i + 1 }));
+  return {
+    rows: [
+      ...(use.wh ? [{ name: 'Chauffe-eau', slot: 0, use: use.wh }] : []),
+      ...rooms.filter((r) => use[r.id]).map((r) => ({ ...r, use: use[r.id] })),
+    ],
+    temps: rooms
+      .filter((r) => (history[r.id] ?? []).length > 1)
+      .map((r) => ({ ...r, points: history[r.id] })),
+  };
 }

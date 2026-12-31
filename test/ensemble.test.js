@@ -496,6 +496,30 @@ test('carte du chauffe-eau et graphiques au choix', async () => {
   assert.equal((await api('GET', '/api/graph?of=wh&kind=tarte')).status, 404);
 });
 
+test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essai', async () => {
+  for (const graph of [undefined, 'liste', 'cadran', 'anneau', 'anneaux', 'barres', 'courbe']) {
+    const { data } = await gladys.fake.widgetGet('energie', { settings: { graph } });
+    const content = data.content ?? data;
+    assert.deepEqual(validateWidgetContent(content), [], graph);
+    assert.ok(content.components.length <= 8, graph);
+    const wanted = ['cadran', 'anneau', 'anneaux', 'barres'].includes(graph);
+    assert.equal(
+      content.components.some((c) => c.type === 'image'),
+      wanted,
+      graph,
+    );
+    if (graph === undefined || graph === 'liste')
+      assert.ok(content.components.some((c) => c.type === 'status'));
+  }
+  assert.match((await api('GET', '/api/graph?of=all&kind=barres')).body.svg, /^<svg/);
+  const count = gladys.fake.sceneEvents.length;
+  assert.equal((await api('POST', '/api/alert', {})).status, 200);
+  const { key, data } = gladys.fake.sceneEvents.at(-1);
+  assert.equal(gladys.fake.sceneEvents.length, count + 1);
+  assert.equal(key, 'alerte');
+  assert.match(data.message, /essai/);
+});
+
 test('réglages : l’interface et la Configuration Gladys se suivent', async () => {
   const { config_schema } = JSON.parse(
     await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),

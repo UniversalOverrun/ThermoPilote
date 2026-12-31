@@ -41,6 +41,12 @@ Good to know:
 - Select a window on the plan to pick its opening sensor. Without one, a fast temperature
   drop pauses the room.
 
+## Alerts on your phone
+
+Create a Gladys scene with the **Thermopilote alert** trigger and a **Send a message** action using the
+"Alert text" variable. Each problem is sent once, after 5 minutes. Urgent ones come back every 24 hours.
+The **Réglages** tab of the interface has a test button.
+
 ## Connection badge
 
 Add the **Thermopilote** device from the **Discovery** tab. It gives the planned

@@ -1,4 +1,26 @@
 // Styles des dessins : la vue de la maison et les graphiques. `maquette` est celui par défaut.
+// Une couleur par pièce : ordre fixe, vérifié pour les daltoniens sur chaque fond.
+const ON_DARK = [
+  '#338ced',
+  '#e76624',
+  '#00a888',
+  '#d28e05',
+  '#e24d8b',
+  '#0aac23',
+  '#9887ef',
+  '#eb6263',
+];
+const ON_LIGHT = [
+  '#257de0',
+  '#f47230',
+  '#00b894',
+  '#f2a600',
+  '#ee7fac',
+  '#008a17',
+  '#6a4ce2',
+  '#ec4647',
+];
+
 export const LOOKS = {
   maquette: {
     label: 'Maquette',
@@ -15,7 +37,14 @@ export const LOOKS = {
     ink: ['#ffffff', '#d5e3e5', '#a9bdc1'],
     title: '#8fa3a8',
     link: '#ffcf9e',
-    graph: { panel: '#10252c', track: '#24404a', hc: '#3cc6b4', hp: '#ff8a3c', hand: '#ffffff' },
+    graph: {
+      rooms: ON_DARK,
+      panel: '#10252c',
+      track: '#24404a',
+      hc: '#3cc6b4',
+      hp: '#ff8a3c',
+      hand: '#ffffff',
+    },
   },
   epure: {
     label: 'Épuré',
@@ -32,7 +61,14 @@ export const LOOKS = {
     ink: ['#26333a', '#4c5a60', '#6d797e'],
     title: '#6f6a60',
     link: '#c77f45',
-    graph: { panel: '#f7f4ee', track: '#e4ddd0', hc: '#2f9c8c', hp: '#e0703a', hand: '#26333a' },
+    graph: {
+      rooms: ON_LIGHT,
+      panel: '#f7f4ee',
+      track: '#e4ddd0',
+      hc: '#2f9c8c',
+      hp: '#e0703a',
+      hand: '#26333a',
+    },
   },
   neon: {
     label: 'Néon',
@@ -49,7 +85,14 @@ export const LOOKS = {
     ink: ['#ffffff', '#c9beff', '#9a8fd6'],
     title: '#8f7dff',
     link: '#ff5fc4',
-    graph: { panel: '#0a0716', track: '#231a4d', hc: '#3fe0ff', hp: '#ff5fc4', hand: '#ffffff' },
+    graph: {
+      rooms: ON_DARK,
+      panel: '#0a0716',
+      track: '#231a4d',
+      hc: '#3fe0ff',
+      hp: '#ff5fc4',
+      hand: '#ffffff',
+    },
   },
   plan: {
     label: 'Plan d’architecte',
@@ -66,7 +109,14 @@ export const LOOKS = {
     ink: ['#ffffff', '#dcebff', '#a9c7ee'],
     title: '#dcebff',
     link: '#ffe08a',
-    graph: { panel: '#123f7a', track: '#1f569c', hc: '#8fe3ff', hp: '#ffd166', hand: '#ffffff' },
+    graph: {
+      rooms: ON_DARK,
+      panel: '#123f7a',
+      track: '#1f569c',
+      hc: '#8fe3ff',
+      hp: '#ffd166',
+      hand: '#ffffff',
+    },
   },
 };
 export const lookOf = (name) => LOOKS[name] ?? LOOKS.maquette;

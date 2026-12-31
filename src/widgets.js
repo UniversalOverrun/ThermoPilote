@@ -5,7 +5,15 @@ import { createHash } from 'node:crypto';
 import { itemsOf } from './maison.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { toPng } from './image.js';
-import { GRAPHS, drawGraph, kwh, lasting } from './graphes.js';
+import {
+  GRAPHS,
+  HOUSE_GRAPHS,
+  drawGraph,
+  drawHouseGraph,
+  houseRows,
+  kwh,
+  lasting,
+} from './graphes.js';
 import {
   HOUR,
   MIN,
@@ -244,13 +252,38 @@ const house = withLive((s) => {
   };
 });
 
-const energy = withLive((s) => {
+/** Le graphique de toute la maison choisi dans les réglages de la carte, sinon la liste des pièces. */
+const houseGraph = (s, kind) => {
+  if (!Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
+  const { rows, temps } = houseRows(s);
+  if (!(kind === 'courbe' ? temps : rows).length) return null;
+  const ranges = parseRanges(s.config.off_peak);
+  const svg = drawHouseGraph(kind, { rows, temps, ranges, now: s.now, look: s.config.look });
+  const names = (kind === 'courbe' ? temps : rows).map((r) => r.name);
+  return {
+    type: 'image',
+    key: picture(
+      `maison-${kind}`,
+      svg,
+      { now: [names, s.config.look, s.config.off_peak, localDay(new Date(s.now))] },
+      s.now,
+    ),
+    fit: 'contain',
+    alt: cut(`${HOUSE_GRAPHS[kind]} : ${names.join(', ')}`, 200),
+  };
+};
+const energy = withLive((s, { settings }) => {
   const { power, water, heaters } = s.live.decision;
   const name = (h) =>
     s.house.rooms
       .filter((r) => h.rooms.includes(r.id))
       .map((r) => r.name)
       .join(' + ');
+  const image = houseGraph(s, settings?.graph);
+  const hot = heaters.filter((h) => h.on);
+  const heating = hot.length
+    ? ` Chauffe : ${hot.map((h) => `${name(h)} ${watts(h.power)}`).join(', ')}.`
+    : ' Aucun chauffage en marche.';
   return {
     components: [
       {
@@ -275,22 +308,24 @@ const energy = withLive((s) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `Chauffe-eau ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why}`,
+          `Chauffe-eau ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why}.${image ? heating : ''}`,
           300,
         ),
       },
-      ...(heaters.length
-        ? [
-            {
-              type: 'status',
-              items: heaters.slice(0, 10).map((h) => ({
-                label: cut(name(h), 40),
-                value: cut(h.on ? `Chauffe, ${watts(h.power)}` : h.state, 40),
-                color: h.on ? 'warning' : 'neutral',
-              })),
-            },
-          ]
-        : []),
+      ...(image
+        ? [image]
+        : heaters.length
+          ? [
+              {
+                type: 'status',
+                items: heaters.slice(0, 10).map((h) => ({
+                  label: cut(name(h), 40),
+                  value: cut(h.on ? `Chauffe, ${watts(h.power)}` : h.state, 40),
+                  color: h.on ? 'warning' : 'neutral',
+                })),
+              },
+            ]
+          : []),
       ...waterButtons(s),
     ],
   };

@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { validateWidgetImage } from '@gladysassistant/integration-sdk';
+
+import { alertData, newAlerts } from '../src/alertes.js';
 import { placeName } from '../src/cartes.js';
+import { HOUSE_GRAPHS, drawHouseGraph, houseRows } from '../src/graphes.js';
+import { toPng } from '../src/image.js';
 import { normalizeHouse } from '../src/reglages.js';
 import { LOOKS } from '../src/styles.js';
 import { drawHouse } from '../src/vue.js';
@@ -95,4 +100,84 @@ test('bulles : aucune ne cache une autre ni ne sort du dessin, dans tous les aff
     draw({ level: 0 });
     for (const look of Object.keys(LOOKS)) draw({ look });
   }
+});
+
+test('graphiques de la maison : tous les styles, peu ou beaucoup de pièces, couleurs fixes', async () => {
+  const day = { hc: 2, hp: 1, kwh: 3, hours: 2 };
+  const use = {
+    today: day,
+    week: day,
+    month: day,
+    days: Array.from({ length: 30 }, (_, i) => ({
+      day: `2026-12-${String(i + 1).padStart(2, '0')}`,
+      ...day,
+    })),
+    dial: Array(48).fill(20),
+  };
+  const now = new Date('2026-12-30T12:00').getTime();
+  for (const count of [1, 5, 12]) {
+    const rooms = Array.from({ length: count }, (_, i) => ({ id: `r${i}`, name: `Pièce <${i}>` }));
+    const state = {
+      house: { rooms },
+      use: { wh: use, ...Object.fromEntries(rooms.map((r) => [r.id, use])) },
+      history: Object.fromEntries(
+        rooms.map((r) => [
+          r.id,
+          [
+            [now - 6e5, 18],
+            [now, 18.5],
+          ],
+        ]),
+      ),
+    };
+    const { rows, temps } = houseRows(state);
+    assert.deepEqual(
+      rows.map((r) => r.slot),
+      [0, ...rooms.map((_, i) => i + 1)],
+    );
+    assert.equal(temps[0].slot, rows[1].slot);
+    for (const kind of Object.keys(HOUSE_GRAPHS))
+      for (const look of Object.keys(LOOKS)) {
+        const svg = drawHouseGraph(kind, { rows, temps, ranges: [], now, look });
+        assert.doesNotMatch(svg, /NaN|undefined|Infinity|<\d/, `${kind} ${look} ${count}`);
+        if (count === 12 && kind !== 'courbe') assert.match(svg, /6 autres/);
+      }
+    const png = await toPng(drawHouseGraph('cadran', { rows, temps, ranges: [], now }));
+    assert.deepEqual(validateWidgetImage(png.toString('base64')), []);
+  }
+});
+
+test('alertes : une fois par panne, rappel des urgentes, rien pour un défaut bref', () => {
+  const MIN = 6e4;
+  const memory = {};
+  const send = (faults, now) => {
+    const due = newAlerts(memory, faults, now);
+    for (const a of due) memory[a.key].sent = now;
+    return due.map((a) => alertData(a));
+  };
+  const sensor = (d) => ({ key: 'capteur:c', text: `Cuisine : capteur muet depuis ${d} jours` });
+  const stuck = { key: 'chauffage:h', text: 'Salon : consomme 900 W. Contacteur peut-être collé' };
+  const start = 1e12;
+  assert.deepEqual(send([sensor(1), stuck], start), []);
+  const first = send([sensor(1), stuck], start + 5 * MIN);
+  assert.deepEqual(
+    first.map((a) => a.level),
+    ['urgent', 'info'],
+  );
+  assert.match(first[1].message, /^Thermopilote : Cuisine/);
+  let later = 0;
+  for (let m = 10; m < 25 * 60; m += 5) {
+    const again = send([sensor(2), stuck], start + m * MIN);
+    later += again.length;
+    for (const a of again) assert.match(a.message, /Salon.*toujours là/);
+  }
+  assert.equal(later, 1);
+  // Un défaut de deux minutes, puis plus rien : jamais envoyé, et oublié.
+  const end = start + 50 * 60 * MIN;
+  send([{ key: 'compteur', text: 'x' }], end);
+  assert.deepEqual(send([], end + 2 * MIN), []);
+  send([], end + 90 * MIN);
+  assert.deepEqual(memory, {});
+  assert.deepEqual(send([sensor(3)], end + 95 * MIN), []);
+  assert.equal(send([sensor(3)], end + 100 * MIN).length, 1);
 });
