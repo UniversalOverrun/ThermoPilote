@@ -973,7 +973,7 @@
         h.real == null
           ? 'état réel inconnu'
           : h.real
-            ? `allumé en vrai${h.realPower == null ? '' : ', ' + W(h.realPower)}`
+            ? `allumé en vrai${h.realPower == null ? '' : h.realPower < 50 ? ', en pause (0 W)' : ', ' + W(h.realPower)}`
             : 'éteint en vrai';
       const wait =
         '<p class="note">Aucune décision pour le moment. Relie Gladys, dessine tes pièces et choisis leurs appareils.</p>';

@@ -23,6 +23,24 @@ export function learnPower(memory, id, reading, seen = {}) {
   );
 }
 
+/**
+ * Un radiateur se règle aussi tout seul : allumé, il fait de courtes pauses à 0 W. `memory` garde
+ * la dernière puissance vue et le début de la pause. Rend true s'il chauffe, pauses comprises.
+ */
+export function trackPauses(memory, id, reading, now) {
+  const state = (memory[id] ??= { heat: 0, zero: null });
+  if (!reading.on) {
+    Object.assign(state, { heat: 0, zero: null });
+    return false;
+  }
+  if (reading.power === null) return true;
+  if (reading.power >= 50) Object.assign(state, { heat: now, zero: null });
+  // Une mesure d'avant l'allumage ne dit rien sur la pause.
+  else if (reading.powerAt >= reading.changedAt)
+    state.zero ??= Math.max(reading.changedAt, state.heat || now);
+  return now - state.heat < 15 * MIN;
+}
+
 /** Vitesse de chauffe (°C/h), mesurée sur des périodes de chauffe d'au moins 20 minutes. */
 export function learnRate(memory, runs, id, { heating, temperature }, now) {
   const run = runs[id];

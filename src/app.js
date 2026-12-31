@@ -21,7 +21,7 @@ export async function createApp({
   port = 8080,
   fetcher,
   log = console,
-  period = 60e3,
+  period = 30e3,
 }) {
   let relayReady = false;
   const store = createStore(directory);

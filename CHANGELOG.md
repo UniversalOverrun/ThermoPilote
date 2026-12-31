@@ -17,6 +17,13 @@ Les changements visibles de Thermopilote. Le format suit
   automatiquement son mode. Un couloir, un palier ou des toilettes restent en Éco en journée.
 - Les activités se remplissent aussi sur le plan, dans la fiche de chaque pièce.
 
+### Fixed
+
+- Les courtes pauses d'un radiateur ne sont plus prises pour une panne : l'alerte attend
+  30 minutes à 0 W dans une pièce sous sa température Éco. Sa puissance reste réservée pendant la pause, et
+  la vitesse de chauffe s'apprend malgré les pauses.
+- Gladys est lue toutes les 30 secondes, au lieu d'une minute.
+
 ## [0.1.6] - 2026-12-31
 
 ### Fixed

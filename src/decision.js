@@ -5,7 +5,7 @@ import { planTrip, tripPhase } from './absence.js';
 import { nextArrival } from './presence.js';
 import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
-import { circuitRange, houseRest } from './puissance.js';
+import { houseRest } from './puissance.js';
 
 const HYSTERESIS = 0.2;
 // Quand la puissance manque, une pièce occupée passe devant une pièce vide, sauf si celle-ci est
@@ -165,7 +165,11 @@ export function decide(input) {
   // Ballon chaud : il reste alimenté mais ne consomme plus, sa puissance n'est pas réservée.
   // Juste après l'allumage, 0 W veut seulement dire que la mesure n'est pas encore arrivée.
   const resting =
-    whReading?.on && circuitRange({ ...whReading, expected: whPower }, now, delay * MIN).hi < 50;
+    whReading?.on &&
+    whReading.power !== null &&
+    whReading.power < 50 &&
+    (whReading.powerAt ?? 0) >= (whReading.changedAt ?? 0) &&
+    now - (whReading.changedAt ?? 0) >= delay * MIN;
   const whNeeds = house.wh.dev && water.on && !(water.why.includes('déjà chaud') && resting);
 
   // Reste de la maison = compteur - circuits pilotés mesurés.

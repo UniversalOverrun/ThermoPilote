@@ -10,13 +10,13 @@ const UNSURE = 100; // W
 const upTo = (max) => ({ lo: 0, hi: Math.max(0, max) });
 
 /** Puissance possible d'un circuit : certaine, ou entre 0 et sa puissance habituelle. */
-export function circuitRange({ on, power, powerAt = 0, changedAt = 0, expected = 0 }, now, delay) {
+export function circuitRange({ on, power, powerAt = 0, changedAt = 0, expected = 0 }) {
   const usual = Math.max(expected, power ?? 0);
   // Éteint : la dernière mesure est souvent celle d'avant l'arrêt.
   if (on === false) return power >= 50 ? upTo(power) : upTo(0);
   if (on === null || power === null || powerAt < changedAt) return upTo(usual);
-  // Allumé : 0 W n'est cru qu'une fois le retard passé.
-  if (power < 50 && now - changedAt < delay) return upTo(usual);
+  // Allumé à 0 W : mesure en retard, ou courte pause du radiateur, qui peut repartir sans prévenir.
+  if (power < 50) return upTo(usual);
   return { lo: Math.max(0, power), hi: Math.max(0, power) };
 }
 
@@ -29,7 +29,7 @@ const sum = (list) =>
  */
 export function houseRest({ circuits, meter, meterAt, delay, balance = {}, now }) {
   const wait = delay * MIN;
-  const ranges = circuits.map((c) => circuitRange(c, now, wait));
+  const ranges = circuits.map((c) => circuitRange(c));
   const snapshot = { at: now, ...sum(ranges) };
   // La valeur du compteur peut décrire n'importe quel moment depuis cette heure-là.
   const from = Math.min(meterAt ?? now, now) - wait;
@@ -48,13 +48,18 @@ export function houseRest({ circuits, meter, meterAt, delay, balance = {}, now }
   const all = [...kept, sum(changed)];
   const start = Math.max(0, meter - Math.min(...all.map((p) => p.lo)));
   const low = Math.max(0, meter - Math.max(...all.map((p) => p.hi)));
-  const late = start - low > UNSURE;
-  const keep = late ? Math.min(start, Math.max(low, balance.rest ?? low)) : start;
+  let keep = start - low > UNSURE ? Math.min(start, Math.max(low, balance.rest ?? low)) : start;
+  // Un écart qui dure n'est plus un retard : c'est bien le reste de la maison qui consomme.
+  let since = start - keep > UNSURE ? (balance.since ?? now) : null;
+  if (since !== null && now - since > 2 * wait) {
+    keep = start;
+    since = null;
+  }
   return {
     keep,
     start,
-    late,
-    balance: { past: kept, rest: keep, at: now },
+    late: start - keep > UNSURE,
+    balance: { past: kept, rest: keep, since, at: now },
   };
 }
 

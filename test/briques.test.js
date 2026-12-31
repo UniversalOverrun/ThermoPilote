@@ -10,7 +10,14 @@ import {
   nextArrival,
   readPeople,
 } from '../src/presence.js';
-import { learnOffsets, learnPower, learnRate, learnWater } from '../src/apprentissage.js';
+import { findFaults } from '../src/defauts.js';
+import {
+  learnOffsets,
+  learnPower,
+  learnRate,
+  learnWater,
+  trackPauses,
+} from '../src/apprentissage.js';
 import {
   indexDevices,
   readHeater,
@@ -243,7 +250,7 @@ test('compteur en retard : allumage, extinction, puis tout à jour', () => {
   const t1 = now + MIN;
   const on = { on: true, power: 1400, powerAt: t1, changedAt: t1, expected: 1400 };
   r = run(on, 1000, now, t1, r.balance);
-  assert.deepEqual([r.keep, r.start, r.late], [1000, 1000, true]);
+  assert.deepEqual([r.keep, r.start, r.late], [1000, 1000, false]);
   // Le compteur arrive : tant qu'on n'est pas sûr, un départ compte le pire cas.
   r = run(on, 2400, now + 4 * MIN, now + 4 * MIN, r.balance);
   assert.deepEqual([r.keep, r.start], [1000, 2400]);
@@ -335,4 +342,64 @@ test('fenêtre : capteur, capteur en panne, chute rapide', () => {
   assert.ok(look(none, 15, 182).rooms.c);
   assert.ok(look(none, 15, 200).rooms.c);
   assert.deepEqual(look(none, 15, 212).rooms, {});
+});
+
+test('micro-pauses d’un radiateur : ni panne, ni place libérée, vitesse de chauffe gardée', () => {
+  const pauses = {};
+  const at0 = now;
+  const reading = (power, m) => ({
+    known: true,
+    on: true,
+    power,
+    powerAt: at0 + m * MIN,
+    changedAt: at0 - HOUR,
+  });
+  const heater = { id: 'h', dev: 'c', room: 'Salon', roomId: 's', eco: 17 };
+  const faults = (power, m, t = 16) =>
+    findFaults({
+      house: { heaters: [heater] },
+      temps: { s: { t } },
+      sensors: [],
+      readings: { h: reading(power, m) },
+      meter: null,
+      config: normalizeConfig(),
+      learned: { pauses, power: { h: 1400 } },
+      now: at0 + m * MIN,
+    });
+  const track = (power, m) => trackPauses(pauses, 'h', reading(power, m), at0 + m * MIN);
+  assert.equal(track(1400, 0), true);
+  for (const m of [1, 4, 8]) {
+    assert.equal(track(0, m), true);
+    assert.deepEqual(faults(0, m), []);
+  }
+  assert.equal(track(1413, 9), true);
+  // Une vraie longue coupure : signalée seulement si la pièce est froide.
+  for (let m = 10; m <= 45; m += 5) track(0, m);
+  assert.equal(faults(0, 45).length, 1);
+  assert.deepEqual(faults(0, 45, 17.5), []);
+  track(1413, 46);
+  assert.deepEqual(faults(1413, 46), []);
+
+  // Pause vue par le contacteur, reprise vue d'abord par le compteur : rien n'est coupé.
+  const run = (power, meter, m, balance) =>
+    houseRest({
+      circuits: [{ ...reading(power, m), expected: 1400 }],
+      meter,
+      meterAt: at0 + m * MIN,
+      delay: 5,
+      balance,
+      now: at0 + m * MIN,
+    });
+  let r = run(1400, 1700, 0);
+  assert.equal(r.keep, 300);
+  r = run(0, 300, 1, r.balance);
+  assert.equal(r.keep, 300);
+  r = run(0, 1700, 2, r.balance);
+  assert.deepEqual([r.keep, r.start], [300, 1700]);
+  // Le contacteur confirme la reprise.
+  const back = run(1400, 1700, 4, r.balance);
+  assert.equal(back.keep, 300);
+  // Ou il reste à 0 W : c'est autre chose qui consomme, et cela finit par compter.
+  for (let m = 3; m <= 13; m += 1) r = run(0, 1700, m, r.balance);
+  assert.equal(r.keep, 1700);
 });

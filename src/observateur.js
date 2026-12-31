@@ -4,7 +4,7 @@ import { findFaults } from './defauts.js';
 import { estimate, itemsOf, neighbours, roomOf } from './maison.js';
 import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
-import { learnOffsets, learnPower, learnRate, learnWater } from './apprentissage.js';
+import { learnOffsets, learnPower, learnRate, learnWater, trackPauses } from './apprentissage.js';
 import { normalizeConfig, normalizeHouse } from './reglages.js';
 import { circuitsOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
@@ -39,6 +39,7 @@ export function createObserver({
     history: {},
     emptySince: null,
     powerSeen: {},
+    pauses: {},
     delay: {},
     balance: {},
     windows: {},
@@ -113,8 +114,11 @@ export function createObserver({
     const airing = (room) => Boolean(windows.rooms[room.id]);
 
     // Apprentissage
-    for (const [id, reading] of Object.entries(readings))
+    const warming = {};
+    for (const [id, reading] of Object.entries(readings)) {
+      warming[id] = trackPauses(memory.pauses, id, reading, now);
       learnPower(memory.power, id, reading, memory.powerSeen);
+    }
     if (whReading) {
       learnPower(memory.power, 'wh', whReading, memory.powerSeen);
       learnWater(memory.water, whReading, now);
@@ -137,7 +141,7 @@ export function createObserver({
       const heaters = itemsOf(house, room, 'heater')
         .map((i) => readings[i.id])
         .filter(Boolean);
-      const heating = heaters.some((r) => r.on && (r.power === null || r.power >= 50));
+      const heating = itemsOf(house, room, 'heater').some((i) => warming[i.id]);
       learnRate(
         memory.rates,
         runs,
@@ -208,7 +212,7 @@ export function createObserver({
             ...i,
             room: roomOf(house, i).name,
             roomId: roomOf(house, i).id,
-            comfort: roomOf(house, i).t[0],
+            eco: roomOf(house, i).t[1],
           })),
       },
       temps,
@@ -329,7 +333,15 @@ export function createObserver({
       house.words = learnWords(house.rooms, house.words);
       rev = Math.max(rev + 1, Date.now());
       const ids = new Set([...house.rooms, ...house.items].map((o) => o.id));
-      for (const group of ['power', 'powerSeen', 'rates', 'virtual', 'windows', 'history']) {
+      for (const group of [
+        'power',
+        'powerSeen',
+        'pauses',
+        'rates',
+        'virtual',
+        'windows',
+        'history',
+      ]) {
         for (const id of Object.keys(memory[group]))
           if (id !== 'wh' && !ids.has(id)) delete memory[group][id];
       }

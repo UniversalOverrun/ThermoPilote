@@ -1,6 +1,8 @@
 // Défauts visibles dans les lectures réelles.
 import { MIN } from './temps.js';
 
+const LONG_PAUSE = 30; // minutes
+
 export function findFaults({
   house,
   temps,
@@ -45,15 +47,16 @@ export function findFaults({
     if (r.power === null) continue;
     const settled = now - r.changedAt > 5 * MIN;
     const t = temps[h.roomId];
-    if (r.on && settled && r.power < 20) {
-      const cold = t?.t != null && t.t < h.comfort - 1;
+    // Un radiateur se règle aussi tout seul : une courte pause à 0 W est normale, et une longue
+    // pause aussi : son propre réglage, inconnu ici, peut être Éco. On compare donc à Éco.
+    const zero = learned.pauses?.[h.id]?.zero;
+    const minutes = zero ? Math.floor((now - zero) / MIN) : 0;
+    const cold = t?.t != null && t.t < h.eco;
+    if (r.on && r.power < 50 && cold && minutes >= LONG_PAUSE)
       add(
         `chauffage:${h.id}`,
-        cold
-          ? `${h.room} : allumé mais 0 W alors que la pièce est froide. Panne, ou radiateur éteint à la main`
-          : `${h.room} : allumé mais 0 W. Le thermostat du radiateur fait peut-être une pause`,
+        `${h.room} : allumé, mais aucune puissance depuis plus de ${LONG_PAUSE} min alors que la pièce est froide. Panne, ou radiateur éteint ou réglé plus bas à la main`,
       );
-    }
     if (r.on === false && settled && r.powerAt - r.changedAt > 5 * MIN && r.power > 50) {
       add(
         `chauffage:${h.id}`,
