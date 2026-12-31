@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Les heures et les dates se tapent au clavier : « 15 » ne devient plus « 05 ».
+- Un bouton touché juste après une saisie réagit du premier coup.
+
 ## [0.1.3] - 2026-12-31
 
 ### Added

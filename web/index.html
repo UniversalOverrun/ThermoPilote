@@ -979,7 +979,7 @@
                 ]
                   .map(
                     ([l, n]) =>
-                      `<div class="st t"><b>${l}</b><span class="row"><input type="date" aria-label="Date : ${l}" id="abs.d${n}" data-s="abs.d${n}" value="${A['d' + n]}"><input type="time" aria-label="Heure : ${l}" id="abs.h${n}" data-s="abs.h${n}" value="${A['h' + n]}"></span></div>`,
+                      `<div class="st t"><b>${l}</b><span class="row"><input type="date" max="2099-12-31" aria-label="Date : ${l}" id="abs.d${n}" data-s="abs.d${n}" value="${A['d' + n]}"><input type="time" aria-label="Heure : ${l}" id="abs.h${n}" data-s="abs.h${n}" value="${A['h' + n]}"></span></div>`,
                   )
                   .join('')}</div><h3>Passer en hors-gel ?</h3><div class="row">${[
                   ['auto', 'Calcul automatique'],
@@ -1020,12 +1020,15 @@
             `<button type="button" data-a="tab:${k}" aria-current="${V.tab === k}">${l}${k === 'journal' && n ? ` (${n})` : ''}</button>`,
         ).join('');
       };
+      let drawing = false;
       const render = () => {
         if (V.level >= S.levels.length) V.level = 0;
         const f = document.activeElement?.id;
         document.body.dataset.in = '1';
         head();
+        drawing = true;
         $('#app').innerHTML = T[V.tab]();
+        drawing = false;
         if (f) document.getElementById(f)?.focus({ preventScroll: true });
       };
       const busy = () =>
@@ -1258,10 +1261,27 @@
           o = p && document.querySelector(`[data-o="${p}"]`);
         if (o) o.textContent = e.target.value;
       });
-      document.addEventListener('change', (e) => {
-        const t = e.target,
-          p = t.dataset.s;
-        if (!p) return;
+      // Redessiner la page pendant un clic ou un passage au champ suivant l'annulerait : on attend.
+      let press = false,
+        owed = false,
+        idle;
+      const settle = () => {
+        owed = true;
+        setTimeout(() => {
+          if (press || !owed || !D) return;
+          owed = false;
+          render();
+        });
+      };
+      const release = () => {
+        press = false;
+        if (owed) settle();
+      };
+      document.addEventListener('pointerdown', () => (press = true), true);
+      document.addEventListener('pointerup', release, true);
+      document.addEventListener('pointercancel', release, true);
+      const store = (t) => {
+        const p = t.dataset.s;
         if (/^(rooms|items)/.test(p)) mark();
         let v = t.type === 'checkbox' ? t.checked : t.value;
         if ('num' in t.dataset) {
@@ -1273,7 +1293,34 @@
         set(p, v);
         if (/\.how$/.test(p) && p.startsWith('people')) set(p.replace('how', 'ref'), '');
         save();
-        render();
+      };
+      // Une date ou une heure signale un changement à chaque chiffre tapé : « 1 » puis « 5 ».
+      // On garde la valeur après une pause, et on ne redessine qu'en quittant le champ.
+      const typed = (t) => t.dataset?.s && ['date', 'time'].includes(t.type);
+      const commit = (t) => {
+        clearTimeout(idle);
+        if (t.value !== get(t.dataset.s)) store(t);
+      };
+      document.addEventListener('change', (e) => {
+        const t = e.target;
+        if (!t.dataset.s) return;
+        if (typed(t)) {
+          clearTimeout(idle);
+          idle = setTimeout(() => {
+            // Une année en cours de frappe commence par des zéros : « 0020 ».
+            const whole = t.type === 'time' ? t.value : /^[1-9]/.test(t.value);
+            if (t.isConnected && whole) commit(t);
+          }, 1500);
+          return;
+        }
+        store(t);
+        settle();
+      });
+      document.addEventListener('focusout', (e) => {
+        // Retirer un champ de la page lui fait aussi perdre le focus : ce n'est pas l'utilisateur.
+        if (drawing || !typed(e.target)) return;
+        commit(e.target);
+        settle();
       });
       const snap = (v) => Math.round(v * 4) / 4,
         clamp = (v, a, b) => Math.max(a, Math.min(b, v));
