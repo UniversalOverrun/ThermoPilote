@@ -6,7 +6,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { validateWidgetContent } from '@gladysassistant/integration-sdk';
+import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/integration-sdk';
 import './aide.js';
 import { maison } from './aide.js';
 import { createApp } from '../src/app.js';
@@ -14,6 +14,7 @@ import { createRelay } from '../relais.js';
 import { connection } from '../src/appareil.js';
 import { indexDevices } from '../src/lectures.js';
 import { WIDGETS } from '../src/widgets.js';
+import { drawHouse } from '../src/vue.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
 const seen = [];
@@ -352,6 +353,25 @@ test('notre appareil n’est pas proposé comme compteur', () => {
     features: [feature('own', 'energy-sensor', 'power', 1)],
   };
   assert.equal(indexDevices([own]).choices.meter.length, 0);
+});
+
+test('carte « Maison » : l’image est acceptée par Gladys, et une clé inconnue est refusée', async () => {
+  const { data } = await gladys.fake.widgetGet('maison', {});
+  const { key } = (data.content ?? data).components.find((c) => c.type === 'image');
+  const answer = await gladys.fake.widgetGetImage(key);
+  assert.ok(answer.success, answer.error);
+  assert.deepEqual(validateWidgetImage(answer.data.image), []);
+  assert.equal((await gladys.fake.widgetGetImage('maison-inconnue')).success, false);
+});
+
+test('vue de biais : noms protégés, maison vide ou sans lecture', async () => {
+  const house = maison();
+  house.rooms[0].name = '<script>';
+  const svg = drawHouse({ house, live: null }, { turns: 3 });
+  assert.ok(!svg.includes('<script>') && !/NaN|undefined|Infinity/.test(svg));
+  assert.match(drawHouse({ house: { ...house, rooms: [] }, live: null }), /Dessine d’abord/);
+  const { body } = await api('GET', '/api/view?turns=1&level=0');
+  assert.match(body.svg, /data-room="salon"/);
 });
 
 test('réglages : l’interface et la Configuration Gladys se suivent', async () => {

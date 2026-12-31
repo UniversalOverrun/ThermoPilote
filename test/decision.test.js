@@ -460,3 +460,28 @@ test('sans rien remplir, les activités estimées règlent le mode de chaque pi�
   const manual = { config: config({ auto: false }) };
   assert.deepEqual(run('2026-12-30T10:00', types, manual), ['Confort', 'Confort', 'Confort']);
 });
+
+test('avance calculée : la même que celle qui décide', () => {
+  const house = maison({ people: [{ id: 'a', how: 'hours', a: '18:00', b: '08:00' }] });
+  const now = at('2026-12-30T10:00');
+  const { ahead } = decide(
+    entree({
+      house,
+      people: [{ id: 'a', in: false }],
+      learned: { rates: { salon: 2 } },
+      now,
+    }),
+  );
+  assert.equal(ahead.threshold, 0.55);
+  assert.equal(ahead.chance, 0);
+  assert.equal(ahead.arrival.at, at('2026-12-30T18:00'));
+  assert.deepEqual(
+    ahead.rooms.map((r) => [r.id, r.minutes, r.learned]),
+    [
+      ['salon', 60, true],
+      ['cuisine', 120, false],
+      ['chambre', 120, false],
+    ],
+  );
+  assert.equal(ahead.start, at('2026-12-30T16:00'));
+});

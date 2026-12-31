@@ -5,7 +5,8 @@ import { createDevice } from './appareil.js';
 import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
 import { createWeb } from './web.js';
-import { WIDGETS } from './widgets.js';
+import { toPng } from './image.js';
+import { WIDGETS, drawingOf } from './widgets.js';
 
 const WORDS =
   'soleil tuile sapin nuage lampe piano galet violon cabane orage citron radeau moulin velours safran tilleul'.split(
@@ -73,6 +74,11 @@ export async function createApp({
       });
     }
   }
+  gladys.onWidgetGetImage(async (key) => {
+    const svg = drawingOf(key);
+    if (!svg) throw new Error('Image inconnue');
+    return (await toPng(svg)).toString('base64');
+  });
   const refreshWidgets = () => {
     if (gladys.connected) for (const key of Object.keys(WIDGETS)) gladys.requestWidgetRefresh(key);
   };

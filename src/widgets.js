@@ -1,5 +1,7 @@
 // Cartes du tableau de bord. Boutons de mode visibles seulement en gestion manuelle.
+import { createHash } from 'node:crypto';
 import { itemsOf } from './maison.js';
+import { drawHouse, roomFacts } from './vue.js';
 import { HOUR, dayClock, localDay, localTime } from './temps.js';
 
 const T = (fr, en) => ({ fr, en });
@@ -83,26 +85,63 @@ const withLive = (get) => (observer, request) => {
   return { ttl_seconds: 30, ...content };
 };
 
+// Gladys garde une image une heure d'après sa clé : un dessin différent a donc une autre clé.
+const drawings = new Map();
+const picture = (s) => {
+  const svg = drawHouse(s);
+  const key = `maison-${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`;
+  drawings.delete(key);
+  drawings.set(key, svg);
+  if (drawings.size > 20) drawings.delete(drawings.keys().next().value);
+  return key;
+};
+export const drawingOf = (key) => drawings.get(key);
+
 const house = withLive((s) => {
   const d = s.live.decision;
   const rows = s.house.rooms.slice(0, 10).map((room) => {
-    const heaters = d.heaters.filter((h) => h.rooms.includes(room.id));
+    const facts = roomFacts(s, room);
+    const heated = itemsOf(s.house, room, 'heater').length > 0;
+    const extra = facts.window
+      ? ' · fenêtre ouverte'
+      : facts.heating
+        ? ' · chauffe'
+        : facts.alert
+          ? ' · à vérifier'
+          : '';
+    const goal = facts.target == null ? '' : ` → ${String(facts.target).replace('.', ',')} °C`;
     return {
       label: cut(room.name, 40),
-      value: degrees(s.live.temps[room.id]),
-      color: heaters.some((h) => h.on)
-        ? 'warning'
-        : s.live.temps[room.id]?.t == null
+      value: cut(`${degrees(s.live.temps[room.id])}${goal}${extra}`, 40),
+      color:
+        facts.alert || facts.t == null
           ? 'danger'
-          : heaters.length
-            ? 'success'
-            : 'neutral',
+          : facts.window
+            ? 'info'
+            : facts.heating
+              ? 'warning'
+              : heated
+                ? 'success'
+                : 'neutral',
     };
   });
   return {
     components: [
       { type: 'text', variant: 'body', text: cut(`Observation. Mode ${d.mode} : ${d.why}`, 300) },
-      ...(rows.length ? [{ type: 'status', items: rows }] : []),
+      ...(rows.length
+        ? [
+            {
+              type: 'image',
+              key: picture(s),
+              fit: 'contain',
+              alt: T(
+                'La maison vue de biais, avec la température de chaque pièce',
+                'The home seen at an angle, with each room temperature',
+              ),
+            },
+            { type: 'status', items: rows },
+          ]
+        : []),
       ...(s.config.auto
         ? []
         : MODES.map(([key, mode]) =>

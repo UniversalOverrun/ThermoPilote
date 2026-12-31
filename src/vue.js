@@ -1,0 +1,454 @@
+// La maison vue de biais, à 45°, étage par étage. Rend un dessin SVG : l'interface l'affiche tel
+// quel, et image.js en fait une image pour le tableau de bord.
+import { roomOf } from './maison.js';
+
+const AX = 0.8; // pixels par mètre, avant mise à l'échelle
+const AY = 0.46;
+const AZ = 0.86;
+const WALL = 0.95; // murs coupés bas, pour voir dans les pièces
+const THICK = 0.1;
+const SLAB = 0.22;
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const cut = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const one = (v) => v.toFixed(1).replace('.', ',');
+const r1 = (v) => Math.round(v * 10) / 10;
+
+const mix = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f));
+const rgb = (c) => `rgb(${c.join(',')})`;
+const SCALE = [
+  [14, [44, 112, 176]],
+  [17, [52, 148, 150]],
+  [19, [226, 160, 62]],
+  [22, [214, 78, 38]],
+];
+/** Bleu : frais, orange : chaud. Gris : température inconnue. */
+export function floorColor(t) {
+  if (t == null) return [110, 124, 130];
+  if (t <= SCALE[0][0]) return SCALE[0][1];
+  const next = SCALE.findIndex(([limit]) => t <= limit);
+  if (next < 0) return SCALE.at(-1)[1];
+  const [[a, from], [b, to]] = [SCALE[next - 1], SCALE[next]];
+  return mix(from, to, (t - a) / (b - a));
+}
+
+/** Tourne la maison d'un quart de tour, `turns` fois. */
+function rotate({ rooms, items }, turns, size) {
+  let house = { rooms, items };
+  let [w, h] = size;
+  for (let k = 0; k < turns; k += 1) {
+    const height = h;
+    house = {
+      rooms: house.rooms.map((r) => ({ ...r, x: height - r.y - r.h, y: r.x, w: r.h, h: r.w })),
+      items: house.items.map((i) => ({ ...i, x: height - i.y, y: i.x, v: i.v ? 0 : 1 })),
+    };
+    [w, h] = [h, w];
+  }
+  return house;
+}
+
+const HALF = { door: 0.42, open: 0.62, window: 0.6 };
+
+/** Murs d'un étage : limites entre deux cases qui n'ont pas la même pièce, ouvertures découpées. */
+function wallsOf(house, l) {
+  const rooms = house.rooms.filter((r) => r.l === l);
+  const axis = (a, size) =>
+    [...new Set(rooms.flatMap((r) => [r[a], r[a] + r[size]]))].sort((p, q) => p - q);
+  const [xs, ys] = [axis('x', 'w'), axis('y', 'h')];
+  const plan = { rooms, items: [] };
+  const owner = (i, j) =>
+    i < 0 || j < 0 || i >= xs.length - 1 || j >= ys.length - 1
+      ? undefined
+      : cells[i * (ys.length - 1) + j].room;
+  const cells = [];
+  for (let i = 0; i < xs.length - 1; i += 1)
+    for (let j = 0; j < ys.length - 1; j += 1)
+      cells.push({
+        x: xs[i],
+        y: ys[j],
+        w: xs[i + 1] - xs[i],
+        h: ys[j + 1] - ys[j],
+        room: roomOf(plan, { l, x: (xs[i] + xs[i + 1]) / 2, y: (ys[j] + ys[j + 1]) / 2 }),
+      });
+  const gaps = house.items.filter((i) => i.l === l && HALF[i.k]);
+  const walls = [];
+  const line = (v, c, list) => {
+    // `list` : [début, fin, pièce avant, pièce après] le long de la ligne.
+    for (const [from, to, before, after] of list) {
+      if (before === after) continue;
+      const holes = gaps
+        .filter((i) => Boolean(i.v) === v && Math.abs((v ? i.x : i.y) - c) < 0.3)
+        .map((i) => ({ item: i, at: v ? i.y : i.x }));
+      const stops = [
+        from,
+        to,
+        ...holes.flatMap((g) => [g.at - HALF[g.item.k], g.at + HALF[g.item.k]]),
+      ]
+        .filter((p) => p >= from && p <= to)
+        .sort((a, b) => a - b);
+      for (let k = 1; k < stops.length; k += 1) {
+        const [a, b] = [stops[k - 1], stops[k]];
+        if (b - a < 0.01) continue;
+        const mid = (a + b) / 2;
+        const hole = holes.find((g) => Math.abs(mid - g.at) <= HALF[g.item.k]);
+        walls.push({ v, c, a, b, before, after, item: hole?.item });
+      }
+    }
+  };
+  xs.forEach((c, i) =>
+    line(
+      true,
+      c,
+      ys.slice(1).map((to, j) => [ys[j], to, owner(i - 1, j), owner(i, j)]),
+    ),
+  );
+  ys.forEach((c, j) =>
+    line(
+      false,
+      c,
+      xs.slice(1).map((to, i) => [xs[i], to, owner(i, j - 1), owner(i, j)]),
+    ),
+  );
+  return { cells: cells.filter((c) => c.room), walls };
+}
+
+/** Plus grande partie visible d'une pièce, pour y poser son étiquette. */
+function anchorOf(cells, room) {
+  const own = cells.filter((c) => c.room === room);
+  const total = own.reduce((s, c) => s + c.w * c.h, 0);
+  if (!total) return null;
+  const middle = ['x', 'y'].map((a, k) => {
+    const size = k ? 'h' : 'w';
+    return own.reduce((s, c) => s + (c[a] + c[size] / 2) * c.w * c.h, 0) / total;
+  });
+  const inside = own.some(
+    (c) => middle[0] >= c.x && middle[0] <= c.x + c.w && middle[1] >= c.y && middle[1] <= c.y + c.h,
+  );
+  if (inside) return middle;
+  const big = own.reduce((a, c) => (c.w * c.h > a.w * a.h ? c : a));
+  return [big.x + big.w / 2, big.y + big.h / 2];
+}
+
+/** Ce que l'on dit de chaque pièce. */
+export function roomFacts({ house, live }, room) {
+  const temp = live?.temps?.[room.id];
+  const heaters = (live?.decision?.heaters ?? []).filter((h) => h.rooms.includes(room.id));
+  const running = (h) => h.real && (h.realPower == null || h.realPower >= 50);
+  const targets = heaters.map((h) => h.target).filter((t) => t != null);
+  const items = new Set(
+    house.items.filter((i) => i.l === room.l && roomOf(house, i)?.id === room.id).map((i) => i.id),
+  );
+  return {
+    t: temp?.t ?? null,
+    estimated: Boolean(temp?.estimated),
+    target: targets.length ? Math.max(...targets) : null,
+    heating: heaters.some(running),
+    window: Boolean(live?.windows?.[room.id]),
+    alert: (live?.faults ?? []).some((f) => items.has(f.key.split(':')[1])),
+  };
+}
+
+const ICONS = {
+  heating: ['#ff8a3c', 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z'],
+  window: ['#8fdcff', 'M4 3h16v18H4zM12 3v18M4 12h16'],
+  alert: ['#ff6b78', 'M12 3l10 18H2zM12 10v5M12 17.5v1'],
+};
+
+/**
+ * `turns` : quarts de tour. `level` : un seul étage, sinon tous. `text` : taille des étiquettes.
+ */
+export function drawHouse(state, options = {}) {
+  const { width = 1280, height = 720, turns = 0, level = null, text = 1 } = options;
+  const { live } = state;
+  const plan = state.house;
+  const levels = plan.levels
+    .map((name, l) => ({ name, l }))
+    .filter(({ l }) => (level === null || l === level) && plan.rooms.some((r) => r.l === l));
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="La maison vue de biais">`;
+  if (!levels.length)
+    return `${open}<text x="${width / 2}" y="${height / 2}" text-anchor="middle" font-size="34" fill="#8a9ba0">Dessine d’abord tes pièces dans le plan</text></svg>`;
+
+  const shown = plan.rooms.filter((r) => levels.some(({ l }) => l === r.l));
+  const edge = (list, f) => Math[f](...list);
+  const left = edge(
+    shown.map((r) => r.x),
+    'min',
+  );
+  const top = edge(
+    shown.map((r) => r.y),
+    'min',
+  );
+  const size = [
+    edge(
+      shown.map((r) => r.x + r.w),
+      'max',
+    ) - left,
+    edge(
+      shown.map((r) => r.y + r.h),
+      'max',
+    ) - top,
+  ];
+  const move = (o) => ({ ...o, x: o.x - left, y: o.y - top });
+  const house = rotate(
+    { rooms: shown.map(move), items: plan.items.map(move) },
+    ((turns % 4) + 4) % 4,
+    size,
+  );
+  const [w, h] = turns % 2 ? [size[1], size[0]] : size;
+
+  // Les étages sont écartés pour rester tous visibles. On garde la disposition la plus grande.
+  const wide = (w + h) * AX;
+  const deep = (w + h) * AY + (WALL + SLAB) * AZ;
+  const layouts = [
+    (i) => [i % 2 ? wide * 0.56 : 0, -i * deep * 0.62],
+    (i) => [0, -i * deep * 1.02],
+    (i) => [i * wide * 1.02, 0],
+  ].map((place) => {
+    const corners = levels.flatMap((_, i) => {
+      const [dx, dy] = place(i);
+      return [
+        [dx - h * AX, dy - WALL * AZ],
+        [dx + w * AX, dy + (w + h) * AY + SLAB * AZ],
+      ];
+    });
+    const x0 = Math.min(...corners.map((c) => c[0]));
+    const x1 = Math.max(...corners.map((c) => c[0]));
+    const y0 = Math.min(...corners.map((c) => c[1]));
+    const y1 = Math.max(...corners.map((c) => c[1]));
+    const k = Math.min((width - 60) / (x1 - x0), (height - 70) / (y1 - y0), 120);
+    return { place, k, dx: width / 2 - ((x0 + x1) / 2) * k, dy: height / 2 - ((y0 + y1) / 2) * k };
+  });
+  const best = layouts.reduce((a, b) => (b.k > a.k * 1.05 ? b : a));
+  const { k } = best;
+  const project = (i) => {
+    const [ox, oy] = best.place(i);
+    return (x, y, z = 0) => [
+      r1(best.dx + (ox + (x - y) * AX) * k),
+      r1(best.dy + (oy + (x + y) * AY - z * AZ) * k),
+    ];
+  };
+
+  const poly = (points, fill, extra = '') =>
+    `<path d="M${points.map((p) => p.join(' ')).join('L')}Z" fill="${fill}" ${extra}/>`;
+  /** Boîte droite : dessus, face avant droite (x+), face avant gauche (y+). */
+  const box = (P, [x0, y0, z0], [x1, y1, z1], colors, extra = '') =>
+    `<g ${extra}>${poly([P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z0)], colors[1])}${poly([P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], colors[2])}${poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], colors[0])}</g>`;
+
+  const facts = new Map(plan.rooms.map((r) => [r.id, roomFacts(state, r)]));
+  const isOpen = (id) => live?.openings?.some((o) => o.id === id && o.ok && o.open);
+  const isHot = (id) =>
+    live?.decision?.heaters.some(
+      (d) => d.ids.includes(id) && d.real && (d.realPower == null || d.realPower >= 50),
+    );
+  const labels = [];
+  const links = [];
+  const spots = levels.map((_, i) => project(i));
+
+  const drawn = levels.map(({ name, l }, i) => {
+    const P = spots[i];
+    const { cells, walls } = wallsOf(house, l);
+    const items = house.items.filter((o) => o.l === l);
+    let base = '';
+    for (const c of walls.filter((s) => s.before && !s.after)) {
+      const p = c.v ? (t, z) => P(c.c, t, z) : (t, z) => P(t, c.c, z);
+      base += poly(
+        [p(c.a, 0), p(c.b, 0), p(c.b, -SLAB), p(c.a, -SLAB)],
+        c.v ? '#33474e' : '#28393f',
+      );
+    }
+    const floors = house.rooms
+      .filter((r) => r.l === l)
+      .map((room) => {
+        const own = cells.filter((c) => c.room === room);
+        if (!own.length) return '';
+        const color = floorColor(facts.get(room.id).t);
+        const fill = rgb(color);
+        const d = own
+          .map(
+            (c) =>
+              `M${[P(c.x, c.y), P(c.x + c.w, c.y), P(c.x + c.w, c.y + c.h), P(c.x, c.y + c.h)].map((p) => p.join(' ')).join('L')}Z`,
+          )
+          .join('');
+        const at = anchorOf(cells, room);
+        labels.push({ room, at: P(...at), facts: facts.get(room.id) });
+        return `<path data-room="${esc(room.id)}" d="${d}" fill="${fill}" stroke="${fill}" stroke-width="1"/>`;
+      })
+      .join('');
+
+    // Du fond vers l'avant.
+    const parts = [];
+    const add = (x, y, svg) => parts.push([x + y, svg]);
+    for (const s of walls) {
+      const half = THICK / 2;
+      const at = (a, b, z0, z1, colors, extra) =>
+        s.v
+          ? box(P, [s.c - half, a, z0], [s.c + half, b, z1], colors, extra)
+          : box(P, [a, s.c - half, z0], [b, s.c + half, z1], colors, extra);
+      // Un mur devant une pièce la cacherait : il est presque transparent.
+      const paint = ['#f4f8f8', '#b9c8cb', '#d5e0e1'];
+      const veil = s.before ? 'opacity="0.42"' : '';
+      const kind = s.item?.k;
+      const [mx, my] = s.v ? [s.c, (s.a + s.b) / 2] : [(s.a + s.b) / 2, s.c];
+      if (!kind) add(mx, my, at(s.a, s.b, 0, WALL, paint, veil));
+      if (kind === 'window') {
+        const opened = isOpen(s.item.id);
+        const glass = opened
+          ? ['#ffb27a', '#ff8a4c', '#ff9d64']
+          : ['#e6f8ff', '#7fc9e6', '#9adcf4'];
+        add(mx, my, at(s.a, s.b, 0, 0.3, paint, veil));
+        if (opened) {
+          // Battant ouvert vers l'extérieur.
+          const out = s.after ? -0.5 : 0.5;
+          const [lo, hi] = [Math.min(0, out), Math.max(0, out)];
+          add(
+            mx,
+            my + 0.01,
+            s.v
+              ? box(P, [s.c + lo, s.a, 0.3], [s.c + hi, s.a + 0.06, WALL], glass, 'opacity="0.9"')
+              : box(P, [s.a, s.c + lo, 0.3], [s.a + 0.06, s.c + hi, WALL], glass, 'opacity="0.9"'),
+          );
+        } else add(mx, my + 0.01, at(s.a, s.b, 0.3, WALL, glass, 'opacity="0.7"'));
+      }
+      if (kind === 'door') {
+        const wood = ['#e0b483', '#a9774a', '#c08d5d'];
+        const into = s.after ? 0.7 : -0.7;
+        const [lo, hi] = [Math.min(0, into), Math.max(0, into)];
+        add(
+          mx,
+          my,
+          s.v
+            ? box(P, [s.c + lo, s.a, 0], [s.c + hi, s.a + 0.06, WALL], wood, 'opacity="0.85"')
+            : box(P, [s.a, s.c + lo, 0], [s.a + 0.06, s.c + hi, WALL], wood, 'opacity="0.85"'),
+        );
+      }
+    }
+    for (const o of items) {
+      if (o.k === 'heater') {
+        const hot = isHot(o.id);
+        const [a, b] = o.v ? [0.09, 0.5] : [0.5, 0.09];
+        const colors = hot ? ['#ffd2a6', '#e2551b', '#ff7a33'] : ['#ffffff', '#93a5aa', '#c3d0d3'];
+        const [cx, cy] = P(o.x, o.y);
+        const glow = hot
+          ? `<ellipse cx="${cx}" cy="${cy}" rx="${r1(1.05 * AX * k)}" ry="${r1(1.05 * AY * k)}" fill="#ffb066" opacity="0.38"/>`
+          : '';
+        add(o.x, o.y, glow + box(P, [o.x - a, o.y - b, 0.08], [o.x + a, o.y + b, 0.6], colors));
+      }
+      if (o.k === 'stairs') {
+        let steps = '';
+        for (let n = 0; n < 6; n += 1) {
+          const p = -0.6 + n * 0.2;
+          const z = 0.15 * (n + 1);
+          steps += o.v
+            ? box(P, [o.x - 0.35, o.y - p - 0.2, 0], [o.x + 0.35, o.y - p, z], STEP)
+            : box(P, [o.x - p - 0.2, o.y - 0.35, 0], [o.x - p, o.y + 0.35, z], STEP);
+        }
+        add(o.x, o.y, steps);
+        // L'escalier relie deux étages écartés sur le dessin.
+        const other = levels.findIndex((q) => q.l === l + 1);
+        if (other >= 0) links.push([P(o.x, o.y, 0.9), spots[other](o.x, o.y)]);
+      }
+    }
+    parts.sort((a, b) => a[0] - b[0]);
+    // Nom de l'étage sous le bord avant gauche, là où rien n'est dessiné.
+    const [tx, ty] = P(w * 0.32, h, -SLAB);
+    const label = cut(name, 22);
+    const long = label.length * 13 * text;
+    const title =
+      levels.length > 1
+        ? `<text x="${r1(Math.max(8, tx - long))}" y="${r1(Math.min(height - 8, ty + 34 * text))}" font-size="${20 * text}" font-weight="600" fill="#8fa3a8">${esc(label)}</text>`
+        : '';
+    return { svg: base + floors + parts.map((p) => p[1]).join(''), title };
+  });
+
+  const dashed = links
+    .map(
+      ([a, b]) =>
+        `<path d="M${a.join(' ')}L${b.join(' ')}" stroke="#ffcf9e" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round" opacity="0.8"/>`,
+    )
+    .join('');
+  return `${open}${drawn.map((d) => d.svg).join('')}${dashed}${drawn.map((d) => d.title).join('')}${tags(labels, width, height, text)}</svg>`;
+}
+const STEP = ['#f3e3cd', '#b79a78', '#d4bb9a'];
+
+/** Étiquettes des pièces, écartées les unes des autres et gardées dans le cadre. */
+function tags(labels, width, height, text) {
+  const big = 30 * text;
+  const small = 18 * text;
+  const boxes = labels.map(({ room, at, facts }) => {
+    const name = cut(room.name, 18);
+    const temp = facts.t == null ? '?' : `${facts.estimated ? '≈ ' : ''}${one(facts.t)}°`;
+    const goal = facts.target == null ? '' : `vise ${String(facts.target).replace('.', ',')}°`;
+    const icons = Object.keys(ICONS).filter((key) => facts[key]);
+    const w = Math.max(
+      name.length * small * 0.68,
+      temp.length * big * 0.66 + icons.length * big * 0.95,
+      goal.length * small * 0.62,
+    );
+    return {
+      room,
+      name,
+      temp,
+      goal,
+      icons,
+      facts,
+      at,
+      w: w + 26 * text,
+      h: (goal ? 78 : 58) * text,
+      x: at[0],
+      y: at[1],
+    };
+  });
+  for (let turn = 0; turn < 200; turn += 1) {
+    let moved = false;
+    for (const [i, a] of boxes.entries())
+      for (const b of boxes.slice(i + 1)) {
+        const dx = (a.w + b.w) / 2 + 6 - Math.abs(a.x - b.x);
+        const dy = (a.h + b.h) / 2 + 6 - Math.abs(a.y - b.y);
+        if (dx <= 0 || dy <= 0) continue;
+        moved = true;
+        if (dx < dy) {
+          const way = a.x <= b.x ? 1 : -1;
+          a.x -= (way * dx) / 2;
+          b.x += (way * dx) / 2;
+        } else {
+          const way = a.y <= b.y ? 1 : -1;
+          a.y -= (way * dy) / 2;
+          b.y += (way * dy) / 2;
+        }
+      }
+    for (const b of boxes) {
+      b.x = Math.min(width - b.w / 2 - 4, Math.max(b.w / 2 + 4, b.x));
+      b.y = Math.min(height - b.h / 2 - 4, Math.max(b.h / 2 + 4, b.y));
+    }
+    if (!moved) break;
+  }
+  const lines = boxes
+    .filter((b) => Math.abs(b.x - b.at[0]) > b.w / 2 || Math.abs(b.y - b.at[1]) > b.h / 2)
+    .map(
+      (b) =>
+        `<path d="M${b.at.join(' ')}L${r1(b.x)} ${r1(b.y)}" stroke="#fff" stroke-width="2"/><circle cx="${b.at[0]}" cy="${b.at[1]}" r="5" fill="#fff"/>`,
+    )
+    .join('');
+  return (
+    lines +
+    boxes
+      .map((b) => {
+        const x = b.x - b.w / 2;
+        const y = b.y - b.h / 2;
+        const { alert, heating, window } = b.facts;
+        const line = alert ? '#ff6b78' : window ? '#8fdcff' : heating ? '#ff8a3c' : '#ffffff40';
+        const icon = 24 * text;
+        const icons = b.icons
+          .map((key, n) => {
+            const [color, d] = ICONS[key];
+            const px = x + b.w - 11 * text - (b.icons.length - n) * (icon + 5 * text);
+            return `<g transform="translate(${r1(px)} ${r1(y + 27 * text)}) scale(${r1((icon / 24) * 100) / 100})"><path d="${d}" fill="${key === 'heating' ? color : 'none'}" stroke="${color}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></g>`;
+          })
+          .join('');
+        const row = (value, dy, size, color, weight) =>
+          `<text x="${r1(x + 13 * text)}" y="${r1(y + dy * text)}" font-size="${size}" font-weight="${weight}" fill="${color}">${esc(value)}</text>`;
+        return `<g data-room="${esc(b.room.id)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${10 * text}" fill="#0b1d23" fill-opacity="0.86" stroke="${line}" stroke-width="${line.length > 7 ? 1 : 2.5}"/>${row(b.name, 21, small, '#d5e3e5', 600)}${row(b.temp, 50, big, '#ffffff', 700)}${b.goal ? row(b.goal, 70, small, '#a9bdc1', 400) : ''}${icons}</g>`;
+      })
+      .join('')
+  );
+}

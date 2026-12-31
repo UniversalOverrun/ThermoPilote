@@ -2,6 +2,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { drawHouse } from './vue.js';
 import { configChange } from './reglages.js';
 
 const PAGE = new URL('../web/index.html', import.meta.url);
@@ -84,6 +85,13 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
       return { body: { ok: true }, cookie: 'tp=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' };
     },
     'GET /api/state': async () => ({ body: observer.snapshot() }),
+    'GET /api/view': async (req) => {
+      const query = new URL(req.url, 'http://x').searchParams;
+      const turns = Number(query.get('turns')) % 4 || 0;
+      const level = /^\d+$/.test(query.get('level') ?? '') ? Number(query.get('level')) : null;
+      const size = query.get('narrow') ? { width: 720, height: 900, text: 1.25 } : {};
+      return { body: { svg: drawHouse(observer.snapshot(), { ...size, turns, level }) } };
+    },
     'PUT /api/house': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
       const from = query.get('rev');

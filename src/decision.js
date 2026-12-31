@@ -2,7 +2,7 @@
 import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
 import { MODES } from './reglages.js';
 import { planTrip, tripPhase } from './absence.js';
-import { nextArrival } from './presence.js';
+import { nextArrival, presenceAt } from './presence.js';
 import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
 import { houseRest } from './puissance.js';
@@ -42,6 +42,31 @@ export function circuitsOf({ house, readings, whReading, learned, whPower }) {
   }));
 }
 
+/**
+ * Chauffer avant l'arrivée : seuil de présence, prochaine arrivée et avance, avec le détail de
+ * chaque pièce. L'interface montre ces mêmes valeurs.
+ */
+export function anticipation({ house, habits, temps, rates, now }) {
+  const threshold = house.probM === 'man' ? house.prob / 100 : 0.55;
+  const rooms = house.rooms
+    .filter((r) => itemsOf(house, r, 'heater').length && temps[r.id]?.t != null)
+    .map((r) => {
+      const rate = rates[r.id] ?? 1;
+      const minutes = Math.min(240, (Math.max(0, r.t[0] - temps[r.id].t) / rate) * 60);
+      return { id: r.id, rate, learned: rates[r.id] != null, target: r.t[0], minutes };
+    });
+  const lead = house.adv === 'fix' ? house.advMin : Math.max(5, ...rooms.map((r) => r.minutes));
+  const arrival = nextArrival(house, habits, now, threshold, 24);
+  return {
+    threshold,
+    chance: presenceAt(house, habits, now, now),
+    arrival,
+    lead,
+    start: arrival && arrival.at - lead * MIN,
+    rooms,
+  };
+}
+
 /** Mode de la maison, avec la raison en une phrase. */
 export function chooseMode({ house, config, people, habits, trip, phase, temps, rates, now }) {
   const home = people.some((p) => p.in) || !people.length;
@@ -59,28 +84,13 @@ export function chooseMode({ house, config, people, habits, trip, phase, temps, 
             : 'Personne n’est déclaré, la maison est considérée comme occupée',
         };
   }
-  const threshold = house.probM === 'man' ? house.prob / 100 : 0.55;
-  const arrival = nextArrival(house, habits, now, threshold);
-  if (arrival) {
-    const lead =
-      house.adv === 'fix'
-        ? house.advMin
-        : Math.max(
-            5,
-            ...house.rooms
-              .filter((r) => itemsOf(house, r, 'heater').length && temps[r.id]?.t != null)
-              .map((r) =>
-                Math.min(240, (Math.max(0, r.t[0] - temps[r.id].t) / (rates[r.id] ?? 1)) * 60),
-              ),
-          );
-    const start = arrival.at - lead * MIN;
-    // L'arrivée prévue est dépassée d'office si elle vaut « maintenant » : personne n'est venu.
-    if (arrival.at > now && now >= start) {
-      return {
-        mode: 'Confort',
-        why: `Arrivée probable vers ${clock(arrival.at)} : chauffage lancé ${Math.round(lead)} min avant`,
-      };
-    }
+  const { arrival, lead, start } = anticipation({ house, habits, temps, rates, now });
+  // L'arrivée prévue est dépassée d'office si elle vaut « maintenant » : personne n'est venu.
+  if (arrival && arrival.at > now && now >= start) {
+    return {
+      mode: 'Confort',
+      why: `Arrivée probable vers ${clock(arrival.at)} : chauffage lancé ${Math.round(lead)} min avant`,
+    };
   }
   return { mode: 'Absence', why: 'Personne à la maison' };
 }
@@ -335,6 +345,7 @@ export function decide(input) {
       realPower: whReading?.power ?? null,
     },
     rooms,
+    ahead: anticipation({ ...input, rates: learned.rates ?? {} }),
     likely,
     heaters: result,
     power: {

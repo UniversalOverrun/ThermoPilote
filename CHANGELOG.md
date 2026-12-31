@@ -16,6 +16,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Les activités estimées d'une pièce sont visibles dans l'onglet « Activités » et règlent
   automatiquement son mode. Un couloir, un palier ou des toilettes restent en Éco en journée.
+- Nouvel onglet « Maison » : la maison vue de biais, étage par étage, avec la température, la
+  consigne, le chauffage en marche, la fenêtre ouverte et les alertes de chaque pièce. La même vue
+  est sur la carte « Maison » du tableau de bord.
+- L'étage du dessous se voit en transparence dans le plan, pour aligner les murs et l'escalier.
+- Les réglages automatiques montrent la valeur calculée : seuil de présence, prochaine arrivée,
+  avance de chaque pièce, retard du compteur, puissance du chauffe-eau.
 - Nouvel onglet « Réglages » dans l'interface : toute la Configuration de Gladys, avec des champs
   d'heure pour les plages. Un changement d'un côté se retrouve de l'autre.
 - Les activités se remplissent aussi sur le plan, dans la fiche de chaque pièce.
