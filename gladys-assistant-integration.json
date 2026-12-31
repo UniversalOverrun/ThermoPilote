@@ -178,8 +178,8 @@
       "key": "meter_delay",
       "type": "number",
       "label": {
-        "en": "Manual delay (min)",
-        "fr": "Retard manuel (min)"
+        "en": "Delay (min), only used in manual mode",
+        "fr": "Retard (min), utilisé seulement en manuel"
       },
       "default": 5,
       "min": 1,
@@ -363,8 +363,8 @@
       "key": "wh_power",
       "type": "number",
       "label": {
-        "en": "Manual power (W)",
-        "fr": "Puissance manuelle (W)"
+        "en": "Power (W), used in manual mode or until the first measure",
+        "fr": "Puissance (W), utilisée en manuel ou avant la première mesure"
       },
       "default": 2300,
       "min": 100,
