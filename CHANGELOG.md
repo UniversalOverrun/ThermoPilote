@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-31
+
 ### Added
 
 - Les horaires choisis d'une activité partent des heures estimées et acceptent plusieurs plages.
@@ -151,7 +153,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.5...v0.1.6
