@@ -6,6 +6,17 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Bouton « Ouvrir l'interface » sur la carte Maison : il mène à la vraie adresse, même depuis Gladys Plus, si le
+  téléphone ou l'ordinateur a accès au réseau de la maison.
+- La vraie adresse de l'interface est écrite en haut de la Configuration et dans la Supervision. Elle sert surtout
+  depuis Gladys Plus, où le bouton « Ouvrir » de Gladys mène à une mauvaise adresse.
+
+### Changed
+
+- « Pour commencer » ne cite plus d'adresse d'exemple.
+
 ## [0.1.23] - 2026-12-31
 
 ### Changed

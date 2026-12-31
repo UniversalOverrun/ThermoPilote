@@ -25,7 +25,8 @@ cards are partly translated.
 1. Install the integration and open its **Configuration**. An interface password
    has been created: write it down or change it.
 2. In the **Supervision** tab, click **Open** next to the Thermopilote interface.
-   You must be on your home network.
+   You must be on your home network and have opened Gladys through its local address. Once Gladys is
+   linked, the right address is shown at the top of the **Configuration** tab.
 3. Enter the password, then link Gladys with the email and password of an account.
    They are used once to create an access key and are not kept.
 4. In **Plan**, draw the rooms, doors, sensors and heaters.

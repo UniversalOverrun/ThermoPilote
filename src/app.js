@@ -103,11 +103,18 @@ export async function createApp({
   };
   const refreshWidgets = () => Object.keys(WIDGETS).forEach(nudge);
 
+  /** Port choisi par Gladys pour l'interface : avec l'adresse de Gladys, il donne son lien. */
+  async function findPort() {
+    const found = await gladys.getContainers().catch(() => []);
+    observer.setPort(found.find((c) => c.name === 'interface')?.ports?.[0]?.host_port ?? null);
+  }
+
   async function status() {
     if (!gladys.connected) return;
+    if (!observer.snapshot().site) await findPort();
     const s = observer.snapshot();
     const ok = s.linked && !s.error;
-    const message = ok
+    const state = ok
       ? observer.config.control
         ? { fr: 'Thermopilote commande les appareils', en: 'Thermopilote controls the devices' }
         : {
@@ -120,6 +127,14 @@ export async function createApp({
             fr: 'Ouvre l’interface (onglet Supervision) pour relier Gladys',
             en: 'Open the interface (Supervision tab) to link Gladys',
           };
+    // Écrite ici parce que le bouton « Ouvrir » de Gladys se trompe depuis Gladys Plus.
+    const message =
+      ok && s.site
+        ? {
+            fr: `${state.fr}.\nInterface, sur le réseau de la maison : http://${s.site}`,
+            en: `${state.en}.\nInterface, on your home network: http://${s.site}`,
+          }
+        : state;
     const key = `${ok}${message.fr}`;
     if (key === status.last) return;
     status.last = key;

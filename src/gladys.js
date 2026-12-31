@@ -102,6 +102,11 @@ export function reader(base, key, fetcher) {
       const [found] = await get(`/api/v1/device_feature/aggregated_states?${query}`);
       return found?.values ?? [];
     },
+    /** Adresse de Gladys sur le réseau de la maison. null si elle ne la connaît pas. */
+    async address() {
+      const { local_ip: ip } = await get('/api/v1/system/info');
+      return /^\d{1,3}(\.\d{1,3}){3}$/.test(ip ?? '') ? ip : null;
+    },
     /** Température dehors en °C, d'après la météo de la première maison qui en a une. */
     async outside() {
       for (const { selector } of (await get('/api/v1/house')).slice(0, 3)) {

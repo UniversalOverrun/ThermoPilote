@@ -90,6 +90,8 @@ export function createObserver({
   let watched = 0; // dernier passage de quelqu'un sur l'interface
   let saved = 0;
   let weather = { at: -Infinity, t: null };
+  let port = null;
+  let host = { at: -Infinity, ip: null };
   let recheck = null; // relecture peu après un ordre
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
@@ -232,6 +234,7 @@ export function createObserver({
       warming[id] = trackPauses(memory.pauses, id, reading, now);
       learnPower(memory.power, id, reading, memory.powerSeen);
     }
+    await locate(client, now);
     const air = await outside(client, now);
     if (air !== null) {
       // Moyenne d'une demi-journée environ : la nuit et le jour comptent tous les deux.
@@ -479,6 +482,12 @@ export function createObserver({
       faults,
     };
     if (now - saved >= 15 * MIN) await persist(now);
+  }
+
+  /** Adresse locale de Gladys, relue une fois par heure. Une lecture ratée garde la précédente. */
+  async function locate(client, now) {
+    if (now - host.at < HOUR) return;
+    host = { at: now, ip: await client.address().catch(() => host.ip) };
   }
 
   /** Température dehors, d'après la météo de Gladys, lue une fois par heure. Sans météo : null. */
@@ -929,6 +938,9 @@ export function createObserver({
     /** Pour essayer sa scène sans attendre une vraie panne. */
     testAlert: () =>
       sendAlert(alertData({ urgent: true, text: 'essai, tout va bien', again: false })),
+    setPort(found) {
+      port = found;
+    },
     snapshot() {
       const { ui_password: _hidden, ranges: _r, nightRanges: _n, ...shown } = config;
       return {
@@ -945,6 +957,8 @@ export function createObserver({
         config: shown,
         lost: memory.lost ? { at: memory.lost.at, lines: memory.lost.lines } : null,
         linked: Boolean(access),
+        // Adresse de l'interface sur le réseau de la maison, une fois l'adresse et le port connus.
+        site: host.ip && port ? `${host.ip}:${port}` : null,
         account: access?.account ?? null,
         error,
         live: live && {

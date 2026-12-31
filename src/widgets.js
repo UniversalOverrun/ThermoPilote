@@ -47,6 +47,16 @@ const button = (label, key, extra = {}) => ({
   },
 });
 
+// Gladys n'accepte que des liens https : cette page renvoie vers l'adresse écrite après le « # »,
+// que le navigateur n'envoie pas. Le bouton « Ouvrir » de Gladys, lui, se trompe depuis Gladys Plus.
+const DOOR = 'https://universaloverrun.github.io/thermopilote/ouvrir.html#';
+const openButton = (site) => ({
+  type: 'button',
+  label: T('Ouvrir l’interface', 'Open the interface'),
+  style: 'secondary',
+  link: { url: `${DOOR}${site}` },
+});
+
 const WATER = [
   ['smart', T('Automatique : l’intégration décide', 'Automatic: the integration decides')],
   ['auto', T('Heures creuses si présence', 'Off-peak if someone is home')],
@@ -281,6 +291,7 @@ const house = withLive((s) => {
         : MODES.map(([key, mode]) =>
             button(mode, key, { style: s.house.manual === mode ? 'primary' : 'secondary' }),
           )),
+      ...(s.site && (s.config.auto || s.config.summer) ? [openButton(s.site)] : []),
     ],
   };
 });

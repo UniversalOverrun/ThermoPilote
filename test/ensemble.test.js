@@ -97,6 +97,7 @@ before(async () => {
     }
     if (req.headers.authorization !== 'CLE-SECRETE') return send(401, {});
     if (req.url === '/api/v1/device') return send(200, devices());
+    if (req.url === '/api/v1/system/info') return send(200, { local_ip: '10.0.0.10' });
     if (req.url.startsWith('/api/v1/user'))
       return send(200, [{ selector: 'papa', firstname: 'Papa', current_house_id: 'x' }]);
     return send(404, {});
@@ -107,7 +108,7 @@ before(async () => {
     await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
   );
   gladys = createFakeGladys({
-    containers: [{ name: 'interface', ports: [] }],
+    containers: [{ name: 'interface', ports: [{ container_port: 8080, host_port: 33113 }] }],
     config: Object.fromEntries(
       manifest.config_schema.filter((f) => f.default !== undefined).map((f) => [f.key, f.default]),
     ),
@@ -276,7 +277,7 @@ test('cartes avec la maison : contenu accepté par Gladys', async () => {
     assert.deepEqual(validateWidgetContent(content), [], key);
     return content.components;
   };
-  const modes = (list) => list.filter((c) => c.type === 'button').length;
+  const modes = (list) => list.filter((c) => c.action).length;
   for (const key of Object.keys(WIDGETS)) await get(key);
   assert.equal(modes(await get('maison')), 0);
   assert.equal((await gladys.fake.widgetAction('maison', 'eco', {}, {})).success, false);
@@ -640,6 +641,18 @@ test('compteur en retard : puissance disponible estimée ; libellés des cases j
   }
 });
 
+test('l’interface s’ouvre par sa vraie adresse, même depuis Gladys Plus', async () => {
+  assert.match(
+    gladys.fake.connectionStatus.message.fr,
+    /\nInterface, sur le réseau de la maison : http:\/\/10\.0\.0\.10:33113$/,
+  );
+  const { data } = await gladys.fake.widgetGet('maison', { settings: {} });
+  const content = data.content ?? data;
+  assert.deepEqual(validateWidgetContent(content), []);
+  const { url: link } = content.components.find((c) => c.link).link;
+  assert.match(link, /^https:.*ouvrir\.html#10\.0\.0\.10:33113$/);
+});
+
 test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essai', async () => {
   for (const graph of [undefined, 'liste', 'cadran', 'anneau', 'anneaux', 'barres', 'courbe']) {
     const { data } = await gladys.fake.widgetGet('energie', { settings: { graph } });
@@ -746,7 +759,7 @@ test('réglages : l’interface et la Configuration Gladys se suivent', async ()
 
 test('AUCUNE commande n’a été envoyée à Gladys', () => {
   const allowed =
-    /^(GET \/api\/v1\/(device|user|house|device_feature\/aggregated_states)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
+    /^(GET \/api\/v1\/(device|user|house|system\/info|device_feature\/aggregated_states)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
   assert.deepEqual(
     seen.filter((r) => !allowed.test(r)),
     [],
