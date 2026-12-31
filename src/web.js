@@ -86,7 +86,10 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
       sessions.delete(cookieOf(req));
       return { body: { ok: true }, cookie: 'tp=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' };
     },
-    'GET /api/state': async () => ({ body: observer.snapshot() }),
+    'GET /api/state': async () => {
+      observer.watch();
+      return { body: observer.snapshot() };
+    },
     'GET /api/view': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
       const turns = Number(query.get('turns')) % 4 || 0;
@@ -127,6 +130,14 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
     },
     'PUT /api/config': async (req) => {
       await saveConfig(configChange(await readJson(req)));
+      return { body: observer.snapshot() };
+    },
+    'POST /api/lost': async (req) => {
+      const { back } = await readJson(req);
+      await observer.settleLost(back === true).catch((e) => {
+        log.warn(`Réglages non remis : ${e.message}`);
+        throw Object.assign(new Error('Gladys ne répond pas'), { status: 502 });
+      });
       return { body: observer.snapshot() };
     },
     'POST /api/password': async (req) => {

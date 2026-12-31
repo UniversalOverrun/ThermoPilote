@@ -127,7 +127,7 @@ export async function createApp({
   gladys.onConfigUpdated(async (raw) => {
     const before = observer.config;
     await applyConfig(raw);
-    observer.noteConfig(before, LABELS);
+    await observer.noteConfig(before, LABELS);
   });
   gladys.on('connected', async () => {
     try {

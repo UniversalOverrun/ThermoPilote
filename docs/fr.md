@@ -67,8 +67,10 @@ Il n'y a jamais « Cloud » : tout passe par ton réseau.
 ## Réglages
 
 Tous les réglages de la **Configuration** Gladys sont aussi dans l'onglet **Réglages** de l'interface.
-Un changement d'un côté se retrouve de l'autre. Si la page de Gladys était déjà ouverte, recharge-la
-avant d'y enregistrer : elle renvoie toutes ses valeurs, même anciennes.
+Un changement d'un côté se retrouve de l'autre. Avant
+d'enregistrer dans Gladys, quitte sa page Configuration puis rouvre-la depuis la liste des
+intégrations. Ne l'actualise pas : Gladys 5.3.8 affiche alors des valeurs par défaut, et les
+enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les remettre.
 
 ## Températures, consommation et graphiques
 

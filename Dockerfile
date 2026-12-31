@@ -17,7 +17,10 @@ WORKDIR /app
 
 # Install the PROD dependencies first (better build cache).
 COPY package.json package-lock.json* ./
-RUN npm ci --omit=dev || npm install --omit=dev
+# Only two of the DejaVu fonts are used.
+RUN (npm ci --omit=dev || npm install --omit=dev) \
+  && find node_modules/dejavu-fonts-ttf/ttf -type f \
+    ! -name DejaVuSans.ttf ! -name DejaVuSans-Bold.ttf -delete
 
 # Then the integration code.
 COPY index.js relais.js ./
@@ -37,4 +40,6 @@ VOLUME ["/data"]
 USER node
 
 ENTRYPOINT ["dumb-init", "--"]
-CMD ["node", "index.js"]
+# Gladys caps the container at 256 MB: these flags keep the memory low (drawing the
+# dashboard images peaked at 250 MB without them, under 100 MB with them).
+CMD ["node", "--optimize-for-size", "--max-semi-space-size=1", "--liftoff-only", "index.js"]

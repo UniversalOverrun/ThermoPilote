@@ -49,8 +49,10 @@ It never shows "Cloud": everything stays on your network.
 ## Settings
 
 Every setting of the Gladys **Configuration** is also in the **Réglages** tab of the interface. A change on
-one side shows on the other. If the Gladys page was already open, reload it before saving: it sends
-all its values, even old ones.
+one side shows on the other. Before
+saving in Gladys, leave its Configuration page and open it again from the integration list. Do not
+refresh it: Gladys 5.3.8 then shows default values, and saving them replaces your settings. If that
+happens, the interface offers to put them back.
 
 ## Temperatures, energy use and charts
 

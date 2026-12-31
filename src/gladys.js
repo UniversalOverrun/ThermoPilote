@@ -77,7 +77,11 @@ export async function revokeKey(base, { key, session }, fetcher) {
 export function reader(base, key, fetcher) {
   const get = (path) => call(base, path, { headers: { Authorization: key }, fetcher });
   return {
-    devices: () => get('/api/v1/device'),
+    /** Tous les appareils, ou seulement ceux qui portent ces mesures. */
+    devices: (selectors) =>
+      get(
+        `/api/v1/device${selectors ? `?${new URLSearchParams({ device_feature_selectors: selectors.join(',') })}` : ''}`,
+      ),
     /** Mesures gardées par Gladys pendant `minutes`, qui finissent il y a `offset` minutes. */
     async states(selector, minutes, offset) {
       const query = new URLSearchParams({

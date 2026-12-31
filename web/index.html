@@ -1034,6 +1034,10 @@
         return who.length ? `<br><small>Sans doute ici : ${esc(who.join(' et '))}</small>` : '';
       };
       // Noms non reconnus : on demande le type le plus proche, puis le mot est retenu.
+      const lost = () =>
+        D.lost
+          ? `<div class="note st" role="alert"><b>Des réglages sont revenus à leur valeur par défaut</b><span>La page Configuration de Gladys les a remplacés. Avant, tu avais :</span><ul>${D.lost.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul><div class="row">${btn('lost:1', 'Remettre mes réglages', null, 'hot')}${btn('lost:', "C'est voulu")}</div></div>`
+          : '';
       const ask = () =>
         (D.unknown ?? [])
           .map((u) => [u, S.rooms.findIndex((r) => r.id === u.id)])
@@ -1385,7 +1389,7 @@
                   )
                   .join('') || '<small>Aucune plage</small>'
               }<div>${btn('addslot:' + k, 'Ajouter une plage')}</div></div>`;
-          return `<div class="st"><h2>Réglages</h2><small>Les mêmes que dans la page Configuration de Gladys : un changement ici s'y retrouve, et l'inverse aussi. Si cette page de Gladys est déjà ouverte, recharge-la avant d'y enregistrer.</small>${chk('config.auto', 'Gestion automatique')}</div>
+          return `<div class="st"><h2>Réglages</h2><small>Les mêmes que dans la page Configuration de Gladys : un changement ici s'y retrouve, et l'inverse aussi. Avant d'enregistrer dans Gladys, quitte sa page puis rouvre-la depuis la liste des intégrations. Ne l'actualise pas : elle afficherait des valeurs par défaut.</small>${chk('config.auto', 'Gestion automatique')}</div>
  <div class="half"><div class="side st"><h3>Puissance</h3>${num('config.max_power', 'Puissance maximale (W)', 500, 36000)}</div>
  <div class="side st"><h3>Chauffe-eau</h3>${selc('config.wh_mode', 'Fonctionnement', [
    ['smart', "Automatique : l'intégration décide"],
@@ -1444,7 +1448,8 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
         document.body.dataset.in = '1';
         head();
         drawing = true;
-        $('#app').innerHTML = (['maison', 'usages'].includes(V.tab) ? ask() : '') + T[V.tab]();
+        $('#app').innerHTML =
+          lost() + (['maison', 'usages'].includes(V.tab) ? ask() : '') + T[V.tab]();
         drawing = false;
         if (f) document.getElementById(f)?.focus({ preventScroll: true });
       };
@@ -1507,6 +1512,7 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
         'spin',
         'edit',
         'cfg',
+        'lost',
         'more',
         'addslot',
         'rmslot',
@@ -1539,6 +1545,20 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
         },
         more: () => (V.more = !V.more),
         cfg: (v) => saveCfg(...v.split(':')),
+        lost: (v) => {
+          D.lost = null;
+          api('POST', '/api/lost', { back: Boolean(v) }).then(
+            (d) => {
+              take(d);
+              status = v ? 'Réglages remis' : '';
+              refreshView();
+            },
+            (e) => {
+              status = e.message;
+              start();
+            },
+          );
+        },
         addslot: (k) => {
           const L = slots(k);
           if (L.length < 6)

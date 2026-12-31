@@ -461,6 +461,23 @@ test('réglages : l’interface et la Configuration Gladys se suivent', async ()
   assert.equal(body.config.night, '22:00-06:00');
   assert.ok(body.journal.some((j) => /Puissance maximale \(W\) : 7000 → 8000/.test(j.text)));
 
+  // Page de Gladys actualisée : elle enregistre des valeurs par défaut par-dessus les vraies.
+  const { ui_password } = gladys.fake.config;
+  const plain = Object.fromEntries(
+    config_schema.filter((f) => f.default !== undefined).map((f) => [f.key, f.default]),
+  );
+  const mine = { ...gladys.fake.config };
+  await gladys.fake.configUpdated({ ...plain, ui_password });
+  const { lost } = (await api('GET', '/api/state')).body;
+  assert.ok(lost.lines.includes('Puissance maximale (W) : 8000'));
+  const after = (await api('POST', '/api/lost', { back: true })).body;
+  assert.equal(after.lost, null);
+  assert.equal(after.config.max_power, 8000);
+  assert.equal(gladys.fake.config.off_peak, mine.off_peak);
+  // Un seul réglage remis par défaut, les autres gardés : c'est un vrai choix.
+  await gladys.fake.configUpdated({ ...gladys.fake.config, max_power: 6000 });
+  assert.equal((await api('GET', '/api/state')).body.lost, null);
+
   // Gladys injoignable : rien n'est perdu en silence.
   const { setConfig } = gladys;
   gladys.setConfig = async () => {
@@ -557,4 +574,68 @@ test('un réglage changé ici s’affiche sans relire Gladys', async () => {
   value = 0;
   await observer.refresh();
   assert.equal(observer.snapshot().live.openings[0].open, true);
+});
+
+test('entre deux lectures complètes, seuls les appareils utilisés sont relus', async () => {
+  let now = Date.parse('2026-12-31T10:00:00Z');
+  const asked = [];
+  const temperature = { used: 18, other: 20 };
+  const { createObserver } = await import('../src/observateur.js');
+  const observer = createObserver({
+    store: { read: async (_, d) => d, write: async () => {} },
+    base: 'http://gladys',
+    clock: () => now,
+    fetcher: async (link) => {
+      const url = new URL(link);
+      const reply = (body) => new Response(JSON.stringify(body));
+      if (url.pathname.endsWith('/login')) return reply({ access_token: 'j' });
+      if (url.pathname.endsWith('/api_key')) return reply({ api_key: 'K', session_id: 's' });
+      if (!url.pathname.endsWith('/device')) return reply([]);
+      const only = url.searchParams.get('device_feature_selectors');
+      asked.push(only);
+      return reply(
+        Object.entries(temperature)
+          .filter(([selector]) => !only || only.split(',').includes(selector))
+          .map(([selector, last_value]) => ({
+            name: selector,
+            selector,
+            features: [
+              {
+                name: 'T',
+                selector,
+                category: 'temperature-sensor',
+                type: 'decimal',
+                last_value,
+                last_value_changed: new Date(now).toISOString(),
+              },
+            ],
+          })),
+      );
+    },
+  });
+  await observer.link('a@b.fr', 'x');
+  await observer.setHouse({
+    levels: ['RDC'],
+    rooms: [{ id: 'r', l: 0, name: 'Chambre', x: 0, y: 0, w: 4, h: 4 }],
+    items: [{ id: 's', k: 'sensor', l: 0, x: 2, y: 2, dev: 'used' }],
+  });
+  const next = async (wait) => {
+    now += wait;
+    asked.length = 0;
+    await observer.refresh();
+    return [...asked];
+  };
+  temperature.used = 17;
+  assert.deepEqual(await next(30e3), ['used']);
+  assert.equal(observer.snapshot().live.temps.r.t, 17);
+  assert.equal(observer.snapshot().choices.sensor.length, 2);
+  // Interface ouverte : tout est à jour. Fermée : retour aux seuls appareils utilisés.
+  observer.watch();
+  assert.deepEqual(await next(30e3), [null]);
+  assert.deepEqual(await next(120e3), ['used']);
+  assert.deepEqual(await next(10 * 60e3), [null]);
+  // Appareil supprimé de Gladys : vu tout de suite.
+  delete temperature.used;
+  assert.deepEqual(await next(30e3), ['used', null]);
+  assert.equal(observer.snapshot().live.temps.r.t, null);
 });

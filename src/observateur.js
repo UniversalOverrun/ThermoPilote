@@ -16,6 +16,7 @@ import { HOUR, MIN } from './temps.js';
 import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
 const JOURNAL = 300;
+const FULL = 10 * MIN; // entre deux lectures de tous les appareils de Gladys
 const FRESH = MIN; // une lecture de Gladys plus récente peut resservir
 const HISTORY = 288; // 24 heures, un point toutes les 5 minutes
 
@@ -59,6 +60,8 @@ export function createObserver({
   let circuits = {};
   let reread = null;
   let last = null; // dernière lecture de Gladys
+  let whole = null; // dernière lecture complète : { at, devices }
+  let watched = 0; // dernier passage de quelqu'un sur l'interface
   let saved = 0;
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
@@ -89,12 +92,43 @@ export function createObserver({
     return { sensors, measured };
   }
 
+  /**
+   * Lire tous les appareils coûte cher à Gladys. Entre deux lectures complètes, on ne demande que
+   * ceux qui servent. Quand l'interface est ouverte, elle montre tout : on lit tout.
+   */
+  async function readDevices(client, now) {
+    const used = new Set(
+      [house.meter, house.wh.dev, ...house.items.map((i) => i.dev)]
+        .concat(house.people.map((p) => p.ref))
+        .filter(Boolean),
+    );
+    const mine = (whole?.devices ?? []).filter((d) =>
+      d.features?.some((f) => used.has(f.selector)),
+    );
+    const selectors = mine.flatMap((d) => d.features.map((f) => f.selector));
+    const enough =
+      whole && now - whole.at < FULL && now - watched > MIN && selectors.join().length < 6000;
+    if (!enough) {
+      whole = { at: now, devices: await client.devices() };
+      return whole.devices;
+    }
+    if (!selectors.length) return whole.devices;
+    const found = new Map((await client.devices(selectors)).map((d) => [d.selector, d]));
+    // Un appareil retiré de Gladys ne revient pas : la lecture complète tranche.
+    if (mine.some((d) => !found.has(d.selector))) {
+      whole = { at: now, devices: await client.devices() };
+      return whole.devices;
+    }
+    whole.devices = whole.devices.map((d) => found.get(d.selector) ?? d);
+    return whole.devices;
+  }
+
   async function step(quick) {
     const now = clock();
     const client = reader(base, access.key, fetcher);
     if (!quick || !last || now - last.at >= FRESH) {
       const [devices, people] = await Promise.all([
-        client.devices(),
+        readDevices(client, now),
         client.users().catch(() => null),
       ]);
       last = { at: now, devices, people };
@@ -308,7 +342,7 @@ export function createObserver({
       decision,
       faults,
     };
-    if (now - saved >= 5 * MIN) await persist(now);
+    if (now - saved >= 15 * MIN) await persist(now);
   }
 
   /** Relit l'historique par petits morceaux, sans jamais retarder les décisions. */
@@ -379,7 +413,15 @@ export function createObserver({
       return refresh(true);
     },
     saveConfig,
-    /** Trace dans le journal ce que la page Configuration de Gladys vient de changer. */
+    /** L'interface est ouverte : les listes d'appareils doivent être à jour. */
+    watch() {
+      watched = clock();
+    },
+    /**
+     * Trace dans le journal ce que la page Configuration de Gladys vient de changer. Actualisée,
+     * cette page montre des valeurs par défaut (défaut de Gladys) : les enregistrer efface tout.
+     * On garde donc les réglages perdus, pour proposer de les remettre.
+     */
     noteConfig(before, labels) {
       const show = (v) => (v === true ? 'oui' : v === false ? 'non' : v === '' ? 'aucune' : v);
       for (const [key, { label, options = {} }] of Object.entries(labels)) {
@@ -389,6 +431,26 @@ export function createObserver({
         previous.config = null;
         note(clock(), 'config', `Changé dans Gladys. ${label} : ${name(a)} → ${name(b)}`);
       }
+      const plain = normalizeConfig();
+      const own = Object.keys(labels).filter((k) => k !== 'ui_password' && before[k] !== plain[k]);
+      const lost = own.filter((k) => config[k] === plain[k]);
+      if (!lost.length || own.some((k) => config[k] === before[k])) return null;
+      memory.lost = {
+        at: clock(),
+        values: Object.fromEntries(lost.map((k) => [k, before[k]])),
+        lines: lost.map((k) => {
+          const { label, options = {} } = labels[k];
+          return `${label} : ${options[before[k]] ?? show(before[k])}`;
+        }),
+      };
+      return persist();
+    },
+    /** Remet les réglages perdus, ou oublie la proposition. */
+    async settleLost(back) {
+      const { lost } = memory;
+      if (lost && back) await saveConfig(lost.values);
+      memory.lost = null;
+      await persist();
     },
     async setHouse(raw, from, by = null) {
       // La même page peut enregistrer de nouveau avant d'avoir reçu la réponse précédente.
@@ -480,7 +542,7 @@ export function createObserver({
     async link(email, password) {
       const created = await createKey(base, email, password, fetcher);
       const old = access;
-      last = null;
+      last = whole = null;
       access = created;
       await store.write('acces', access);
       if (old) await revokeKey(base, old, fetcher).catch(() => {});
@@ -490,7 +552,7 @@ export function createObserver({
     async unlink() {
       if (access) await revokeKey(base, access, fetcher).catch(() => {});
       access = null;
-      last = null;
+      last = whole = null;
       live = null;
       await store.write('acces', null);
     },
@@ -512,6 +574,7 @@ export function createObserver({
         ),
         unknown: unknownRooms(house),
         config: shown,
+        lost: memory.lost ? { at: memory.lost.at, lines: memory.lost.lines } : null,
         linked: Boolean(access),
         account: access?.account ?? null,
         error,

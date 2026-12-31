@@ -24,6 +24,10 @@ Les changements visibles de Thermopilote. Le format suit
 - Les étages de la maison se dessinent superposés, ou décalés comme avant.
 - « Inverser ouvert et fermé » change le dessin et le texte dès le clic. Les autres choix
   s'affichent dès leur enregistrement, sans attendre la prochaine lecture de Gladys.
+- Moins de travail pour Gladys : entre deux lectures complètes (10 min), seuls les appareils utilisés
+  sont relus. La mémoire est plafonnée bien plus bas et la carte SD est trois fois moins sollicitée.
+- Si la page Configuration de Gladys remplace tes réglages par les valeurs par défaut, l'interface
+  propose de les remettre. Pour revoir tes réglages dans Gladys, rouvre la page sans l'actualiser.
 - Une température facultative pour chaque horaire d'une pièce.
 - Changer la température d'une pièce tout de suite, depuis la carte ou l'interface : pour de bon,
   pendant quelques heures, ou jusqu'au prochain changement de mode. Si tout le monde part, la
