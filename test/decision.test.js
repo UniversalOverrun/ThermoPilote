@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import { forGood, holdOver, newHold } from '../src/consigne.js';
 import { decide } from '../src/decision.js';
+import { roomState } from '../src/widgets.js';
 import {
   closestType,
   estimates,
@@ -773,4 +774,58 @@ test('vitesse de chauffe : retrouvée dans l’historique, radiateur coupé non 
   const none = { rise: 0, hours: 0 };
   replayRate(none, temps, [], 1450);
   assert.equal(rateOf(none), null);
+});
+
+test('hystérésis réglable : seuils suivis, et à 0 °C pas d’allumages en rafale', () => {
+  const now = at('2026-12-30T10:00');
+  const chambre = (t, isOn, hysteresis) => {
+    const virtual = { h3: { on: isOn, since: now - 20 * MIN } };
+    const temps = { salon: { t: 25 }, cuisine: { t: 25 }, chambre: { t } };
+    const d = decide(entree({ now, virtual, temps, config: config({ hysteresis }) }));
+    return d.heaters.find((h) => h.id === 'h3');
+  };
+  const { target } = chambre(15, false, 0.2);
+  for (const h of [0, 0.2, 1]) {
+    assert.equal(chambre(target - h - 0.05, false, h).on, true);
+    assert.equal(chambre(target - h + 0.05, false, h).on, false);
+    assert.equal(chambre(target + h - 0.05, true, h).on, true);
+    assert.equal(chambre(target + h + 0.05, true, h).on, false);
+  }
+  // Capteur qui oscille autour de la consigne, une décision toutes les 30 s pendant 4 h.
+  let virtual = {};
+  let last = null;
+  const lengths = [];
+  for (let i = 0; i < 480; i++) {
+    const t = target + (i % 2 ? 0.1 : -0.1);
+    const temps = { salon: { t: 25 }, cuisine: { t: 25 }, chambre: { t } };
+    const time = now + i * 0.5 * MIN;
+    const d = decide(entree({ now: time, virtual, temps, config: config({ hysteresis: 0 }) }));
+    virtual = d.virtual;
+    const { on: lit } = d.heaters.find((h) => h.id === 'h3');
+    if (last && lit !== last.lit) lengths.push((time - last.time) / MIN);
+    if (!last || lit !== last.lit) last = { lit, time };
+  }
+  assert.ok(lengths.length > 5);
+  assert.ok(Math.min(...lengths) >= 5, `${Math.min(...lengths)} min`);
+});
+
+test('carte Maison : le texte dit à quelle température le chauffage changera', () => {
+  const house = maison();
+  const room = house.rooms.find((r) => r.id === 'chambre');
+  const text = (t, real, hysteresis = 0.2, over = {}) => {
+    const heater = { ids: ['h3'], room: 'chambre', rooms: ['chambre'], target: 17, on: real, real };
+    const heaters = [{ ...heater, state: 'Assez chaud', ...over }];
+    const live = { temps: { chambre: { t } }, decision: { heaters }, faults: [], windows: {} };
+    return roomState({ house, live, config: config({ hysteresis }) }, room).text;
+  };
+  assert.equal(text(17.1, true), 'chauffe jusqu’à 17,2°');
+  assert.equal(text(17.3, true), 'chauffe, arrêt bientôt');
+  assert.equal(text(17.1, false), 'éteint, repart à 16,8°');
+  assert.equal(text(16.8, false), 'éteint, repart bientôt');
+  assert.equal(text(17.1, true, 1), 'chauffe jusqu’à 18°');
+  assert.equal(text(17.1, false, 0), 'éteint, repart à 17°');
+  assert.equal(text(16, false, 0.2, { state: 'Repos encore 3 min' }), 'repart dans 3 min');
+  // Contacteur partagé qui suit une autre pièce : pas de température trompeuse.
+  assert.equal(text(17.1, true, 0.2, { room: 'salon' }), 'chauffe');
+  assert.equal(text(17.1, true, 0.2, { unknown: true }), 'chauffe 15 min par heure');
 });

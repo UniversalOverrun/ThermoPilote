@@ -6,6 +6,16 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Hystérésis réglable de 0 à 1 °C, 0,2 par défaut : l'écart, de chaque côté de la température demandée, qui allume et
+  éteint un chauffage.
+
+### Changed
+
+- Carte Maison : la liste dit à quelle température chaque chauffage s'arrêtera ou repartira, au lieu de « assez chaud »
+  et « chauffe vers ». La panne d'un capteur est écrite juste au-dessus de la liste, et non plus en haut de la carte.
+
 ## [0.1.29] - 2026-12-31
 
 ### Changed

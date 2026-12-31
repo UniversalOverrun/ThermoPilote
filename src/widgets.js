@@ -234,7 +234,6 @@ const FAULTS = {
 export function roomState(s, room) {
   const facts = roomFacts(s, room);
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(room.id));
-  const goal = facts.target == null ? '' : ` vers ${String(facts.target).replace('.', ',')} °C`;
   const forced = heaters.length > 0 && heaters.every((h) => h.forced);
   const items = new Set(
     s.house.items
@@ -242,7 +241,7 @@ export function roomState(s, room) {
       .map((i) => i.id),
   );
   const wrong = s.live.faults.find((f) => items.has(f.key.split(':')[1]))?.key.split(':')[0];
-  const state = heatState(s, { facts, heaters, forced, goal });
+  const state = heatState(s, { room, facts, heaters, forced });
   if (!wrong) return state;
   const known = wrong === 'capteur' && facts.estimated ? ', température estimée' : '';
   return {
@@ -251,17 +250,44 @@ export function roomState(s, room) {
     fault: `${FAULTS[wrong] ?? 'chauffage à vérifier'}${known}`,
   };
 }
-function heatState(s, { facts, heaters, forced, goal }) {
+/** 17.2 → « 17,2° ». */
+const shortDegrees = (t) => `${String(Math.round(t * 10) / 10).replace('.', ',')}°`;
+/** Ce que fait le chauffage, avec la température où il changera. Court : Gladys coupe les longues lignes. */
+function heatState(s, { room, facts, heaters, forced }) {
   if (forced) return { group: 'forced', text: 'arrêt forcé', color: 'warning' };
   if (facts.window) return { group: 'window', text: 'fenêtre ouverte', color: 'info' };
-  if (facts.heating) return { group: 'heating', text: `chauffe${goal}`, color: 'warning' };
+  // Un contacteur partagé suit parfois une autre pièce : on ne donne alors pas de température.
+  const h = heaters.find((x) => x.room === room.id && x.target != null);
+  const known = h && facts.t != null && !h.unknown;
+  if (facts.heating) {
+    const stop = known ? h.target + s.config.hysteresis : null;
+    const ends = known && (!h.on || facts.t >= stop - 0.05);
+    const text = h?.unknown
+      ? 'chauffe 15 min par heure'
+      : ends
+        ? 'chauffe, arrêt bientôt'
+        : `chauffe${known ? ` jusqu’à ${shortDegrees(stop)}` : ''}`;
+    return { group: 'heating', text, color: 'warning' };
+  }
   if (!heaters.length) return { group: 'none', text: 'sans chauffage', color: 'neutral' };
   if (facts.t == null) return { group: 'wrong', text: 'température inconnue', color: 'danger' };
   if (s.config.summer || facts.target == null)
     return { group: 'off', text: 'chauffage coupé', color: 'neutral' };
-  if (heaters.every((h) => /^Assez chaud/.test(h.state)))
-    return { group: 'warm', text: 'assez chaud', color: 'success' };
-  return { group: 'wait', text: 'doit chauffer', color: 'info' };
+  if (heaters.every((x) => /^Assez chaud/.test(x.state))) {
+    const start = known ? h.target - s.config.hysteresis : null;
+    const soon = known && facts.t <= start + 0.05;
+    const text = soon
+      ? 'éteint, repart bientôt'
+      : `éteint${known ? `, repart à ${shortDegrees(start)}` : ''}`;
+    return { group: 'warm', text, color: 'success' };
+  }
+  const rest = heaters.map((x) => /^Repos encore (\d+) min/.exec(x.state)?.[1]).find(Boolean);
+  const text = rest
+    ? `repart dans ${rest} min`
+    : heaters.some((x) => /^Attend son tour/.test(x.state))
+      ? 'attend son tour'
+      : 'doit chauffer';
+  return { group: 'wait', text, color: 'info' };
 }
 
 const GROUPS = {
@@ -322,12 +348,12 @@ const house = withLive((s, { settings }) => {
   const rows =
     names === 'chiffres'
       ? byState(listed)
-      : listed.slice(0, 10).map(({ id, name, text, color }, n) => ({
-          label: cut(names === 'numeros' ? `${n + 1} · ${name}` : name, 40),
-          value: cut(`${degrees(s.live.temps[id])} · ${text}`, 40),
-          color,
-        }));
-  // Gladys n'accepte qu'un long texte par carte, déjà pris en haut : ici, 80 caractères au plus.
+      : listed.slice(0, 10).map(({ id, name, text, color }, n) => {
+          const value = cut(`${degrees(s.live.temps[id]).replace(' °C', '°')} · ${text}`, 40);
+          const label = names === 'numeros' ? `${n + 1} · ${name}` : name;
+          // Sur un téléphone, une ligne trop longue perd sa fin : mieux vaut raccourcir le nom.
+          return { label: cut(label, Math.max(10, 44 - value.length)), value, color };
+        });
   const broken = rooms.filter((r) => r.fault);
   const same = new Set(broken.map((r) => r.fault)).size === 1;
   const who = broken.map((r) => r.name).join(', ');
@@ -336,8 +362,7 @@ const house = withLive((s, { settings }) => {
     broken.length > (names === 'chiffres' ? 1 : 0)
       ? cut(same ? `${who} : ${broken[0].fault}` : `À vérifier : ${who}`, 80)
       : '';
-  // Avec les boutons de mode, la carte est pleine : la note passe dans le texte du haut.
-  const full = !s.config.auto && !s.config.summer;
+  // Gladys place un petit texte tout en haut de la carte : la note suit donc la phrase, sur la liste.
   const facts = s.house.rooms.map((r) => roomFacts(s, r));
   const reasons = {
     now: [
@@ -361,7 +386,7 @@ const house = withLive((s, { settings }) => {
             ? SUMMER_ON
             : SUMMER
           : cut(
-              `${s.config.control ? '' : 'Observation. '}${houseText(s)} ${stopsText(s)}${full && note ? `${note}.` : ''}`.trim(),
+              `${s.config.control ? '' : 'Observation. '}${houseText(s)} ${stopsText(s)}${note ? `${note}.` : ''}`.trim(),
               300,
             ),
       },
@@ -377,7 +402,7 @@ const house = withLive((s, { settings }) => {
               ),
             },
             { type: 'status', items: rows },
-            ...(note && !full ? [{ type: 'text', variant: 'caption', text: note }] : []),
+            ...(note && s.config.summer ? [{ type: 'text', variant: 'caption', text: note }] : []),
           ]
         : []),
       ...(s.config.auto || s.config.summer

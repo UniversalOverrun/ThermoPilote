@@ -9,7 +9,6 @@ import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
 import { houseRest } from './puissance.js';
 
-const HYSTERESIS = 0.2;
 // Quand la puissance manque, une pièce occupée passe devant une pièce vide, sauf si celle-ci est
 // plus loin de sa consigne d'au moins 1,5 °C.
 // Un chauffage en marche garde sa place, sauf si une autre pièce est bien plus froide (1,5 °C de plus) :
@@ -431,7 +430,9 @@ export function decide(given) {
       power: circuitPower(c.items, learned.power ?? {}),
       before,
       age,
-      wants: blind ? turn : c.gap !== null && c.gap > (before.on ? -HYSTERESIS : HYSTERESIS),
+      wants: blind
+        ? turn
+        : c.gap !== null && c.gap > (before.on ? -config.hysteresis : config.hysteresis),
     };
   });
 

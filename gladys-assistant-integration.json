@@ -302,6 +302,17 @@
       "max": 480
     },
     {
+      "key": "hysteresis",
+      "type": "number",
+      "label": {
+        "en": "Hysteresis on each side of the wanted temperature (°C)",
+        "fr": "Hystérésis de chaque côté de la température demandée (°C)"
+      },
+      "default": 0.2,
+      "min": 0,
+      "max": 1
+    },
+    {
       "key": "s_time",
       "type": "section",
       "label": {

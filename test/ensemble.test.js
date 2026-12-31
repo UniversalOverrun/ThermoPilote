@@ -716,7 +716,7 @@ test('carte Maison : quatre façons de nommer les pièces', async () => {
     ...over,
     faults: [{ key: `capteur:${sensor.id}`, text: 'x' }],
   });
-  assert.match(broken, /· chauffe vers/);
+  assert.match(broken, /· chauffe(,| jusqu’à)/);
   assert.match(broken, / : capteur en panne/);
 });
 
