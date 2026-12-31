@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-31
+
 ### Added
 
 - « Arrêt forcé » (maintenance) pour chaque chauffage et chaque chauffe-eau, sur les cartes et dans
@@ -306,7 +308,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.20...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.21...HEAD
+[0.1.21]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.18...v0.1.19
 [0.1.18]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.17...v0.1.18
