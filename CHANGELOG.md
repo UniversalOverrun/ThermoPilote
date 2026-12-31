@@ -15,6 +15,7 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Les activités estimées d'une pièce sont visibles dans l'onglet « Activités » et règlent
   automatiquement son mode. Un couloir, un palier ou des toilettes restent en Éco en journée.
+- Les activités se remplissent aussi sur le plan, dans la fiche de chaque pièce.
 
 ## [0.1.6] - 2026-12-31
 
