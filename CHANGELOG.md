@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.17] - 2026-12-31
+
 ### Added
 
 - Déclencheur de scène « Alerte Thermopilote » : une scène peut envoyer les pannes sur ton téléphone. Une
@@ -253,7 +255,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.16...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.17...HEAD
+[0.1.17]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.16...v0.1.17
 [0.1.16]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.13...v0.1.14
