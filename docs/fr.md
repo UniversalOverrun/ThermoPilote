@@ -69,3 +69,15 @@ Il n'y a jamais « Cloud » : tout passe par ton réseau.
 Tous les réglages de la **Configuration** Gladys sont aussi dans l'onglet **Réglages** de l'interface.
 Un changement d'un côté se retrouve de l'autre. Si la page de Gladys était déjà ouverte, recharge-la
 avant d'y enregistrer : elle renvoie toutes ses valeurs, même anciennes.
+
+## Températures, consommation et graphiques
+
+- **Changer la température** : sur la carte d'une pièce ou dans l'onglet **Maison**, pour de bon,
+  pendant quelques heures, ou jusqu'au prochain changement de mode. Une fenêtre ouverte ou le départ
+  de tout le monde passe avant.
+- **Température d'un horaire** : dans **Activités**. Vide, celle du mode s'applique.
+- **Consommation** : calculée avec la puissance mesurée par chaque contacteur. L'historique gardé par
+  Gladys est relu une fois, sur 30 jours au plus.
+- **Chauffe-eau** : ajoute une carte « Une pièce ou le chauffe-eau », puis choisis « Chauffe-eau »
+  avec son bouton. Le graphique se choisit dans les réglages de chaque carte.
+- **Style** : dans **Réglages**, avec un aperçu de ta maison.

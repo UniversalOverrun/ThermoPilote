@@ -218,7 +218,25 @@
         touch-action: none;
         cursor: crosshair;
       }
+      .graph {
+        display: block;
+        background: var(--soft);
+        border-radius: 10px;
+        overflow: hidden;
+        aspect-ratio: 16 / 9;
+      }
+      .looks {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 14px;
+      }
+      .looks .b {
+        display: grid;
+        gap: 8px;
+        padding: 8px;
+      }
       #view {
+        overflow: hidden;
         background: var(--soft);
         border-radius: 10px;
         aspect-ratio: 16 / 9;
@@ -1043,7 +1061,7 @@
           .map(([v, [l]]) => `<option value="${v}" ${u.act === v ? 'selected' : ''}>${l}</option>`)
           .join(
             '',
-          )}</select>${btn('rmuse:' + at, 'Retirer')}</div><div class="row" role="group" aria-label="Qui">${btn('who:' + at + ':', 'Tout le monde', !u.who.length)}${S.people.map((q) => btn('who:' + at + ':' + q.id, esc(q.name), u.who.includes(q.id))).join('')}</div><div class="row">${btn('uhow:' + at + ':auto', 'Horaires estimés', u.how === 'auto')}${btn('uhow:' + at + ':man', 'Horaires choisis', u.how === 'man')}</div>${
+          )}</select>${btn('rmuse:' + at, 'Retirer')}</div><div class="row" role="group" aria-label="Qui">${btn('who:' + at + ':', 'Tout le monde', !u.who.length)}${S.people.map((q) => btn('who:' + at + ':' + q.id, esc(q.name), u.who.includes(q.id))).join('')}</div><div class="row">${btn('uhow:' + at + ':auto', 'Horaires estimés', u.how === 'auto')}${btn('uhow:' + at + ':man', 'Horaires choisis', u.how === 'man')}</div><label class="row">Température<input type="number" style="width:90px" id="${p}t" data-s="${p}t" data-num data-none min="5" max="25" step="0.5" placeholder="${r.t[u.act === 'sleep' ? 1 : 0]}" value="${u.t ?? ''}">°C<small>Vide : celle du mode ${u.act === 'sleep' ? 'Nuit' : 'Confort'}</small></label>${
           u.how === 'man'
             ? `<div class="row"><input type="time" aria-label="Début" id="${p}a" data-s="${p}a" value="${u.a}">à<input type="time" aria-label="Fin" id="${p}b" data-s="${p}b" value="${u.b}"><select id="${p}days" data-s="${p}days" aria-label="Jours">${[
                 ['all', 'Tous les jours'],
@@ -1116,6 +1134,12 @@
           if (e.status === 401) login();
         }
       };
+      const deg = (v) => String(v).replace('.', ',') + ' °C';
+      const warm = (r, m) => {
+        const away = ['Absence', 'Hors-gel'].includes(m.mode);
+        if (m.mode === 'Arrêt') return '';
+        return `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Changer la température</b>${m.hold ? `<p class="note">${deg(m.hold.t)} ${m.hold.until ? 'jusqu’à ' + hh(m.hold.until) : 'jusqu’au prochain changement de mode'}, puis ${deg(m.usual)}.</p><div>${btn('warm:normal', 'Revenir au réglage normal')}</div>` : ''}<label class="row"><input type="number" id="heat" aria-label="Température voulue" style="width:90px" min="5" max="25" step="0.5" value="${V.heat ?? m.hold?.t ?? m.usual}">°C</label>${away ? '<small>Personne n’est là : seul un changement définitif est possible.</small>' : `<div class="row">${btn('warm:change', 'Jusqu’au prochain changement de mode')}</div><div class="row">${btn('warm:hours', 'Pendant')}<input type="number" id="hours" aria-label="Durée en heures" style="width:80px" min="0.5" max="72" step="0.5" value="${V.hours ?? 2}">h</div>`}<div>${btn('warm:always', 'Définitif')}</div><small>Définitif change ${m.t != null ? `la température de l’horaire « ${ACTS[m.act][0]} »` : `le mode ${m.mode}`} de cette pièce.${away ? '' : ' Si tout le monde part, la pièce passe quand même en Absence.'}</small><p class="err" id="heaterr" role="alert"></p></div>`;
+      };
       const sheet = (r) => {
         const e = temp(r),
           m = D.live?.decision?.rooms?.[r.id],
@@ -1123,7 +1147,61 @@
           ids = S.items.filter((i) => roomOf(i) === r).map((i) => i.id),
           F = (D.live?.faults ?? []).filter((f) => ids.includes(f.key.split(':')[1])),
           w = D.live?.windows?.[r.id];
-        return `<h3>${esc(r.name)}</h3><p><b>${e.t == null ? 'Température inconnue' : `${e.estimated ? '≈ ' : ''}${n1(e.t)} °C`}</b>${H.length && H[0].target != null ? `, vise ${String(H[0].target).replace('.', ',')} °C` : ''}</p>${m ? `<p>${m.mode} : ${esc(m.why)}</p>` : ''}${H.map((h) => `<p>Chauffage : ${real(h)}<br><small>Thermopilote : ${esc(h.state)}</small></p>`).join('') || '<p class="mut">Pas de chauffage dans cette pièce</p>'}${w ? `<p class="note">${esc(w.why)}</p>` : ''}${F.map((f) => `<p class="err">${esc(f.text)}</p>`).join('')}${hereNow(r)}<div>${btn('edit:' + r.id, 'Modifier sur le plan')}</div>`;
+        return `<h3>${esc(r.name)}</h3><p><b>${e.t == null ? 'Température inconnue' : `${e.estimated ? '≈ ' : ''}${n1(e.t)} °C`}</b>${H.length && H[0].target != null ? `, vise ${String(H[0].target).replace('.', ',')} °C` : ''}</p>${m ? `<p>${m.mode} : ${esc(m.why)}</p>` : ''}${H.map((h) => `<p>Chauffage : ${real(h)}<br><small>Thermopilote : ${esc(h.state)}</small></p>`).join('') || '<p class="mut">Pas de chauffage dans cette pièce</p>'}${w ? `<p class="note">${esc(w.why)}</p>` : ''}${F.map((f) => `<p class="err">${esc(f.text)}</p>`).join('')}${hereNow(r)}${H.length && m ? warm(r, m) : ''}<div>${btn('edit:' + r.id, 'Modifier sur le plan')}</div>${H.length ? `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Consommation</b>${useOf(r.id)}</div>` : ''}`;
+      };
+      const GRAPHS = [
+        ['cadran', 'Cadran 24 h'],
+        ['anneau', 'Creuses et pleines'],
+        ['anneaux', 'Trois anneaux'],
+        ['barres', '14 jours'],
+      ];
+      // Le graphique préféré est retenu sur cet appareil.
+      const kept = () => {
+        try {
+          return localStorage.graph;
+        } catch {
+          return null;
+        }
+      };
+      V.graph = GRAPHS.some(([k]) => k === kept()) ? kept() : 'cadran';
+      const loadGraph = async (of) => {
+        try {
+          const { svg } = await api('GET', `/api/graph?of=${of}&kind=${V.graph}`);
+          V.graphs = { ...V.graphs, [of]: svg };
+          const box = document.querySelector(`[data-graph="${of}"]`);
+          if (box && box.innerHTML !== svg) box.innerHTML = svg;
+        } catch (e) {
+          if (e.status === 401) login();
+        }
+      };
+      const useOf = (id) => {
+        const u = D.use?.[id];
+        if (!u) return '<p class="mut">Pas encore de consommation mesurée.</p>';
+        setTimeout(() => loadGraph(id));
+        const k = (v) => (v < 10 ? n1(v) : Math.round(v)) + ' kWh';
+        return `<div class="row">${GRAPHS.map(([g, l]) => btn('graph:' + g, l, V.graph === g)).join('')}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc"><li><span>Aujourd'hui</span><b>${k(u.today.kwh)}, ${lasts(u.today.hours * 60)}</b></li><li><span>7 jours</span><b>${k(u.week.kwh)}, ${lasts(u.week.hours * 60)}</b></li><li><span>30 jours</span><b>${k(u.month.kwh)}, ${lasts(u.month.hours * 60)}</b></li></ul><small>${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
+      };
+      const LOOKS = [
+        ['maquette', 'Maquette'],
+        ['epure', 'Épuré'],
+        ['neon', 'Néon'],
+        ['plan', 'Plan d’architecte'],
+      ];
+      // Aperçu de chaque style avec la vraie maison.
+      const loadLooks = async () => {
+        for (const [k] of LOOKS) {
+          const box = document.querySelector(`[data-look="${k}"]`);
+          if (!box || box.innerHTML) continue;
+          try {
+            box.innerHTML = (await api('GET', `/api/view?look=${k}`)).svg;
+          } catch {
+            return;
+          }
+        }
+      };
+      const looks = () => {
+        setTimeout(loadLooks);
+        return `<div class="st"><h3>Style de la maison et des graphiques</h3><div class="looks">${LOOKS.map(([k, l]) => `<button type="button" class="b" data-a="cfg:look:${k}" aria-pressed="${conf('look') === k}"><span class="graph" data-look="${k}"></span>${l}</button>`).join('')}</div></div>`;
       };
       const T = {
         vue: () => {
@@ -1200,7 +1278,7 @@
    )
    .join(
      '',
-   )}</ul><p>Chauffe-eau : <b>${W(d.water.power)}</b>${D.config.wh_power_mode === 'auto' && D.learned.power.wh ? ', mesurés' : ''}${D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p><div>${btn('tab:reglages', 'Régler la limite, les heures et le chauffe-eau')}</div></div></div>`;
+   )}</ul><p>Chauffe-eau : <b>${W(d.water.power)}</b>${D.config.wh_power_mode === 'auto' && D.learned.power.wh ? ', mesurés' : ''}${D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p>${S.wh.dev ? `<div class="side st"><h3>Consommation du chauffe-eau</h3>${useOf('wh')}</div>` : ''}<div>${btn('tab:reglages', 'Régler la limite, les heures et le chauffe-eau')}</div></div></div>`;
         },
         personnes: () => {
           const people = D.live?.people ?? [],
@@ -1311,15 +1389,15 @@
    ['off', 'Arrêt'],
  ])}${D.live ? `<small>En ce moment : ${D.live.decision.water.on ? 'à chauffer' : 'éteint'}. ${esc(D.live.decision.water.why)}</small>` : ''}</div>
  <div class="side st"><h3>Horaires</h3>${hours('off_peak', 'Heures creuses')}${chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${hours('night', 'Nuit')}</div></div>
- <div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher les réglages fins', V.more)}</div>${
-   V.more
-     ? `<div class="half"><div class="side st"><h3>Puissance</h3>${num('config.margin', 'Marge de sécurité (W)', 0, 5000)}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard (min)', 1, 30) : `<small>Valeur utilisée : ${D.learned.delay} min</small>`}</div>
+${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher les réglages fins', V.more)}</div>${
+            V.more
+              ? `<div class="half"><div class="side st"><h3>Puissance</h3>${num('config.margin', 'Marge de sécurité (W)', 0, 5000)}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard (min)', 1, 30) : `<small>Valeur utilisée : ${D.learned.delay} min</small>`}</div>
  <div class="side st"><h3>Roulement des chauffages</h3>${num('config.min_on', 'Marche minimale (min)', 1, 120)}${num('config.min_off', 'Arrêt minimal (min)', 1, 120)}${num('config.max_on', 'Marche maximale avant de laisser son tour (min)', 5, 480)}</div>
  <div class="side st"><h3>Chauffe-eau</h3>${num('config.wh_empty_hours', 'En automatique, arrêt après une maison vide pendant (heures)', 6, 168)}<b>Puissance du chauffe-eau</b>${two('wh_power_mode', 'Mesurée', 'Manuelle')}${conf('wh_power_mode') === 'man' ? num('config.wh_power', 'Puissance (W)', 100, 9000) : `<small>${D.learned.power.wh ? `Valeur mesurée : ${W(D.learned.power.wh)}` : `Pas encore mesurée. En attendant : ${W(conf('wh_power'))}`}</small>`}</div>
  <div class="side st"><h3>Présence et capteurs</h3>${num('config.away_delay', 'Délai avant de croire à un départ (min)', 0, 120)}${num('config.sensor_hours', 'Capteur considéré muet après (heures)', 1, 72)}${num('config.window_drop', 'Fenêtre ouverte : chute rapide en 15 min (°C, 0 = non)', 0, 5)}${num('config.window_pause', 'Pause maximale sans capteur de fenêtre (min)', 5, 240)}</div>
  <form class="side st" id="password"><h3>Mot de passe de l'interface</h3><label class="f">Mot de passe actuel<input type="password" id="pw1" autocomplete="current-password" required></label><label class="f">Nouveau mot de passe<input type="password" id="pw2" autocomplete="new-password" minlength="8" required></label><small>Les autres appareils devront se reconnecter.</small><div>${btn('password', 'Changer', null, 'hot')}</div><p class="err" id="pwerr" role="alert"></p></form></div>`
-     : ''
- }`;
+              : ''
+          }`;
         },
         journal: () =>
           `<div class="st"><h2>À vérifier</h2><ul>${(D.live?.faults ?? []).map((f) => `<li class="l"><span><span class="dot bad"></span>${esc(f.text)}</span></li>`).join('') || '<li class="l"><span><span class="dot good"></span>Aucun défaut vu</span></li>'}</ul></div><div class="st"><h2>Journal</h2><ul>${D.journal.map((j) => `<li class="l"><span>${esc(j.text)}</span><small>${hh(j.at)}</small></li>`).join('') || '<li class="l">Rien pour le moment</li>'}</ul></div>`,
@@ -1412,6 +1490,7 @@
         refreshView();
       };
       const quiet = new Set([
+        'graph',
         'ghost',
         'floor',
         'spin',
@@ -1428,6 +1507,15 @@
         'unlink',
       ]);
       const act = {
+        graph: (v) => {
+          V.graph = v;
+          V.graphs = null;
+          try {
+            localStorage.graph = v;
+          } catch {
+            // navigation privée : le choix vaut pour cette visite
+          }
+        },
         ghost: () => (V.ghost = V.ghost === false),
         floor: (v) => (V.floor = v === '' ? null : +v),
         spin: (v) => (V.turns = ((V.turns || 0) + +v) % 4),
@@ -1537,6 +1625,7 @@
             a: '18:00',
             b: '22:00',
             days: 'all',
+            t: null,
           }));
         },
         adduse: (k) => {
@@ -1548,6 +1637,7 @@
             a: '18:00',
             b: '22:00',
             days: 'all',
+            t: null,
           });
         },
         type: (v) => {
@@ -1616,6 +1706,28 @@
             },
             (m) => login(m),
           ),
+        warm: (b) =>
+          send(
+            b,
+            async () => {
+              const how = b.dataset.a.split(':')[1];
+              const count = cfgCount;
+              const d = await api('POST', '/api/temperature', {
+                room: V.room,
+                how,
+                ...(how === 'normal' ? {} : { t: +$('#heat').value }),
+                ...(how === 'hours' ? { hours: +$('#hours').value } : {}),
+              });
+              V.heat = V.hours = null;
+              take(d, count);
+              status = d.said;
+              document.activeElement?.blur();
+              render();
+            },
+            (m) => {
+              $('#heaterr').textContent = m;
+            },
+          ),
         password: (b) =>
           send(
             b,
@@ -1671,6 +1783,7 @@
         const room = e.target.closest('[data-room]');
         if (!room) return;
         V.room = room.dataset.room;
+        V.heat = V.hours = null;
         render();
       });
       document.addEventListener('click', (e) => {
@@ -1714,6 +1827,8 @@
       });
       document.addEventListener('input', (e) => {
         if (e.target.dataset.pick) return combo.open(e.target, e.target.value);
+        // La saisie survit au rafraîchissement de la page.
+        if (['heat', 'hours'].includes(e.target.id)) V[e.target.id] = e.target.value;
         const p = e.target.dataset.s,
           o = p && document.querySelector(`[data-o="${p}"]`);
         if (o) o.textContent = e.target.value;
@@ -1764,7 +1879,8 @@
         if (p.startsWith('config.')) return storeCfg(t, p.split('.'));
         if (/^(rooms|items)/.test(p)) mark();
         let v = t.type === 'checkbox' ? t.checked : t.value;
-        if ('num' in t.dataset) {
+        if ('none' in t.dataset && v === '') v = null;
+        else if ('num' in t.dataset) {
           v = +v;
           if (v < +t.min) v = +t.min;
           if (v > +t.max) v = +t.max;

@@ -239,7 +239,12 @@ test('carte « Une pièce » : la pièce se choisit dans une liste sur la carte'
   // Sans rien choisir, chaque numéro montre déjà une pièce différente.
   assert.equal((await card({ card: '1' })).title, 'Salon');
   assert.equal((await card({ card: '2' })).title, 'Cuisine');
-  assert.deepEqual((await card({ card: '9' })).list, ['Salon', 'Cuisine', 'Chambre']);
+  assert.deepEqual((await card({ card: '9' })).list, [
+    'Salon',
+    'Cuisine',
+    'Chambre',
+    'Chauffe-eau',
+  ]);
   assert.equal((await card({ card: '9' })).title, undefined);
   assert.equal((await card({ card: '3', room: 'CUIS' })).title, 'Cuisine');
   const pick = (n, room) =>
@@ -374,6 +379,58 @@ test('vue de biais : noms protégés, maison vide ou sans lecture', async () => 
   assert.match(body.svg, /data-room="salon"/);
 });
 
+test('température changée depuis la carte et depuis l’interface', async () => {
+  const act = (key, values) =>
+    gladys.fake.widgetAction('piece', key, { room: 'salon' }, { values });
+  const room = () => app.observer.snapshot().live.decision.rooms.salon;
+  await api('PUT', '/api/house', { ...app.observer.house, abs: { on: false } });
+  const { usual } = room();
+  assert.equal((await act('temperature', { t: '21', how: '2' })).success, true);
+  assert.equal(room().hold.t, 21);
+  const { data } = await gladys.fake.widgetGet('piece', { settings: { card: '1', room: 'salon' } });
+  const content = data.content ?? data;
+  assert.deepEqual(validateWidgetContent(content), []);
+  assert.match(JSON.stringify(content), /Température choisie : 21 °C jusqu/);
+  assert.equal((await act('normal')).success, true);
+  assert.equal(room().hold, null);
+
+  const post = (body) => api('POST', '/api/temperature', { room: 'salon', ...body });
+  assert.equal((await post({ t: 50, how: 'hours', hours: 1 })).status, 400);
+  assert.equal((await post({ t: 20, how: 'change' })).body.live.decision.rooms.salon.hold.t, 20);
+  const { body } = await post({ t: 18.5, how: 'always' });
+  assert.equal(body.live.decision.rooms.salon.hold, null);
+  assert.equal(body.live.decision.rooms.salon.usual, 18.5);
+  await post({ t: usual, how: 'always' });
+});
+
+test('carte du chauffe-eau et graphiques au choix', async () => {
+  await api('PUT', '/api/house', { ...app.observer.house, wh: { dev: 'c-cuisine' } });
+  const pick = await gladys.fake.widgetAction(
+    'piece',
+    'piece',
+    { card: '3' },
+    { values: { room: 'wh' } },
+  );
+  assert.equal(pick.success, true, pick.error);
+  for (const card of ['3', '1'])
+    for (const graph of ['auto', 'courbe', 'cadran', 'anneau', 'anneaux', 'barres']) {
+      const { data } = await gladys.fake.widgetGet('piece', { settings: { card, graph } });
+      const content = data.content ?? data;
+      assert.deepEqual(validateWidgetContent(content), [], `${card} ${graph}`);
+      const image = content.components.find((c) => c.type === 'image');
+      if (graph === 'cadran')
+        assert.deepEqual(
+          validateWidgetImage((await gladys.fake.widgetGetImage(image.key)).data.image),
+          [],
+        );
+    }
+  assert.equal((await gladys.fake.widgetAction('piece', 'eau_force', {}, {})).success, true);
+  assert.equal(app.observer.config.wh_mode, 'force');
+  await api('PUT', '/api/config', { wh_mode: 'smart', look: 'neon' });
+  assert.match((await api('GET', '/api/graph?of=wh&kind=barres')).body.svg, /#0a0716/);
+  assert.equal((await api('GET', '/api/graph?of=wh&kind=tarte')).status, 404);
+});
+
 test('réglages : l’interface et la Configuration Gladys se suivent', async () => {
   const { config_schema } = JSON.parse(
     await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
@@ -416,7 +473,7 @@ test('réglages : l’interface et la Configuration Gladys se suivent', async ()
 
 test('AUCUNE commande n’a été envoyée à Gladys', () => {
   const allowed =
-    /^(GET \/api\/v1\/(device|user)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
+    /^(GET \/api\/v1\/(device|user|device_feature\/aggregated_states)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
   assert.deepEqual(
     seen.filter((r) => !allowed.test(r)),
     [],

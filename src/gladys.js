@@ -78,6 +78,17 @@ export function reader(base, key, fetcher) {
   const get = (path) => call(base, path, { headers: { Authorization: key }, fetcher });
   return {
     devices: () => get('/api/v1/device'),
+    /** Mesures gardées par Gladys pendant `minutes`, qui finissent il y a `offset` minutes. */
+    async states(selector, minutes, offset) {
+      const query = new URLSearchParams({
+        device_features: selector,
+        interval: minutes,
+        offset,
+        max_states: 3000,
+      });
+      const [found] = await get(`/api/v1/device_feature/aggregated_states?${query}`);
+      return found?.values ?? [];
+    },
     /** Utilisateurs et présence. `atHome` : sélecteurs des personnes présentes. */
     async users() {
       const users = await get('/api/v1/user?fields=id,firstname,selector,current_house_id');

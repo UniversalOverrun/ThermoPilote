@@ -1,6 +1,7 @@
 // Réglages : ceux de la page Configuration de Gladys (config) et ceux de l'interface (house).
 import { formatRanges, parseRanges } from './temps.js';
 
+import { LOOKS } from './styles.js';
 import { ACTIVITIES, DAYS, ROOM_TYPES } from './usages.js';
 
 export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
@@ -8,6 +9,7 @@ export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
 
 export const DEFAULT_CONFIG = {
   auto: true,
+  look: 'maquette',
   max_power: 6000,
   margin: 200,
   meter_delay_mode: 'auto',
@@ -64,6 +66,7 @@ export function normalizeConfig(raw = {}) {
 }
 
 const CHOICES = {
+  look: Object.keys(LOOKS),
   meter_delay_mode: ['auto', 'man'],
   wh_mode: ['smart', 'auto', 'hc', 'force', 'off'],
   wh_power_mode: ['auto', 'man'],
@@ -154,6 +157,8 @@ export function normalizeHouse(raw = {}) {
           a: hour(use.a, '18:00'),
           b: hour(use.b, '22:00'),
           days: oneOf(use.days, DAYS, 'all'),
+          // null : la température du mode s'applique.
+          t: use.t == null || use.t === '' ? null : number(use.t, 5, 25, null),
         })),
     })),
     words: Object.fromEntries(

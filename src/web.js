@@ -2,6 +2,8 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { GRAPHS, drawGraph } from './graphes.js';
+import { parseRanges } from './temps.js';
 import { drawHouse } from './vue.js';
 import { configChange } from './reglages.js';
 
@@ -90,7 +92,28 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
       const turns = Number(query.get('turns')) % 4 || 0;
       const level = /^\d+$/.test(query.get('level') ?? '') ? Number(query.get('level')) : null;
       const size = query.get('narrow') ? { width: 720, height: 900, text: 1.25 } : {};
-      return { body: { svg: drawHouse(observer.snapshot(), { ...size, turns, level }) } };
+      return {
+        body: {
+          svg: drawHouse(observer.snapshot(), {
+            ...size,
+            turns,
+            level,
+            look: query.get('look') ?? undefined,
+          }),
+        },
+      };
+    },
+    'GET /api/graph': async (req) => {
+      const query = new URL(req.url, 'http://x').searchParams;
+      const { use, house, config, now } = observer.snapshot();
+      const id = query.get('of');
+      const kind = query.get('kind');
+      const name = id === 'wh' ? 'Chauffe-eau' : house.rooms.find((r) => r.id === id)?.name;
+      if (!name || !Object.hasOwn(GRAPHS, kind)) return { status: 404, body: { error: 'Inconnu' } };
+      const ranges = parseRanges(config.off_peak);
+      const svg =
+        use[id] && drawGraph(kind, { use: use[id], name, ranges, now, look: config.look });
+      return { body: { svg: svg || '' } };
     },
     'PUT /api/house': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
@@ -116,6 +139,11 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
       // Les autres appareils doivent se reconnecter.
       sessions.clear();
       return { body: { ok: true }, cookie: open() };
+    },
+    'POST /api/temperature': async (req) => {
+      const { room, ...change } = await readJson(req);
+      const said = await observer.setTemperature(room, change);
+      return { body: { ...observer.snapshot(), said } };
     },
     'POST /api/link': async (req) => {
       const { email, password } = await readJson(req);

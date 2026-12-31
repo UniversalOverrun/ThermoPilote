@@ -1,8 +1,10 @@
 // Cartes du tableau de bord. Boutons de mode visibles seulement en gestion manuelle.
+import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf } from './maison.js';
 import { drawHouse, roomFacts } from './vue.js';
-import { HOUR, dayClock, localDay, localTime } from './temps.js';
+import { GRAPHS, drawGraph, kwh, lasting } from './graphes.js';
+import { HOUR, clock, dayClock, localDay, localTime, nextStart, parseRanges } from './temps.js';
 
 const T = (fr, en) => ({ fr, en });
 const cut = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -87,12 +89,11 @@ const withLive = (get) => (observer, request) => {
 
 // Gladys garde une image une heure d'après sa clé : un dessin différent a donc une autre clé.
 const drawings = new Map();
-const picture = (s) => {
-  const svg = drawHouse(s);
-  const key = `maison-${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`;
+const picture = (svg, name) => {
+  const key = `${name}-${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`;
   drawings.delete(key);
   drawings.set(key, svg);
-  if (drawings.size > 20) drawings.delete(drawings.keys().next().value);
+  if (drawings.size > 60) drawings.delete(drawings.keys().next().value);
   return key;
 };
 export const drawingOf = (key) => drawings.get(key);
@@ -132,7 +133,7 @@ const house = withLive((s) => {
         ? [
             {
               type: 'image',
-              key: picture(s),
+              key: picture(drawHouse(s), 'maison'),
               fit: 'contain',
               alt: T(
                 'La maison vue de biais, avec la température de chaque pièce',
@@ -198,21 +199,7 @@ const energy = withLive((s) => {
             },
           ]
         : []),
-      s.config.wh_mode === 'force'
-        ? button(T('Chauffe-eau en auto', 'Water heater auto'), 'eau_auto')
-        : button(T('Chauffer l’eau', 'Heat water now'), 'eau_force'),
-      button(T('Mode du chauffe-eau', 'Water heater mode'), 'eau', {
-        fields: [
-          {
-            key: 'wh_mode',
-            type: 'select',
-            required: true,
-            label: T('Fonctionnement', 'Mode'),
-            default: s.config.wh_mode,
-            options: options(WATER),
-          },
-        ],
-      }),
+      ...waterButtons(s),
     ],
   };
 });
@@ -333,7 +320,9 @@ const plain = (name) =>
  * chauffée différente pour chaque numéro. Gladys n'accepte pas de liste remplie par une
  * intégration dans les réglages d'une carte : le choix se fait donc par un bouton.
  */
+export const WATER_CARD = { id: 'wh', name: 'Chauffe-eau' };
 export function cardRoom(house, { card = '1', room: name } = {}) {
+  if (house.cards[card] === 'wh') return WATER_CARD;
   const chosen = house.rooms.find((r) => r.id === house.cards[card]);
   if (chosen) return chosen;
   const wanted = plain(name);
@@ -348,7 +337,7 @@ export function cardRoom(house, { card = '1', room: name } = {}) {
 }
 
 const roomButton = (s, card, found) =>
-  button(T('Choisir la pièce', 'Pick the room'), 'piece', {
+  button(T('Choisir quoi afficher', 'Pick what to show'), 'piece', {
     style: found ? 'secondary' : 'primary',
     params: { card },
     fields: [
@@ -358,10 +347,159 @@ const roomButton = (s, card, found) =>
         required: true,
         label: T('Pièce', 'Room'),
         ...(found ? { default: found.id } : {}),
-        options: s.house.rooms.map((r) => ({ value: r.id, label: { fr: r.name, en: r.name } })),
+        options: [
+          ...s.house.rooms.map((r) => ({ value: r.id, label: { fr: r.name, en: r.name } })),
+          ...(s.house.wh.dev ? [{ value: 'wh', label: T('Chauffe-eau', 'Water heater') }] : []),
+        ],
       },
     ],
   });
+
+const sinceText = (use, now) =>
+  use.reading
+    ? 'Historique de Gladys en cours de lecture.'
+    : now - use.since < 30 * 24 * HOUR
+      ? `Compté depuis le ${dayClock(use.since)}.`
+      : '';
+// Une carte a 8 éléments au plus, boutons compris : deux tuiles, le reste va dans le texte.
+const useTiles = (use) =>
+  use
+    ? [
+        { type: 'value', label: T('Aujourd’hui', 'Today'), value: kwh(use.today.kwh), unit: 'kWh' },
+        {
+          type: 'value',
+          label: T('Temps de chauffe', 'Heating time'),
+          value: lasting(use.today.hours),
+        },
+      ]
+    : [];
+const useText = (use, now) =>
+  use
+    ? ` 7 jours : ${kwh(use.week.kwh)} kWh, 30 jours : ${kwh(use.month.kwh)} kWh. ${sinceText(use, now)}`
+    : '';
+/** Le graphique choisi sur la carte. Sans mesure de consommation, il reste la température. */
+const graphOf = (s, { id, name }, wanted, points = []) => {
+  const use = s.use[id];
+  const kind = wanted && wanted !== 'auto' ? wanted : id === 'wh' ? 'cadran' : 'courbe';
+  if (use && Object.hasOwn(GRAPHS, kind)) {
+    const ranges = parseRanges(s.config.off_peak);
+    const svg = drawGraph(kind, { use, name, ranges, now: s.now, look: s.config.look });
+    return [
+      { type: 'image', key: picture(svg, kind), fit: 'contain', alt: `${GRAPHS[kind]} : ${name}` },
+    ];
+  }
+  const curve =
+    id === 'wh' && use
+      ? use.days.map((d) => ({
+          t: new Date(`${d.day}T12:00`).toISOString(),
+          v: Math.round(d.kwh * 10) / 10,
+        }))
+      : points;
+  if (curve.length < 2) return [];
+  return [
+    {
+      type: 'chart',
+      chart_type: id === 'wh' ? 'bar' : 'line',
+      unit: id === 'wh' ? 'kWh' : '°C',
+      series: [{ name: cut(name, 24), points: curve }],
+    },
+  ];
+};
+const waterButtons = (s) => [
+  s.config.wh_mode === 'force'
+    ? button(T('Chauffe-eau en auto', 'Water heater auto'), 'eau_auto')
+    : button(T('Chauffer l’eau', 'Heat water now'), 'eau_force'),
+  button(T('Mode du chauffe-eau', 'Water heater mode'), 'eau', {
+    fields: [
+      {
+        key: 'wh_mode',
+        type: 'select',
+        required: true,
+        label: T('Fonctionnement', 'Mode'),
+        default: s.config.wh_mode,
+        options: options(WATER),
+      },
+    ],
+  }),
+];
+const waterAction = async (observer, key, values) => {
+  const mode = { eau_auto: 'smart', eau_force: 'force', eau: values?.wh_mode }[key];
+  await observer.saveConfig({ wh_mode: known(WATER, mode) });
+  return DONE;
+};
+const waterCard = (s, card, graph) => {
+  const { water } = s.live.decision;
+  const use = s.use.wh;
+  const state =
+    water.real == null
+      ? 'État réel inconnu'
+      : !water.real
+        ? 'Éteint en vrai'
+        : (water.realPower ?? 0) >= 50
+          ? `Chauffe en vrai, ${watts(water.realPower)}`
+          : 'Alimenté, mais ne chauffe pas';
+  const next =
+    s.config.wh_mode === 'force' || s.config.wh_mode === 'off' || water.on
+      ? null
+      : nextStart(parseRanges(s.config.off_peak), s.now);
+  return {
+    components: [
+      { type: 'text', variant: 'heading', text: 'Chauffe-eau' },
+      ...useTiles(use),
+      ...graphOf(s, WATER_CARD, graph),
+      {
+        type: 'text',
+        variant: 'body',
+        text: cut(
+          `${state}. Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}.${next ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(use, s.now)}`,
+          300,
+        ),
+      },
+      ...waterButtons(s),
+      roomButton(s, card, WATER_CARD),
+    ],
+  };
+};
+
+const DURATIONS = [
+  ['change', T('Jusqu’au prochain changement de mode', 'Until the next mode change')],
+  ...[1, 2, 3, 4, 6, 8, 12, 24].map((h) => [
+    String(h),
+    T(`Pendant ${h} h`, `For ${h} ${h > 1 ? 'hours' : 'hour'}`),
+  ]),
+  ['always', T('Définitif', 'For good')],
+];
+const HEATS = Array.from({ length: 31 }, (_, i) => {
+  const value = String(10 + i / 2);
+  return [value, T(`${value.replace('.', ',')} °C`, `${value} °C`)];
+});
+const heatButtons = (own, found, target) => [
+  button(T('Changer la température', 'Change temperature'), 'temperature', {
+    style: 'primary',
+    params: { room: found.id },
+    fields: [
+      {
+        key: 't',
+        type: 'select',
+        required: true,
+        label: T('Température', 'Temperature'),
+        default: within(options(HEATS), String(target), '19'),
+        options: options(HEATS),
+      },
+      {
+        key: 'how',
+        type: 'select',
+        required: true,
+        label: T('Durée', 'Duration'),
+        default: holdable(own) ? 'change' : 'always',
+        options: options(holdable(own) ? DURATIONS : DURATIONS.slice(-1)),
+      },
+    ],
+  }),
+  ...(own.hold
+    ? [button(T('Réglage normal', 'Back to normal'), 'normal', { params: { room: found.id } })]
+    : []),
+];
 
 const room = withLive((s, { settings }) => {
   const card = CARDS.includes(settings?.card) ? settings.card : '1';
@@ -379,9 +517,14 @@ const room = withLive((s, { settings }) => {
         ...(s.house.rooms.length ? [roomButton(s, card)] : []),
       ],
     };
+  if (found === WATER_CARD) return waterCard(s, card, settings?.graph);
   const temp = s.live.temps[found.id];
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
   const target = heaters[0]?.target;
+  const own = s.live.decision.rooms[found.id];
+  const held = own?.hold
+    ? `Température choisie : ${String(own.hold.t).replace('.', ',')} °C ${untilText(own.hold.until, s.now)}, puis ${String(own.usual).replace('.', ',')} °C.\n`
+    : '';
   const points = (s.history[found.id] ?? []).map(([t, v]) => ({ t: new Date(t).toISOString(), v }));
   return {
     components: [
@@ -394,35 +537,21 @@ const room = withLive((s, { settings }) => {
       ...(target == null
         ? []
         : [{ type: 'value', label: T('Consigne', 'Target'), value: target, unit: '°C' }]),
-      ...(heaters.length
-        ? [
-            {
-              type: 'value',
-              label: T('Prévu', 'Planned'),
-              value: heaters.filter((h) => h.on).reduce((a, h) => a + h.power, 0),
-              unit: 'W',
-            },
-          ]
-        : []),
-      ...(points.length > 1
-        ? [
-            {
-              type: 'chart',
-              chart_type: 'line',
-              unit: '°C',
-              series: [{ name: cut(found.name, 24), points }],
-            },
-          ]
-        : []),
+      ...(own?.hold ? [] : useTiles(s.use[found.id]).slice(0, 1)),
+      ...graphOf(s, found, settings?.graph, points),
       ...(heaters.length
         ? [
             {
               type: 'text',
               variant: 'body',
-              text: cut(heaters.map((h) => h.state).join('. '), 300),
+              text: cut(
+                `${held}${own ? `${own.mode} : ${own.why}. ` : ''}${heaters.map((h) => h.state).join('. ')}.${useText(s.use[found.id], s.now)}`,
+                300,
+              ),
             },
           ]
         : []),
+      ...(own && heaters.length ? heatButtons(own, found, own.hold?.t ?? own.usual) : []),
       roomButton(s, card, found),
     ],
   };
@@ -522,9 +651,7 @@ export const WIDGETS = {
   energie: {
     get: energy,
     async action(observer, key, params, values) {
-      const mode = { eau_auto: 'smart', eau_force: 'force', eau: values?.wh_mode }[key];
-      await observer.saveConfig({ wh_mode: known(WATER, mode) });
-      return DONE;
+      return waterAction(observer, key, values);
     },
   },
   absence: {
@@ -548,7 +675,21 @@ export const WIDGETS = {
     get: room,
     async action(observer, key, params, values) {
       const { rooms, cards } = observer.house;
-      const chosen = rooms.find((r) => r.id === values?.room);
+      if (key === 'normal') {
+        await observer.setTemperature(params.room, { how: 'normal' });
+        return DONE;
+      }
+      if (key === 'temperature' && values) {
+        const how = known(DURATIONS, values.how);
+        const said = await observer.setTemperature(params.room, {
+          t: Number(known(HEATS, values.t)),
+          how: Number(how) ? 'hours' : how,
+          hours: Number(how) || null,
+        });
+        return T(cut(said, 200), 'Saved');
+      }
+      if (key.startsWith('eau')) return waterAction(observer, key, values);
+      const chosen = values?.room === 'wh' ? WATER_CARD : rooms.find((r) => r.id === values?.room);
       if (key !== 'piece' || !chosen || !CARDS.includes(params.card))
         throw new Error('Pièce inconnue');
       await patch(observer, { cards: { ...cards, [params.card]: chosen.id } });

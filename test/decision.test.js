@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
+import { forGood, holdOver, newHold } from '../src/consigne.js';
 import { decide } from '../src/decision.js';
 import { closestType, guessTypes, learnWords, typesOf, unknownRooms } from '../src/usages.js';
 import { HOUR, MIN } from '../src/temps.js';
@@ -484,4 +485,35 @@ test('avance calculée : la même que celle qui décide', () => {
     ],
   );
   assert.equal(ahead.start, at('2026-12-30T16:00'));
+});
+
+test('température par horaire, et température choisie pour un temps', () => {
+  const now = at('2026-12-30T10:00');
+  const use = { act: 'live', who: [], how: 'man', a: '08:00', b: '12:00', days: 'all', t: 20.5 };
+  const base = maison();
+  const house = { ...base, rooms: base.rooms.map((r, i) => (i ? r : { ...r, uses: [use] })) };
+  const run = (over = {}) => decide(entree({ house, now, ...over }));
+  const target = (d) => d.heaters.find((h) => h.room === 'salon').target;
+  const d = run();
+  assert.equal(target(d), 20.5);
+  const own = d.rooms.salon;
+
+  const hours = { salon: newHold({ t: 22, hours: 2 }, own, now) };
+  assert.equal(target(run({ holds: hours })), 22);
+  assert.equal(target(run({ holds: hours, now: now + 2 * HOUR + MIN })), 17); // 12:01, pause courte ou Éco
+  const change = { salon: newHold({ t: 21.4, hours: null }, own, now) };
+  assert.equal(target(run({ holds: change })), 21.5);
+  assert.equal(holdOver(change.salon, run({ now: at('2026-12-30T12:05') }).rooms.salon, now), true);
+  // Tout le monde part : la pièce passe quand même en Absence.
+  const gone = run({ holds: hours, people: [{ id: 'a', in: false }] });
+  assert.equal(target(gone), 16);
+  assert.equal(gone.rooms.salon.hold, null);
+  // Fenêtre ouverte : le hors-gel reste prioritaire.
+  assert.equal(target(run({ holds: hours, windows: { salon: { open: true } } })), 7);
+
+  assert.equal(forGood(house, 'salon', own, 19.5).rooms[0].uses[0].t, 19.5);
+  const plain = d.rooms.cuisine;
+  assert.equal(forGood(house, 'cuisine', plain, 20).rooms[1].t[0], 20);
+  assert.throws(() => newHold({ t: 40, hours: 2 }, own, now), /entre 5 et 25/);
+  assert.throws(() => newHold({ t: 20, hours: 0 }, own, now), /durée/);
 });

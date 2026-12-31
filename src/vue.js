@@ -1,6 +1,7 @@
 // La maison vue de biais, à 45°, étage par étage. Rend un dessin SVG : l'interface l'affiche tel
 // quel, et image.js en fait une image pour le tableau de bord.
 import { roomOf } from './maison.js';
+import { lookOf } from './styles.js';
 
 const AX = 0.8; // pixels par mètre, avant mise à l'échelle
 const AY = 0.46;
@@ -159,12 +160,13 @@ const ICONS = {
  */
 export function drawHouse(state, options = {}) {
   const { width = 1280, height = 720, turns = 0, level = null, text = 1 } = options;
+  const look = lookOf(options.look ?? state.config?.look);
   const { live } = state;
   const plan = state.house;
   const levels = plan.levels
     .map((name, l) => ({ name, l }))
     .filter(({ l }) => (level === null || l === level) && plan.rooms.some((r) => r.l === l));
-  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="La maison vue de biais">`;
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="La maison vue de biais">${look.panel ? `<rect width="${width}" height="${height}" fill="${look.panel}"/>` : ''}`;
   if (!levels.length)
     return `${open}<text x="${width / 2}" y="${height / 2}" text-anchor="middle" font-size="34" fill="#8a9ba0">Dessine d’abord tes pièces dans le plan</text></svg>`;
 
@@ -229,7 +231,7 @@ export function drawHouse(state, options = {}) {
   };
 
   const poly = (points, fill, extra = '') =>
-    `<path d="M${points.map((p) => p.join(' ')).join('L')}Z" fill="${fill}" ${extra}/>`;
+    `<path d="M${points.map((p) => p.join(' ')).join('L')}Z" fill="${fill}" ${look.edge ? `stroke="${look.edge}" stroke-width="1.2" stroke-linejoin="round"` : ''} ${extra}/>`;
   /** Boîte droite : dessus, face avant droite (x+), face avant gauche (y+). */
   const box = (P, [x0, y0, z0], [x1, y1, z1], colors, extra = '') =>
     `<g ${extra}>${poly([P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z0)], colors[1])}${poly([P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], colors[2])}${poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], colors[0])}</g>`;
@@ -251,10 +253,7 @@ export function drawHouse(state, options = {}) {
     let base = '';
     for (const c of walls.filter((s) => s.before && !s.after)) {
       const p = c.v ? (t, z) => P(c.c, t, z) : (t, z) => P(t, c.c, z);
-      base += poly(
-        [p(c.a, 0), p(c.b, 0), p(c.b, -SLAB), p(c.a, -SLAB)],
-        c.v ? '#33474e' : '#28393f',
-      );
+      base += poly([p(c.a, 0), p(c.b, 0), p(c.b, -SLAB), p(c.a, -SLAB)], look.slab[c.v ? 0 : 1]);
     }
     const floors = house.rooms
       .filter((r) => r.l === l)
@@ -262,7 +261,7 @@ export function drawHouse(state, options = {}) {
         const own = cells.filter((c) => c.room === room);
         if (!own.length) return '';
         const color = floorColor(facts.get(room.id).t);
-        const fill = rgb(color);
+        const paint = look.floor(rgb(color));
         const d = own
           .map(
             (c) =>
@@ -271,7 +270,7 @@ export function drawHouse(state, options = {}) {
           .join('');
         const at = anchorOf(cells, room);
         labels.push({ room, at: P(...at), facts: facts.get(room.id) });
-        return `<path data-room="${esc(room.id)}" d="${d}" fill="${fill}" stroke="${fill}" stroke-width="1"/>`;
+        return `<path data-room="${esc(room.id)}" d="${d}" fill="${paint.fill}" fill-opacity="${paint.opacity}" stroke="${paint.line}" stroke-width="${paint.width}"/>`;
       })
       .join('');
 
@@ -285,8 +284,8 @@ export function drawHouse(state, options = {}) {
           ? box(P, [s.c - half, a, z0], [s.c + half, b, z1], colors, extra)
           : box(P, [a, s.c - half, z0], [b, s.c + half, z1], colors, extra);
       // Un mur devant une pièce la cacherait : il est presque transparent.
-      const paint = ['#f4f8f8', '#b9c8cb', '#d5e0e1'];
-      const veil = s.before ? 'opacity="0.42"' : '';
+      const paint = look.wall;
+      const veil = s.before ? `opacity="${look.veil}"` : '';
       const kind = s.item?.k;
       const [mx, my] = s.v ? [s.c, (s.a + s.b) / 2] : [(s.a + s.b) / 2, s.c];
       if (!kind) add(mx, my, at(s.a, s.b, 0, WALL, paint, veil));
@@ -310,7 +309,7 @@ export function drawHouse(state, options = {}) {
         } else add(mx, my + 0.01, at(s.a, s.b, 0.3, WALL, glass, 'opacity="0.7"'));
       }
       if (kind === 'door') {
-        const wood = ['#e0b483', '#a9774a', '#c08d5d'];
+        const { wood } = look;
         const into = s.after ? 0.7 : -0.7;
         const [lo, hi] = [Math.min(0, into), Math.max(0, into)];
         add(
@@ -326,7 +325,7 @@ export function drawHouse(state, options = {}) {
       if (o.k === 'heater') {
         const hot = isHot(o.id);
         const [a, b] = o.v ? [0.09, 0.5] : [0.5, 0.09];
-        const colors = hot ? ['#ffd2a6', '#e2551b', '#ff7a33'] : ['#ffffff', '#93a5aa', '#c3d0d3'];
+        const colors = hot ? ['#ffd2a6', '#e2551b', '#ff7a33'] : look.off;
         const [cx, cy] = P(o.x, o.y);
         const glow = hot
           ? `<ellipse cx="${cx}" cy="${cy}" rx="${r1(1.05 * AX * k)}" ry="${r1(1.05 * AY * k)}" fill="#ffb066" opacity="0.38"/>`
@@ -339,8 +338,8 @@ export function drawHouse(state, options = {}) {
           const p = -0.6 + n * 0.2;
           const z = 0.15 * (n + 1);
           steps += o.v
-            ? box(P, [o.x - 0.35, o.y - p - 0.2, 0], [o.x + 0.35, o.y - p, z], STEP)
-            : box(P, [o.x - p - 0.2, o.y - 0.35, 0], [o.x - p, o.y + 0.35, z], STEP);
+            ? box(P, [o.x - 0.35, o.y - p - 0.2, 0], [o.x + 0.35, o.y - p, z], look.step)
+            : box(P, [o.x - p - 0.2, o.y - 0.35, 0], [o.x - p, o.y + 0.35, z], look.step);
         }
         add(o.x, o.y, steps);
         // L'escalier relie deux étages écartés sur le dessin.
@@ -355,7 +354,7 @@ export function drawHouse(state, options = {}) {
     const long = label.length * 13 * text;
     const title =
       levels.length > 1
-        ? `<text x="${r1(Math.max(8, tx - long))}" y="${r1(Math.min(height - 8, ty + 34 * text))}" font-size="${20 * text}" font-weight="600" fill="#8fa3a8">${esc(label)}</text>`
+        ? `<text x="${r1(Math.max(8, tx - long))}" y="${r1(Math.min(height - 8, ty + 34 * text))}" font-size="${20 * text}" font-weight="600" fill="${look.title}">${esc(label)}</text>`
         : '';
     return { svg: base + floors + parts.map((p) => p[1]).join(''), title };
   });
@@ -363,15 +362,14 @@ export function drawHouse(state, options = {}) {
   const dashed = links
     .map(
       ([a, b]) =>
-        `<path d="M${a.join(' ')}L${b.join(' ')}" stroke="#ffcf9e" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round" opacity="0.8"/>`,
+        `<path d="M${a.join(' ')}L${b.join(' ')}" stroke="${look.link}" stroke-width="3" stroke-dasharray="3 9" stroke-linecap="round" opacity="0.8"/>`,
     )
     .join('');
-  return `${open}${drawn.map((d) => d.svg).join('')}${dashed}${drawn.map((d) => d.title).join('')}${tags(labels, width, height, text)}</svg>`;
+  return `${open}${drawn.map((d) => d.svg).join('')}${dashed}${drawn.map((d) => d.title).join('')}${tags(labels, width, height, text, look)}</svg>`;
 }
-const STEP = ['#f3e3cd', '#b79a78', '#d4bb9a'];
 
 /** Étiquettes des pièces, écartées les unes des autres et gardées dans le cadre. */
-function tags(labels, width, height, text) {
+function tags(labels, width, height, text, look) {
   const big = 30 * text;
   const small = 18 * text;
   const boxes = labels.map(({ room, at, facts }) => {
@@ -426,7 +424,7 @@ function tags(labels, width, height, text) {
     .filter((b) => Math.abs(b.x - b.at[0]) > b.w / 2 || Math.abs(b.y - b.at[1]) > b.h / 2)
     .map(
       (b) =>
-        `<path d="M${b.at.join(' ')}L${r1(b.x)} ${r1(b.y)}" stroke="#fff" stroke-width="2"/><circle cx="${b.at[0]}" cy="${b.at[1]}" r="5" fill="#fff"/>`,
+        `<path d="M${b.at.join(' ')}L${r1(b.x)} ${r1(b.y)}" stroke="${look.title}" stroke-width="2"/><circle cx="${b.at[0]}" cy="${b.at[1]}" r="5" fill="${look.title}"/>`,
     )
     .join('');
   return (
@@ -436,7 +434,7 @@ function tags(labels, width, height, text) {
         const x = b.x - b.w / 2;
         const y = b.y - b.h / 2;
         const { alert, heating, window } = b.facts;
-        const line = alert ? '#ff6b78' : window ? '#8fdcff' : heating ? '#ff8a3c' : '#ffffff40';
+        const line = alert ? '#ff6b78' : window ? '#8fdcff' : heating ? '#ff8a3c' : look.chip.line;
         const icon = 24 * text;
         const icons = b.icons
           .map((key, n) => {
@@ -447,7 +445,7 @@ function tags(labels, width, height, text) {
           .join('');
         const row = (value, dy, size, color, weight) =>
           `<text x="${r1(x + 13 * text)}" y="${r1(y + dy * text)}" font-size="${size}" font-weight="${weight}" fill="${color}">${esc(value)}</text>`;
-        return `<g data-room="${esc(b.room.id)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${10 * text}" fill="#0b1d23" fill-opacity="0.86" stroke="${line}" stroke-width="${line.length > 7 ? 1 : 2.5}"/>${row(b.name, 21, small, '#d5e3e5', 600)}${row(b.temp, 50, big, '#ffffff', 700)}${b.goal ? row(b.goal, 70, small, '#a9bdc1', 400) : ''}${icons}</g>`;
+        return `<g data-room="${esc(b.room.id)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${look.chip.round * text}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1 : 2.5}"/>${row(b.name, 21, small, look.ink[1], 600)}${row(b.temp, 50, big, look.ink[0], 700)}${b.goal ? row(b.goal, 70, small, look.ink[2], 400) : ''}${icons}</g>`;
       })
       .join('')
   );

@@ -16,6 +16,15 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Les activités estimées d'une pièce sont visibles dans l'onglet « Activités » et règlent
   automatiquement son mode. Un couloir, un palier ou des toilettes restent en Éco en journée.
+- Consommation et temps de chauffe de chaque pièce et du chauffe-eau, avec l'historique déjà gardé
+  par Gladys (30 jours au plus). La carte « Une pièce » peut afficher le chauffe-eau.
+- Graphiques au choix, carte par carte : courbe, cadran 24 h, anneau heures creuses et pleines, trois
+  anneaux du jour, barres sur 14 jours.
+- Quatre styles pour la maison et les graphiques : Maquette, Épuré, Néon, Plan d'architecte.
+- Une température facultative pour chaque horaire d'une pièce.
+- Changer la température d'une pièce tout de suite, depuis la carte ou l'interface : pour de bon,
+  pendant quelques heures, ou jusqu'au prochain changement de mode. Si tout le monde part, la
+  pièce passe quand même en Absence.
 - Nouvel onglet « Maison » : la maison vue de biais, étage par étage, avec la température, la
   consigne, le chauffage en marche, la fenêtre ouverte et les alertes de chaque pièce. La même vue
   est sur la carte « Maison » du tableau de bord.

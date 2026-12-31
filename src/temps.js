@@ -42,6 +42,15 @@ export function minutesToEnd(ranges, time) {
   return left;
 }
 
+/** Début de la prochaine plage, ou null s'il n'y en a pas dans les 24 heures. */
+export function nextStart(ranges, time) {
+  const first = Math.ceil(time / MIN) * MIN;
+  for (let m = 1; m <= 1440; m += 1)
+    if (inRanges(ranges, first + m * MIN) && !inRanges(ranges, first + (m - 1) * MIN))
+      return first + m * MIN;
+  return null;
+}
+
 /** Heures creuses entre deux instants, par pas de 5 minutes. */
 export function hoursInside(ranges, start, end) {
   let count = 0;

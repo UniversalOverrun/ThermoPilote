@@ -51,3 +51,13 @@ It never shows "Cloud": everything stays on your network.
 Every setting of the Gladys **Configuration** is also in the **Réglages** tab of the interface. A change on
 one side shows on the other. If the Gladys page was already open, reload it before saving: it sends
 all its values, even old ones.
+
+## Temperatures, energy use and charts
+
+- Change a room temperature from its card or the **Maison** tab: for good, for a few hours, or until
+  the next mode change. An open window or an empty home still comes first.
+- Each activity of a room can have its own temperature.
+- Energy use comes from the power measured by each switch. The history kept by Gladys is read once,
+  up to 30 days.
+- To show the water heater, add a "One room or the water heater" card and pick it with its button.
+  The chart is chosen in the settings of each card, and the drawing style in **Réglages**.

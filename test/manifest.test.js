@@ -36,6 +36,10 @@ test('descriptions entre 10 et 100 caractères', () => {
 
 test('aucune adresse de commande de Gladys dans le code', async () => {
   for (const name of await readdir(new URL('../src/', import.meta.url))) {
-    assert.doesNotMatch(await read(`src/${name}`), /device_feature\/|setValue|\/scene\//, name);
+    assert.doesNotMatch(
+      await read(`src/${name}`),
+      /device_feature\/(?!aggregated_states\?)|setValue|\/scene\//,
+      name,
+    );
   }
 });

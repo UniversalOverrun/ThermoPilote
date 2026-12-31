@@ -55,6 +55,45 @@
       "default": true
     },
     {
+      "key": "look",
+      "type": "select",
+      "label": {
+        "en": "Style of the home view and charts",
+        "fr": "Style de la maison et des graphiques"
+      },
+      "default": "maquette",
+      "options": [
+        {
+          "value": "maquette",
+          "label": {
+            "en": "Scale model",
+            "fr": "Maquette"
+          }
+        },
+        {
+          "value": "epure",
+          "label": {
+            "en": "Clean",
+            "fr": "Épuré"
+          }
+        },
+        {
+          "value": "neon",
+          "label": {
+            "en": "Neon",
+            "fr": "Néon"
+          }
+        },
+        {
+          "value": "plan",
+          "label": {
+            "en": "Blueprint",
+            "fr": "Plan d’architecte"
+          }
+        }
+      ]
+    },
+    {
       "key": "s_power",
       "type": "section",
       "label": {
@@ -419,12 +458,12 @@
     {
       "key": "piece",
       "label": {
-        "en": "One room",
-        "fr": "Une pièce"
+        "en": "One room or the water heater",
+        "fr": "Une pièce ou le chauffe-eau"
       },
       "description": {
-        "en": "Temperature, target and reason of the decision.",
-        "fr": "Température, consigne et raison de la décision."
+        "en": "Temperature, energy use, heating time and the chart you prefer.",
+        "fr": "Température, consommation, temps de chauffe et le graphique que tu préfères."
       },
       "icon": "thermometer",
       "settings": [
@@ -530,6 +569,59 @@
             "en": "Room name (optional: it can be picked on the card)",
             "fr": "Nom de la pièce (facultatif : il se choisit sur la carte)"
           }
+        },
+        {
+          "key": "graph",
+          "type": "select",
+          "label": {
+            "en": "Chart",
+            "fr": "Graphique"
+          },
+          "default": "auto",
+          "options": [
+            {
+              "value": "auto",
+              "label": {
+                "en": "Automatic: temperature for a room, dial for the water heater",
+                "fr": "Automatique : température pour une pièce, cadran pour le chauffe-eau"
+              }
+            },
+            {
+              "value": "courbe",
+              "label": {
+                "en": "Curve: temperature, or energy use per day",
+                "fr": "Courbe : température, ou consommation par jour"
+              }
+            },
+            {
+              "value": "cadran",
+              "label": {
+                "en": "24-hour dial",
+                "fr": "Cadran 24 h"
+              }
+            },
+            {
+              "value": "anneau",
+              "label": {
+                "en": "Off-peak and peak ring",
+                "fr": "Anneau heures creuses et pleines"
+              }
+            },
+            {
+              "value": "anneaux",
+              "label": {
+                "en": "Three rings for today",
+                "fr": "Trois anneaux du jour"
+              }
+            },
+            {
+              "value": "barres",
+              "label": {
+                "en": "Bars over 14 days",
+                "fr": "Barres sur 14 jours"
+              }
+            }
+          ]
         }
       ]
     },

@@ -10,6 +10,9 @@ import {
   nextArrival,
   readPeople,
 } from '../src/presence.js';
+import { circuitsUsed, countUse, emptyUse, readPast, useOf } from '../src/consommation.js';
+import { GRAPHS, drawGraph } from '../src/graphes.js';
+import { LOOKS } from '../src/styles.js';
 import { findFaults } from '../src/defauts.js';
 import {
   learnOffsets,
@@ -402,4 +405,57 @@ test('micro-pauses d’un radiateur : ni panne, ni place libérée, vitesse de c
   // Ou il reste à 0 W : c'est autre chose qui consomme, et cela finit par compter.
   for (let m = 3; m <= 13; m += 1) r = run(0, 1700, m, r.balance);
   assert.equal(r.keep, 1700);
+});
+
+test('consommation : heures creuses, demi-heures, contacteur partagé et historique', async () => {
+  const ranges = parseRanges('01:00-06:00');
+  const use = emptyUse();
+  const start = at('2026-12-30T05:30');
+  const circuits = circuitsUsed(
+    {
+      a: { known: true, measure: 'p', on: true, power: 1200 },
+      b: { known: true, measure: 'p', on: true, power: 1200 },
+      c: { known: false },
+    },
+    null,
+  );
+  assert.deepEqual(circuits.p.items, ['a', 'b']);
+  for (let m = 0; m <= 60; m += 1)
+    countUse(use, circuits, { ranges, now: start + m * MIN, watts: () => 0 });
+  const end = start + HOUR;
+  const all = useOf(use, circuits, ['a', 'b'], end);
+  assert.deepEqual(
+    [all.today.hc, all.today.hp].map((v) => Math.round(v * 100)),
+    [60, 60],
+  );
+  assert.equal(Math.round(all.today.hours * 60), 60);
+  assert.deepEqual([all.dial[10], all.dial[11], all.dial[12]].map(Math.round), [0, 30, 30]);
+  assert.equal(Math.round(useOf(use, circuits, ['a'], end).today.kwh * 100), 60);
+  assert.equal(useOf(use, circuits, ['x'], end), null);
+  // Thermopilote arrêté pendant une heure : rien n'est inventé.
+  countUse(use, circuits, { ranges, now: end + HOUR, watts: () => 0 });
+  assert.equal(Math.round(useOf(use, circuits, ['a', 'b'], end).today.kwh * 100), 120);
+
+  // Historique de Gladys : 1200 W de 2 h à 3 h la veille, puis plus de nouvelle.
+  const day = at('2026-12-29T02:00');
+  const read = async (key, minutes, offset) => {
+    const to = end - offset * MIN;
+    return Array.from({ length: 13 }, (_, i) => ({
+      created_at: new Date(day + i * 5 * MIN).toISOString(),
+      value: 1200,
+    })).filter((s) => new Date(s.created_at) > to - minutes * MIN && new Date(s.created_at) <= to);
+  };
+  let calls = 1;
+  while (await readPast(use, 'p', { ranges, now: end, read })) calls += 1;
+  assert.equal(calls, 30);
+  const past = useOf(use, circuits, ['a', 'b'], end);
+  assert.equal(Math.round(past.days.at(-2).hc * 100), 120);
+  assert.equal(past.since, day);
+  assert.equal(past.reading, false);
+
+  for (const kind of Object.keys(GRAPHS))
+    for (const look of Object.keys(LOOKS)) {
+      const svg = drawGraph(kind, { use: past, name: '<b>', ranges, now: end, look });
+      assert.ok(!/NaN|undefined|<b>/.test(svg), kind);
+    }
 });

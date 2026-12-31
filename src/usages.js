@@ -227,9 +227,11 @@ export function roomMode({ room, home, plan, people, config, phase, habits, temp
   let anyone = false;
   const known = [];
   const missing = new Map();
-  for (const use of uses) {
+  for (const [index, use] of uses.entries()) {
     const { label, mode } = ACTIVITIES[use.act];
     const hours = hoursOf(use, config.nightRanges);
+    const target = use.t ?? room.t[mode === 'Nuit' ? 1 : 0];
+    const own = { mode, act: use.act, use: index, t: use.t ?? null, target };
     const who = use.who.length ? people.filter((p) => use.who.includes(p.id)) : people;
     const here = who.filter((p) => p.in);
     const present = !who.length || here.length > 0;
@@ -237,7 +239,7 @@ export function roomMode({ room, home, plan, people, config, phase, habits, temp
     if (present) known.push({ hours, how: use.how });
     if (!present) for (const p of who) missing.set(p.id, p);
     if (present && activeAt(hours, now)) {
-      found.push({ mode, why: `${label}${here.length ? ` : ${names(here)}` : ''}` });
+      found.push({ ...own, why: `${label}${here.length ? ` : ${names(here)}` : ''}` });
       continue;
     }
     // Prochaine utilisation : l'heure de début, et la personne doit être là ou attendue.
@@ -250,7 +252,6 @@ export function roomMode({ room, home, plan, people, config, phase, habits, temp
               Infinity,
           ),
         );
-    const target = room.t[mode === 'Nuit' ? 1 : 0];
     const lead =
       plan.adv === 'fix'
         ? plan.advMin
@@ -258,19 +259,21 @@ export function roomMode({ room, home, plan, people, config, phase, habits, temp
     for (let t = from; t <= now + lead * MIN; t += STEP) {
       if (!activeAt(hours, t)) continue;
       found.push({
-        mode,
+        ...own,
         why: `${label} vers ${clock(t)} : chauffage lancé en avance`,
         early: true,
       });
       break;
     }
   }
+  // Deux activités en même temps : la plus chaude passe devant.
+  found.sort((a, b) => b.target - a.target);
   const best =
     found.find((f) => f.mode === 'Confort' && !f.early) ??
     found.find((f) => f.mode === 'Confort') ??
     found.find((f) => !f.early) ??
     found[0];
-  if (best) return { mode: best.mode, why: best.why };
+  if (best) return { mode: best.mode, why: best.why, act: best.act, use: best.use, t: best.t };
   if (!anyone) return { mode: 'Absence', why: `Pas à la maison : ${names([...missing.values()])}` };
   const limit = PAUSE[known.every((k) => k.how === 'man') ? 'man' : 'auto'];
   const pause = pauseLength(

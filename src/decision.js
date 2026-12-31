@@ -1,6 +1,6 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande.
 import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
-import { MODES } from './reglages.js';
+import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { planTrip, tripPhase } from './absence.js';
 import { nextArrival, presenceAt } from './presence.js';
 import { likelyRooms, roomMode } from './usages.js';
@@ -223,10 +223,19 @@ export function decide(input) {
       rate: learned.rates?.[room.id] ?? 1,
       now,
     });
-    rooms[room.id] = own;
-    let target = own.mode === 'Arrêt' ? null : room.t[MODES.indexOf(own.mode)];
+    let target = usualTarget(room, own);
+    const hold = input.holds?.[room.id];
+    const held = Boolean(hold) && holdable(own) && !holdOver(hold, own, now);
+    if (held) target = hold.t;
+    rooms[room.id] = {
+      ...own,
+      state: stateOf(own),
+      usual: usualTarget(room, own),
+      hold: held ? { t: hold.t, until: hold.until } : null,
+    };
     const airing = Boolean(windows[room.id]?.open);
-    if (target !== null && own.mode === 'Confort' && boost !== null && boost <= 60) target += 1;
+    if (!held && target !== null && own.mode === 'Confort' && boost !== null && boost <= 60)
+      target += 1;
     let lowTrust = false;
     if (target !== null && temp.estimated && temp.confidence < 30 && target > room.t[4]) {
       target = room.t[4];

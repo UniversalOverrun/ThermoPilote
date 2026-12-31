@@ -6,12 +6,14 @@ import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } fr
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import { learnOffsets, learnPower, learnRate, learnWater, trackPauses } from './apprentissage.js';
 import { normalizeConfig, normalizeHouse } from './reglages.js';
-import { circuitsOf } from './decision.js';
+import { circuitsUsed, countUse, emptyUse, readPast, useOf } from './consommation.js';
+import { circuitsOf, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
-import { guessTypes, learnWords, unknownRooms } from './usages.js';
+import { ACTIVITIES, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey } from './gladys.js';
 import { HOUR, MIN } from './temps.js';
+import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
 const JOURNAL = 300;
 const HISTORY = 288; // 24 heures, un point toutes les 5 minutes
@@ -40,10 +42,12 @@ export function createObserver({
     emptySince: null,
     powerSeen: {},
     pauses: {},
+    holds: {},
     delay: {},
     balance: {},
     windows: {},
     changes: {},
+    use: emptyUse(),
   };
   let journal = [];
   let live = null;
@@ -51,6 +55,8 @@ export function createObserver({
   let users = [];
   let error = null;
   let running = null;
+  let circuits = {};
+  let reread = null;
   let saved = 0;
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
@@ -112,6 +118,17 @@ export function createObserver({
     const meterAt = index.features[house.meter]?.at ?? now;
     const windows = readWindows({ house, index, measured, memory: memory.windows, config, now });
     const airing = (room) => Boolean(windows.rooms[room.id]);
+
+    circuits = circuitsUsed(readings, whReading);
+    countUse(memory.use, circuits, {
+      ranges: config.ranges,
+      now,
+      watts: (id) =>
+        id === 'wh'
+          ? config.wh_power
+          : powerOf(house.items.find((i) => i.id === id) ?? {}, memory.power),
+    });
+    fetchPast(client, index);
 
     // Apprentissage
     const warming = {};
@@ -191,6 +208,7 @@ export function createObserver({
       delay,
       balance: memory.balance,
       windows: windows.rooms,
+      holds: memory.holds,
       readings,
       whReading,
       now,
@@ -202,6 +220,13 @@ export function createObserver({
     });
     memory.virtual = decision.virtual;
     memory.balance = decision.balance;
+    for (const room of house.rooms) {
+      const hold = memory.holds[room.id];
+      if (!hold || !holdOver(hold, decision.rooms[room.id], now)) continue;
+      delete memory.holds[room.id];
+      previous[`t:${room.id}`] = null;
+      note(now, `t:${room.id}`, `${room.name} : fin de la température choisie, réglage normal`);
+    }
 
     const faults = findFaults({
       house: {
@@ -280,6 +305,29 @@ export function createObserver({
     if (now - saved >= 5 * MIN) await persist(now);
   }
 
+  /** Relit l'historique par petits morceaux, sans jamais retarder les décisions. */
+  function fetchPast(client, index) {
+    if (reread) return;
+    reread = (async () => {
+      const keys = Object.keys(circuits).filter((key) => circuits[key].power !== null);
+      let count = 0;
+      for (const key of keys)
+        while (memory.use.past[key]?.left && count < 5) {
+          count += 1;
+          await readPast(memory.use, key, {
+            ranges: config.ranges,
+            now: clock(),
+            read: client.states,
+            factor: index.features[key]?.unit === 'kilowatt' ? 1000 : 1,
+          });
+        }
+    })()
+      .catch((e) => log.warn(`Historique non relu : ${e.message}`))
+      .finally(() => {
+        reread = null;
+      });
+  }
+
   async function persist(now = clock()) {
     saved = now;
     await Promise.all([store.write('memoire', memory), store.write('journal', journal)]);
@@ -348,6 +396,7 @@ export function createObserver({
         'power',
         'powerSeen',
         'pauses',
+        'holds',
         'rates',
         'virtual',
         'windows',
@@ -361,6 +410,62 @@ export function createObserver({
       if (running) await running;
       await refresh();
       return house;
+    },
+    /**
+     * Change la température d'une pièce : `how` vaut 'hours' (pendant `hours`), 'change' (jusqu'au
+     * prochain changement de mode), 'always' (pour de bon) ou 'normal' (annule).
+     */
+    async setTemperature(id, { t, how, hours }) {
+      const refuse = (text) => Object.assign(new Error(text), { status: 400 });
+      const room = house.rooms.find((r) => r.id === id);
+      const own = live?.decision.rooms[id];
+      if (!room || !own) throw refuse('Pièce inconnue, ou pas encore de décision');
+      const now = clock();
+      let text = 'retour au réglage normal';
+      if (how === 'normal') delete memory.holds[id];
+      else {
+        const warm = `${String(t).replace('.', ',')} °C`;
+        if (how === 'always') {
+          let changed;
+          try {
+            changed = forGood(house, id, own, t);
+          } catch (e) {
+            throw refuse(e.message);
+          }
+          if (own.mode === 'Arrêt') throw refuse('Le chauffage est sur Arrêt');
+          delete memory.holds[id];
+          text = `${warm} pour de bon en ${own.t != null ? ACTIVITIES[own.act].label : own.mode}`;
+          previous[`t:${id}`] = null;
+          note(now, `t:${id}`, `${room.name} : ${text}`);
+          await persist(now);
+          await observer.setHouse(changed);
+          return text;
+        }
+        if (!holdable(own))
+          throw refuse(
+            own.mode === 'Arrêt'
+              ? 'Le chauffage est sur Arrêt'
+              : 'Personne n’est là : seule la température définitive peut changer',
+          );
+        if (how !== 'hours' && how !== 'change') throw refuse('Durée inconnue');
+        try {
+          memory.holds[id] = newHold(
+            { t, hours: how === 'hours' ? Number(hours) : null },
+            own,
+            now,
+          );
+        } catch (e) {
+          throw refuse(e.message);
+        }
+        const { until } = memory.holds[id];
+        text = `${warm} ${untilText(until, now)}`;
+      }
+      previous[`t:${id}`] = null;
+      note(now, `t:${id}`, `${room.name} : ${text}`);
+      await persist(now);
+      if (running) await running;
+      await refresh();
+      return text;
     },
     async link(email, password) {
       const created = await createKey(base, email, password, fetcher);
@@ -414,6 +519,20 @@ export function createObserver({
           habitsReady: habitsReady(memory.habits, clock()),
         },
         history: memory.history,
+        use: {
+          ...Object.fromEntries(
+            house.rooms.map((r) => [
+              r.id,
+              useOf(
+                memory.use,
+                circuits,
+                itemsOf(house, r, 'heater').map((i) => i.id),
+                clock(),
+              ),
+            ]),
+          ),
+          wh: useOf(memory.use, circuits, ['wh'], clock()),
+        },
         journal: journal.slice(0, 100),
       };
     },
