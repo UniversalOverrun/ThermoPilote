@@ -1,5 +1,8 @@
 # Thermopilote
 
+> **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
+> signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
+
 Thermopilote répartit la puissance entre tes chauffages et ton chauffe-eau. **Au départ, il observe
 et explique, sans rien allumer ni éteindre.** Il ne commande que si tu coches « Commander les
 appareils ».
@@ -20,7 +23,7 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ### 1. Trouver le mot de passe et ouvrir l'interface
 
-![Pages Gladys : onglet Configuration, mot de passe, bouton Ouvrir, adresse de l'interface](images/guide/ouvrir.png)
+![Pages Gladys : onglet Configuration, mot de passe, bouton Ouvrir, adresse de l'interface](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
 
 1. Ouvre l'onglet **Configuration** de l'intégration.
 2. Un mot de passe d'interface a été créé : note-le ou change-le.
@@ -30,14 +33,14 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ### 2. Se connecter
 
-![Page de connexion : mot de passe, bouton Entrer](images/guide/connexion.png)
+![Page de connexion : mot de passe, bouton Entrer](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
 
 1. Tape le mot de passe trouvé dans la Configuration.
 2. Clique sur **Entrer**.
 
 ### 3. Relier Gladys
 
-![Relier Gladys : e-mail, mot de passe, bouton Relier](images/guide/relier.png)
+![Relier Gladys : e-mail, mot de passe, bouton Relier](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/relier.png)
 
 1. Tape l'e-mail d'un compte Gladys.
 2. Tape son mot de passe. Il sert une fois, pour créer une clé d'accès, et n'est pas gardé.
@@ -45,7 +48,7 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ### 4. Dessiner la maison
 
-![Onglet Plan : outils Pièce, Capteur et Chauffage, et panneau de réglages](images/guide/plan.png)
+![Onglet Plan : outils Pièce, Capteur et Chauffage, et panneau de réglages](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
 1. Choisis **Pièce**, puis trace un rectangle. Pour une pièce en L, dessine-la en grand, puis pose la petite pièce
    sur son coin.
@@ -55,7 +58,7 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ### 5. Choisir les appareils
 
-![Onglet Appareils : capteur et contacteur de chaque pièce](images/guide/appareils.png)
+![Onglet Appareils : capteur et contacteur de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
 
 1. Ouvre l'onglet **Appareils**.
 2. Choisis le capteur de température de chaque pièce. Tape quelques lettres pour chercher.
@@ -63,7 +66,7 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ### 6. Ajouter les cartes au tableau de bord
 
-![Trois cartes : Maison, une pièce, chauffe-eau, avec leurs boutons](images/guide/cartes.png)
+![Trois cartes : Maison, une pièce, chauffe-eau, avec leurs boutons](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/cartes.png)
 
 Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes de Gladys.
 
@@ -78,7 +81,7 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 2. Désactive les scènes et les automatismes qui commandent déjà les chauffages ou le chauffe-eau.
 3. Coche **Commander les appareils**, dans l'onglet **Réglages**.
 
-![Onglet Réglages (1), case Commander les appareils (2)](images/guide/commander.png)
+![Onglet Réglages (1), case Commander les appareils (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/commander.png)
 
 - Il part de l'état réel de chaque contacteur et n'allume rien tant qu'un arrêt nécessaire n'est pas
   confirmé.
@@ -140,7 +143,7 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 
 ## Prévoir une absence
 
-![Onglet Absences : case à cocher et dates](images/guide/absence.png)
+![Onglet Absences : case à cocher et dates](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/absence.png)
 
 1. Ouvre l'onglet **Absences**, ou utilise la carte **Absence** du tableau de bord.
 2. Coche **Une absence est prévue**.
@@ -148,14 +151,14 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 
 ## Arrêter un appareil pour une maintenance
 
-![Bouton Arrêt forcé dans l'onglet Énergie](images/guide/arret-force.png)
+![Bouton Arrêt forcé dans l'onglet Énergie](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/arret-force.png)
 
 Dans l'onglet **Énergie**, clique sur **Arrêt forcé (maintenance)** (1) sous l'appareil. **Ce n'est pas une sécurité
 électrique : coupe toujours le disjoncteur avant d'intervenir.**
 
 ## Recevoir les alertes sur ton téléphone
 
-![Scène Gladys : déclencheur Alerte Thermopilote, action Envoyer un message](images/guide/alerte.png)
+![Scène Gladys : déclencheur Alerte Thermopilote, action Envoyer un message](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/alerte.png)
 
 1. Dans Gladys, crée une scène et ajoute le déclencheur **Alerte Thermopilote**. Laisse le filtre vide
    pour tout recevoir, ou choisis « Urgentes ».

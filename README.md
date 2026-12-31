@@ -113,7 +113,7 @@ consigne, fenêtre, et les moments où il a chauffé depuis 24 h.
 
 Il faut Gladys 5.3 ou plus récent.
 
-1. Dans Gladys, page Intégrations, clique sur « Installer depuis GitHub » et colle l'adresse de ce dépôt.
+1. Dans Gladys, page Intégrations, cherche « Thermopilote » et installe-le.
 2. Ouvre l'interface depuis l'onglet Supervision, sur le réseau de la maison. Son mot de passe est dans
    la Configuration.
 3. Relie Gladys, dessine ta maison et choisis l'appareil de chaque radiateur et de chaque capteur.
@@ -122,8 +122,9 @@ Il faut Gladys 5.3 ou plus récent.
 
 Le mode d’emploi en images, avec des flèches, est dans [docs/fr.md](docs/fr.md) ([English](docs/en.md)).
 
-Thermopilote est en essai : il n'est volontairement pas dans le catalogue de Gladys. Ne pas ajouter le
-sujet GitHub (topic) qui l'y ferait entrer.
+> **Thermopilote est en essai.** Il commande de vrais chauffages depuis le 31 décembre 2026, dans une seule maison.
+> Laisse-le observer plusieurs jours avant de le laisser commander, et signale tout problème dans les
+> [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
 ## À savoir avant de commencer
 

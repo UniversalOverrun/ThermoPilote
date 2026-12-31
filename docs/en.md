@@ -1,5 +1,8 @@
 # Thermopilote
 
+> **On trial.** Thermopilote is recent: let it watch for several days before it controls anything, and report
+> problems in the [GitHub issues](https://github.com/UniversalOverrun/ThermoPilote/issues).
+
 Thermopilote shares the power of your home between electric heaters and the water heater, without
 going over the limit you choose. It follows presence, off-peak hours and habits, and says why.
 **At first it only watches and explains.** It switches devices only when you tick "Control the devices".
@@ -26,7 +29,7 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 
 ### 1. Find the password and open the interface
 
-![Gladys pages: Configuration tab, password, Open button, address](images/guide/ouvrir.png)
+![Gladys pages: Configuration tab, password, Open button, address](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
 
 1. Open the **Configuration** tab of the integration.
 2. An interface password has been created: write it down or change it.
@@ -36,14 +39,14 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 
 ### 2. Sign in
 
-![Sign-in page](images/guide/connexion.png)
+![Sign-in page](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
 
 1. Type the password found in the Configuration tab.
 2. Click **Entrer**.
 
 ### 3. Link Gladys
 
-![Link Gladys: email, password, button](images/guide/relier.png)
+![Link Gladys: email, password, button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/relier.png)
 
 1. Type the email of a Gladys account.
 2. Type its password. It is used once to create an access key and is not kept.
@@ -51,7 +54,7 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 
 ### 4. Draw your home
 
-![Plan tab: room, sensor and heater tools, settings panel](images/guide/plan.png)
+![Plan tab: room, sensor and heater tools, settings panel](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
 1. Pick **Pièce** (room), then draw a rectangle. For an L-shaped room, draw it full size, then put the small room
    over its corner.
@@ -61,7 +64,7 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 
 ### 5. Pick the devices
 
-![Devices tab: sensor and switch of each room](images/guide/appareils.png)
+![Devices tab: sensor and switch of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
 
 1. Open the **Appareils** tab.
 2. Pick the temperature sensor of each room. Type a few letters to search.
@@ -69,7 +72,7 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 
 ### 6. Add the cards to your dashboard
 
-![Three cards with their buttons](images/guide/cartes.png)
+![Three cards with their buttons](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/cartes.png)
 
 1. **Open the interface**, even through Gladys Plus, if you can reach your home network.
 2. **+ 0.5 °C** and **− 0.5 °C** change the room temperature.
@@ -78,7 +81,7 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 
 ### 7. Let it control the devices
 
-![Settings tab (1), control checkbox (2)](images/guide/commander.png)
+![Settings tab (1), control checkbox (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/commander.png)
 
 Turn off your older heating scenes first. Then open **Réglages** (1) and tick **Commander les appareils** (2).
 
@@ -91,13 +94,13 @@ Good to know:
 
 ## Plan an absence
 
-![Absences tab: checkbox and dates](images/guide/absence.png)
+![Absences tab: checkbox and dates](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/absence.png)
 
 Open **Absences** (1), tick the box (2) and set the departure and return dates (3).
 
 ## Alerts on your phone
 
-![Gladys scene: Thermopilote alert trigger, send a message action](images/guide/alerte.png)
+![Gladys scene: Thermopilote alert trigger, send a message action](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/alerte.png)
 
 Create a Gladys scene with the **Thermopilote alert** trigger and a **Send a message** action using the
 "Alert text" variable. Each problem is sent once, after 5 minutes. Urgent ones come back every 24 hours.
