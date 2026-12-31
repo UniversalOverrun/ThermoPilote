@@ -10,7 +10,9 @@ appareils ».
 - **Chauffe-eau** : à la fin des heures creuses, avec un temps par jour automatique ou choisi.
 - **Absences** : dates et heures de départ et de retour, maison chaude au retour.
 - **Maison en 3D** : tu la dessines, et chaque pièce montre sa température.
-- **Pannes** : capteur muet, radiateur à 0 W, contacteur collé, fenêtre ouverte.
+- **Capteur en panne** : signalé, puis remplacé par une estimation (« ≈ ») d'après une pièce voisine. La
+  pièce reste chauffée. Sans aucune mesure voisine, le radiateur reste dans son dernier état.
+- **Alertes** : radiateur à 0 W, contacteur collé, fenêtre ouverte.
 
 ## Mise en route
 

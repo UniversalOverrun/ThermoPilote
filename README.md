@@ -61,9 +61,21 @@ compteur saute. Thermopilote fait passer chacun à son tour.
   bord, dans quatre styles.
 - Une pièce sans capteur a une température estimée d'après les pièces voisines, marquée « ≈ ».
 
-### Quand quelque chose ne va pas
+### Capteur en panne ? La pièce reste chauffée
 
-- Signale un capteur muet, un radiateur à 0 W, un contacteur qui ne répond pas ou reste collé.
+- Pile vide ou capteur muet : Thermopilote le signale et prend le relais avec le capteur d'une pièce
+  voisine.
+- Tant que le capteur marche, elle apprend l'écart habituel entre les deux pièces. Elle tient compte
+  aussi des portes, des ouvertures, des escaliers et du chauffage récent.
+- La température estimée est marquée « ≈ », avec la pièce qui a servi et un indice de confiance. Le
+  chauffage de la pièce continue de fonctionner avec elle.
+- Quand le capteur revient, sa vraie mesure reprend sa place toute seule.
+- **La limite :** une estimation est moins précise qu'un capteur. Si aucune pièce voisine n'a de mesure
+  valide, la température est inconnue : le radiateur reste alors dans son dernier état.
+
+### Autres pannes et imprévus
+
+- Signale un radiateur à 0 W, un contacteur qui ne répond pas ou reste collé.
 - Met une pièce en pause quand sa fenêtre est ouverte, avec un capteur ou sur une chute rapide de
   température.
 - Renvoie un ordre resté sans effet et ne compte la place comme libre qu'une fois l'arrêt confirmé.

@@ -9,7 +9,9 @@ going over the limit you choose. It follows presence, off-peak hours and habits,
 - **Water heater**: at the end of off-peak hours, for a daily time that is automatic or chosen. Five modes.
 - **Absences**: start and end with date and time. The home is warm when you return.
 - **Home**: draw floors, rooms and heaters, then see it in 3D with every temperature.
-- **Faults**: silent sensor, heater at 0 W, stuck switch, open window.
+- **Broken sensor**: reported, then replaced by an estimate ("≈") from a neighbouring room, so the room
+  stays heated. With no neighbouring reading, the heater keeps its last state.
+- **Alerts**: heater at 0 W, stuck switch, open window.
 
 Before controlling devices, turn off your older heating scenes. **If Thermopilote or Gladys stops, each
 device keeps its last state**, so keep every heater's own thermostat at a sensible temperature. It does
