@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.29] - 2026-12-31
+
 ### Changed
 
 - Carte Maison : une flamme à côté de chaque température dit si le chauffage est allumé (orange) ou éteint (grise). Les
@@ -407,7 +409,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.28...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.29...HEAD
+[0.1.29]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.26...v0.1.27
 [0.1.26]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.25...v0.1.26
