@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.23] - 2026-12-31
+
 ### Changed
 
 - Carte « Énergie et chauffe-eau » : quand le compteur est en retard, elle montre la puissance disponible estimée
@@ -324,7 +326,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.22...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.23...HEAD
+[0.1.23]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.19...v0.1.20
