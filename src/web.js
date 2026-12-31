@@ -2,6 +2,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { configChange } from './reglages.js';
 
 const PAGE = new URL('../web/index.html', import.meta.url);
 const DAY = 24 * 3600e3;
@@ -51,6 +52,18 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
     return Boolean(until && until > clock());
   };
 
+  const open = () => {
+    const id = randomBytes(32).toString('hex');
+    sessions.set(id, clock() + 30 * DAY);
+    return `tp=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 86400}`;
+  };
+  // Les réglages sont gardés par Gladys : la page Configuration et l'interface lisent les mêmes.
+  const saveConfig = (change) =>
+    observer.saveConfig(change).catch((e) => {
+      log.warn(`Réglages non enregistrés : ${e.message}`);
+      throw Object.assign(new Error('Gladys ne répond pas'), { status: 502 });
+    });
+
   const routes = {
     'POST /api/login': async (req) => {
       const { password } = await readJson(req);
@@ -64,12 +77,7 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
         return { status: 401, body: { error: 'Mot de passe incorrect' } };
       }
       for (const [id, until] of sessions) if (until <= now) sessions.delete(id);
-      const id = randomBytes(32).toString('hex');
-      sessions.set(id, now + 30 * DAY);
-      return {
-        body: { ok: true },
-        cookie: `tp=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 86400}`,
-      };
+      return { body: { ok: true }, cookie: open() };
     },
     'POST /api/logout': async (req) => {
       sessions.delete(cookieOf(req));
@@ -85,6 +93,21 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
         query.get('by'),
       );
       return { body: observer.snapshot() };
+    },
+    'PUT /api/config': async (req) => {
+      await saveConfig(configChange(await readJson(req)));
+      return { body: observer.snapshot() };
+    },
+    'POST /api/password': async (req) => {
+      const { current, next } = await readJson(req);
+      if (typeof current !== 'string' || !same(current, observer.config.ui_password))
+        return { status: 400, body: { error: 'Le mot de passe actuel est incorrect' } };
+      if (typeof next !== 'string' || next.trim().length < 8 || next.length > 100)
+        return { status: 400, body: { error: 'Il faut au moins 8 caractères' } };
+      await saveConfig({ ui_password: next });
+      // Les autres appareils doivent se reconnecter.
+      sessions.clear();
+      return { body: { ok: true }, cookie: open() };
     },
     'POST /api/link': async (req) => {
       const { email, password } = await readJson(req);

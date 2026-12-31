@@ -321,6 +321,17 @@ export function createObserver({
       return refresh();
     },
     saveConfig,
+    /** Trace dans le journal ce que la page Configuration de Gladys vient de changer. */
+    noteConfig(before, labels) {
+      const show = (v) => (v === true ? 'oui' : v === false ? 'non' : v === '' ? 'aucune' : v);
+      for (const [key, { label, options = {} }] of Object.entries(labels)) {
+        const [a, b] = [before[key], config[key]];
+        if (key === 'ui_password' || a === b) continue;
+        const name = (v) => options[v] ?? show(v);
+        previous.config = null;
+        note(clock(), 'config', `Changé dans Gladys. ${label} : ${name(a)} → ${name(b)}`);
+      }
+    },
     async setHouse(raw, from, by = null) {
       // La même page peut enregistrer de nouveau avant d'avoir reçu la réponse précédente.
       if (from !== undefined && from !== rev && !(by && by === writer)) {

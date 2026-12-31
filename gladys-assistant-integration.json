@@ -29,8 +29,8 @@
         "fr": "Version observation"
       },
       "description": {
-        "en": "This release reads and explains, it controls nothing.\nOpen the interface from the Supervision tab, or at http://{{gladys_host}}:{{port:interface}} on your home network.",
-        "fr": "Cette version lit et explique, elle ne commande aucun appareil.\nOuvre l'interface depuis l'onglet Supervision, ou à l'adresse http://{{gladys_host}}:{{port:interface}} sur le réseau de la maison."
+        "en": "This release reads and explains, it controls nothing.\nOpen the interface on your home network: the local address of your Gladys followed by :{{port:interface}}, for example http://192.168.1.10:{{port:interface}}. It does not open through Gladys Plus.\nThese settings are also in the interface, Settings tab. If you changed them there, reload this page before saving.",
+        "fr": "Cette version lit et explique, elle ne commande aucun appareil.\nOuvre l'interface sur le réseau de la maison : l'adresse locale de ta Gladys suivie de :{{port:interface}}, par exemple http://192.168.1.10:{{port:interface}}. Elle ne s'ouvre pas à travers Gladys Plus.\nCes réglages sont aussi dans l'interface, onglet Réglages. Si tu les as changés là-bas, recharge cette page avant d'enregistrer."
       }
     },
     {

@@ -21,7 +21,7 @@ creuses et les habitudes de la maison.
 
 ## Où sont les réglages
 
-- **Configuration dans Gladys** : puissance, heures creuses, chauffe-eau, mot de
+- **Configuration dans Gladys** (la même que l'onglet Réglages de l'interface) : puissance, heures creuses, chauffe-eau, mot de
   passe de l'interface.
 - **Interface Thermopilote** (onglet Supervision, bouton « Ouvrir ») : plan de la
   maison, appareils de chaque pièce, personnes, absences, journal. Elle marche sur

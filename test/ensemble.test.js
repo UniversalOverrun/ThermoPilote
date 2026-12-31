@@ -354,6 +354,46 @@ test('notre appareil n’est pas proposé comme compteur', () => {
   assert.equal(indexDevices([own]).choices.meter.length, 0);
 });
 
+test('réglages : l’interface et la Configuration Gladys se suivent', async () => {
+  const { config_schema } = JSON.parse(
+    await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
+  );
+  const page = await readFile(new URL('../web/index.html', import.meta.url), 'utf8');
+  for (const { key, type } of config_schema)
+    if (type !== 'section' && key !== 'ui_password') assert.ok(page.includes(key), key);
+
+  // Interface → Gladys : seul ce qui change est écrit.
+  const change = { max_power: 7000, off_peak: '01:00-07:00, 12:30-14:30' };
+  const saved = await api('PUT', '/api/config', change);
+  assert.equal(saved.body.config.max_power, 7000);
+  assert.equal(gladys.fake.config.off_peak, '01:00-07:00, 12:30-14:30');
+  for (const bad of [
+    { max_power: 10 },
+    { max_power: '7000' },
+    { wh_mode: 'pirate' },
+    { night: 'tard' },
+    { ui_password: 'x' },
+    { inconnu: 1 },
+  ])
+    assert.equal((await api('PUT', '/api/config', bad)).status, 400);
+
+  // Gladys → interface, avec une trace dans le journal.
+  await gladys.fake.configUpdated({ ...gladys.fake.config, max_power: 8000, night: '22h-6h' });
+  const { body } = await api('GET', '/api/state');
+  assert.equal(body.config.max_power, 8000);
+  assert.equal(body.config.night, '22:00-06:00');
+  assert.ok(body.journal.some((j) => /Puissance maximale \(W\) : 7000 → 8000/.test(j.text)));
+
+  // Gladys injoignable : rien n'est perdu en silence.
+  const { setConfig } = gladys;
+  gladys.setConfig = async () => {
+    throw new Error('coupé');
+  };
+  assert.equal((await api('PUT', '/api/config', { margin: 300 })).status, 502);
+  gladys.setConfig = setConfig;
+  assert.equal(app.observer.config.margin, 200);
+});
+
 test('AUCUNE commande n’a été envoyée à Gladys', () => {
   const allowed =
     /^(GET \/api\/v1\/(device|user)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
@@ -367,6 +407,21 @@ test('AUCUNE commande n’a été envoyée à Gladys', () => {
       s.device_feature_external_id.startsWith(gladys.externalId('thermopilote:')),
     ),
   );
+});
+
+test('mot de passe changé depuis l’interface : l’ancien est exigé, les autres sortent', async () => {
+  const current = gladys.fake.config.ui_password;
+  const change = (body) => api('POST', '/api/password', body);
+  assert.equal((await change({ current: 'faux', next: 'assez-long-1' })).status, 400);
+  assert.equal((await change({ current, next: 'court' })).status, 400);
+  const old = cookie;
+  assert.equal((await change({ current, next: 'assez-long-1' })).status, 200);
+  assert.equal(gladys.fake.config.ui_password, 'assez-long-1');
+  assert.equal((await api('GET', '/api/state')).status, 200);
+  const mine = cookie;
+  cookie = old;
+  assert.equal((await api('GET', '/api/state')).status, 401);
+  cookie = mine;
 });
 
 test('changer le mot de passe ferme les connexions ouvertes', async () => {

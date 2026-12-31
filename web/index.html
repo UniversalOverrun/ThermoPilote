@@ -476,7 +476,55 @@
         return j;
       };
       let rev = 0;
-      const take = (d) => {
+      // Réglages partagés avec Gladys : seuls ceux qui changent sont envoyés, un envoi à la fois.
+      let cfg = {},
+        cfgSending = false,
+        cfgCount = 0,
+        cfgTimer;
+      const conf = (k) => (k in cfg ? cfg[k] : D.config[k]);
+      const saveCfg = (k, v) => {
+        cfg[k] = v;
+        status = 'Enregistrement…';
+        clearTimeout(cfgTimer);
+        cfgTimer = setTimeout(uploadCfg, 600);
+      };
+      const uploadCfg = async () => {
+        if (cfgSending || !Object.keys(cfg).length) return;
+        cfgSending = true;
+        const sent = { ...cfg };
+        try {
+          const d = await api('PUT', '/api/config', sent);
+          cfgCount++;
+          for (const k in sent) if (cfg[k] === sent[k]) delete cfg[k];
+          take(d);
+          if (!Object.keys(cfg).length) status = 'Enregistré, aussi dans Gladys';
+        } catch (e) {
+          if (e.status === 401) return login();
+          if (e.status === 400) {
+            for (const k in sent) delete cfg[k];
+            status = e.message;
+          } else {
+            status = 'Non enregistré : ' + e.message + '. Nouvel essai dans 10 secondes.';
+            clearTimeout(cfgTimer);
+            cfgTimer = setTimeout(uploadCfg, 1e4);
+          }
+          return refreshView();
+        } finally {
+          cfgSending = false;
+        }
+        refreshView();
+        if (Object.keys(cfg).length) cfgTimer = setTimeout(uploadCfg, 600);
+      };
+      // « 01:00-07:00, 12:30-14:30 » ↔ [['01:00', '07:00'], ['12:30', '14:30']]
+      const slots = (k) =>
+        conf(k)
+          .split(', ')
+          .filter(Boolean)
+          .map((s) => s.split('-'));
+      const saveSlots = (k, L) => saveCfg(k, L.map((s) => s.join('-')).join(', '));
+      // `count` : une réponse partie avant un enregistrement ne remet pas les anciens réglages.
+      const take = (d, count = cfgCount) => {
+        if (D && count !== cfgCount) d.config = D.config;
         D = d;
         if (!dirty && !drag && d.rev >= rev) {
           S = d.house;
@@ -491,12 +539,13 @@
       const upload = async () => {
         if (sending || !dirty) return;
         sending = true;
-        const mine = dirty;
+        const mine = dirty,
+          count = cfgCount;
         try {
           const d = await api('PUT', `/api/house?rev=${rev}&by=${page}`, S);
           if (mine === dirty) dirty = 0;
           rev = d.rev;
-          take(d);
+          take(d, count);
           if (!dirty) status = 'Enregistré';
         } catch (e) {
           if (e.status === 401) return login();
@@ -708,7 +757,11 @@
         };
       const btn = (a, l, p, c = '') =>
         `<button type="button" class="b ${c}" data-a="${a}" ${p == null ? '' : `aria-pressed="${!!p}"`}>${l}</button>`;
-      const get = (p) => p.split('.').reduce((o, k) => o?.[k], S),
+      const get = (p) => {
+          const [c, k, i, j] = p.split('.');
+          if (c === 'config') return i === undefined ? conf(k) : slots(k)[i]?.[j];
+          return p.split('.').reduce((o, k) => o?.[k], S);
+        },
         set = (p, v) => {
           const a = p.split('.'),
             l = a.pop();
@@ -1055,7 +1108,7 @@
    )
    .join(
      '',
-   )}</ul><p>Chauffe-eau : <b>${W(d.water.power)}</b>${D.config.wh_power_mode === 'auto' && D.learned.power.wh ? ', mesurés' : ''}${D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p><small>Limite, durées, heures creuses et chauffe-eau se règlent dans la page Configuration de Gladys.</small></div></div>`;
+   )}</ul><p>Chauffe-eau : <b>${W(d.water.power)}</b>${D.config.wh_power_mode === 'auto' && D.learned.power.wh ? ', mesurés' : ''}${D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p><div>${btn('tab:reglages', 'Régler la limite, les heures et le chauffe-eau')}</div></div></div>`;
         },
         personnes: () => {
           const people = D.live?.people ?? [],
@@ -1144,6 +1197,38 @@
               : ''
           }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p></div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${k.water ? 'prochaine chauffe ' + hh(k.water) : 'il chauffera dès le retour'}</p></div></div><small>L'économie est une estimation, avec 5 °C dehors et une maison moyenne.</small>`}`;
         },
+        reglages: () => {
+          const two = (k, a, b) =>
+              `<div class="row">${btn(`cfg:${k}:auto`, a, conf(k) === 'auto')}${btn(`cfg:${k}:man`, b, conf(k) === 'man')}</div>`,
+            hours = (k, l) =>
+              `<div class="st t"><b>${l}</b>${
+                slots(k)
+                  .map(
+                    ([a, b], i) =>
+                      `<span class="row"><input type="time" aria-label="${l}, début ${i + 1}" id="config.${k}.${i}.0" data-s="config.${k}.${i}.0" value="${a}">à<input type="time" aria-label="${l}, fin ${i + 1}" id="config.${k}.${i}.1" data-s="config.${k}.${i}.1" value="${b}">${btn(`rmslot:${k}:${i}`, 'Retirer')}</span>`,
+                  )
+                  .join('') || '<small>Aucune plage</small>'
+              }<div>${btn('addslot:' + k, 'Ajouter une plage')}</div></div>`;
+          return `<div class="st"><h2>Réglages</h2><small>Les mêmes que dans la page Configuration de Gladys : un changement ici s'y retrouve, et l'inverse aussi. Si cette page de Gladys est déjà ouverte, recharge-la avant d'y enregistrer.</small>${chk('config.auto', 'Gestion automatique')}</div>
+ <div class="half"><div class="side st"><h3>Puissance</h3>${num('config.max_power', 'Puissance maximale (W)', 500, 36000)}</div>
+ <div class="side st"><h3>Chauffe-eau</h3>${selc('config.wh_mode', 'Fonctionnement', [
+   ['smart', "Automatique : l'intégration décide"],
+   ['auto', "Heures creuses, si quelqu'un est là"],
+   ['hc', 'Heures creuses, même en absence'],
+   ['force', 'Marche forcée'],
+   ['off', 'Arrêt'],
+ ])}</div>
+ <div class="side st"><h3>Horaires</h3>${hours('off_peak', 'Heures creuses')}${chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${hours('night', 'Nuit')}</div></div>
+ <div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher les réglages fins', V.more)}</div>${
+   V.more
+     ? `<div class="half"><div class="side st"><h3>Puissance</h3>${num('config.margin', 'Marge de sécurité (W)', 0, 5000)}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard (min)', 1, 30) : ''}</div>
+ <div class="side st"><h3>Roulement des chauffages</h3>${num('config.min_on', 'Marche minimale (min)', 1, 120)}${num('config.min_off', 'Arrêt minimal (min)', 1, 120)}${num('config.max_on', 'Marche maximale avant de laisser son tour (min)', 5, 480)}</div>
+ <div class="side st"><h3>Chauffe-eau</h3>${num('config.wh_empty_hours', 'En automatique, arrêt après une maison vide pendant (heures)', 6, 168)}<b>Puissance du chauffe-eau</b>${two('wh_power_mode', 'Mesurée', 'Manuelle')}${conf('wh_power_mode') === 'man' ? num('config.wh_power', 'Puissance (W)', 100, 9000) : ''}</div>
+ <div class="side st"><h3>Présence et capteurs</h3>${num('config.away_delay', 'Délai avant de croire à un départ (min)', 0, 120)}${num('config.sensor_hours', 'Capteur considéré muet après (heures)', 1, 72)}${num('config.window_drop', 'Fenêtre ouverte : chute rapide en 15 min (°C, 0 = non)', 0, 5)}${num('config.window_pause', 'Pause maximale sans capteur de fenêtre (min)', 5, 240)}</div>
+ <form class="side st" id="password"><h3>Mot de passe de l'interface</h3><label class="f">Mot de passe actuel<input type="password" id="pw1" autocomplete="current-password" required></label><label class="f">Nouveau mot de passe<input type="password" id="pw2" autocomplete="new-password" minlength="8" required></label><small>Les autres appareils devront se reconnecter.</small><div>${btn('password', 'Changer', null, 'hot')}</div><p class="err" id="pwerr" role="alert"></p></form></div>`
+     : ''
+ }`;
+        },
         journal: () =>
           `<div class="st"><h2>À vérifier</h2><ul>${(D.live?.faults ?? []).map((f) => `<li class="l"><span><span class="dot bad"></span>${esc(f.text)}</span></li>`).join('') || '<li class="l"><span><span class="dot good"></span>Aucun défaut vu</span></li>'}</ul></div><div class="st"><h2>Journal</h2><ul>${D.journal.map((j) => `<li class="l"><span>${esc(j.text)}</span><small>${hh(j.at)}</small></li>`).join('') || '<li class="l">Rien pour le moment</li>'}</ul></div>`,
       };
@@ -1156,6 +1241,7 @@
         ['temp', 'Températures'],
         ['absences', 'Absences'],
         ['journal', 'Journal'],
+        ['reglages', 'Réglages'],
       ];
       const head = () => {
         const d = D.live?.decision,
@@ -1220,16 +1306,42 @@
       const tick = async () => {
         if (document.hidden) return;
         if (dirty && status.startsWith('Non enregistré')) return save();
+        const count = cfgCount;
         try {
-          take(await api('GET', '/api/state'));
+          take(await api('GET', '/api/state'), count);
         } catch (e) {
           if (e.status === 401) return login('Reconnecte-toi.');
           offline = 'Thermopilote ne répond pas. Les valeurs affichées sont peut-être anciennes.';
         }
         refreshView();
       };
-      const quiet = new Set(['tab', 'lv', 'tool', 'login', 'link', 'unlink']);
+      const quiet = new Set([
+        'cfg',
+        'more',
+        'addslot',
+        'rmslot',
+        'tab',
+        'lv',
+        'tool',
+        'login',
+        'link',
+        'unlink',
+      ]);
       const act = {
+        more: () => (V.more = !V.more),
+        cfg: (v) => saveCfg(...v.split(':')),
+        addslot: (k) => {
+          const L = slots(k);
+          if (L.length < 6)
+            saveSlots(k, [...L, L.length ? ['12:30', '14:30'] : ['22:00', '06:00']]);
+        },
+        rmslot: (v) => {
+          const [k, i] = v.split(':');
+          saveSlots(
+            k,
+            slots(k).filter((_, n) => n !== +i),
+          );
+        },
         tab: (v) => {
           V.tab = v;
           scrollTo(0, 0);
@@ -1394,6 +1506,22 @@
             },
             (m) => login(m),
           ),
+        password: (b) =>
+          send(
+            b,
+            async () => {
+              await api('POST', '/api/password', {
+                current: $('#pw1').value,
+                next: $('#pw2').value,
+              });
+              status = 'Mot de passe changé, aussi dans Gladys';
+              document.activeElement?.blur();
+              render();
+            },
+            (m) => {
+              $('#pwerr').textContent = m;
+            },
+          ),
         link: (b) =>
           send(
             b,
@@ -1499,8 +1627,25 @@
       document.addEventListener('pointercancel', release, true);
       // Bouton relâché en dehors de la page.
       document.addEventListener('pointermove', (e) => press && !e.buttons && release(), true);
+      const storeCfg = (t, [, k, i, j]) => {
+        if (i !== undefined) {
+          const L = slots(k);
+          if (!t.value || !L[i]) return;
+          L[i][j] = t.value;
+          if (L[i][0] === L[i][1]) status = 'Le début et la fin doivent être différents';
+          else saveSlots(k, L);
+          return head();
+        }
+        let v = t.type === 'checkbox' ? t.checked : t.value;
+        if ('num' in t.dataset) {
+          if (v === '') return;
+          v = Math.min(+t.max, Math.max(+t.min, +v));
+        }
+        saveCfg(k, v);
+      };
       const store = (t) => {
         const p = t.dataset.s;
+        if (p.startsWith('config.')) return storeCfg(t, p.split('.'));
         if (/^(rooms|items)/.test(p)) mark();
         let v = t.type === 'checkbox' ? t.checked : t.value;
         if ('num' in t.dataset) {

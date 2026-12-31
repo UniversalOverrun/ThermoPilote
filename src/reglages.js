@@ -1,5 +1,5 @@
 // Réglages : ceux de la page Configuration de Gladys (config) et ceux de l'interface (house).
-import { parseRanges } from './temps.js';
+import { formatRanges, parseRanges } from './temps.js';
 
 import { ACTIVITIES, DAYS, ROOM_TYPES } from './usages.js';
 
@@ -57,7 +57,35 @@ export function normalizeConfig(raw = {}) {
   }
   config.ranges = parseRanges(config.off_peak);
   config.nightRanges = parseRanges(config.night);
+  // Une seule écriture : l'interface affiche ces plages dans des champs d'heure.
+  config.off_peak = formatRanges(config.ranges);
+  config.night = formatRanges(config.nightRanges);
   return config;
+}
+
+const CHOICES = {
+  meter_delay_mode: ['auto', 'man'],
+  wh_mode: ['smart', 'auto', 'hc', 'force', 'off'],
+  wh_power_mode: ['auto', 'man'],
+};
+
+/** Réglages envoyés par l'interface : clés connues, bonnes valeurs, dans les limites de Gladys. */
+export function configChange(raw) {
+  const change = {};
+  for (const [key, value] of Object.entries(raw)) {
+    const range = LIMITS[key];
+    const ok =
+      key !== 'ui_password' &&
+      Object.hasOwn(DEFAULT_CONFIG, key) &&
+      typeof value === typeof DEFAULT_CONFIG[key] &&
+      (!range || (value >= range[0] && value <= range[1])) &&
+      (!CHOICES[key] || CHOICES[key].includes(value));
+    const slots = key === 'off_peak' || key === 'night';
+    if (!ok || (slots && value !== formatRanges(parseRanges(value))))
+      throw Object.assign(new Error(`Réglage refusé : ${key.slice(0, 40)}`), { status: 400 });
+    change[key] = value;
+  }
+  return change;
 }
 
 export const emptyHouse = () => ({

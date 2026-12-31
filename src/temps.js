@@ -19,6 +19,11 @@ export function parseRanges(text) {
     .map(([from, to]) => ({ from, to }));
 }
 
+const hhmm = (m) =>
+  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export const formatRanges = (ranges) =>
+  ranges.map(({ from, to }) => `${hhmm(from)}-${hhmm(to)}`).join(', ');
+
 const minuteOfDay = (time) => {
   const date = new Date(time);
   return date.getHours() * 60 + date.getMinutes();

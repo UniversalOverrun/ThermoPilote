@@ -45,3 +45,9 @@ It never shows "Cloud": everything stays on your network.
 - Habits need a few weeks before they are used.
 - The interface does not open through Gladys Plus. The cards do.
 - Thermopilote data is not part of the Gladys backup.
+
+## Settings
+
+Every setting of the Gladys **Configuration** is also in the **Réglages** tab of the interface. A change on
+one side shows on the other. If the Gladys page was already open, reload it before saving: it sends
+all its values, even old ones.

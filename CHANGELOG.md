@@ -16,6 +16,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Les activités estimées d'une pièce sont visibles dans l'onglet « Activités » et règlent
   automatiquement son mode. Un couloir, un palier ou des toilettes restent en Éco en journée.
+- Nouvel onglet « Réglages » dans l'interface : toute la Configuration de Gladys, avec des champs
+  d'heure pour les plages. Un changement d'un côté se retrouve de l'autre.
 - Les activités se remplissent aussi sur le plan, dans la fiche de chaque pièce.
 
 ### Fixed
@@ -23,6 +25,7 @@ Les changements visibles de Thermopilote. Le format suit
 - Les courtes pauses d'un radiateur ne sont plus prises pour une panne : l'alerte attend
   30 minutes à 0 W dans une pièce sous sa température Éco. Sa puissance reste réservée pendant la pause, et
   la vitesse de chauffe s'apprend malgré les pauses.
+- La Configuration n'affiche plus une adresse fausse quand on passe par Gladys Plus.
 - Gladys est lue toutes les 30 secondes, au lieu d'une minute.
 
 ## [0.1.6] - 2026-12-31

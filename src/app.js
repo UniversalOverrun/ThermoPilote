@@ -1,5 +1,6 @@
 // Relie les morceaux : Gladys, l'observateur, l'interface et les cartes.
 import { randomBytes, randomInt } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { createDevice } from './appareil.js';
 import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
@@ -12,6 +13,21 @@ const WORDS =
   );
 export const newPassword = () =>
   `${Array.from({ length: 3 }, () => WORDS[randomInt(WORDS.length)]).join('-')}-${randomInt(1000, 10000)}`;
+
+const manifest = JSON.parse(
+  await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
+);
+const LABELS = Object.fromEntries(
+  manifest.config_schema
+    .filter((f) => f.type !== 'section')
+    .map((f) => [
+      f.key,
+      {
+        label: f.label.fr,
+        options: Object.fromEntries((f.options ?? []).map((o) => [o.value, o.label.fr])),
+      },
+    ]),
+);
 
 export async function createApp({
   gladys,
@@ -33,6 +49,7 @@ export async function createApp({
     saveConfig: async (change) => {
       await gladys.setConfig(change);
       await observer.setConfig(await gladys.getConfig());
+      refreshWidgets();
     },
   });
   await observer.load();
@@ -101,7 +118,11 @@ export async function createApp({
     await observer.setConfig(raw);
     refreshWidgets();
   }
-  gladys.onConfigUpdated(applyConfig);
+  gladys.onConfigUpdated(async (raw) => {
+    const before = observer.config;
+    await applyConfig(raw);
+    observer.noteConfig(before, LABELS);
+  });
   gladys.on('connected', async () => {
     try {
       status.last = null;

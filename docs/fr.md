@@ -63,3 +63,9 @@ Il n'y a jamais « Cloud » : tout passe par ton réseau.
 - Les habitudes demandent quelques semaines avant de servir.
 - L'interface ne s'ouvre pas à travers Gladys Plus. Les cartes, si.
 - Les données de Thermopilote ne sont pas dans la sauvegarde de Gladys.
+
+## Réglages
+
+Tous les réglages de la **Configuration** Gladys sont aussi dans l'onglet **Réglages** de l'interface.
+Un changement d'un côté se retrouve de l'autre. Si la page de Gladys était déjà ouverte, recharge-la
+avant d'y enregistrer : elle renvoie toutes ses valeurs, même anciennes.
