@@ -374,6 +374,52 @@
         font-size: 14px;
         font-weight: 600;
       }
+      .combo {
+        position: relative;
+        display: block;
+        width: 100%;
+      }
+      .combo input {
+        width: 100%;
+        text-overflow: ellipsis;
+      }
+      .combo .list {
+        position: absolute;
+        z-index: 5;
+        top: calc(100% + 4px);
+        left: 0;
+        min-width: 100%;
+        max-height: 320px;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--ink);
+        font-weight: 400;
+        box-shadow: 0 8px 24px #0005;
+      }
+      .combo [role='option'],
+      .combo .list b {
+        display: block;
+        padding: 9px 12px;
+      }
+      .combo .list b {
+        color: var(--mut);
+        font-size: 13px;
+      }
+      .combo [role='option'] {
+        cursor: pointer;
+      }
+      .combo [role='option']:hover,
+      .combo .at {
+        background: var(--soft);
+      }
+      .combo .at {
+        box-shadow: inset 3px 0 var(--hot);
+      }
+      .combo [aria-selected='true'] {
+        font-weight: 600;
+      }
     </style>
   </head>
   <body>
@@ -560,26 +606,83 @@
         `<label class="c"><input type="checkbox" id="${p}" data-s="${p}" ${get(p) ? 'checked' : ''}>${l}</label>`;
       const selc = (p, l, o) =>
         `<label class="f">${l}<select id="${p}" data-s="${p}">${o.map(([v, t]) => `<option value="${v}" ${get(p) == v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+      const plain = (t) =>
+        t
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[_-]+/g, ' ');
+      const choiceText = (c) => [c.label, c.room, c.now].filter(Boolean).join(' · ');
+      // Liste avec recherche au clavier : on tape une partie du nom, de la pièce ou de l'état.
       const pick = (p, list, label) => {
         const v = get(p) || '',
-          L = D.choices[list],
-          gone = v && !L.some((c) => c.value === v),
-          opt = (c) =>
-            `<option value="${esc(c.value)}" ${c.value === v ? 'selected' : ''}>${esc(c.label)}${c.room ? ` · ${esc(c.room)}` : ''}${c.now ? ` · ${esc(c.now)}` : ''}</option>`,
-          group = (l, a) =>
-            a.length ? `<optgroup label="${l}">${a.map(opt).join('')}</optgroup>` : '';
-        return `<select id="${p}" data-s="${p}" aria-label="${label}" style="width:100%"><option value="">Choisir un appareil</option>${gone ? `<option value="${esc(v)}" selected>Introuvable : ${esc(v)}</option>` : ''}${
-          list === 'heater'
-            ? group(
-                'Avec mesure de puissance',
-                L.filter((c) => c.power),
-              ) +
-              group(
-                'Sans mesure de puissance',
-                L.filter((c) => !c.power),
-              )
-            : L.map(opt).join('')
-        }</select>`;
+          c = D.choices[list].find((c) => c.value === v);
+        return `<span class="combo"><input type="text" id="${p}" data-pick="${list}" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="list:${p}" aria-label="${label}" autocomplete="off" spellcheck="false" placeholder="Taper pour chercher" value="${esc(c ? choiceText(c) : v && 'Introuvable : ' + v)}"><span class="list" role="listbox" id="list:${p}" hidden></span></span>`;
+      };
+      const combo = {
+        open(input, query = '') {
+          const box = input.nextElementSibling,
+            v = get(input.id) || '',
+            words = plain(query).split(/\s+/).filter(Boolean),
+            found = D.choices[input.dataset.pick].filter((c) => {
+              const t = plain(choiceText(c));
+              return words.every((w) => t.includes(w));
+            }),
+            opt = (c) =>
+              `<span role="option" id="opt:${esc(c.value)}" data-v="${esc(c.value)}" aria-selected="${c.value === v}">${esc(choiceText(c))}</span>`,
+            group = (l, a) =>
+              a.length ? `<b role="presentation">${l}</b>${a.map(opt).join('')}` : '';
+          box.innerHTML =
+            (words.length || !v ? '' : opt({ value: '', label: 'Aucun appareil' })) +
+            (input.dataset.pick === 'heater'
+              ? group(
+                  'Avec mesure de puissance',
+                  found.filter((c) => c.power),
+                ) +
+                group(
+                  'Sans mesure de puissance',
+                  found.filter((c) => !c.power),
+                )
+              : found.map(opt).join('')) +
+            (found.length ? '' : '<b role="presentation">Aucun appareil ne correspond</b>');
+          box.hidden = false;
+          input.setAttribute('aria-expanded', 'true');
+          this.go(
+            input,
+            words.length
+              ? box.querySelector('[role=option]')
+              : box.querySelector('[aria-selected=true]'),
+          );
+        },
+        go(input, option) {
+          const box = input.nextElementSibling;
+          box.querySelector('.at')?.classList.remove('at');
+          if (!option) return input.removeAttribute('aria-activedescendant');
+          option.classList.add('at');
+          option.scrollIntoView({ block: 'nearest' });
+          input.setAttribute('aria-activedescendant', option.id);
+        },
+        move(input, step) {
+          const all = [...input.nextElementSibling.querySelectorAll('[role=option]')],
+            at = all.findIndex((o) => o.classList.contains('at'));
+          if (all.length)
+            this.go(
+              input,
+              all[at < 0 ? (step > 0 ? 0 : all.length - 1) : (at + step + all.length) % all.length],
+            );
+        },
+        close(input) {
+          input.nextElementSibling.hidden = true;
+          input.setAttribute('aria-expanded', 'false');
+          input.removeAttribute('aria-activedescendant');
+          input.value = input.defaultValue;
+        },
+        choose(input, value) {
+          if (/^(rooms|items)/.test(input.id)) mark();
+          set(input.id, value);
+          save();
+          render();
+        },
       };
       const pwr = (i, p) => {
         const m = D.learned.power[i.id],
@@ -1019,7 +1122,38 @@
         if (!quiet.has(a)) save();
         render();
       });
+      document.addEventListener('click', (e) => {
+        const option = e.target.closest('.combo [role=option]'),
+          input = e.target.closest('[data-pick]');
+        if (option) combo.choose(option.closest('.combo').querySelector('input'), option.dataset.v);
+        else if (input && input.nextElementSibling.hidden) {
+          input.select();
+          combo.open(input);
+        }
+      });
+      // Garde le curseur dans le champ quand on clique dans la liste.
+      document.addEventListener('mousedown', (e) => {
+        if (e.target.closest('.combo .list')) e.preventDefault();
+      });
+      document.addEventListener('focusout', (e) => {
+        if (e.target.dataset?.pick) combo.close(e.target);
+      });
+      document.addEventListener('keydown', (e) => {
+        const input = e.target;
+        if (!input.dataset?.pick) return;
+        const closed = input.nextElementSibling.hidden;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          closed ? combo.open(input) : combo.move(input, e.key === 'ArrowDown' ? 1 : -1);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const at = input.nextElementSibling.querySelector('.at');
+          if (closed) combo.open(input);
+          else if (at) combo.choose(input, at.dataset.v);
+        } else if (e.key === 'Escape' && !closed) combo.close(input);
+      });
       document.addEventListener('input', (e) => {
+        if (e.target.dataset.pick) return combo.open(e.target, e.target.value);
         const p = e.target.dataset.s,
           o = p && document.querySelector(`[data-o="${p}"]`);
         if (o) o.textContent = e.target.value;

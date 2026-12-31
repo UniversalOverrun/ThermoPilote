@@ -22,6 +22,7 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Les listes d'appareils affichent la valeur actuelle, et les contacteurs qui
   mesurent leur puissance passent en premier.
+- Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
 [Unreleased]: https://github.com/UniversalOverrun/thermopilote/commits/main
