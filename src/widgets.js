@@ -3,8 +3,18 @@ import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf } from './maison.js';
 import { drawHouse, roomFacts } from './vue.js';
+import { toPng } from './image.js';
 import { GRAPHS, drawGraph, kwh, lasting } from './graphes.js';
-import { HOUR, clock, dayClock, localDay, localTime, nextStart, parseRanges } from './temps.js';
+import {
+  HOUR,
+  MIN,
+  clock,
+  dayClock,
+  localDay,
+  localTime,
+  nextStart,
+  parseRanges,
+} from './temps.js';
 
 const T = (fr, en) => ({ fr, en });
 const cut = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
@@ -74,7 +84,7 @@ const pending = (snapshot) => ({
   ],
 });
 const stale = (snapshot) => snapshot.now - snapshot.live.at > 5 * 60e3;
-const withLive = (get) => (observer, request) => {
+const withLive = (get) => async (observer, request) => {
   const s = observer.snapshot();
   if (!s.live) return pending(s);
   const content = get(s, request);
@@ -84,19 +94,62 @@ const withLive = (get) => (observer, request) => {
       variant: 'caption',
       text: T(`Valeurs anciennes : ${dayClock(s.live.at)}`, `Old values: ${dayClock(s.live.at)}`),
     });
-  return { ttl_seconds: 30, ...content };
+  const image = content.components.find((c) => c.type === 'image');
+  if (image) await imageOf(image.key).catch(() => {});
+  // Gladys redessine une courbe à chaque lecture : on l'espace, un changement réel la relance.
+  const curve = content.components.some((c) => c.type === 'chart');
+  return { ttl_seconds: curve ? 300 : 60, ...content };
 };
 
-// Gladys garde une image une heure d'après sa clé : un dessin différent a donc une autre clé.
-const drawings = new Map();
-const picture = (svg, name) => {
-  const key = `${name}-${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`;
+// Gladys garde une image d'après sa clé, et vide le cadre dès que la clé change : la carte
+// clignote. La clé ne change donc que si le dessin a une vraie raison de changer.
+//   now : tout de suite (réglage, plan, fenêtre) ; soon : au plus toutes les 5 minutes
+//   (radiateur, consigne, alerte) ; le reste, comme un dixième de degré, au plus tous les quarts d'heure.
+const SOON = 5 * MIN;
+const LATER = 15 * MIN;
+const drawings = new Map(); // clé → { svg, png }
+const shown = new Map(); // nom → dernier dessin donné à Gladys
+export function picture(name, svg, { now: urgent, soon = null }, at) {
+  const [must, may] = [JSON.stringify(urgent), JSON.stringify(soon)];
+  const last = shown.get(name);
+  const age = last ? at - last.at : Infinity;
+  const keep =
+    last &&
+    drawings.has(last.key) &&
+    (last.svg === svg ||
+      (last.must === must && age >= 0 && age < (last.may === may ? LATER : SOON)));
+  const key = keep
+    ? last.key
+    : `${name}-${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`;
+  const drawing = drawings.get(key) ?? { svg };
+  if (!keep) shown.set(name, { key, svg, must, may, at });
   drawings.delete(key);
-  drawings.set(key, svg);
+  drawings.set(key, drawing);
   if (drawings.size > 60) drawings.delete(drawings.keys().next().value);
   return key;
+}
+/** L'image est faite avant d'annoncer sa clé : le cadre reste vide le moins longtemps possible. */
+export const imageOf = (key) => {
+  const drawing = drawings.get(key);
+  if (!drawing) return null;
+  drawing.png ??= toPng(drawing.svg)
+    .then((png) => png.toString('base64'))
+    .catch((e) => {
+      drawing.png = null;
+      throw e;
+    });
+  return drawing.png;
 };
-export const drawingOf = (key) => drawings.get(key);
+
+/** Ce qui mérite de rafraîchir les cartes sans attendre. */
+export const moodOf = (s) =>
+  s.live &&
+  JSON.stringify([
+    s.house.rooms.map((r) => ({ ...roomFacts(s, r), t: null })),
+    s.live.decision.mode,
+    s.live.decision.water.on,
+    s.live.decision.water.real,
+  ]);
 
 const house = withLive((s) => {
   const d = s.live.decision;
@@ -126,6 +179,17 @@ const house = withLive((s) => {
                 : 'neutral',
     };
   });
+  const facts = s.house.rooms.map((r) => roomFacts(s, r));
+  const reasons = {
+    now: [
+      s.rev,
+      s.config.look,
+      s.config.floors,
+      facts.map((f) => f.window),
+      s.live.openings?.filter((o) => o.ok && o.open).map((o) => o.id),
+    ],
+    soon: facts.map((f) => [f.heating, f.target, f.alert]),
+  };
   return {
     components: [
       { type: 'text', variant: 'body', text: cut(`Observation. Mode ${d.mode} : ${d.why}`, 300) },
@@ -133,7 +197,7 @@ const house = withLive((s) => {
         ? [
             {
               type: 'image',
-              key: picture(drawHouse(s), 'maison'),
+              key: picture('maison', drawHouse(s), reasons, s.now),
               fit: 'contain',
               alt: T(
                 'La maison vue de biais, avec la température de chaque pièce',
@@ -385,7 +449,17 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
     const ranges = parseRanges(s.config.off_peak);
     const svg = drawGraph(kind, { use, name, ranges, now: s.now, look: s.config.look });
     return [
-      { type: 'image', key: picture(svg, kind), fit: 'contain', alt: `${GRAPHS[kind]} : ${name}` },
+      {
+        type: 'image',
+        key: picture(
+          `${kind}-${id}`,
+          svg,
+          { now: [name, s.config.look, s.config.off_peak, localDay(new Date(s.now))] },
+          s.now,
+        ),
+        fit: 'contain',
+        alt: `${GRAPHS[kind]} : ${name}`,
+      },
     ];
   }
   const curve =

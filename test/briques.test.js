@@ -459,3 +459,19 @@ test('consommation : heures creuses, demi-heures, contacteur partagé et histori
       assert.ok(!/NaN|undefined|<b>/.test(svg), kind);
     }
 });
+
+test('la clé d’une image ne change que pour une bonne raison', async () => {
+  const { picture } = await import('../src/widgets.js');
+  const start = at('2026-12-31T10:00');
+  const show = (svg, minutes, now = 'plan', soon = 'éteint') =>
+    picture('essai', `<svg>${svg}</svg>`, { now, soon }, start + minutes * 60e3);
+  const first = show('19,1', 0);
+  assert.equal(show('19,2', 1), first); // un dixième de degré attend
+  assert.equal(show('19,2', 14), first);
+  const later = show('19,2', 15);
+  assert.notEqual(later, first);
+  assert.equal(show('19,2 flamme', 17, 'plan', 'chauffe'), later); // radiateur : 5 minutes
+  const lit = show('19,2 flamme', 20, 'plan', 'chauffe');
+  assert.notEqual(lit, later);
+  assert.notEqual(show('19,2 fenêtre', 20.5, 'fenêtre', 'chauffe'), lit); // tout de suite
+});

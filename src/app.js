@@ -5,8 +5,7 @@ import { createDevice } from './appareil.js';
 import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
 import { createWeb } from './web.js';
-import { toPng } from './image.js';
-import { WIDGETS, drawingOf } from './widgets.js';
+import { WIDGETS, imageOf, moodOf } from './widgets.js';
 
 const WORDS =
   'soleil tuile sapin nuage lampe piano galet violon cabane orage citron radeau moulin velours safran tilleul'.split(
@@ -75,9 +74,9 @@ export async function createApp({
     }
   }
   gladys.onWidgetGetImage(async (key) => {
-    const svg = drawingOf(key);
-    if (!svg) throw new Error('Image inconnue');
-    return (await toPng(svg)).toString('base64');
+    const image = await imageOf(key);
+    if (!image) throw new Error('Image inconnue');
+    return image;
   });
   const refreshWidgets = () => {
     if (gladys.connected) for (const key of Object.keys(WIDGETS)) gladys.requestWidgetRefresh(key);
@@ -109,6 +108,13 @@ export async function createApp({
   gladys.onDeviceCreated(() => {
     device.forget();
     return badge();
+  });
+  let mood = null;
+  observer.onChange(() => {
+    const next = moodOf(observer.snapshot());
+    if (gladys.connected && mood && next !== mood)
+      for (const key of ['maison', 'piece']) gladys.requestWidgetRefresh(key);
+    mood = next;
   });
   observer.onChange(() => status().catch((e) => log.warn(`État non envoyé : ${e.message}`)));
 

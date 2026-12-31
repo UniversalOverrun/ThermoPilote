@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Les images des cartes ne disparaissent plus à chaque actualisation du tableau de bord : elles ne
+  changent que pour un vrai changement, et sont prêtes avant d'être annoncées à Gladys.
+- Un radiateur en courte pause à 0 W garde sa flamme sur le dessin.
+
 ## [0.1.7] - 2026-12-31
 
 ### Changed

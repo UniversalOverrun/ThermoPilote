@@ -335,6 +335,7 @@ export function createObserver({
     live = {
       at: last.at,
       temps,
+      warming,
       sensors,
       windows: windows.rooms,
       openings: windows.sensors,

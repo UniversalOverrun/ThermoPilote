@@ -130,11 +130,14 @@ function anchorOf(cells, room) {
   return [big.x + big.w / 2, big.y + big.h / 2];
 }
 
+/** Un radiateur chauffe en vrai. Ses courtes pauses à 0 W ne comptent pas, sinon tout clignote. */
+const isRunning = (live, h) =>
+  h.real && (h.ids.some((id) => live.warming?.[id]) || h.realPower == null || h.realPower >= 50);
+
 /** Ce que l'on dit de chaque pièce. */
 export function roomFacts({ house, live }, room) {
   const temp = live?.temps?.[room.id];
   const heaters = (live?.decision?.heaters ?? []).filter((h) => h.rooms.includes(room.id));
-  const running = (h) => h.real && (h.realPower == null || h.realPower >= 50);
   const targets = heaters.map((h) => h.target).filter((t) => t != null);
   const items = new Set(
     house.items.filter((i) => i.l === room.l && roomOf(house, i)?.id === room.id).map((i) => i.id),
@@ -143,7 +146,7 @@ export function roomFacts({ house, live }, room) {
     t: temp?.t ?? null,
     estimated: Boolean(temp?.estimated),
     target: targets.length ? Math.max(...targets) : null,
-    heating: heaters.some(running),
+    heating: heaters.some((h) => isRunning(live, h)),
     window: Boolean(live?.windows?.[room.id]),
     alert: (live?.faults ?? []).some((f) => items.has(f.key.split(':')[1])),
   };
@@ -244,9 +247,7 @@ export function drawHouse(state, options = {}) {
   const facts = new Map(plan.rooms.map((r) => [r.id, roomFacts(state, r)]));
   const isOpen = (id) => live?.openings?.some((o) => o.id === id && o.ok && o.open);
   const isHot = (id) =>
-    live?.decision?.heaters.some(
-      (d) => d.ids.includes(id) && d.real && (d.realPower == null || d.realPower >= 50),
-    );
+    live?.decision?.heaters.some((d) => d.ids.includes(id) && isRunning(live, d));
   const labels = [];
   const links = [];
   const spots = levels.map((_, i) => project(i));
