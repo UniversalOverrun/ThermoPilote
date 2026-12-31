@@ -839,7 +839,7 @@
               : ''
           }</small>
  <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
- ${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}<div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
+ ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}<div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
  <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
         }
         if (x?.t === 'i' && S.items[x.i]) {
@@ -850,6 +850,38 @@
           return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' ? pane(i, p) : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
         return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire le carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce, choisis « Pièce » puis trace un rectangle.</p>';
+      };
+      const ACTS = {
+        sleep: ['Dormir', 'pendant ton horaire de nuit'],
+        live: ['Vivre, se détendre', 'en dehors de ton horaire de nuit'],
+        cook: ['Cuisiner', '6 h 30 à 8 h 30, 11 h à 13 h 30, 18 h à 20 h 30'],
+        eat: ['Manger', '7 h à 8 h 30, 12 h à 13 h 30, 19 h à 20 h 30'],
+        work: ['Travailler', 'en semaine, 8 h 30 à 12 h 30 et 13 h 30 à 18 h'],
+        wash: ['Se laver', '6 h 30 à 9 h et 18 h 30 à 22 h'],
+      };
+      const use = (r, k, u, j) => {
+        const p = `rooms.${k}.uses.${j}.`,
+          at = k + ':' + j;
+        return `<div class="st t" style="padding-bottom:12px;border-bottom:1px solid var(--line)"><div class="row"><select id="${p}act" data-s="${p}act" aria-label="Activité, ${esc(r.name)}">${Object.entries(
+          ACTS,
+        )
+          .map(([v, [l]]) => `<option value="${v}" ${u.act === v ? 'selected' : ''}>${l}</option>`)
+          .join(
+            '',
+          )}</select>${btn('rmuse:' + at, 'Retirer')}</div><div class="row" role="group" aria-label="Qui">${btn('who:' + at + ':', 'Tout le monde', !u.who.length)}${S.people.map((q) => btn('who:' + at + ':' + q.id, esc(q.name), u.who.includes(q.id))).join('')}</div><div class="row">${btn('uhow:' + at + ':auto', 'Horaires estimés', u.how === 'auto')}${btn('uhow:' + at + ':man', 'Horaires choisis', u.how === 'man')}</div>${
+          u.how === 'man'
+            ? `<div class="row"><input type="time" aria-label="Début" id="${p}a" data-s="${p}a" value="${u.a}">à<input type="time" aria-label="Fin" id="${p}b" data-s="${p}b" value="${u.b}"><select id="${p}days" data-s="${p}days" aria-label="Jours">${[
+                ['all', 'Tous les jours'],
+                ['week', 'En semaine'],
+                ['end', 'Le week-end'],
+              ]
+                .map(
+                  ([v, l]) =>
+                    `<option value="${v}" ${u.days === v ? 'selected' : ''}>${l}</option>`,
+                )
+                .join('')}</select></div>`
+            : `<small>Estimation : ${ACTS[u.act][1]}, quand la personne est à la maison.</small>`
+        }</div>`;
       };
       const link = () =>
         `<form class="st note" id="link"><h3>${D.linked ? 'Relier de nouveau Gladys' : 'Relier Gladys'}</h3><p>Thermopilote a besoin d'une clé pour lire tes appareils. Un compte Gladys à part, non administrateur, est conseillé. Le mot de passe sert une seule fois et n'est pas gardé.</p><div class="half"><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label></div><p>La clé donne techniquement accès à tous les appareils de Gladys. Cette version ne fait que lire : elle n'envoie aucune commande.</p><div>${btn('link', 'Relier', null, 'hot')}</div><p class="err" id="lkerr" role="alert"></p></form>`;
@@ -988,6 +1020,15 @@
  }</div>
  <div class="side st"><h3>Chauffer avant l'arrivée</h3><div class="row">${btn('adv:auto', 'Avance auto', S.adv === 'auto')}${btn('adv:fix', 'Avance fixe', S.adv === 'fix')}</div>${S.adv === 'fix' ? rng('advMin', 'Avance', 5, 240, 5, 'min') : "<p>L'avance suit la vitesse de chauffe apprise dans chaque pièce, avec 1 °C par heure pour commencer.</p>"}</div></div>`;
         },
+        usages: () =>
+          `<div class="st"><h2>Qui utilise chaque pièce ?</h2><p>Une pièce passe en absence quand ses occupants sont absents, même si quelqu'un d'autre est à la maison. En dehors des heures d'utilisation, elle reste en Éco. Une pièce sans activité suit le mode de toute la maison.</p>${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}</div><ul>${S.rooms
+            .map((r, k) => {
+              const m = D.live?.decision?.rooms?.[r.id];
+              return `<li class="l" style="align-items:start"><div style="flex:1 1 170px"><h3>${esc(r.name)}</h3><small>${m ? `${m.mode} : ${esc(m.why)}` : esc(S.levels[r.l])}</small></div><div class="st t" style="flex:4 1 290px">${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div></div></li>`;
+            })
+            .join(
+              '',
+            )}</ul>${S.rooms.length ? '' : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`}`,
         temp: () =>
           `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}</th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div>`,
         absences: () => {
@@ -1022,6 +1063,7 @@
         ['appareils', 'Appareils'],
         ['energie', 'Énergie'],
         ['personnes', 'Personnes'],
+        ['usages', 'Activités'],
         ['temp', 'Températures'],
         ['absences', 'Absences'],
         ['journal', 'Journal'],
@@ -1170,6 +1212,43 @@
             i = L.findIndex((r) => r.id === v);
           if (i > 0) [L[i - 1], L[i]] = [L[i], L[i - 1]];
           L.forEach((r, k) => (r.rk = k + 1));
+        },
+        adduse: (k) => {
+          mark();
+          (S.rooms[k].uses ??= []).push({
+            act: /chambre/i.test(S.rooms[k].name) ? 'sleep' : 'live',
+            who: [],
+            how: 'auto',
+            a: '18:00',
+            b: '22:00',
+            days: 'all',
+          });
+        },
+        rmuse: (v) => {
+          const [k, j] = v.split(':');
+          mark();
+          S.rooms[k].uses.splice(j, 1);
+        },
+        uhow: (v) => {
+          const [k, j, how] = v.split(':');
+          const u = S.rooms[k].uses[j];
+          u.how = how;
+          // Des heures logiques pour commencer, à ajuster ensuite.
+          if (how === 'man' && u.a === '18:00' && u.b === '22:00')
+            [u.a, u.b] = {
+              sleep: ['22:00', '08:00'],
+              live: ['08:00', '22:00'],
+              cook: ['18:00', '20:30'],
+              eat: ['12:00', '13:30'],
+              work: ['08:30', '18:00'],
+              wash: ['06:30', '09:00'],
+            }[u.act];
+        },
+        who: (v) => {
+          const [k, j, id] = v.split(':'),
+            u = S.rooms[k].uses[j];
+          if (!id) u.who = [];
+          else u.who = u.who.includes(id) ? u.who.filter((q) => q !== id) : [...u.who, id];
         },
         addp: () =>
           S.people.push({

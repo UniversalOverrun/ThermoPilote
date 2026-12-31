@@ -8,6 +8,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Un mode par pièce : qui l'utilise, pour quoi, et à quelles heures (estimées ou
+  choisies). Une chambre passe en absence quand ses occupants sont absents.
 - Fenêtre ouverte : le chauffage de la pièce se met en pause, hors-gel gardé. La
   fenêtre est suivie par son capteur d'ouverture. Sans capteur, avec une pile vide ou
   un capteur en panne, une chute rapide de température prend le relais.

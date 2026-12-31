@@ -33,6 +33,7 @@ export function createObserver({
     water: {},
     habits: {},
     presence: {},
+    people: {},
     virtual: {},
     history: {},
     emptySince: null,
@@ -169,6 +170,9 @@ export function createObserver({
     );
     const home = present.some((p) => p.in);
     if (present.length) learnPresence(memory.habits, home, now);
+    const known = new Set(present.map((p) => p.id));
+    for (const id of Object.keys(memory.people)) if (!known.has(id)) delete memory.people[id];
+    for (const p of present) learnPresence((memory.people[p.id] ??= {}), p.in, now);
     memory.emptySince = home || !present.length ? null : (memory.emptySince ?? now);
 
     const decision = decide({
@@ -185,6 +189,7 @@ export function createObserver({
       whReading,
       now,
       habits: memory.habits,
+      peopleHabits: memory.people,
       learned: memory,
       virtual: memory.virtual,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
@@ -222,6 +227,11 @@ export function createObserver({
         'eau',
         `Chauffe-eau ${decision.water.on ? 'à chauffer' : 'à laisser éteint'} : ${decision.water.why}`,
       );
+    for (const room of house.rooms) {
+      if (!room.uses.length) continue;
+      const own = decision.rooms[room.id];
+      note(now, `m:${room.id}`, `${room.name} en ${own.mode} : ${own.why}`);
+    }
     for (const room of house.rooms) {
       const w = windows.rooms[room.id];
       if (w) note(now, `f:${room.id}`, `${room.name} : ${w.why.toLowerCase()}`);

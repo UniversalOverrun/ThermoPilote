@@ -81,9 +81,14 @@ export function presenceAt(house, habits, time, now) {
 
 /** Prochaine arrivée probable dans l'horizon donné (heures), ou null. */
 export function nextArrival(house, habits, now, threshold, horizon = 6) {
+  // Une arrivée est un passage d'absent à présent. Si la personne devrait déjà être là mais
+  // ne l'est pas, on ne chauffe pas la maison vide en l'attendant.
+  let before = presenceAt(house, habits, now, now) ?? 0;
   for (let t = Math.ceil(now / QUARTER) * QUARTER; t <= now + horizon * HOUR; t += QUARTER) {
     const p = presenceAt(house, habits, t, now);
-    if (p !== null && p >= threshold) return { at: t, p };
+    if (p === null) continue;
+    if (p >= threshold && before < threshold) return { at: t, p };
+    before = p;
   }
   return null;
 }

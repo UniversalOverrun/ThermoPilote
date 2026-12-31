@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import { decide } from '../src/decision.js';
-import { MIN } from '../src/temps.js';
+import { HOUR, MIN } from '../src/temps.js';
+import { normalizeHouse } from '../src/reglages.js';
 
 const on = (d) =>
   d.heaters
@@ -301,4 +302,58 @@ test('fenêtre ouverte : pause tout de suite, hors-gel gardé', () => {
   assert.ok(on(d).includes('h2'));
   const temps = { salon: { t: 5 }, cuisine: { t: 20 }, chambre: { t: 20 } };
   assert.deepEqual(on(decide(entree({ ...input, temps }))), ['h1']);
+});
+
+test('mode par pièce : occupants, activité et horaires', () => {
+  const people = [
+    { id: 'a', name: 'Ana', in: true },
+    { id: 'b', name: 'Bob', in: false },
+  ];
+  const use = (act, over = {}) => ({ act, who: [], how: 'auto', days: 'all', ...over });
+  const run = (time, uses, over = {}) => {
+    const house = normalizeHouse({ ...maison(), people });
+    for (const [id, list] of Object.entries(uses)) house.rooms.find((r) => r.id === id).uses = list;
+    return decide(entree({ house, people, now: at(time), ...over })).rooms;
+  };
+  const night = '2026-12-30T23:30';
+  const uses = {
+    salon: [use('live')],
+    chambre: [use('sleep', { who: ['a'] })],
+    cuisine: [use('sleep', { who: ['b'] })],
+  };
+  const r = run(night, uses);
+  assert.equal(r.chambre.mode, 'Nuit');
+  assert.match(r.chambre.why, /Dormir : Ana/);
+  assert.equal(r.cuisine.mode, 'Absence');
+  assert.match(r.cuisine.why, /Bob/);
+  assert.equal(r.salon.mode, 'Éco');
+  // Sans activité, la pièce suit la maison.
+  assert.equal(run('2026-12-30T10:00', {}).salon.mode, 'Confort');
+  // Horaires choisis, chauffés en avance, et jours de la semaine (le 30/12/2026 est un mercredi).
+  const work = (days) => ({ salon: [use('work', { how: 'man', a: '10:00', b: '12:00', days })] });
+  const temps = { salon: { t: 18 }, cuisine: { t: 18 }, chambre: { t: 18 } };
+  assert.equal(run('2026-12-30T10:30', work('week')).salon.mode, 'Confort');
+  assert.equal(run('2026-12-30T10:30', work('end')).salon.mode, 'Éco');
+  assert.match(run('2026-12-30T09:10', work('all'), { temps }).salon.why, /vers 10h00/);
+  assert.equal(run('2026-12-30T08:30', work('all'), { temps }).salon.mode, 'Éco');
+  // Une nuit de semaine commencée le vendredi continue le samedi matin.
+  const sleep = { chambre: [use('sleep', { how: 'man', a: '22:00', b: '07:00', days: 'week' })] };
+  assert.equal(run('2027-01-02T03:00', sleep).chambre.mode, 'Nuit');
+  assert.equal(run('2027-01-03T03:00', sleep).chambre.mode, 'Éco');
+  // Un mode choisi à la main passe avant tout.
+  const manual = { config: config({ auto: false }) };
+  assert.equal(run(night, uses, manual).salon.mode, 'Confort');
+});
+
+test('mode par pièce : la chambre est chauffée avant le retour habituel de son occupant', () => {
+  const now = at('2026-12-30T16:30');
+  const people = [{ id: 'b', name: 'Bob', how: 'hours', a: '17:00', b: '08:00', in: false }];
+  const house = normalizeHouse({ ...maison(), people });
+  house.rooms[0].uses = [{ act: 'live', who: ['b'], how: 'auto', days: 'all' }];
+  const temps = { salon: { t: 18 }, cuisine: { t: 18 }, chambre: { t: 18 } };
+  const mode = (time) => decide(entree({ house, people, temps, now: time })).rooms.salon.mode;
+  assert.equal(mode(now), 'Confort');
+  assert.equal(mode(now - HOUR), 'Absence');
+  // L'heure est passée et personne n'est venu : on ne chauffe pas une pièce vide.
+  assert.equal(mode(now + HOUR), 'Absence');
 });

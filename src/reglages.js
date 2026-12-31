@@ -1,6 +1,8 @@
 // Réglages : ceux de la page Configuration de Gladys (config) et ceux de l'interface (house).
 import { parseRanges } from './temps.js';
 
+import { ACTIVITIES, DAYS } from './usages.js';
+
 export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
 export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
 
@@ -94,6 +96,7 @@ export function normalizeHouse(raw = {}) {
   const base = emptyHouse();
   const levels = list(raw.levels, 12).map((name) => text(name, 40));
   const top = Math.max(0, (levels.length || 1) - 1);
+  const ids = new Set(list(raw.people, 20).map((person, i) => id(person?.id, `personne${i}`)));
   return {
     version: 1,
     levels: levels.length ? levels : base.levels,
@@ -107,6 +110,16 @@ export function normalizeHouse(raw = {}) {
       h: number(room?.h, 0.5, 18, 3),
       t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
       rk: number(room?.rk, 0, 99, i + 1),
+      uses: list(room?.uses, 8)
+        .filter((use) => Object.hasOwn(ACTIVITIES, use?.act ?? ''))
+        .map((use) => ({
+          act: use.act,
+          who: list(use.who, 20).filter((who) => ids.has(who)),
+          how: oneOf(use.how, ['auto', 'man'], 'auto'),
+          a: hour(use.a, '18:00'),
+          b: hour(use.b, '22:00'),
+          days: oneOf(use.days, DAYS, 'all'),
+        })),
     })),
     items: list(raw.items, 300)
       .filter((item) => KINDS.includes(item?.k))

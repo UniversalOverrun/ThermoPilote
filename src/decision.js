@@ -3,6 +3,7 @@ import { MIN, HOUR, inRanges, minutesToEnd, dayClock, clock } from './temps.js';
 import { MODES } from './reglages.js';
 import { planTrip, tripPhase } from './absence.js';
 import { nextArrival } from './presence.js';
+import { roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
 import { circuitRange, houseRest } from './puissance.js';
 
@@ -187,11 +188,25 @@ export function decide(input) {
       ? minutesToEnd(config.ranges, now)
       : null;
   const circuitsToDecide = new Map();
+  const rooms = {};
   for (const room of house.rooms) {
     const temp = temps[room.id] ?? { t: null };
-    let target = mode === 'Arrêt' ? null : room.t[MODES.indexOf(mode)];
+    const own = roomMode({
+      room,
+      home: { mode, why },
+      plan: house,
+      people,
+      config,
+      phase,
+      habits: input.peopleHabits ?? {},
+      temp: temp.t,
+      rate: learned.rates?.[room.id] ?? 1,
+      now,
+    });
+    rooms[room.id] = own;
+    let target = own.mode === 'Arrêt' ? null : room.t[MODES.indexOf(own.mode)];
     const airing = Boolean(windows[room.id]?.open);
-    if (target !== null && mode === 'Confort' && boost !== null && boost <= 60) target += 1;
+    if (target !== null && own.mode === 'Confort' && boost !== null && boost <= 60) target += 1;
     let lowTrust = false;
     if (target !== null && temp.estimated && temp.confidence < 30 && target > room.t[4]) {
       target = room.t[4];
@@ -307,6 +322,7 @@ export function decide(input) {
       real: whReading?.on ?? null,
       realPower: whReading?.power ?? null,
     },
+    rooms,
     heaters: result,
     power: {
       max: config.max_power,
