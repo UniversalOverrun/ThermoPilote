@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-31
+
 ### Fixed
 
 - Un élément retiré pendant un enregistrement ne revient plus, dans tous les onglets et
@@ -90,7 +92,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.2...v0.1.3
