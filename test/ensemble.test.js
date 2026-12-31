@@ -221,6 +221,9 @@ test('maison dessinée : décisions, estimation, puissance et défauts', async (
   assert.equal(live.decision.power.meter, 1700);
   assert.equal(live.decision.power.other, 320);
   assert.ok(live.faults.some((f) => /Cuisine : capteur muet depuis 25 jours/.test(f.text)));
+  assert.equal(live.health.cuisine.lost, 'muet 25 j');
+  assert.equal(live.health.cuisine.signal, null);
+  assert.equal(live.health.salon.lost, undefined);
   assert.ok(journal.length >= 4);
 });
 

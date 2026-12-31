@@ -12,6 +12,7 @@ Les changements visibles de Thermopilote. Le format suit
   d'après une pièce voisine, à titre d'indication : elle ne commande rien.
 - Pile et signal du capteur en haut à gauche du cadran « Thermostat », si le capteur les donne. En rouge quand la
   pile est sous 20 % ou le signal très faible.
+  Un capteur qui ne répond plus est signalé au même endroit, avec sa durée (« muet 25 j »).
 
 ## [0.1.25] - 2026-12-31
 

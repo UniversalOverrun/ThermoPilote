@@ -37,7 +37,7 @@ const arc = (from, to, color, width) =>
 /**
  * `state` : { on, label } d'après le contacteur. `mode` : celui de la pièce. `t`, `humidity` et
  * `target` valent null quand on ne les connaît pas ; `humidity` : { v, estimated } ;
- * `health` : { battery, low, signal } du capteur.
+ * `health` : { battery, low, signal, lost } du capteur (`lost` : « muet 25 j » s'il ne répond plus).
  */
 export function drawThermostat({
   name,
@@ -90,7 +90,17 @@ export function drawThermostat({
 
   // Pile et signal du capteur, dans le coin : en rouge seulement quand c'est faible.
   let corner = '';
-  let line = 24;
+  // Plus haut avec un texte plus long, pour ne pas toucher le cadran.
+  let line = health?.lost ? 14 : 24;
+  if (health?.lost) {
+    for (let i = 0; i < 4; i += 1) {
+      const height = 10 + i * 7;
+      corner += `<rect x="${27 + i * 11}" y="${line + 32 - height}" width="7" height="${height}" rx="2" fill="${WEAK}" opacity="0.4"/>`;
+    }
+    corner += `<path d="M25 ${line}L71 ${line + 34}" stroke="${WEAK}" stroke-width="5" stroke-linecap="round"/>`;
+    corner += text(84, line + 26, health.lost, 27, WEAK, { anchor: 'start', weight: 600 });
+    line += 46;
+  }
   if (health && (health.battery != null || health.low)) {
     const color = health.low ? WEAK : soft;
     const level = health.battery ?? 5;
@@ -98,7 +108,9 @@ export function drawThermostat({
       `<rect x="25" y="${line + 4}" width="42" height="24" rx="6" fill="none" stroke="${color}" stroke-width="3"/><path d="M72 ${line + 12}v8" stroke="${color}" stroke-width="5" stroke-linecap="round"/><rect x="30" y="${line + 9}" width="${r1(Math.max(3, level * 0.32))}" height="14" rx="2" fill="${color}"/>` +
       (health.battery == null
         ? ''
-        : text(84, line + 27, `${health.battery} %`, 30, color, { anchor: 'start' }));
+        : text(84, line + 27, `${health.battery} %`, health.lost ? 26 : 30, color, {
+            anchor: 'start',
+          }));
     line += 50;
   }
   if (health?.signal != null) {

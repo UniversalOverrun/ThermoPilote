@@ -987,7 +987,7 @@ const thermostatCard = (s, found) => {
           drawThermostat({ ...shown, look: s.config.look }),
           {
             now: [name, now, s.config.look],
-            soon: [t, humidity ? humidity.estimated : null, health?.low],
+            soon: [t, humidity ? humidity.estimated : null, health?.low, health?.lost],
           },
           s.now,
         ),

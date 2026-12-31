@@ -776,6 +776,8 @@ test('pile et signal du capteur : lus sur le même appareil, rouges si faibles, 
   assert.match(drawThermostat({ ...base, health: features.ta.health }), /83 %/);
   assert.ok(red(features.ta.health) > 0);
   assert.equal(red({ battery: 83, low: false, signal: 4 }), 0);
+  const lost = { battery: 0, low: true, signal: null, lost: 'muet 25 j' };
+  assert.match(drawThermostat({ ...base, health: lost }), /muet 25 j.*0 %/);
   assert.equal(
     drawThermostat({ ...base, health: features.tc.health }),
     drawThermostat({ ...base, health: null }),

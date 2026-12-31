@@ -36,6 +36,9 @@ const FRESH = MIN; // une lecture de Gladys plus récente peut resservir
 const AGAIN = 6e3; // un ordre envoyé est vérifié peu après
 const HISTORY = 288; // 24 heures, un point toutes les 5 minutes
 
+/** « muet 25 j » ; sans durée le premier jour, ou si Gladys n'a jamais reçu de valeur. */
+const silence = (days) => (days >= 1 && days < 1000 ? `muet ${days} j` : 'muet');
+
 export function createObserver({
   store,
   base,
@@ -468,10 +471,21 @@ export function createObserver({
 
     const health = {};
     for (const room of house.rooms) {
-      const sensor = itemsOf(house, room, 'sensor').find((i) => index.features[i.dev]?.health);
-      const seen = index.features[sensor?.dev]?.health;
-      // Capteur muet : son dernier signal ne veut plus rien dire.
-      if (seen) health[room.id] = temps[room.id].estimated ? { ...seen, signal: null } : seen;
+      const own = itemsOf(house, room, 'sensor').filter((i) => i.dev);
+      const reads = own.map((i) => sensors.find((s) => s.id === i.id));
+      const good = reads.findIndex((read) => read?.state === 'ok');
+      const at = Math.max(0, good);
+      const seen = index.features[own[at]?.dev]?.health ?? null;
+      if (good >= 0) health[room.id] = seen;
+      // Capteur muet : son dernier signal ne veut plus rien dire, sa dernière pile est gardée.
+      else if (reads.length)
+        health[room.id] = {
+          battery: null,
+          low: false,
+          ...seen,
+          signal: null,
+          lost: reads[at]?.state === 'muet' ? silence(reads[at].days) : 'en panne',
+        };
     }
     const damp = {};
     for (const room of house.rooms) {
