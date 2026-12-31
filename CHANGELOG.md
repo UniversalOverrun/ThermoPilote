@@ -6,6 +6,19 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Une pièce sans capteur est estimée d'après toutes ses voisines mesurées, et plus une seule. Une pièce ouverte compte
+  plus qu'un escalier, une porte ou un mur. La confiance monte quand les voisines sont d'accord et baisse sinon. Une
+  voisine dont la fenêtre est ouverte est écartée s'il y en a une autre. Même principe pour l'humidité.
+- Escalier et pièces superposées : le calcul tient compte du sens, car la chaleur monte, et de la surface commune.
+- Plusieurs capteurs en panne à la fois : des pièces mesurées plus loin servent aussi, avec moins de poids.
+- Thermopilote apprend à part ce que le chauffage ajoute dans chaque pièce, tant que son capteur marche.
+
+### Added
+
+- Case « Bouche de VMC dans cette pièce » : sa perte de chaleur compte dans la température estimée.
+
 ## [0.1.26] - 2026-12-31
 
 ### Added

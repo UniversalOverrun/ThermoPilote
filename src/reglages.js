@@ -226,6 +226,8 @@ export function normalizeHouse(raw = {}) {
         rm: oneOf(room?.rm, ['auto', 'man'], 'auto'),
         rv: number(room?.rv, 0.1, 6, 1),
         rk: number(room?.rk, 0, 99, i + 1),
+        // Bouche de VMC dans la pièce : elle refroidit un peu, ce qui compte quand la pièce est estimée.
+        vmc: Boolean(room?.vmc),
         // Mode fixe quand quelqu'un est là : '' suit les activités.
         fix: oneOf(room?.fix, FIXED, ''),
         // null : pas encore choisi, deviné d'après le nom.

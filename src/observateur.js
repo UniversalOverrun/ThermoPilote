@@ -4,7 +4,7 @@ import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
 import { findFaults } from './defauts.js';
-import { estimate, heatShare, humidities, itemsOf, neighbours, roomOf } from './maison.js';
+import { estimate, heatShare, humidities, itemsOf, roomOf, sharedFloor } from './maison.js';
 import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import {
@@ -304,8 +304,9 @@ export function createObserver({
         },
         now,
       );
-      for (const n of neighbours(house, room))
-        if (!airing(room) && !airing(n.room)) pairs.push([room.id, n.room.id]);
+      // Toutes les pièces, pas seulement les voisines : elles servent quand plusieurs capteurs se taisent.
+      for (const other of house.rooms)
+        if (other !== room && !airing(room) && !airing(other)) pairs.push([room.id, other.id]);
       if (measured[room.id] !== undefined) temps[room.id] = { t: measured[room.id] };
       else {
         const own = sensors.filter((s) => s.room === room.name && s.days);
@@ -313,12 +314,25 @@ export function createObserver({
           measured,
           offsets: memory.offsets.v,
           heated: itemsOf(house, room, 'heater').length ? memory.heat[room.id].v : null,
+          airing,
+          outside: air,
           silentDays: own.length ? Math.min(...own.map((s) => s.days)) : 0,
         });
         temps[room.id] = guess ? { ...guess, estimated: true } : { t: null };
       }
     }
-    learnOffsets(memory.offsets, pairs, measured, now);
+    learnOffsets(
+      memory.offsets,
+      pairs,
+      measured,
+      now,
+      Object.fromEntries(
+        house.rooms.map((r) => [
+          r.id,
+          itemsOf(house, r, 'heater').length ? memory.heat[r.id].v : 0,
+        ]),
+      ),
+    );
 
     // Présence
     const atHome = people ? people.filter((u) => u.home).map((u) => u.selector) : null;
@@ -1009,6 +1023,15 @@ export function createObserver({
         ),
         unknown: unknownRooms(house),
         places: Object.fromEntries(house.rooms.map((r) => [r.id, placeName(r.place)?.fr ?? ''])),
+        // Pièces superposées, en m² communs, pour les échanges de chaleur du plan.
+        floors: Object.fromEntries(
+          house.rooms.map((r) => [
+            r.id,
+            house.rooms
+              .map((o) => ({ id: o.id, area: sharedFloor(house, r, o) }))
+              .filter((o) => o.area),
+          ]),
+        ),
         estimates: estimates(config.nightRanges),
         config: shown,
         lost: memory.lost ? { at: memory.lost.at, lines: memory.lost.lines } : null,

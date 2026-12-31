@@ -120,8 +120,16 @@ export function learnCooling(memory, runs, id, { resting, temperature, outside }
   runs[id] = { at: now, t: temperature };
 }
 
-/** Écart habituel entre une pièce et sa voisine, au plus une fois toutes les 10 minutes. */
-export function learnOffsets(memory, pairs, measured, now) {
+const ENOUGH = 36; // six heures de mesures
+const SLOW = 0.003; // environ deux jours : le jour et la nuit comptent autant
+const short = (v) => Math.round(v * 1e6) / 1e6;
+
+/**
+ * Écart habituel entre deux pièces, au plus une fois toutes les 10 minutes. `heats` : chauffe récente
+ * de chaque pièce (voir heatShare). `s` garde les moyennes de la chauffe v, de l'écart d, de v² et de
+ * v × d : elles donnent l'écart sans chauffage, et ce que le chauffage de la pièce y ajoute.
+ */
+export function learnOffsets(memory, pairs, measured, now, heats = {}) {
   if (memory.at && now - memory.at < 10 * MIN) return;
   memory.at = now;
   memory.v ??= {};
@@ -131,7 +139,23 @@ export function learnOffsets(memory, pairs, measured, now) {
     const old = memory.v[key];
     const n = Math.min(500, (old?.n ?? 0) + 1);
     memory.v[key] = { v: ema(old?.v, measured[a] - measured[b], Math.max(1 / n, 0.01)), n };
+    const m = Math.min(1e4, (old?.m ?? 0) + 1);
+    const [d, v] = [measured[a] - measured[b], heats[a] ?? 0];
+    const weight = Math.max(1 / m, SLOW);
+    const last = old?.s ?? [0, 0, 0, 0];
+    memory.v[key].m = m;
+    memory.v[key].s = [v, d, v * v, v * d].map((x, i) => short(last[i] + weight * (x - last[i])));
   }
+}
+
+/** Écart sans chauffage (`offset`) et effet d'une heure de chauffe (`gain`, null si inconnu). */
+export function offsetOf({ v, s, m = 0 }) {
+  if (m < ENOUGH) return { offset: v, gain: null };
+  const [heat, gap, heat2, both] = s;
+  const spread = heat2 - heat * heat;
+  // Chauffage presque toujours allumé, ou presque jamais : son effet ne se voit pas encore.
+  const gain = spread > 0.03 ? between((both - heat * gap) / spread, 0.2, 4) : 0.8;
+  return { offset: gap - gain * heat, gain };
 }
 
 /** Durée d'une chauffe complète du ballon : elle finit quand il est alimenté sans consommer. */

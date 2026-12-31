@@ -694,6 +694,8 @@
         stairs: "fort, par l'escalier",
         door: 'moyen, par la porte',
         wall: 'faible, par le mur',
+        up: 'faible, par le plafond : la chaleur monte vers cette pièce',
+        down: 'faible, par le plancher : cette pièce est en dessous',
       };
       const pane = (i, p) => {
         const o = opening(i);
@@ -1029,7 +1031,15 @@
                       (i) =>
                         i.k === k && (k === 'stairs' ? joined(r, q, i) : m && between(r, q, i)),
                     );
-                return { q, m, k: ['open', 'stairs', 'door'].find(on) || (m ? 'wall' : '') };
+                const s = D.floors?.[r.id]?.find((o) => o.id === q.id)?.area ?? 0;
+                return {
+                  q,
+                  m,
+                  s,
+                  k:
+                    ['open', 'stairs', 'door'].find(on) ||
+                    (m ? 'wall' : s ? (q.l > r.l ? 'up' : 'down') : ''),
+                };
               })
               .filter((o) => o.k);
           return `<h3>${esc(r.name)}</h3><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${n1(r.w)} × ${n1(r.h)} m, soit ${n1(seen(r))} m²${
@@ -1040,9 +1050,23 @@
                   .join(' ni ')
               : ''
           }</small>${D.places?.[r.id] ? `<small>Sur les cartes de Gladys : <b>${esc(D.places[r.id])}</b></small>` : ''}${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
- <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}${damp(r)}</div>
+ <div class="st t"><b>Température</b>${
+   e.t == null
+     ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>'
+     : e.estimated
+       ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${
+           e.sources?.length > 1
+             ? e.sources
+                 .filter((o) => o.share >= 0.1)
+                 .map((o) => `${esc(o.name)} (${Math.round(o.share * 100)} %)`)
+                 .join(', ')
+             : esc(e.from)
+         }, avec un écart habituel de ${n1(e.offset)} °C${e.vmc > 0.05 ? `, ${n1(e.vmc)} °C de moins pour la VMC` : ''}${e.heat ? ' et le chauffage récent' : ''}</small>`
+       : `<span>${n1(e.t)} °C, mesurée</span>`
+ }${damp(r)}</div>
+ <div class="st t"><b>VMC</b>${chk(p + 'vmc', 'Bouche de VMC dans cette pièce')}<small>Elle emporte un peu de chaleur. Compté quand la température de la pièce est estimée.</small></div>
  ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}${its(r, 'heater').length ? `<div class="st t">${speed(r, x.i)}</div>` : ''}
- <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
+ <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : o.s ? ` (${n1(o.s)} m² l'une sur l'autre)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
         }
         if (x?.t === 'i' && S.items[x.i]) {
           const i = S.items[x.i],

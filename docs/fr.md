@@ -13,7 +13,7 @@ appareils ».
 - **Chauffe-eau** : à la fin des heures creuses, avec un temps par jour automatique ou choisi.
 - **Absences** : dates et heures de départ et de retour, maison chaude au retour.
 - **Maison en 3D** : tu la dessines, et chaque pièce montre sa température.
-- **Capteur en panne** : signalé, puis remplacé par une estimation (« ≈ ») d'après une pièce voisine. La
+- **Capteur en panne** : signalé, puis remplacé par une estimation (« ≈ ») d'après les pièces voisines. La
   pièce reste chauffée. Sans aucune mesure voisine, elle chauffe 15 min par heure, avec une alerte.
 - **Alertes** : radiateur à 0 W, contacteur collé, fenêtre ouverte.
 
@@ -185,7 +185,10 @@ Il n'y a jamais « Cloud » : tout passe par ton réseau.
 
 ## Bon à savoir
 
-- « ≈ » veut dire que la température est estimée à partir d'une pièce voisine.
+- « ≈ » veut dire que la température est estimée à partir des pièces voisines : une pièce ouverte compte plus qu'un
+  escalier, une porte ou un mur. Une pièce au-dessus ou en dessous compte un peu.
+  L'interface montre la part de chacune et la confiance. Coche « Bouche de VMC » pour les pièces qui en ont une :
+  onglet **Plan**, puis touche la pièce.
 - Les habitudes demandent quelques semaines avant de servir.
 - L'interface ne s'ouvre pas à travers Gladys Plus. Les cartes, si.
 - Une copie du plan, des appareils, des horaires et de ce qui est appris est gardée dans Gladys, donc dans ses

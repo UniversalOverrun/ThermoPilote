@@ -10,7 +10,7 @@ import {
   HOUR,
   MIN,
 } from '../src/temps.js';
-import { estimate, neighbours, roomOf } from '../src/maison.js';
+import { estimate, neighbours, roomOf, sharedFloor } from '../src/maison.js';
 import {
   confirmPresence,
   habitsReady,
@@ -32,6 +32,7 @@ import { LOOKS } from '../src/styles.js';
 import { findFaults } from '../src/defauts.js';
 import {
   learnOffsets,
+  offsetOf,
   learnPower,
   learnRate,
   learnWater,
@@ -231,17 +232,175 @@ test('escalier et ouverture : passages de chaleur plus forts qu’une porte', ()
   assert.deepEqual(of(salon), [
     ['k', 'open'],
     ['p', 'stairs'],
+    ['c', 'floor'],
   ]);
   assert.deepEqual(of(palier), [
     ['s', 'stairs'],
     ['c', 'wall'],
   ]);
   assert.equal(estimate(house, cuisine, { measured: { s: 20 } }).t, 19.5);
-  assert.equal(estimate(house, palier, { measured: { s: 20, c: 15 } }).from, 'Salon');
+  const both = estimate(house, palier, { measured: { s: 20, c: 15 } });
+  assert.equal(both.from, 'Salon et Chambre');
+  assert.ok(both.sources[0].share > 0.7 && both.t > 18, JSON.stringify(both));
   // Les étages ne sont pas toujours dessinés au même endroit : la pièce se choisit.
   stairs.to = 'c';
   assert.deepEqual(of(chambre)[0], ['s', 'stairs']);
   assert.equal(normalizeHouse({ items: [stairs] }).items[0].to, 'c');
+});
+
+test('salon sans capteur : cuisine ouverte et palier par l’escalier comptent ensemble', () => {
+  const salon = { id: 's', name: 'Salon', l: 0, x: 0, y: 0, w: 6, h: 5 };
+  const cuisine = { id: 'k', name: 'Cuisine', l: 0, x: 6, y: 0, w: 3, h: 3 };
+  const palier = { id: 'p', name: 'Palier', l: 1, x: 0, y: 0, w: 3, h: 3 };
+  const house = {
+    rooms: [salon, cuisine, palier],
+    items: [
+      { id: 'e', k: 'stairs', l: 0, x: 1, y: 1, v: 0, to: '' },
+      { id: 'o', k: 'open', l: 0, x: 6, y: 1, v: 1 },
+    ],
+  };
+  const guess = (measured, over) => estimate(house, salon, { measured, ...over });
+  const alone = guess({ k: 19 });
+  const agree = guess({ k: 19, p: 18.5 });
+  const fight = guess({ k: 19, p: 13 });
+  assert.equal(alone.from, 'Cuisine');
+  assert.equal(agree.from, 'Cuisine et Palier');
+  assert.ok(agree.sources[0].name === 'Cuisine' && agree.sources[0].share > 0.5);
+  assert.ok(Math.abs(agree.t - 18.5) < 0.01, String(agree.t));
+  assert.ok(agree.confidence > alone.confidence, 'les deux se confirment');
+  assert.ok(fight.confidence < alone.confidence, 'les deux se contredisent');
+  assert.ok(fight.t > 16 && fight.t < 18.5, String(fight.t));
+  // Jamais sous le seuil qui mettrait la pièce en protection contre le gel.
+  assert.ok(guess({ k: 22, p: 10 }, { silentDays: 300 }).confidence >= 30);
+  // Écarts appris : le salon est d'habitude 3 °C plus chaud que le palier.
+  const offsets = { 's>k': { v: 0.5, n: 90 }, 's>p': { v: 3, n: 90 } };
+  const learned = guess({ k: 19, p: 16.5 }, { offsets });
+  assert.ok(Math.abs(learned.t - 19.5) < 0.01 && learned.confidence > agree.confidence);
+  // Cuisine fenêtre ouverte : son air froid ne trompe pas le salon.
+  assert.equal(guess({ k: 12, p: 18 }, { airing: (r) => r.id === 'k' }).from, 'Palier');
+  assert.equal(guess({ k: 12 }, { airing: (r) => r.id === 'k' }).from, 'Cuisine');
+  // La chaleur monte : à mesure égale, l'étage est estimé plus frais que le bas de l'escalier.
+  const up = estimate(house, palier, { measured: { s: 19 } });
+  const down = guess({ p: 19 });
+  assert.ok(up.t < down.t && up.confidence > down.confidence);
+});
+
+test('palier et salle de bain sans capteur : chambre, puis salon par l’escalier', () => {
+  const room = (id, l, x, y, w, h) => ({ id, l, name: id, x, y, w, h });
+  const house = {
+    rooms: [
+      room('salon', 0, 0, 0, 6, 6),
+      room('cuisine', 0, 6, 0, 4, 6),
+      room('palier', 1, 0, 0, 4, 3),
+      room('bain', 1, 4, 0, 3, 3),
+      room('chambre', 1, 0, 3, 6, 4),
+    ],
+    items: [
+      { id: 'o', k: 'open', l: 0, x: 6, y: 3, v: 1 },
+      { id: 'e', k: 'stairs', l: 0, x: 1, y: 1, v: 0, to: 'palier' },
+      { id: 'd', k: 'door', l: 1, x: 2, y: 3, v: 0 },
+      { id: 'f', k: 'door', l: 1, x: 4, y: 1.5, v: 1 },
+    ],
+  };
+  const measured = { salon: 19, cuisine: 19, chambre: 17 };
+  const guess = (id, over) =>
+    estimate(
+      house,
+      house.rooms.find((r) => r.id === id),
+      { measured, ...over },
+    );
+  const palier = guess('palier');
+  const bain = guess('bain');
+  assert.deepEqual(
+    palier.sources
+      .slice(0, 2)
+      .map((s) => s.name)
+      .sort(),
+    ['chambre', 'salon'],
+  );
+  assert.ok(palier.t > 16 && palier.t < 18.5, String(palier.t));
+  // Le salon n'est pas voisin de la salle de bain : il compte, mais moins que la chambre.
+  assert.equal(bain.sources[0].name, 'chambre');
+  assert.ok(bain.sources.some((s) => s.name === 'salon'));
+  // La cuisine n'est qu'en partie sous la salle de bain : elle compte encore moins.
+  const shareOf = (name) => bain.sources.find((s) => s.name === name)?.share ?? 0;
+  assert.ok(shareOf('cuisine') < shareOf('salon') && shareOf('cuisine') < 0.2);
+  assert.ok(bain.confidence >= 30 && bain.confidence < palier.confidence);
+  // Seul le rez-de-chaussée répond encore : la salle de bain reste estimée.
+  const far = guess('bain', { measured: { salon: 19 } });
+  assert.equal(far.from, 'salon');
+  assert.ok(far.confidence >= 30 && far.t < 19);
+  // Écart appris avec une pièce éloignée.
+  const known = guess('bain', {
+    measured: { salon: 19 },
+    offsets: { 'bain>salon': { v: 1, n: 50 } },
+  });
+  assert.equal(known.t, 20);
+  // Deux murs à traverser : trop loin, mieux vaut la chauffe courte et l'alerte.
+  const row = { rooms: [0, 1, 2].map((i) => room('r' + i, 0, i * 3, 0, 3, 3)), items: [] };
+  assert.equal(estimate(row, row.rooms[0], { measured: { r2: 20 } }), null);
+});
+
+test('pièces superposées : surface commune, sens, et étages mal alignés', () => {
+  const low = { id: 'b', name: 'Bas', l: 0, x: 0, y: 0, w: 4, h: 4 };
+  const high = { id: 'h', name: 'Haut', l: 1, x: 0, y: 0, w: 4, h: 4 };
+  const house = { rooms: [low, high], items: [] };
+  assert.equal(sharedFloor(house, low, high), 16);
+  const up = estimate(house, high, { measured: { b: 20 } });
+  assert.equal(up.from, 'Bas');
+  high.x = 2;
+  assert.equal(sharedFloor(house, low, high), 8);
+  // À moitié superposée, et seule source : trop peu pour estimer.
+  assert.equal(estimate(house, high, { measured: { b: 20 } }), null);
+  // Avec une vraie voisine, la superposition ne compte que pour une petite part.
+  house.rooms.push({ id: 'v', name: 'Voisine', l: 1, x: 6, y: 0, w: 4, h: 4 });
+  house.items.push({ id: 'o', k: 'open', l: 1, x: 6, y: 2, v: 1 });
+  const share = (x) => {
+    high.x = x;
+    high.w = 6 - x;
+    return estimate(house, high, { measured: { b: 20, v: 18 } }).sources.find(
+      (s) => s.name === 'Bas',
+    ).share;
+  };
+  assert.ok(share(0) < 0.3 && share(3) < share(0));
+  // L'escalier arrive ailleurs qu'à sa verticale : les étages ne sont pas alignés dans le dessin.
+  house.items.push({ id: 'e', k: 'stairs', l: 0, x: 1, y: 1, v: 0, to: 'v' });
+  assert.equal(sharedFloor(house, low, high), 0);
+});
+
+test('écart appris : l’effet du chauffage est séparé, une ancienne mémoire sert encore', () => {
+  const memory = { v: { 'a>b': { v: 1, n: 40 } } };
+  assert.deepEqual(offsetOf(memory.v['a>b']), { offset: 1, gain: null });
+  for (let i = 1; i <= 400; i += 1) {
+    const heat = i % 40 < 12 ? 2 : 0;
+    learnOffsets(memory, [['a', 'b']], { a: 17 + 1.5 * heat, b: 18 }, now + i * 10 * MIN, {
+      a: heat,
+    });
+  }
+  const { offset, gain } = offsetOf(memory.v['a>b']);
+  assert.ok(Math.abs(offset + 1) < 0.05 && Math.abs(gain - 1.5) < 0.05, `${offset} ${gain}`);
+  // Jamais chauffée pendant l'apprentissage : effet par défaut, sans division par zéro.
+  const cold = {};
+  for (let i = 1; i <= 60; i += 1)
+    learnOffsets(cold, [['a', 'b']], { a: 17, b: 18 }, now + i * 10 * MIN);
+  assert.deepEqual(offsetOf(cold.v['a>b']), { offset: -1, gain: 0.8 });
+});
+
+test('VMC : pièce estimée plus fraîche s’il fait froid dehors, sauf si l’écart est déjà appris', () => {
+  const house = maison();
+  const cuisine = house.rooms[1];
+  const guess = (over) =>
+    estimate(house, cuisine, { measured: { salon: 20 }, outside: 5, ...over }).t;
+  const without = guess();
+  cuisine.vmc = true;
+  assert.ok(Math.abs(without - guess() - 0.75) < 1e-9);
+  assert.ok(guess({ outside: -15 }) >= without - 1.5 && guess({ outside: -15 }) < guess());
+  assert.equal(guess({ outside: 25 }), without);
+  assert.ok(guess({ outside: null }) < without);
+  const offsets = { 'cuisine>salon': { v: -1, n: 90 } };
+  assert.equal(guess({ offsets }), 19);
+  assert.equal(normalizeHouse(house).rooms[1].vmc, true);
+  assert.equal(normalizeHouse(house).rooms[0].vmc, false);
 });
 
 test('puissance : une mesure basse ne fait pas oublier la puissance habituelle', () => {
@@ -731,6 +890,11 @@ test('humidité estimée : air de la voisine ramené à la température de la pi
   house.rooms.find((r) => r.id === 'cuisine').types = ['bath'];
   const both = humidities(house, temps, { cuisine: 90, chambre: 45 });
   assert.equal(both.salon.from, 'Chambre');
+  // Deux voisines sèches : entre les deux.
+  house.rooms.find((r) => r.id === 'cuisine').types = ['other'];
+  const mixed = humidities(house, { ...temps, cuisine: { t: 20 } }, { cuisine: 60, chambre: 40 });
+  assert.ok(mixed.salon.v > 45 && mixed.salon.v < 60, String(mixed.salon.v));
+  assert.equal(mixed.salon.from, 'Cuisine et Chambre');
 });
 
 test('pile et signal du capteur : lus sur le même appareil, rouges si faibles, absents sinon', async () => {

@@ -120,7 +120,8 @@ It never shows "Cloud": everything stays on your network.
 
 ## Good to know
 
-- "≈" means the temperature is estimated from a neighbouring room.
+- "≈" means the temperature is estimated from the neighbouring rooms. An open room counts more than stairs, a door
+  or a wall. In the **Plan** tab, tick « Bouche de VMC » for rooms with an air extraction vent.
 - Habits need a few weeks before they are used.
 - The interface does not open through Gladys Plus. The cards do.
 - A copy of the plan, devices, schedules and learned values is kept in Gladys, so it is part of its backups.
