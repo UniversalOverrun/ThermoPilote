@@ -921,6 +921,7 @@ export const thermostatOf = (s, room) => {
     t: temp?.t ?? null,
     estimated: Boolean(temp?.estimated),
     humidity: s.live.humidity?.[room.id] ?? null,
+    health: s.live.health?.[room.id] ?? null,
     target: heaters.find((h) => !h.forced)?.target ?? null,
     mode:
       heaters.length && heaters.every((h) => h.forced)
@@ -974,7 +975,7 @@ const thermostatCard = (s, found) => {
   const wrong = s.live.faults.find((f) => items.has(f.key.split(':')[1]));
   const params = { room: found.id };
   const stop = stopped(heaters);
-  const { t, humidity, name, ...now } = shown;
+  const { t, humidity, health, name, ...now } = shown;
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
@@ -984,7 +985,10 @@ const thermostatCard = (s, found) => {
         key: picture(
           `thermostat-${found.id}`,
           drawThermostat({ ...shown, look: s.config.look }),
-          { now: [name, now, s.config.look], soon: [t, humidity ? humidity.estimated : null] },
+          {
+            now: [name, now, s.config.look],
+            soon: [t, humidity ? humidity.estimated : null, health?.low],
+          },
           s.now,
         ),
         fit: 'contain',

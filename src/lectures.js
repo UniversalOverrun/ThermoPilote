@@ -31,6 +31,24 @@ function describe(feature, entry, now) {
   return value === 1 ? 'actif' : 'inactif';
 }
 
+/** Pile (%) et signal (0 à 5, comme dans Gladys) d'un capteur ; null quand il ne les donne pas. */
+function healthOf(device) {
+  const find = (test) => device.features.find(test);
+  const battery = finite(find((f) => f.category === 'battery' && f.type === 'integer')?.last_value);
+  const alarm = finite(find(isBatteryLow)?.last_value) === 1;
+  const radio = find((f) => f.category === 'signal' && f.type === 'integer');
+  const { min = 0, max = 100 } = radio ?? {};
+  const value = finite(radio?.last_value);
+  return {
+    battery: battery === null ? null : Math.round(Math.min(100, Math.max(0, battery))),
+    low: alarm || (battery !== null && battery < 20),
+    signal:
+      value === null || max <= min
+        ? null
+        : Math.max(0, Math.min(5, Math.round(((value - min) * 5) / (max - min)))),
+  };
+}
+
 /** Index des fonctionnalités par sélecteur, et listes proposées dans l'interface. */
 export function indexDevices(devices, now = Date.now()) {
   const features = {};
@@ -60,6 +78,7 @@ export function indexDevices(devices, now = Date.now()) {
         alive: Math.max(0, ...heard),
         talks: heard.length > 1,
         battery: device.features.some(isEmptyBattery),
+        ...(isTemperature(feature) ? { health: healthOf(device) } : {}),
         // Le contacteur est relié à la mesure de puissance du même appareil, si elle est unique.
         power:
           isSwitch(feature) && power && device.features.filter(isPower).length === 1

@@ -732,3 +732,52 @@ test('humidité estimée : air de la voisine ramené à la température de la pi
   const both = humidities(house, temps, { cuisine: 90, chambre: 45 });
   assert.equal(both.salon.from, 'Chambre');
 });
+
+test('pile et signal du capteur : lus sur le même appareil, rouges si faibles, absents sinon', async () => {
+  const { indexDevices } = await import('../src/lectures.js');
+  const { drawThermostat } = await import('../src/thermostat.js');
+  const f = (selector, category, type, last_value, over) => ({
+    selector,
+    category,
+    type,
+    last_value,
+    ...over,
+  });
+  const { features } = indexDevices([
+    {
+      name: 'A',
+      features: [
+        f('ta', 'temperature-sensor', 'decimal', 18),
+        f('ba', 'battery', 'integer', 83),
+        f('sa', 'signal', 'integer', 1, { min: 0, max: 5 }),
+      ],
+    },
+    {
+      name: 'B',
+      features: [
+        f('tb', 'temperature-sensor', 'decimal', 18),
+        f('bb', 'battery-low', 'binary', 1),
+        f('sb', 'signal', 'integer', 80, { min: 0, max: 100 }),
+      ],
+    },
+    { name: 'C', features: [f('tc', 'temperature-sensor', 'decimal', 18)] },
+  ]);
+  assert.deepEqual(features.ta.health, { battery: 83, low: false, signal: 1 });
+  assert.deepEqual(features.tb.health, { battery: null, low: true, signal: 4 });
+  assert.deepEqual(features.tc.health, { battery: null, low: false, signal: null });
+  const base = {
+    name: 'A',
+    t: 18,
+    target: 19,
+    mode: 'Confort',
+    state: { on: false, label: 'Éteint' },
+  };
+  const red = (health) => (drawThermostat({ ...base, health }).match(/#e5484d/g) ?? []).length;
+  assert.match(drawThermostat({ ...base, health: features.ta.health }), /83 %/);
+  assert.ok(red(features.ta.health) > 0);
+  assert.equal(red({ battery: 83, low: false, signal: 4 }), 0);
+  assert.equal(
+    drawThermostat({ ...base, health: features.tc.health }),
+    drawThermostat({ ...base, health: null }),
+  );
+});

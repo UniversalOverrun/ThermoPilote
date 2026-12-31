@@ -10,6 +10,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Humidité de chaque pièce sur les cartes et dans l'interface. Sans capteur d'humidité, elle est estimée (« ≈ »)
   d'après une pièce voisine, à titre d'indication : elle ne commande rien.
+- Pile et signal du capteur en haut à gauche du cadran « Thermostat », si le capteur les donne. En rouge quand la
+  pile est sous 20 % ou le signal très faible.
 
 ## [0.1.25] - 2026-12-31
 

@@ -17,6 +17,7 @@ const ICONS = {
   Confort: 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z',
 };
 const THERMOMETER = 'M14 14V5a2 2 0 0 0-4 0v9a4 4 0 1 0 4 0zM12 9v8';
+const WEAK = '#e5484d';
 const DROP = 'M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -35,13 +36,15 @@ const arc = (from, to, color, width) =>
 
 /**
  * `state` : { on, label } d'après le contacteur. `mode` : celui de la pièce. `t`, `humidity` et
- * `target` valent null quand on ne les connaît pas ; `humidity` : { v, estimated }.
+ * `target` valent null quand on ne les connaît pas ; `humidity` : { v, estimated } ;
+ * `health` : { battery, low, signal } du capteur.
  */
 export function drawThermostat({
   name,
   t,
   estimated,
   humidity,
+  health,
   target,
   mode,
   state,
@@ -85,6 +88,27 @@ export function drawThermostat({
   });
   inside += text(CX, CY + 114, state.label, 36, state.on ? accent : soft, { weight: 600 });
 
+  // Pile et signal du capteur, dans le coin : en rouge seulement quand c'est faible.
+  let corner = '';
+  let line = 24;
+  if (health && (health.battery != null || health.low)) {
+    const color = health.low ? WEAK : soft;
+    const level = health.battery ?? 5;
+    corner +=
+      `<rect x="25" y="${line + 4}" width="42" height="24" rx="6" fill="none" stroke="${color}" stroke-width="3"/><path d="M72 ${line + 12}v8" stroke="${color}" stroke-width="5" stroke-linecap="round"/><rect x="30" y="${line + 9}" width="${r1(Math.max(3, level * 0.32))}" height="14" rx="2" fill="${color}"/>` +
+      (health.battery == null
+        ? ''
+        : text(84, line + 27, `${health.battery} %`, 30, color, { anchor: 'start' }));
+    line += 50;
+  }
+  if (health?.signal != null) {
+    const color = health.signal <= 1 ? WEAK : soft;
+    for (let i = 0; i < 5; i += 1) {
+      const height = 8 + i * 6;
+      corner += `<rect x="${25 + i * 10}" y="${line + 32 - height}" width="7" height="${height}" rx="2" fill="${color}" opacity="${i < health.signal ? 1 : 0.28}"/>`;
+    }
+  }
+
   const [left, top, step] = [600, 42, 78];
   const modes = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel', 'Arrêt']
     .map((label, i) => {
@@ -93,5 +117,5 @@ export function drawThermostat({
       return `${active ? `<rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="${accent}" opacity="0.22"/><rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="none" stroke="${accent}" stroke-width="3"/>` : ''}${icon(ICONS[label], left + 26, y + 15, 38, active ? strong : soft)}${text(left + 88, y + 47, label, 36, active ? strong : soft, { anchor: 'start', weight: active ? 700 : 400 })}`;
     })
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Thermostat : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${dial}${inside}${modes}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Thermostat : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${dial}${inside}${corner}${modes}</svg>`;
 }

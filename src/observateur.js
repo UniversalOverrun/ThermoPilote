@@ -466,6 +466,13 @@ export function createObserver({
       while (marks.length > HISTORY || marks[1]?.[0] < now - 24 * HOUR) marks.shift();
     }
 
+    const health = {};
+    for (const room of house.rooms) {
+      const sensor = itemsOf(house, room, 'sensor').find((i) => index.features[i.dev]?.health);
+      const seen = index.features[sensor?.dev]?.health;
+      // Capteur muet : son dernier signal ne veut plus rien dire.
+      if (seen) health[room.id] = temps[room.id].estimated ? { ...seen, signal: null } : seen;
+    }
     const damp = {};
     for (const room of house.rooms) {
       if (temps[room.id].t === null || temps[room.id].estimated) continue;
@@ -476,6 +483,7 @@ export function createObserver({
       at: last.at,
       temps,
       humidity: humidities(house, temps, damp),
+      health,
       warming,
       sensors,
       windows: windows.rooms,
