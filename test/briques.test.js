@@ -27,7 +27,7 @@ import {
   readSpans,
   useOf,
 } from '../src/consommation.js';
-import { GRAPHS, drawGraph, drawState } from '../src/graphes.js';
+import { GRAPHS, STATE_GRAPHS, drawGraph, drawState, drawStateGraph } from '../src/graphes.js';
 import { LOOKS } from '../src/styles.js';
 import { findFaults } from '../src/defauts.js';
 import {
@@ -572,4 +572,36 @@ test('heures creuses ou pleines : état et prochain changement, minuit compris',
   assert.deepEqual(see('16:52'), [false, '22:52']);
   assert.deepEqual(see('23:30'), [true, '06:52']);
   assert.equal(peakNow([], 0), null);
+});
+
+test('cadran de l’état : heures creuses, pleines et veille bien séparées', () => {
+  const now = at('2026-12-31T12:00');
+  const hour = (h) => now + (h - 12) * HOUR;
+  const use = {
+    // Hier 20 h à 21 h, puis cette nuit 5 h à 7 h avec la fin des heures creuses à 6 h.
+    spans: [
+      [hour(-4), hour(-3)],
+      [hour(5), hour(7)],
+    ],
+    today: { hours: 2 },
+    days: Array.from({ length: 30 }, (_, i) => ({
+      day: `2026-12-${String(i + 1).padStart(2, '0')}`,
+      hours: i % 5,
+    })),
+  };
+  for (const kind of Object.keys(STATE_GRAPHS))
+    for (const look of Object.keys(LOOKS)) {
+      const svg = drawStateGraph(kind, {
+        name: '<b>',
+        use,
+        ranges: parseRanges('22:00-06:00'),
+        now,
+        look,
+      });
+      assert.doesNotMatch(svg, /NaN|undefined|Infinity|<b>/, `${kind} ${look}`);
+      if (kind === 'cadran') {
+        assert.match(svg, />1 h 00<.*>2 h 00</);
+        assert.match(svg, /hier/);
+      }
+    }
 });

@@ -1123,15 +1123,15 @@
             {
               "value": "auto",
               "label": {
-                "en": "Automatic: temperature for a room, dial for the water heater",
-                "fr": "Automatique : température pour une pièce, cadran pour le chauffe-eau"
+                "en": "Automatic",
+                "fr": "Automatique"
               }
             },
             {
               "value": "courbe",
               "label": {
-                "en": "Curve: temperature, or energy use per day",
-                "fr": "Courbe : température, ou consommation par jour"
+                "en": "Curve",
+                "fr": "Courbe"
               }
             },
             {
@@ -1164,8 +1164,8 @@
             }
           ],
           "description": {
-            "en": "For the energy card only.",
-            "fr": "Pour la carte Consommation seulement."
+            "en": "For both cards. The energy card shows kWh, the heating state card shows hours of heating.",
+            "fr": "Pour les deux types de carte : en kWh sur Consommation, en heures de chauffe sur État du chauffage."
           }
         }
       ]

@@ -82,7 +82,7 @@ appareils ».
   plusieurs chambres ou toilettes, l'onglet **Réglages** de l'interface dit laquelle est
   « Chambre 1 », « Chambre 2 »… Ce nom ne change pas quand tu ajoutes ou renommes une pièce.
   Deux types de carte : **Consommation** (graphique au choix) et **État du chauffage** (allumé ou éteint
-  en vrai, température, consigne, fenêtre, et quand ça a chauffé depuis 24 h). Ajoute la carte deux fois
+  en vrai, température, consigne, fenêtre, et quand ça a chauffé depuis 24 h). Le graphique se choisit pour les deux types. Ajoute la carte deux fois
   pour avoir les deux.
 - **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
   avance, défauts.

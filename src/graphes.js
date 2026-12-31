@@ -252,6 +252,120 @@ export function drawState({ name, points = [], marks = [], spans, ranges, now, l
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Chauffe des dernières 24 h : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${top}${out}${veil}${text(right, 510, 'maintenant', 22, soft, 'end')}${text(left, 510, 'il y a 24 h', 22, soft)}</svg>`;
 }
 
+/** Les graphiques de la carte « État du chauffage » : des heures de chauffe, pas des kWh. */
+export const STATE_GRAPHS = {
+  cadran: 'Heures de chauffe sur 24 h',
+  anneau: 'Temps de chauffe en heures creuses et pleines',
+  anneaux: 'Temps de chauffe du jour',
+  barres: 'Heures de chauffe sur 14 jours',
+};
+const PART = 5 * 60e3;
+export function drawStateGraph(kind, { name, use, ranges, now, look: lookName }) {
+  const look = lookOf(lookName);
+  const g = look.graph;
+  const [strong, plain, soft] = look.ink;
+  const text = (x, y, value, size, color, anchor = 'start', weight = 400) =>
+    `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(STATE_GRAPHS[kind])} : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>`;
+  const [cx, cy, R] = [270, 262, 186];
+  const midnight = new Date(now).setHours(0, 0, 0, 0);
+  const start = now - 24 * 3600e3;
+  // Périodes de chauffe des dernières 24 h, coupées aux changements de tarif et à minuit.
+  const parts = [];
+  for (const [from, to] of use.spans)
+    for (let t = Math.max(from, start); t < to;) {
+      const end = Math.min(to, (Math.floor(t / PART) + 1) * PART);
+      const [off, today] = [inRanges(ranges, t), t >= midnight];
+      const last = parts.at(-1);
+      if (last?.to === t && last.off === off && last.today === today) last.to = end;
+      else parts.push({ from: t, to: end, off, today });
+      t = end;
+    }
+  const hours = (test) => parts.filter(test).reduce((s, p) => s + p.to - p.from, 0) / 3600e3;
+  const [day, all, cheap] = [use.today.hours, hours(() => true), hours((p) => p.off)];
+  const facts = (list) =>
+    list
+      .map(([label, value, color], i) => {
+        const y = 118 + i * 140;
+        return `${color ? `<rect x="560" y="${y - 28}" width="10" height="82" rx="5" fill="${color}"/>` : ''}${text(590, y, label, 28, plain)}${text(590, y + 50, value, 46, strong, 'start', 700)}`;
+      })
+      .join('');
+  const middle = (value, label) =>
+    text(cx, cy + 8, value, 46, strong, 'middle', 700) +
+    text(cx, cy + 42, label, 20, soft, 'middle');
+  const split = [
+    ['En heures creuses', lasting(cheap), g.hc],
+    ['En heures pleines', lasting(all - cheap), g.hp],
+  ];
+
+  if (kind === 'cadran') {
+    const turn = (t) => {
+      const date = new Date(t);
+      return (date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600) / 24;
+    };
+    let out = arc(cx, cy, R, 0, 1, g.track, 46);
+    for (let i = 0; i < 48; i += 1)
+      if (inRanges(ranges, new Date(now).setHours(Math.floor(i / 2), (i % 2) * 30 + 15, 0, 0)))
+        out += arc(cx, cy, R + 38, i / 48 - 0.0005, (i + 1) / 48 + 0.0005, g.hc, 9);
+    for (const p of parts) {
+      const from = turn(p.from);
+      const size = Math.max(0.002, (p.to - p.from) / (24 * 3600e3));
+      out += arc(cx, cy, R, from, from + size, p.off ? g.hc : g.hp, p.today ? 46 : 16);
+    }
+    for (const h of [0, 3, 6, 9, 12, 15, 18, 21]) {
+      const a = (h / 24 - 0.25) * 2 * Math.PI;
+      out += text(cx + 142 * Math.cos(a), cy + 142 * Math.sin(a) + 8, h, 22, soft, 'middle');
+    }
+    const a = (turn(now) - 0.25) * 2 * Math.PI;
+    out += `<path d="M${r1(cx + 160 * Math.cos(a))} ${r1(cy + 160 * Math.sin(a))}L${r1(cx + 232 * Math.cos(a))} ${r1(cy + 232 * Math.sin(a))}" stroke="${g.hand}" stroke-width="5" stroke-linecap="round"/>`;
+    if (parts.some((p) => !p.today))
+      out += text(cx, 526, 'Trait fin après l’aiguille : hier', 20, soft, 'middle');
+    return `${open}${out}${middle(lasting(day), 'de chauffe')}${text(cx, cy + 66, 'aujourd’hui', 20, soft, 'middle')}${facts([['Chauffe sur 24 h', lasting(all)], ...split])}</svg>`;
+  }
+
+  if (kind === 'anneau') {
+    const share = all > 0 ? cheap / all : 0;
+    return `${open}${arc(cx, cy, 180, 0, 1, g.track, 62)}${arc(cx, cy, 180, 0, share, g.hc, 62)}${arc(cx, cy, 180, share, all > 0 ? 1 : 0, g.hp, 62)}${middle(lasting(all), 'de chauffe sur 24 h')}${facts([...split, ['Aujourd’hui', lasting(day)]])}</svg>`;
+  }
+
+  if (kind === 'anneaux') {
+    const before = use.days.slice(-8, -1).filter((d) => d.hours > 0);
+    const mean = before.reduce((s, d) => s + d.hours, 0) / (before.length || 1);
+    const rings = [
+      [204, mean ? day / mean : 0, g.hp],
+      [150, all / 24, g.hand],
+      [96, all > 0 ? cheap / all : 0, g.hc],
+    ]
+      .map(
+        ([r, f, color]) =>
+          arc(cx, cy, r, 0, 1, g.track, 40) +
+          arc(cx, cy, r, 0, Math.min(1, f), color, 40, 'stroke-linecap="round"'),
+      )
+      .join('');
+    return `${open}${rings}${facts([
+      [
+        mean ? `${percent(day, mean)} % d’un jour moyen` : 'Chauffe aujourd’hui',
+        lasting(day),
+        g.hp,
+      ],
+      ['Allumé, sur 24 h', `${percent(all, 24)} %`, g.hand],
+      ['En heures creuses', `${percent(cheap, all)} %`, g.hc],
+    ])}</svg>`;
+  }
+
+  const days = use.days.slice(-14);
+  const top = Math.max(1, ...days.map((d) => d.hours));
+  const step = (W - 100) / days.length;
+  const bars = days
+    .map((d, i) => {
+      const [x, width, tall] = [50 + i * step + step * 0.16, step * 0.68, (d.hours / top) * 320];
+      const date = new Date(`${d.day}T12:00`);
+      return `<rect x="${r1(x)}" y="120" width="${r1(width)}" height="320" rx="6" fill="${g.track}" opacity="0.45"/><rect x="${r1(x)}" y="${r1(440 - tall)}" width="${r1(width)}" height="${r1(tall)}" fill="${g.hp}"/>${d.hours > 0 ? text(x + width / 2, 431 - tall, kwh(d.hours), 19, plain, 'middle') : ''}${text(x + width / 2, 470, 'DLMMJVS'[date.getDay()], 22, i === days.length - 1 ? strong : soft, 'middle')}${text(x + width / 2, 496, date.getDate(), 18, soft, 'middle')}`;
+    })
+    .join('');
+  return `${open}${text(50, 53, 'Heures de chauffe par jour', 26, plain)}${text(W - 50, 53, lasting(days.reduce((s, d) => s + d.hours, 0)), 32, strong, 'end', 700)}${bars}</svg>`;
+}
+
 /** Les mêmes graphiques pour toute la maison, avec une couleur par pièce. */
 export const HOUSE_GRAPHS = {
   cadran: 'Cadran 24 h par pièce',

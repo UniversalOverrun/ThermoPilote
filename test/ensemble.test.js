@@ -489,16 +489,22 @@ test('carte du chauffe-eau et graphiques au choix', async () => {
           [],
         );
     }
-  for (const card of ['wh', '3', '1']) {
-    const { data } = await gladys.fake.widgetGet('piece', { settings: { card, view: 'etat' } });
+  const seen = new Set();
+  for (const [card, graph] of ['wh', '1'].flatMap((c) =>
+    ['auto', 'courbe', 'cadran', 'anneau', 'anneaux', 'barres'].map((g) => [c, g]),
+  )) {
+    const settings = { card, view: 'etat', graph };
+    const { data } = await gladys.fake.widgetGet('piece', { settings });
     const content = data.content ?? data;
     assert.deepEqual(validateWidgetContent(content), [], `état ${card}`);
     assert.ok(content.components.length <= 8);
     assert.match(JSON.stringify(content), /Allumé|Éteint|Inconnu/);
     const image = content.components.find((c) => c.type === 'image');
+    seen.add(image.key);
     const png = (await gladys.fake.widgetGetImage(image.key)).data.image;
     assert.deepEqual(validateWidgetImage(png), []);
   }
+  assert.equal(seen.size, 10); // chaque choix change vraiment le dessin
   assert.match((await api('GET', '/api/graph?of=wh&kind=etat')).body.svg, /Heures creuses/);
   assert.equal((await gladys.fake.widgetAction('piece', 'eau_force', {}, {})).success, true);
   assert.equal(app.observer.config.wh_mode, 'force');

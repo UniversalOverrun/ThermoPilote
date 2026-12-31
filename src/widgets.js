@@ -10,7 +10,9 @@ import {
   HOUSE_GRAPHS,
   drawGraph,
   drawHouseGraph,
+  STATE_GRAPHS,
   drawState,
+  drawStateGraph,
   houseRows,
   kwh,
   lasting,
@@ -622,17 +624,32 @@ export const stateSvg = (s, { id, name }) =>
     now: s.now,
     look: s.config.look,
   });
-const stateImage = (s, found, soon) => ({
-  type: 'image',
-  key: picture(
-    `etat-${found.id}`,
-    stateSvg(s, found),
-    { now: [found.name, s.config.look, s.config.off_peak], soon },
-    s.now,
-  ),
-  fit: 'contain',
-  alt: cut(`Chauffe des dernières 24 h : ${found.name}`, 100),
-});
+const stateImage = (s, found, soon, wanted) => {
+  const use = s.use[found.id];
+  // Sans choix : la courbe avec la température, ou les plages de chauffe du chauffe-eau.
+  const kind = use && Object.hasOwn(STATE_GRAPHS, wanted ?? '') ? wanted : null;
+  const svg = kind
+    ? drawStateGraph(kind, {
+        name: found.name,
+        use,
+        ranges: parseRanges(s.config.off_peak),
+        now: s.now,
+        look: s.config.look,
+      })
+    : stateSvg(s, found);
+  const day = kind ? localDay(new Date(s.now)) : null;
+  return {
+    type: 'image',
+    key: picture(
+      `etat-${kind ? `${kind}-` : ''}${found.id}`,
+      svg,
+      { now: [found.name, s.config.look, s.config.off_peak, day], soon },
+      s.now,
+    ),
+    fit: 'contain',
+    alt: cut(`${STATE_GRAPHS[kind] ?? 'Chauffe des dernières 24 h'} : ${found.name}`, 100),
+  };
+};
 /** Allumé ou éteint en vrai, d'après les contacteurs : { on, color, power }. */
 const realState = (list) => {
   const seen = list.filter((h) => h.real != null);
@@ -658,7 +675,7 @@ const windowState = (s, room) => {
   return [T('Fermée', 'Closed'), 'success'];
 };
 /** Carte « État du chauffage » : allumé ou non, températures, fenêtre, et quand ça a chauffé. */
-const stateCard = (s, found) => {
+const stateCard = (s, found, graph) => {
   const temp = s.live.temps[found.id];
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
   const own = s.live.decision.rooms[found.id];
@@ -691,7 +708,7 @@ const stateCard = (s, found) => {
       ...(target == null
         ? []
         : [{ type: 'value', label: T('Consigne', 'Target'), value: target, unit: '°C' }]),
-      stateImage(s, found, [real.value.fr, target ?? null, open.fr]),
+      stateImage(s, found, [real.value.fr, target ?? null, open.fr], graph),
       {
         type: 'status',
         items: [
@@ -867,7 +884,7 @@ const waterCard = (s, graph) => {
   };
 };
 
-const waterState = (s) => {
+const waterState = (s, graph) => {
   const { water } = s.live.decision;
   const real = realState([water]);
   const wrong = s.live.faults.find((f) => f.key.split(':')[1] === 'wh');
@@ -900,7 +917,7 @@ const waterState = (s) => {
             },
           ]
         : []),
-      stateImage(s, WATER_CARD, real.value.fr),
+      stateImage(s, WATER_CARD, real.value.fr, graph),
       {
         type: 'text',
         variant: 'body',
@@ -992,7 +1009,10 @@ const room = withLive((s, { settings }) => {
         ...(s.house.rooms.length ? [roomButton(s, card)] : []),
       ],
     };
-  if (settings?.view === 'etat') return found === WATER_CARD ? waterState(s) : stateCard(s, found);
+  if (settings?.view === 'etat')
+    return found === WATER_CARD
+      ? waterState(s, settings.graph)
+      : stateCard(s, found, settings.graph);
   if (found === WATER_CARD) return waterCard(s, settings?.graph);
   const temp = s.live.temps[found.id];
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));

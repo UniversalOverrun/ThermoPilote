@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Carte « État du chauffage » : le choix du graphique y marche aussi (cadran 24 h, anneau, anneaux ou barres,
+  en heures de chauffe). Sa courbe de température reprend les 24 dernières heures gardées par Gladys.
+
 ### Changed
 
 - Carte « Énergie et chauffe-eau » : mots plus clairs (« Consommation prévue », « Encore disponible »,

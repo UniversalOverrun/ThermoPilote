@@ -52,6 +52,7 @@ export function createObserver({
     rates: {},
     cooling: {},
     replay: {},
+    filled: {},
     air: null,
     trip: null,
     offsets: {},
@@ -487,6 +488,7 @@ export function createObserver({
         factor: index.features[key]?.unit === 'kilowatt' ? 1000 : 1,
       });
       for (const key of keys) await readSpans(memory.use, key, source(key));
+      for (const room of house.rooms) await fillHistory(client, index, room);
       for (const key of keys)
         while (memory.use.past[key]?.left && count < 5) {
           count += 1;
@@ -512,6 +514,28 @@ export function createObserver({
       .finally(() => {
         reread = null;
       });
+  }
+
+  /** Complète une seule fois la courbe de température avec les dernières 24 h gardées par Gladys. */
+  async function fillHistory(client, index, room) {
+    if (memory.filled[room.id]) return;
+    const sensor = itemsOf(house, room, 'sensor').find((i) => i.dev && index.features[i.dev]);
+    if (!sensor) return;
+    let states = [];
+    try {
+      states = await client.states(sensor.dev, 1440, 0);
+    } catch (error) {
+      if (![400, 403, 404, 422].includes(error.status)) throw error;
+    }
+    const known = memory.history[room.id] ?? [];
+    const past = [];
+    for (const state of states) {
+      const [at, t] = [new Date(state.created_at).getTime(), Number(state.value)];
+      if (!Number.isFinite(at) || !Number.isFinite(t) || at >= (known[0]?.[0] ?? clock())) continue;
+      if (at - (past.at(-1)?.[0] ?? 0) >= 5 * MIN) past.push([at, Math.round(t * 10) / 10]);
+    }
+    memory.history[room.id] = [...past, ...known].slice(-HISTORY);
+    memory.filled[room.id] = true;
   }
 
   /** Un jour d'historique d'une pièce, du plus ancien au plus récent, pour connaître sa vitesse. */
@@ -661,6 +685,7 @@ export function createObserver({
         'rates',
         'cooling',
         'replay',
+        'filled',
         'virtual',
         'windows',
         'history',
