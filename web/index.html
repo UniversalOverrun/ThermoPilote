@@ -563,8 +563,23 @@
       const pick = (p, list, label) => {
         const v = get(p) || '',
           L = D.choices[list],
-          gone = v && !L.some((c) => c.value === v);
-        return `<select id="${p}" data-s="${p}" aria-label="${label}" style="width:100%"><option value="">Choisir un appareil</option>${gone ? `<option value="${esc(v)}" selected>Introuvable : ${esc(v)}</option>` : ''}${L.map((c) => `<option value="${esc(c.value)}" ${c.value === v ? 'selected' : ''}>${esc(c.label)}${c.room ? ` · ${esc(c.room)}` : ''}</option>`).join('')}</select>`;
+          gone = v && !L.some((c) => c.value === v),
+          opt = (c) =>
+            `<option value="${esc(c.value)}" ${c.value === v ? 'selected' : ''}>${esc(c.label)}${c.room ? ` · ${esc(c.room)}` : ''}${c.now ? ` · ${esc(c.now)}` : ''}</option>`,
+          group = (l, a) =>
+            a.length ? `<optgroup label="${l}">${a.map(opt).join('')}</optgroup>` : '';
+        return `<select id="${p}" data-s="${p}" aria-label="${label}" style="width:100%"><option value="">Choisir un appareil</option>${gone ? `<option value="${esc(v)}" selected>Introuvable : ${esc(v)}</option>` : ''}${
+          list === 'heater'
+            ? group(
+                'Avec mesure de puissance',
+                L.filter((c) => c.power),
+              ) +
+              group(
+                'Sans mesure de puissance',
+                L.filter((c) => !c.power),
+              )
+            : L.map(opt).join('')
+        }</select>`;
       };
       const pwr = (i, p) => {
         const m = D.learned.power[i.id],
@@ -733,7 +748,7 @@
             .join('')}</ul><div>${btn('addp', 'Ajouter une personne')}</div></div>
  <div class="two"><div class="st"><h3>Habitudes de présence</h3><div class="row">${btn('habit:auto', 'Apprises', S.habit === 'auto')}${btn('habit:fix', 'Horaires fixes', S.habit === 'fix')}</div>${
    S.habit === 'auto'
-     ? `<p>${L.habitsReady ? 'Les habitudes sont utilisées.' : `Apprentissage en cours${L.habitsSince ? ' depuis le ' + new Date(L.habitsSince).toLocaleDateString('fr-FR') : ''}. Il faut quatre semaines. En attendant, les horaires fixes servent.`}</p><div class="hm"><span></span>${Array.from({ length: 24 }, (_, k) => `<span>${k % 6 ? '' : k + 'h'}</span>`).join('')}${DAYS.map(
+     ? `<p>${L.habitsReady ? 'Les habitudes sont utilisées.' : `Apprentissage en cours${L.habitsSince ? ' depuis le ' + new Date(L.habitsSince).toLocaleDateString('fr-FR') : ''}. Il faut quatre semaines. ${S.people.some((p) => p.how === 'hours') ? 'En attendant, les horaires fixes servent.' : 'En attendant, seule la présence compte.'}`}</p><div class="hm"><span></span>${Array.from({ length: 24 }, (_, k) => `<span>${k % 6 ? '' : k + 'h'}</span>`).join('')}${DAYS.map(
          ([d, n]) =>
            `<span>${n}</span>` +
            Array.from({ length: 24 }, (_, k) => {

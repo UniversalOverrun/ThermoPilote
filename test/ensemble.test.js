@@ -297,6 +297,15 @@ test('badge : local, injoignable et clé refusée', () => {
   assert.equal(refused.message.fr, 'Clé refusée');
 });
 
+test('listes : la valeur actuelle aide à reconnaître un appareil', () => {
+  const { choices } = indexDevices(devices());
+  const now = (list, value) => choices[list].find((c) => c.value === value).now;
+  assert.equal(now('heater', 'c-salon'), 'allumé');
+  assert.equal(now('meter', 'p-salon'), '1380 W');
+  assert.equal(now('sensor', 't-salon'), '17 °C');
+  assert.equal(now('sensor', 't-cuisine'), '12 °C, sans nouvelle valeur depuis 25 j');
+});
+
 test('notre appareil n’est pas proposé comme compteur', () => {
   const own = {
     name: 'Thermopilote',

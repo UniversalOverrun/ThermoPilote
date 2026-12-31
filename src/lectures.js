@@ -9,8 +9,23 @@ const isTemperature = (f) => f.category === 'temperature-sensor' && f.type === '
 const isPresence = (f) =>
   (f.category === 'presence-sensor' || f.type === 'binary' || f.type === 'push') && !isSwitch(f);
 
+/** Valeur actuelle en clair, pour reconnaître le bon appareil dans une liste. */
+function describe(feature, entry, now) {
+  const value = finite(entry.value);
+  if (value === null) return 'aucune valeur';
+  if (isTemperature(feature)) {
+    const days = Math.floor((now - entry.at) / (24 * HOUR));
+    const unit = entry.unit === 'fahrenheit' ? '°F' : '°C';
+    const text = `${String(Math.round(value * 10) / 10).replace('.', ',')} ${unit}`;
+    return entry.at && days >= 1 ? `${text}, sans nouvelle valeur depuis ${days} j` : text;
+  }
+  if (isPower(feature)) return `${Math.round(value * (entry.unit === 'kilowatt' ? 1000 : 1))} W`;
+  if (isSwitch(feature)) return value === 1 ? 'allumé' : 'éteint';
+  return value === 1 ? 'actif' : 'inactif';
+}
+
 /** Index des fonctionnalités par sélecteur, et listes proposées dans l'interface. */
-export function indexDevices(devices) {
+export function indexDevices(devices, now = Date.now()) {
   const features = {};
   const choices = { sensor: [], heater: [], meter: [], presence: [] };
   for (const device of devices ?? []) {
@@ -38,6 +53,7 @@ export function indexDevices(devices) {
         label,
         room: device.room?.name ?? '',
         power: Boolean(entry.power),
+        now: describe(feature, entry, now),
       };
       if (isTemperature(feature)) choices.sensor.push(choice);
       if (isSwitch(feature)) choices.heater.push(choice);

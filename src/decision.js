@@ -24,7 +24,7 @@ export function chooseMode({ house, config, people, habits, trip, phase, temps, 
           mode: 'Confort',
           why: people.length
             ? 'Quelqu’un est là'
-            : 'Aucune personne déclarée : maison occupée par défaut',
+            : 'Personne n’est déclaré, la maison est considérée comme occupée',
         };
   }
   const threshold = house.probM === 'man' ? house.prob / 100 : 0.55;

@@ -18,4 +18,10 @@ Les changements visibles de Thermopilote. Le format suit
 - Appareil « Thermopilote » à ajouter depuis la page Découverte : puissance
   prévue, puissance restante et badge de connexion (Local, Dégradé, Injoignable).
 
+### Changed
+
+- Les listes d'appareils affichent la valeur actuelle, et les contacteurs qui
+  mesurent leur puissance passent en premier.
+- Textes plus clairs quand personne n'est déclaré.
+
 [Unreleased]: https://github.com/UniversalOverrun/thermopilote/commits/main
