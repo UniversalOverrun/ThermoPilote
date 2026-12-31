@@ -1026,8 +1026,22 @@
         return `<ul>${L.map((a) => `<li><b>${ACTS[a][0]}</b> <span class="mut">(estimé)</span><br><small>Tout le monde, ${ACTS[a][1].replace('nuit', `nuit (${esc(D.config.night)})`)}</small></li>`).join('')}</ul><small>Appliqué automatiquement au mode de la pièce.</small><div>${btn('keep:' + k, 'Modifier')}</div>`;
       };
       // Même contenu sur le plan et dans l'onglet Activités.
+      const fixed = (r, k) =>
+        `<div class="row" role="group" aria-label="Mode de la pièce">${[
+          ['', 'Selon les activités'],
+          ['Confort', 'Toujours Confort'],
+          ['Nuit', 'Toujours Nuit'],
+          ['Éco', 'Toujours Éco'],
+          ['Hors-gel', 'Toujours Hors-gel'],
+        ]
+          .map(([v, l]) => btn(`fix:${k}:${v}`, l, (r.fix || '') === v))
+          .join(
+            '',
+          )}</div>${r.fix ? `<small>${String(r.t[MODES.indexOf(r.fix)]).replace('.', ',')} °C quand quelqu'un est là, sans suivre les activités ni la nuit.${r.fix === 'Hors-gel' ? '' : ' Quand tout le monde est absent, elle passe en Absence.'} Les activités de cette pièce sont gardées pour plus tard.</small>` : ''}`;
       const activities = (r, k) =>
-        `${guessed(r, k)}${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div>`;
+        r.fix
+          ? fixed(r, k)
+          : `${fixed(r, k)}${guessed(r, k)}${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div>`;
       const hereNow = (r) => {
         const l = D.live?.decision?.likely ?? {},
           who = S.people.filter((q) => l[q.id]?.rooms.includes(r.id)).map((q) => q.name);
@@ -1162,7 +1176,7 @@
       };
       const deg = (v) => String(v).replace('.', ',') + ' °C';
       const warm = (r, m) => {
-        const away = ['Absence', 'Hors-gel'].includes(m.mode);
+        const away = !m.fixed && ['Absence', 'Hors-gel'].includes(m.mode);
         if (m.mode === 'Arrêt') return '';
         return `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Changer la température</b>${m.hold ? `<p class="note">${deg(m.hold.t)} ${m.hold.until ? 'jusqu’à ' + hh(m.hold.until) : 'jusqu’au prochain changement de mode'}, puis ${deg(m.usual)}.</p><div>${btn('warm:normal', 'Revenir au réglage normal')}</div>` : ''}<label class="row"><input type="number" id="heat" aria-label="Température voulue" style="width:90px" min="5" max="25" step="0.5" value="${V.heat ?? m.hold?.t ?? m.usual}">°C</label>${away ? '<small>Personne n’est là : seul un changement définitif est possible.</small>' : `<div class="row">${btn('warm:change', 'Jusqu’au prochain changement de mode')}</div><div class="row">${btn('warm:hours', 'Pendant')}<input type="number" id="hours" aria-label="Durée en heures" style="width:80px" min="0.5" max="72" step="0.5" value="${V.hours ?? 2}">h</div>`}<div>${btn('warm:always', 'Définitif')}</div><small>Définitif change ${m.t != null ? `la température de l’horaire « ${ACTS[m.act][0]} »` : `le mode ${m.mode}`} de cette pièce.${away ? '' : ' Si tout le monde part, la pièce passe quand même en Absence.'}</small><p class="err" id="heaterr" role="alert"></p></div>`;
       };
@@ -1703,6 +1717,11 @@ ${looks()}<div>${btn('more', V.more ? 'Masquer les réglages fins' : 'Afficher l
           u.how = how;
           // On part des heures estimées, à ajuster ensuite. Un choix d'avant est gardé.
           if (how === 'man' && !u.h.length) estimate(u);
+        },
+        fix: (v) => {
+          const [k, mode] = v.split(':');
+          mark();
+          S.rooms[k].fix = mode;
         },
         uest: (v) => estimate(useAt(v)),
         uadd: (v) => {

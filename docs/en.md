@@ -58,6 +58,8 @@ happens, the interface offers to put them back.
 
 - Change a room temperature from its card or the **Maison** tab: for good, for a few hours, or until
   the next mode change. An open window or an empty home still comes first.
+- A room can keep the same mode while someone is home. It switches to away when everyone leaves. An
+  open window and the power limit still come first.
 - The estimated hours of an activity can be replaced by your own, up to 6 time slots.
 - Each activity of a room can have its own temperature.
 - Energy use comes from the power measured by each switch. The history kept by Gladys is read once,

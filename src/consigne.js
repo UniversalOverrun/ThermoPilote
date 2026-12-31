@@ -7,7 +7,7 @@ export const stateOf = (own) => `${own.mode}|${own.act ?? ''}`;
 
 /** Personne n'est là, absence prévue ou arrêt : le réglage normal passe devant. */
 const AWAY = ['Absence', 'Hors-gel', 'Arrêt'];
-export const holdable = (own) => !AWAY.includes(own.mode);
+export const holdable = (own) => Boolean(own.fixed) || !AWAY.includes(own.mode);
 
 /** `hold` : { t, until } en heures, ou { t, state } jusqu'au prochain changement. */
 export const holdOver = (hold, own, now) =>

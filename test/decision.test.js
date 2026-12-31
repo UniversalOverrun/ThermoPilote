@@ -558,3 +558,26 @@ test('horaires choisis : plusieurs plages, estimation si rien n’est choisi, an
   assert.equal(all.work.days, 'week');
   assert.deepEqual(hoursOf({ act: 'eat', how: 'man', h: [] }, night), hoursOf(auto, night));
 });
+
+test('mode fixe : ni les activités ni la nuit ne le changent, mais l’absence oui', () => {
+  const base = maison();
+  const run = (room, over = {}) => {
+    const rooms = base.rooms.map((r, i) => (i ? r : { ...r, types: ['bath'], ...room }));
+    const house = normalizeHouse({ ...base, rooms });
+    return decide(entree({ house, ...over })).rooms.salon;
+  };
+  const eco = { fix: 'Éco' };
+  for (const time of ['07:00', '14:00', '20:00', '23:30'])
+    assert.equal(run(eco, { now: at(`2026-12-30T${time}`) }).mode, 'Éco', time);
+  assert.equal(run({}, { now: at('2026-12-30T07:00') }).mode, 'Confort');
+  assert.equal(run(eco, { people: absent }).mode, 'Absence');
+  assert.equal(run({ fix: 'Hors-gel' }, { people: absent }).mode, 'Hors-gel');
+  assert.equal(normalizeHouse({ rooms: [{ fix: 'Tropical' }] }).rooms[0].fix, '');
+  // Une fenêtre ouverte garde la priorité.
+  const rooms = base.rooms.map((r) => ({ ...r, fix: 'Confort' }));
+  const open = decide(
+    entree({ house: { ...base, rooms }, windows: { salon: { open: true } }, now: HC }),
+  );
+  assert.equal(open.heaters.find((h) => h.room === 'salon').target, 7);
+  assert.equal(open.heaters.find((h) => h.room === 'cuisine').target, 19);
+});

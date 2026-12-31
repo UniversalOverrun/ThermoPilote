@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Une pièce peut garder le même mode, par exemple Éco, tant que quelqu'un est là : ni les activités
+  ni la nuit ne le changent. Quand tout le monde est absent, elle passe en Absence.
+
 ## [0.1.9] - 2026-12-31
 
 ### Added

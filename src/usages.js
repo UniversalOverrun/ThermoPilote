@@ -224,10 +224,15 @@ const names = (people) => people.map((p) => p.name).join(' et ');
 /**
  * `home` : mode de toute la maison. Il reste valable pour une pièce de type inconnu ou « Autre », et
  * pendant une absence prévue, une relance ou un mode choisi à la main. Sans activité remplie, ce
- * sont celles estimées d'après le type de la pièce qui s'appliquent.
+ * sont celles estimées d'après le type de la pièce qui s'appliquent. Un mode fixe les remplace.
  */
 export function roomMode({ room, home, plan, people, config, phase, habits, temp, rate, now }) {
   if (!config.auto || phase.phase === 'away' || phase.phase === 'restart') return home;
+  if (room.fix)
+    // Hors-gel est déjà plus bas qu'Absence.
+    return home.mode === 'Absence' && room.fix !== 'Hors-gel'
+      ? home
+      : { mode: room.fix, why: 'Mode fixe choisi pour cette pièce', fixed: true };
   const uses = room.uses?.length ? room.uses : usual(room, plan.words).map(estimated);
   if (!uses.length) {
     // On ne fait que traverser un couloir, un palier ou des toilettes.

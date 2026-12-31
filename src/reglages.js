@@ -5,6 +5,7 @@ import { LOOKS } from './styles.js';
 import { ACTIVITIES, DAYS, ROOM_TYPES } from './usages.js';
 
 export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
+export const FIXED = ['', 'Confort', 'Nuit', 'Éco', 'Hors-gel'];
 export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
 
 export const DEFAULT_CONFIG = {
@@ -164,6 +165,8 @@ export function normalizeHouse(raw = {}) {
       h: number(room?.h, 0.5, 18, 3),
       t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
       rk: number(room?.rk, 0, 99, i + 1),
+      // Mode fixe quand quelqu'un est là : '' suit les activités.
+      fix: oneOf(room?.fix, FIXED, ''),
       // null : pas encore choisi, deviné d'après le nom.
       types: Array.isArray(room?.types) ? roomTypes(room.types) : null,
       uses: list(room?.uses, 8)

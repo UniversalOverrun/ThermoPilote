@@ -77,6 +77,9 @@ enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les r
 - **Changer la température** : sur la carte d'une pièce ou dans l'onglet **Maison**, pour de bon,
   pendant quelques heures, ou jusqu'au prochain changement de mode. Une fenêtre ouverte ou le départ
   de tout le monde passe avant.
+- **Mode fixe** : dans **Activités** ou sur le plan, une pièce peut rester en Confort, Nuit, Éco ou
+  Hors-gel tant que quelqu'un est là. Sinon elle passe en Absence. Une fenêtre ouverte et la limite de
+  puissance passent avant.
 - **Horaires d'une activité** : estimés par défaut. « Horaires choisis » part de ces heures, que tu
   peux changer, avec jusqu'à 6 plages. Tu peux revenir à l'estimation quand tu veux.
 - **Température d'un horaire** : dans **Activités**. Vide, celle du mode s'applique.

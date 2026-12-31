@@ -234,7 +234,14 @@ export function decide(input) {
       hold: held ? { t: hold.t, until: hold.until } : null,
     };
     const airing = Boolean(windows[room.id]?.open);
-    if (!held && target !== null && own.mode === 'Confort' && boost !== null && boost <= 60)
+    if (
+      !held &&
+      !own.fixed &&
+      target !== null &&
+      own.mode === 'Confort' &&
+      boost !== null &&
+      boost <= 60
+    )
       target += 1;
     let lowTrust = false;
     if (target !== null && temp.estimated && temp.confidence < 30 && target > room.t[4]) {
