@@ -837,7 +837,7 @@
                   .map((q) => esc(q.name))
                   .join(' ni ')
               : ''
-          }</small>
+          }</small>${kind(r, x.i)}
  <div class="st t"><b>Température</b>${e.t == null ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>' : e.estimated ? `<span>≈ ${n1(e.t)} °C, estimée (confiance ${e.confidence} %)</span><small>D'après ${esc(e.from)}, avec un écart habituel de ${n1(e.offset)} °C${e.heat ? ' et le chauffage récent' : ''}</small>` : `<span>${n1(e.t)} °C, mesurée</span>`}</div>
  ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}<div class="st t"><b>Vitesse de chauffe</b><span>${rate ? n1(rate) + ' °C par heure, apprise' : 'Pas encore apprise'}</span></div>
  <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
@@ -858,6 +858,28 @@
         eat: ['Manger', '7 h à 8 h 30, 12 h à 13 h 30, 19 h à 20 h 30'],
         work: ['Travailler', 'en semaine, 8 h 30 à 12 h et 13 h 30 à 18 h'],
         wash: ['Se laver', '6 h 30 à 9 h et 18 h 30 à 22 h'],
+      };
+      const TYPES = {
+        kitchen: 'Cuisine',
+        living: 'Salon',
+        dining: 'Salle à manger',
+        bedroom: 'Chambre',
+        office: 'Bureau',
+        bath: 'Salle de bain',
+        wc: 'Toilettes',
+        hall: 'Couloir, palier',
+        other: 'Autre',
+      };
+      const typesOf = (r) => r.types ?? D.guessed?.[r.id] ?? [];
+      const kind = (r, k) => {
+        const t = typesOf(r);
+        return `<div class="st t"><b id="kind${k}">Type de pièce</b><div class="row" role="group" aria-labelledby="kind${k}">${Object.entries(
+          TYPES,
+        )
+          .map(([v, l]) => btn(`type:${k}:${v}`, l, t.includes(v)))
+          .join(
+            '',
+          )}</div><small>${!t.length ? 'Choisis un type : il sert à estimer qui est où. Plusieurs sont possibles.' : r.types ? 'Plusieurs types sont possibles. Le nom reste libre.' : "Deviné d'après le nom. Touche un type pour corriger."}</small></div>`;
       };
       const use = (r, k, u, j) => {
         const p = `rooms.${k}.uses.${j}.`,
@@ -1033,7 +1055,11 @@
           `<div class="st"><h2>Qui utilise chaque pièce ?</h2><p>Une pièce passe en absence quand ses occupants sont absents, même si quelqu'un d'autre est à la maison. Elle passe en Éco seulement si elle reste inutilisée plusieurs heures : refroidir puis réchauffer pour une courte pause gagne très peu. Une pièce sans activité suit le mode de toute la maison.</p>${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}</div><ul>${S.rooms
             .map((r, k) => {
               const m = D.live?.decision?.rooms?.[r.id];
-              return `<li class="l" style="align-items:start"><div style="flex:1 1 170px"><h3>${esc(r.name)}</h3><small>${m ? `${m.mode} : ${esc(m.why)}` : esc(S.levels[r.l])}</small></div><div class="st t" style="flex:4 1 290px">${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div></div></li>`;
+              return `<li class="l" style="align-items:start"><div style="flex:1 1 170px"><h3>${esc(r.name)}</h3><small>${
+                typesOf(r)
+                  .map((t) => TYPES[t])
+                  .join(' et ') || 'Type à choisir'
+              }</small><br><small>${m ? `${m.mode} : ${esc(m.why)}` : esc(S.levels[r.l])}</small></div><div class="st t" style="flex:4 1 290px">${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div></div></li>`;
             })
             .join(
               '',
@@ -1225,13 +1251,23 @@
         adduse: (k) => {
           mark();
           (S.rooms[k].uses ??= []).push({
-            act: /chambre/i.test(S.rooms[k].name) ? 'sleep' : 'live',
+            act:
+              { kitchen: 'cook', dining: 'eat', bedroom: 'sleep', office: 'work', bath: 'wash' }[
+                typesOf(S.rooms[k])[0]
+              ] ?? 'live',
             who: [],
             how: 'auto',
             a: '18:00',
             b: '22:00',
             days: 'all',
           });
+        },
+        type: (v) => {
+          const [k, t] = v.split(':'),
+            q = S.rooms[k],
+            now = typesOf(q);
+          mark();
+          q.types = now.includes(t) ? now.filter((z) => z !== t) : [...now, t];
         },
         rmuse: (v) => {
           const [k, j] = v.split(':');

@@ -1,7 +1,7 @@
 // Réglages : ceux de la page Configuration de Gladys (config) et ceux de l'interface (house).
 import { parseRanges } from './temps.js';
 
-import { ACTIVITIES, DAYS } from './usages.js';
+import { ACTIVITIES, DAYS, ROOM_TYPES } from './usages.js';
 
 export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
 export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
@@ -110,6 +110,10 @@ export function normalizeHouse(raw = {}) {
       h: number(room?.h, 0.5, 18, 3),
       t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
       rk: number(room?.rk, 0, 99, i + 1),
+      // null : pas encore choisi, deviné d'après le nom.
+      types: Array.isArray(room?.types)
+        ? Object.keys(ROOM_TYPES).filter((type) => room.types.includes(type))
+        : null,
       uses: list(room?.uses, 8)
         .filter((use) => Object.hasOwn(ACTIVITIES, use?.act ?? ''))
         .map((use) => ({

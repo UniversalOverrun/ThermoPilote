@@ -57,14 +57,43 @@ function pauseLength(hours, now, limit) {
 
 // L'endroit le plus probable d'abord, quand plusieurs activités ont lieu à la même heure.
 const LIKELY = ['sleep', 'cook', 'eat', 'wash', 'work', 'live'];
-const BY_NAME = [
-  [/cuisine|kitchen/i, ['cook', 'eat']],
-  [/salon|s[ée]jour|salle? [aà] manger|living/i, ['live', 'eat']],
-  [/chambre|bedroom/i, ['sleep']],
-  [/bureau|travail|atelier|office/i, ['work']],
-  [/bain|douche|bath/i, ['wash']],
+/** Types de pièce proposés, et ce qu'on y fait d'habitude. Une pièce peut en avoir plusieurs. */
+export const ROOM_TYPES = {
+  kitchen: ['cook', 'eat'],
+  living: ['live'],
+  dining: ['eat'],
+  bedroom: ['sleep'],
+  office: ['work'],
+  bath: ['wash'],
+  wc: [],
+  hall: [],
+  other: [],
+};
+const NAMES = [
+  ['kitchen', /\b(cuisine|kitchen)\b/],
+  ['living', /\b(salon|sejour|living)\b/],
+  ['dining', /\b(manger|sam|dining)\b/],
+  ['bedroom', /\b(chambres?|chb|bedroom)\b/],
+  ['office', /\b(bureau|atelier|office)\b/],
+  ['bath', /\b(bains?|douche|sdb|sde|bathroom)\b/],
+  ['wc', /\b(wc|toilettes?|toilet)\b/],
+  ['hall', /\b(couloir|palier|entree|hall|escalier)\b/],
 ];
-const guess = (room) => (BY_NAME.find(([name]) => name.test(room.name))?.[1] ?? []).slice();
+
+/**
+ * Le nom est libre et ne sert qu'à préremplir le type quand il est évident.
+ * Un nom inconnu donne une liste vide : l'interface demande alors de choisir.
+ */
+export function guessTypes(name) {
+  const plain = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ');
+  return NAMES.filter(([, words]) => words.test(plain)).map(([type]) => type);
+}
+export const typesOf = (room) => room.types ?? guessTypes(room.name);
+const usual = (room) => [...new Set(typesOf(room).flatMap((type) => ROOM_TYPES[type]))];
 
 /**
  * Pièce où chacun est sans doute, en ce moment. La présence connue est celle de la maison : c'est
@@ -75,7 +104,7 @@ export function likelyRooms({ house, people, config, now }) {
   const options = house.rooms.flatMap((room) =>
     room.uses?.length
       ? room.uses.map((use) => ({ room, use }))
-      : guess(room).map((act) => ({ room, use: { act, who: [], how: 'auto' }, guessed: true })),
+      : usual(room).map((act) => ({ room, use: { act, who: [], how: 'auto' }, guessed: true })),
   );
   const active = options
     .filter(({ use }) => activeAt(hoursOf(use, config.nightRanges), now))

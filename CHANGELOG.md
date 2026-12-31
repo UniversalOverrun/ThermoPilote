@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Le type de chaque pièce se choisit dans une liste, un ou plusieurs par pièce. Le nom
+  devient libre : il ne sert qu'à préremplir un type évident.
+
 ## [0.1.4] - 2026-12-31
 
 ### Added

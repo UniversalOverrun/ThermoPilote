@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import { decide } from '../src/decision.js';
+import { guessTypes, typesOf } from '../src/usages.js';
 import { HOUR, MIN } from '../src/temps.js';
 import { normalizeHouse } from '../src/reglages.js';
 
@@ -362,7 +363,7 @@ test('pièce estimée : priorité quand la puissance manque, sans changer les mo
   const people = [{ id: 'a', name: 'Ana', in: true }];
   const run = (time, over = {}) => {
     const house = normalizeHouse({ ...maison(), people });
-    house.rooms[2].name = 'Bureau';
+    house.rooms[2].types = ['office'];
     return decide(entree({ house, people, now: at(time), ...over }));
   };
   const place = (time) => run(time).likely.a?.rooms;
@@ -395,4 +396,17 @@ test('une courte pause ne change pas le mode d’une pièce', () => {
   assert.equal(mode('2026-12-30T10:00').cuisine.mode, 'Confort');
   assert.match(mode('2026-12-30T10:00').cuisine.why, /Courte pause/);
   assert.equal(mode('2026-12-30T10:00').chambre.mode, 'Éco');
+});
+
+test('type de pièce : choisi dans la liste, sinon deviné seulement s’il est évident', () => {
+  assert.deepEqual(guessTypes('Salon Salla A Manger'), ['living', 'dining']);
+  assert.deepEqual(guessTypes('SdB étage'), ['bath']);
+  assert.deepEqual(guessTypes('Séjour'), ['living']);
+  for (const name of ['Cuisne', 'Le QG de Léo', 'Chamonix', ''])
+    assert.deepEqual(guessTypes(name), []);
+  const room = (over) => normalizeHouse({ rooms: [{ name: 'Cuisine', ...over }] }).rooms[0];
+  assert.equal(room({}).types, null);
+  assert.deepEqual(typesOf(room({})), ['kitchen']);
+  assert.deepEqual(typesOf(room({ types: ['bedroom', 'bidon'] })), ['bedroom']);
+  assert.deepEqual(typesOf(room({ types: [] })), []);
 });

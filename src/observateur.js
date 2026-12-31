@@ -8,6 +8,7 @@ import { learnOffsets, learnPower, learnRate, learnWater } from './apprentissage
 import { normalizeConfig, normalizeHouse } from './reglages.js';
 import { circuitsOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
+import { guessTypes } from './usages.js';
 import { readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey } from './gladys.js';
 import { HOUR, MIN } from './temps.js';
@@ -362,6 +363,7 @@ export function createObserver({
         now: clock(),
         rev,
         house,
+        guessed: Object.fromEntries(house.rooms.map((r) => [r.id, guessTypes(r.name)])),
         config: shown,
         linked: Boolean(access),
         account: access?.account ?? null,
