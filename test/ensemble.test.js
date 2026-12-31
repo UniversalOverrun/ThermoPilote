@@ -213,6 +213,17 @@ test('maison dessinée : décisions, estimation, puissance et défauts', async (
   assert.ok(journal.length >= 4);
 });
 
+test('plan : une page ancienne est refusée, la même page enregistre à la suite', async () => {
+  const { body } = await api('GET', '/api/state');
+  const put = (rev, by) => api('PUT', `/api/house?rev=${rev}&by=${by}`, body.house);
+  assert.equal((await put(body.rev, 'a')).status, 200);
+  assert.equal((await put(body.rev, 'a')).status, 200);
+  assert.equal((await put(body.rev, 'b')).status, 409);
+  // Une carte du tableau de bord a changé la maison entre-temps.
+  await app.observer.setHouse(body.house);
+  assert.equal((await put(body.rev, 'a')).status, 409);
+});
+
 test('cartes avec la maison : contenu accepté par Gladys', async () => {
   const get = async (key) => {
     const { success, data, error } = await gladys.fake.widgetGet(key, {

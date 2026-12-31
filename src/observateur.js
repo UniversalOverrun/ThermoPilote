@@ -53,6 +53,7 @@ export function createObserver({
   let saved = 0;
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
+  let writer = null;
   const runs = {};
   let previous = {};
   const listeners = new Set();
@@ -316,12 +317,14 @@ export function createObserver({
       return refresh();
     },
     saveConfig,
-    async setHouse(raw, from) {
-      if (from !== undefined && from !== rev) {
+    async setHouse(raw, from, by = null) {
+      // La même page peut enregistrer de nouveau avant d'avoir reçu la réponse précédente.
+      if (from !== undefined && from !== rev && !(by && by === writer)) {
         const text =
           'Le plan a changé ailleurs. La dernière version est affichée : refais ta modification';
         throw Object.assign(new Error(text), { status: 409 });
       }
+      writer = by;
       house = normalizeHouse(raw);
       house.words = learnWords(house.rooms, house.words);
       rev = Math.max(rev + 1, Date.now());

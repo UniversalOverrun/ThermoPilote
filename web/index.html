@@ -484,33 +484,47 @@
         }
         offline = '';
       };
+      // Un seul enregistrement à la fois. Ce qui change pendant l'envoi part juste après, et la
+      // réponse d'un envoi plus ancien ne remplace jamais ce qui est affiché.
+      const page = Math.random().toString(36).slice(2, 12);
+      let sending = false;
+      const upload = async () => {
+        if (sending || !dirty) return;
+        sending = true;
+        const mine = dirty;
+        try {
+          const d = await api('PUT', `/api/house?rev=${rev}&by=${page}`, S);
+          if (mine === dirty) dirty = 0;
+          rev = d.rev;
+          take(d);
+          if (!dirty) status = 'Enregistré';
+        } catch (e) {
+          if (e.status === 401) return login();
+          if (e.status === 409) {
+            dirty = 0;
+            undo.length = 0;
+            V.sel = null;
+            rev = 0;
+            await api('GET', '/api/state').then(take, () => {});
+            status = e.message;
+            return render();
+          }
+          status = 'Non enregistré : ' + e.message + '. Nouvel essai dans 10 secondes.';
+          return refreshView();
+        } finally {
+          sending = false;
+        }
+        refreshView();
+        if (dirty) later();
+      };
+      const later = () => {
+        clearTimeout(timer);
+        timer = setTimeout(upload, 600);
+      };
       const save = () => {
         dirty++;
         status = 'Enregistrement…';
-        clearTimeout(timer);
-        timer = setTimeout(async () => {
-          const mine = dirty;
-          try {
-            const d = await api('PUT', '/api/house?rev=' + rev, S);
-            if (mine === dirty) dirty = 0;
-            rev = d.rev;
-            take(d);
-            status = 'Enregistré';
-          } catch (e) {
-            if (e.status === 401) return login();
-            if (e.status === 409) {
-              dirty = 0;
-              undo.length = 0;
-              V.sel = null;
-              rev = 0;
-              await api('GET', '/api/state').then(take, () => {});
-              status = e.message;
-              return render();
-            }
-            status = 'Non enregistré : ' + e.message + '. Nouvel essai dans 10 secondes.';
-          }
-          refreshView();
-        }, 600);
+        later();
       };
       const mark = () => {
         undo.push(JSON.stringify([S.rooms, S.items]));
@@ -1150,9 +1164,13 @@
         drag ||
         (['INPUT', 'SELECT'].includes(document.activeElement?.tagName) &&
           $('#app').contains(document.activeElement));
+      let press = false,
+        stale = false;
       const refreshView = () => {
         if (!D) return;
-        busy() ? head() : render();
+        // Redessiner entre l'appui et le relâchement ferait perdre le clic.
+        if (press) stale = true;
+        else busy() ? head() : render();
       };
       const login = (msg = '') => {
         D = null;
@@ -1424,8 +1442,7 @@
         if (o) o.textContent = e.target.value;
       });
       // Redessiner la page pendant un clic ou un passage au champ suivant l'annulerait : on attend.
-      let press = false,
-        owed = false,
+      let owed = false,
         idle;
       const settle = () => {
         owed = true;
@@ -1441,10 +1458,14 @@
       const release = () => {
         press = false;
         if (owed) settle();
+        else if (stale) setTimeout(refreshView);
+        stale = false;
       };
       document.addEventListener('pointerdown', () => (press = true), true);
       document.addEventListener('pointerup', release, true);
       document.addEventListener('pointercancel', release, true);
+      // Bouton relâché en dehors de la page.
+      document.addEventListener('pointermove', (e) => press && !e.buttons && release(), true);
       const store = (t) => {
         const p = t.dataset.s;
         if (/^(rooms|items)/.test(p)) mark();

@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Un élément retiré pendant un enregistrement ne revient plus, dans tous les onglets et
+  sur le plan. Un clic n'est plus perdu quand la page se met à jour au même moment.
+
 ## [0.1.5] - 2026-12-31
 
 ### Added
