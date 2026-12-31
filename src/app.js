@@ -29,6 +29,9 @@ const LABELS = Object.fromEntries(
     ]),
 );
 
+// Gladys accepte une demande d'actualisation par carte toutes les 10 secondes.
+const NUDGE = 10.5e3;
+
 export async function createApp({
   gladys,
   base,
@@ -38,6 +41,7 @@ export async function createApp({
   fetcher,
   log = console,
   period = 30e3,
+  pause = NUDGE,
 }) {
   let relayReady = false;
   const store = createStore(directory);
@@ -78,9 +82,25 @@ export async function createApp({
     if (!image) throw new Error('Image inconnue');
     return image;
   });
-  const refreshWidgets = () => {
-    if (gladys.connected) for (const key of Object.keys(WIDGETS)) gladys.requestWidgetRefresh(key);
+  // Une demande trop proche de la précédente serait ignorée par Gladys et la carte garderait
+  // l'ancien état : on la fait alors partir dès que Gladys peut l'accepter.
+  const nudges = new Map(); // carte → { at, timer }
+  const nudge = (key) => {
+    const { at = -Infinity, timer } = nudges.get(key) ?? {};
+    if (timer) return;
+    const wait = at + pause - Date.now();
+    if (wait > 0) {
+      const later = setTimeout(() => {
+        nudges.set(key, { at });
+        nudge(key);
+      }, wait);
+      nudges.set(key, { at, timer: later });
+    } else if (gladys.connected) {
+      nudges.set(key, { at: Date.now() });
+      gladys.requestWidgetRefresh(key);
+    }
   };
+  const refreshWidgets = () => Object.keys(WIDGETS).forEach(nudge);
 
   async function status() {
     if (!gladys.connected) return;
@@ -112,8 +132,7 @@ export async function createApp({
   let mood = null;
   observer.onChange(() => {
     const next = moodOf(observer.snapshot());
-    if (gladys.connected && mood && next !== mood)
-      for (const key of ['maison', 'piece']) gladys.requestWidgetRefresh(key);
+    if (mood && next !== mood) for (const key of ['maison', 'piece']) nudge(key);
     mood = next;
   });
   observer.onChange(() => status().catch((e) => log.warn(`État non envoyé : ${e.message}`)));
@@ -160,6 +179,7 @@ export async function createApp({
     observer,
     web,
     async stop() {
+      for (const { timer } of nudges.values()) clearTimeout(timer);
       clearInterval(timer);
       await observer.persist();
       web.server.closeAllConnections();

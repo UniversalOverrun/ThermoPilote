@@ -409,9 +409,11 @@ export function createObserver({
     refresh,
     persist,
     onChange: (listener) => listeners.add(listener),
-    setConfig(raw) {
+    async setConfig(raw) {
       config = normalizeConfig(raw);
-      return refresh(true);
+      // Un passage déjà lancé a pu décider avec l'ancien réglage.
+      if (running) await running;
+      await refresh(true);
     },
     saveConfig,
     /** L'interface est ouverte : les listes d'appareils doivent être à jour. */

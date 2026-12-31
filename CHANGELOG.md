@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Deux réglages changés à moins de 10 secondes d'écart : les cartes du tableau de bord suivent aussi
+  le second. Elles pouvaient rester sur le premier pendant une minute, ou plus.
+
 ## [0.1.10] - 2026-12-31
 
 ### Added

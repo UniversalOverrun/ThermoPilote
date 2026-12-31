@@ -129,6 +129,7 @@ before(async () => {
     port,
     log: silent,
     period: 1e9,
+    pause: 200,
   });
   app.direct = `http://127.0.0.1:${port}`;
   await gladys.connect();
@@ -320,6 +321,46 @@ test('cartes avec la maison : contenu accepté par Gladys', async () => {
   );
   assert.equal((await gladys.fake.widgetAction('energie', 'eau_force', {}, {})).success, true);
   assert.equal(app.observer.config.wh_mode, 'force');
+});
+
+test('été coché puis décoché tout de suite : chaque carte est redemandée après le dernier changement', async () => {
+  // Comme Gladys : une demande trop proche de la précédente est perdue, l'ancien contenu reste.
+  const cards = Object.keys(WIDGETS);
+  const shown = {};
+  const taken = {};
+  const send = gladys.requestWidgetRefresh.bind(gladys);
+  const jobs = [];
+  gladys.requestWidgetRefresh = (key) => {
+    send(key);
+    if (Date.now() - (taken[key] ?? 0) < 190) return;
+    taken[key] = Date.now();
+    jobs.push(
+      gladys.fake.widgetGet(key, { settings: {} }).then(({ data }) => {
+        shown[key] = JSON.stringify(data.content ?? data);
+      }),
+    );
+  };
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r, 450));
+    await Promise.all(jobs);
+  };
+  const summer = /Arrêt pour l’été|Été : tous|c’est l’été|Fin de l’été/;
+  try {
+    for (const [first, then] of [
+      [true, false],
+      [false, true],
+    ]) {
+      await app.observer.saveConfig({ summer: first });
+      await app.observer.saveConfig({ summer: then });
+      await settle();
+      assert.deepEqual(Object.keys(shown).sort(), [...cards].sort());
+      for (const key of ['maison', 'reglages']) assert.equal(summer.test(shown[key]), then, key);
+      if (!then) for (const key of cards) assert.doesNotMatch(shown[key], summer, key);
+    }
+  } finally {
+    gladys.requestWidgetRefresh = send;
+    await app.observer.saveConfig({ summer: false });
+  }
 });
 
 test('panne de Gladys : la dernière photo reste, avec une erreur visible', async () => {
