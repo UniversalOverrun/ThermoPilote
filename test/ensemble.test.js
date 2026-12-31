@@ -708,7 +708,7 @@ test('carte Maison : quatre façons de nommer les pièces', async () => {
   const over = { decision: { ...s.live.decision, heaters }, windows: {} };
   const svg = drawHouse({ ...s, house: plan, live: { ...s.live, ...over } }, { names: 'cotes' });
   assert.match(svg, />Toilettes</);
-  assert.equal(svg.match(/data-flame="on"/g).length, 1);
+  assert.equal(svg.match(/data-flame="on"/g).length, heaters.filter((h) => h.real).length);
   assert.equal(svg.match(/data-flame/g).length, s.house.rooms.length);
   // Capteur en panne : l'état du chauffage reste écrit, la panne est en dessous.
   const sensor = s.house.items.find((i) => i.k === 'sensor');
