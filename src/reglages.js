@@ -3,6 +3,7 @@ import { CONTRACTS, PRICES } from './tarif.js';
 import { formatRanges, parseRanges } from './temps.js';
 
 import { givePlaces } from './cartes.js';
+import { SUN_USES } from './soleil.js';
 import { LOOKS } from './styles.js';
 import { ACTIVITIES, DAYS, ROOM_TYPES } from './usages.js';
 
@@ -47,6 +48,7 @@ export const DEFAULT_CONFIG = {
   window_drop: 1,
   window_pause: 30,
   door_mode: 'eco', // porte ouverte vers une pièce moins chauffée : 'eco' ou 'warn' (prévenir seulement)
+  sun_use: 'off', // à quoi sert le courant en trop des panneaux solaires : voir SUN_USES
   wh_mode: 'smart',
   wh_time: 'auto',
   wh_max_hours: 3,
@@ -123,6 +125,7 @@ const CHOICES = {
   look: Object.keys(LOOKS),
   back_mode: ['eco', 'comfort'],
   door_mode: ['eco', 'warn'],
+  sun_use: SUN_USES,
   floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
   wh_mode: ['smart', 'auto', 'hc', 'force', 'off'],
@@ -188,6 +191,7 @@ export const emptyHouse = () => ({
   colors: { today: '', tomorrow: '' }, // appareils qui donnent la couleur Tempo ou le jour EJP
   stops: {},
   meter: '',
+  sun: '', // mesure du courant envoyé au réseau ; vide : trouvée toute seule
 });
 
 const text = (value, max = 80) => String(value ?? '').slice(0, max);
@@ -388,5 +392,6 @@ export function normalizeHouse(raw = {}) {
         .slice(0, 30),
     ),
     meter: text(raw.meter, 200),
+    sun: text(raw.sun, 200),
   };
 }

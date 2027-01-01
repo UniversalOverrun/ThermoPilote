@@ -257,6 +257,19 @@ Up to four water heaters, each with its own settings: **Appareils** tab, "Ajoute
 They heat together when the maximum power covers them and all the heaters. Otherwise they take turns, so
 that the heaters keep some power.
 
+### Solar panels
+
+Power your home would send to the grid can heat water or a room instead. Choose in **Réglages**, « Panneaux solaires », or in
+the Gladys configuration: nothing (default), hot water, hot water then a room in use, or a room in use only.
+
+- It needs a device in Gladys that tells how much power goes to the grid. It is found automatically, and you can pick another.
+  Production alone is not enough.
+- A device starts once the surplus covers 80 % of its power for 5 minutes, and stops below half. Short clouds change nothing.
+- The room gets 1 °C more, one room at a time. Off-peak hours still heat the water if the sun was not enough.
+- Displayed costs count this power at your contract price, so they are slightly too high.
+
+Tested in simulation only, not yet with real panels.
+
 ## 8. Contract and prices
 
 In **Réglages**, « Contrat d'électricité »: flat price, off-peak, cheaper weekends, super off-peak, Tempo or EJP. Only the

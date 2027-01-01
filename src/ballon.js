@@ -101,7 +101,10 @@ const cold = (outside) => Math.min(22, Math.max(5, 4 + 0.7 * outside));
 const need = (outside) => (outside == null ? null : HOT - cold(outside));
 
 /** Suit la chauffe du jour, et retient ce qu'il a fallu à chaque journée finie avec l'eau chaude. */
-export function trackWater(memory, { ranges, plan, reading, outside = null, people = null, now }) {
+export function trackWater(
+  memory,
+  { ranges, plan, reading, outside = null, people = null, sun = false, now },
+) {
   const step = Math.min(10 * MIN, now - (memory.seen ?? now));
   memory.seen = now;
   if (outside !== null) {
@@ -114,6 +117,7 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, peop
     const done = memory.day;
     // Un imprévu n'est pas un jour ordinaire : il n'apprend rien.
     if (done?.odd) memory.short = 0;
+    else if (done?.sun) memory.short ??= 0;
     else if (done?.hot && done.used >= 0.25)
       memory.full = [
         ...(memory.full ?? []),
@@ -127,9 +131,12 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, peop
     else if (done?.used > 0 && !done.hot) memory.short = Math.min(4, (memory.short ?? 0) + 0.5);
     // Cette journée commence par réchauffer l'eau de la précédente : ce sont ses personnes qui comptent.
     memory.day = { key, used: 0, hot: false, before: done?.people ?? null };
+    // L'eau déjà chauffée par le soleil fausse aussi la journée suivante.
+    if (done?.noon) memory.day.sun = true;
   }
   const { day } = memory;
   if (memory.surprise) day.odd = true;
+  if (sun) Object.assign(day, { sun: true, noon: true });
   if (people !== null) day.people = Math.max(day.people ?? 0, people);
   const range = currentRange(ranges, now);
   // Temps partagé : l'eau a servi entre les deux plages, la seconde chauffe de nouveau.

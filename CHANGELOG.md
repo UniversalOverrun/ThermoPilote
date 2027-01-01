@@ -8,6 +8,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Panneaux solaires, au choix : le courant en trop chauffe l'eau, puis une pièce occupée (1 °C de plus), ou l'un des deux
+  seulement. Éteint au départ. Il faut une mesure de ce qui part sur le réseau, lue dans Gladys.
 - Bilan du mois, dans l'onglet Énergie et sur la carte Énergie : kWh et coût par pièce, face au mois d'avant, sur autant
   de jours et avec le même froid dehors. Il dit ce qui ne peut pas être comparé.
 - Onglet Apprentissage : en pause ou en cours pour chaque pièce, pourquoi et depuis quand, et la montée à partir de

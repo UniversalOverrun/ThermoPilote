@@ -1,4 +1,5 @@
 // Boucle principale : lire Gladys, apprendre, décider, noter. Jamais de commande.
+import { readSun, sunSource } from './soleil.js';
 import { randomUUID } from 'node:crypto';
 import { isOwn } from './appareil.js';
 import { createArchive, rowOf, slotOf } from './archive.js';
@@ -210,7 +211,16 @@ export function createObserver({
   };
   let journal = [];
   let live = null;
-  let choices = { sensor: [], heater: [], meter: [], presence: [], window: [], day: [], price: [] };
+  let choices = {
+    sensor: [],
+    heater: [],
+    meter: [],
+    presence: [],
+    window: [],
+    day: [],
+    price: [],
+    sun: [],
+  };
   let users = [];
   let error = null;
   let counted = null; // personnes présentes à la dernière lecture
@@ -239,6 +249,7 @@ export function createObserver({
   let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
   let peeking = false;
   let summed = -Infinity; // derniers totaux par mois
+  let sunState = {}; // ce que le courant en trop des panneaux chauffe en ce moment
   const rateLog = {}; // vitesses d'avant les dernières chauffes
   const blanks = new Set(); // pièces sans température en ce moment
   const lastTemps = {}; // dernière température trouvée, pièce par pièce
@@ -301,6 +312,7 @@ export function createObserver({
     const used = new Set(
       [
         house.meter,
+        config.sun_use !== 'off' && sunSource(house, choices.sun),
         house.wh.dev,
         ...Object.values(house.colors),
         ...Object.values(house.rates),
@@ -497,6 +509,7 @@ export function createObserver({
         reading,
         outside: air,
         people: counted,
+        sun: Boolean(reading.on && sunState.runs?.[id]),
         now,
       });
     }
@@ -737,6 +750,8 @@ export function createObserver({
       early: memory.early,
       started: memory.started,
       doors,
+      sun: config.sun_use === 'off' ? null : readSun(index, sunSource(house, choices.sun), now),
+      sunState: config.sun_use === 'off' ? {} : sunState,
       virtual: memory.virtual,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
     });
@@ -745,6 +760,7 @@ export function createObserver({
     memory.early = decision.ahead.early;
     memory.started = decision.started;
     memory.balance = decision.balance;
+    sunState = decision.sunState;
     for (const tank of decision.waters) {
       const water = tank.id === 'wh' ? memory.water : memory.waters[tank.id];
       if (water) water.run = tank.on || tank.held ? (tank.run ?? null) : null;

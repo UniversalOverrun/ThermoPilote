@@ -11,7 +11,12 @@
   "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/cover.png",
   "transports": ["local"],
-  "network_discovery": [{ "type": "mdns", "service": "_http._tcp" }],
+  "network_discovery": [
+    {
+      "type": "mdns",
+      "service": "_http._tcp"
+    }
+  ],
   "categories": ["energy", "climate"],
   "keywords": [
     "chauffage",
@@ -761,6 +766,57 @@
         "fr": "Plus simple à remplir dans l'interface. Date de début, puis les prix. Contrat heures creuses : pleines, puis creuses. Exemple : 2030-02-01 0.21 0.16"
       },
       "default": ""
+    },
+    {
+      "key": "s_sun",
+      "type": "section",
+      "label": {
+        "en": "Solar panels",
+        "fr": "Panneaux solaires"
+      }
+    },
+    {
+      "key": "sun_use",
+      "type": "select",
+      "label": {
+        "en": "What the surplus power is used for",
+        "fr": "À quoi sert le courant en trop"
+      },
+      "description": {
+        "en": "Only with solar panels, when a device in Gladys tells how much power goes to the grid. A room in use gets 1 °C more, one room at a time.",
+        "fr": "Seulement avec des panneaux solaires, quand un appareil de Gladys dit ce qui part sur le réseau. Une pièce occupée reçoit 1 °C de plus, une seule à la fois."
+      },
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "label": {
+            "en": "Nothing",
+            "fr": "À rien"
+          }
+        },
+        {
+          "value": "water",
+          "label": {
+            "en": "Hot water",
+            "fr": "L'eau chaude"
+          }
+        },
+        {
+          "value": "both",
+          "label": {
+            "en": "Hot water, then a room in use",
+            "fr": "L'eau chaude, puis une pièce occupée"
+          }
+        },
+        {
+          "value": "rooms",
+          "label": {
+            "en": "A room in use only",
+            "fr": "Une pièce occupée seulement"
+          }
+        }
+      ]
     },
     {
       "key": "s_water",

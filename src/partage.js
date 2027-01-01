@@ -167,6 +167,7 @@ export function keepKnown(house, known) {
     tanks: house.tanks.map((t) => ({ ...t, dev: check(t.dev, t.name) })),
     people: house.people.map((p) => ({ ...p, ref: check(p.ref, `Présence de ${p.name}`) })),
     meter: check(house.meter, 'Compteur général'),
+    sun: check(house.sun, 'Panneaux solaires'),
     colors: pick(house.colors, 'Couleur du jour'),
     rates: pick(house.rates, 'Prix du kWh'),
   };
@@ -373,6 +374,7 @@ export function readExport(
 export const refsOf = (house) =>
   [
     house.meter,
+    house.sun,
     house.deal,
     house.wh.dev,
     ...house.tanks.map((t) => t.dev),
@@ -399,7 +401,7 @@ export function namesIn(house, users = []) {
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const WORDS = new Set(['category', 'type', 'unit', 'kind', 'use', 'mode']); // mots de Gladys, jamais un nom
-const REFS = new Set(['ref', 'dev', 'selector', 'measure', 'meter']);
+const REFS = new Set(['ref', 'dev', 'selector', 'measure', 'meter', 'sun']);
 
 /**
  * Remplace les noms. `names` : mots → ce qui les remplace, aussi à l'intérieur d'un texte. `refs` : identifiants

@@ -20,6 +20,7 @@ import { cheapStart, storeHeat } from './avance.js';
 import { nextArrival, presenceAt } from './presence.js';
 import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
+import { fullNow, sunStep } from './soleil.js';
 import { DEFAULT_DELAY, houseRest } from './puissance.js';
 
 // Quand la puissance manque, une pièce occupée passe devant une pièce vide, sauf si celle-ci est
@@ -539,6 +540,7 @@ export function decide(given) {
     const planned = gone && (ownTrip.water === null || ownTrip.water > now);
     return {
       ...water,
+      resting: Boolean(resting),
       ...(planned ? { nextAt: ownTrip.water } : {}),
       stopAt: resting ? null : stopOf(water, own, now),
       // Rien à annoncer pendant une chauffe, ni quand il est arrêté ou allumé à la main.
@@ -570,6 +572,86 @@ export function decide(given) {
     };
   });
   const [water] = tanks;
+  const likely = likelyRooms({ house, people, config, now });
+  const usedBy = (room) =>
+    people.filter((p) => likely[p.id]?.rooms.includes(room.id)).map((p) => p.name);
+  const ownOf = (room) => {
+    const wanted = roomMode({
+      room,
+      home: { mode, why },
+      plan: house,
+      people,
+      config,
+      phase,
+      habits: input.peopleHabits ?? {},
+      temp: temps[room.id]?.t ?? null,
+      rate: learned.rates[room.id] ?? 1,
+      now,
+      early,
+      started: input.started?.rooms[room.id] ?? null,
+    });
+    return home ? wanted : beforeBack(config, wanted);
+  };
+
+  // Courant en trop des panneaux : l'eau qui attendait les heures creuses, puis une pièce occupée.
+  const sunUse = input.sun || input.sunState?.runs ? (config.sun_use ?? 'off') : 'off';
+  const sunBefore = input.sunState ?? {};
+  const sunFull = { ...sunBefore.full };
+  const sunList = [];
+  if (['water', 'both'].includes(sunUse))
+    for (const tank of tanks) {
+      const ours = sunBefore.runs?.[tank.id];
+      if (!tank.dev || tank.forced || tank.on || !(tank.usual || tank.startAt)) continue;
+      // Alimenté et ne consomme plus : l'eau est chaude.
+      if (ours && tank.resting) sunFull[tank.id] = now;
+      if (fullNow({ full: sunFull }, tank.id, now)) continue;
+      const used = tank.real ? (tank.realPower ?? tank.power) : 0;
+      sunList.push({ id: tank.id, power: tank.power, used });
+    }
+  const sunRoom = ['both', 'rooms'].includes(sunUse) ? roomForSun() : null;
+  if (sunRoom) sunList.push(sunRoom);
+  const sun = sunStep({ ...sunBefore, full: sunFull }, { sun: input.sun, list: sunList, now });
+  for (const tank of tanks)
+    if (sun.runs[tank.id])
+      Object.assign(tank, {
+        on: true,
+        sun: true,
+        needs: true,
+        usual: false,
+        why: 'Courant en trop des panneaux solaires',
+        next: undefined,
+      });
+
+  /** Une pièce en Confort, déjà à sa température : elle peut prendre 1 °C d'avance. La même tant que c'est possible. */
+  function roomForSun() {
+    if (!home || phase.phase === 'away' || phase.phase === 'restart') return null;
+    const able = house.rooms.flatMap((room) => {
+      const items = usable(house, room).filter((i) => i.dev);
+      const own = ownOf(room);
+      const temp = temps[room.id];
+      const goal = usualTarget(room, own);
+      const id = `r:${room.id}`;
+      const ours = Boolean(sunBefore.runs?.[id]);
+      const held = input.holds?.[room.id] && !holdOver(input.holds[room.id], own, now);
+      if (!items.length || held || own.fixed || own.mode !== 'Confort' || goal === null) return [];
+      if (temp?.t == null || temp.estimated || windows[room.id]?.open) return [];
+      if (
+        temp.t < goal - config.hysteresis ||
+        temp.t >= goal + (ours ? 1 + config.hysteresis : 0.5)
+      )
+        return [];
+      const seen = new Set();
+      const used = items.reduce((sum, i) => {
+        const r = readings[i.id];
+        if (!r?.on || seen.has(i.dev)) return sum;
+        seen.add(i.dev);
+        return sum + (r.power ?? powerOf(i, learned.power ?? {}));
+      }, 0);
+      const power = heatPower(house, items, learned.power);
+      return [{ id, room, power, used, ours, busy: usedBy(room).length > 0, rank: room.rk }];
+    });
+    return able.sort((a, b) => b.ours - a.ours || b.busy - a.busy || a.rank - b.rank)[0] ?? null;
+  }
 
   // Reste de la maison = compteur - circuits pilotés mesurés.
   // Deux chauffages sur le même contacteur donnent la même mesure : elle ne compte qu'une fois.
@@ -586,7 +668,7 @@ export function decide(given) {
   const margin = meter === null ? Math.max(config.margin * 2, 500) : config.margin;
   // Appareil injoignable ou resté allumé sans mesure : sa puissance est considérée comme prise.
   const limit = config.max_power - margin;
-  let left = limit - other - (water.needs ? water.power : 0);
+  let left = limit - other - (water.needs && !water.sun ? water.power : 0);
   // Un nouveau départ doit tenir même si le compteur n'a pas encore vu les derniers changements.
   const doubt = rest.start - rest.keep;
   // Juste éteint, à la main ou non : il se repose d'abord, comme un chauffage.
@@ -609,9 +691,12 @@ export function decide(given) {
   // devait partir le plus tôt. Une marche forcée, choisie à la main, passe aussi.
   const asking = tanks.filter((t) => t.needs || t.waiting);
   const leader =
-    asking.find((t) => t === water) ?? asking.find((t) => t.real) ?? asking.at(-1) ?? null;
-  const chosen = (t) => t === leader || t.asked || t.why === 'Marche forcée';
-  const extra = asking.filter((t) => t !== water && !chosen(t));
+    asking.find((t) => t === water && !t.sun) ??
+    asking.find((t) => t.real) ??
+    asking.at(-1) ??
+    null;
+  const chosen = (t) => (t === leader && !t.sun) || t.asked || t.why === 'Marche forcée';
+  const extra = asking.filter((t) => t.sun || (t !== water && !chosen(t)));
   for (const tank of tanks.slice(1))
     if (tank.needs && chosen(tank)) serve(tank, 'Attend son tour : pas assez de puissance');
 
@@ -631,26 +716,6 @@ export function decide(given) {
   const dear = rate(now).dear && phase.phase !== 'restart';
   const circuitsToDecide = new Map();
   const rooms = {};
-  const likely = likelyRooms({ house, people, config, now });
-  const usedBy = (room) =>
-    people.filter((p) => likely[p.id]?.rooms.includes(room.id)).map((p) => p.name);
-  const ownOf = (room) => {
-    const wanted = roomMode({
-      room,
-      home: { mode, why },
-      plan: house,
-      people,
-      config,
-      phase,
-      habits: input.peopleHabits ?? {},
-      temp: temps[room.id]?.t ?? null,
-      rate: learned.rates[room.id] ?? 1,
-      now,
-      early,
-      started: input.started?.rooms[room.id] ?? null,
-    });
-    return home ? wanted : beforeBack(config, wanted);
-  };
   const doors = input.doors ?? [];
   // Seulement pour les portes ouvertes : ce que chaque pièce chauffée viserait, portes fermées.
   const targets = Object.fromEntries(
@@ -674,7 +739,11 @@ export function decide(given) {
     };
     const stopped = held && hold.t === null;
     const airing = Boolean(windows[room.id]?.open);
-    if (!held && !own.fixed && target !== null && own.mode === 'Confort' && rises) {
+    // Courant en trop : 1 °C d'avance, gardé dans les murs.
+    if (sunRoom?.room === room && sun.runs[`r:${room.id}`]) {
+      target += 1;
+      rooms[room.id].why += '. 1 °C de plus : courant en trop des panneaux';
+    } else if (!held && !own.fixed && target !== null && own.mode === 'Confort' && rises) {
       target += 1;
       rooms[room.id].why += '. 1 °C de plus avant la fin des heures creuses';
     }
@@ -782,7 +851,7 @@ export function decide(given) {
   const freezing = heaters.some((h) => h.wants && h.gap >= COLD);
   const firsts = extra.filter((t) => {
     const minutes = (now - (t.changedAt ?? 0)) / MIN;
-    return !freezing && (t.real ? minutes < config.max_on : minutes >= config.max_on);
+    return !t.sun && !freezing && (t.real ? minutes < config.max_on : minutes >= config.max_on);
   });
   for (const tank of firsts) serve(tank, LEAVES);
 
@@ -903,5 +972,9 @@ export function decide(given) {
     },
     virtual: next,
     balance: rest.balance,
+    sun: input.sun
+      ? { net: input.sun.net, room: (sunRoom && sun.runs[sunRoom.id] && sunRoom.room.id) || null }
+      : null,
+    sunState: sun,
   };
 }

@@ -1,5 +1,6 @@
 // Transforme la liste d'appareils de Gladys en lectures utiles. Lecture seule.
 import { isOwn } from './appareil.js';
+import { sunKind } from './soleil.js';
 import { HOUR, MIN } from './temps.js';
 
 const isPower = (f) =>
@@ -35,7 +36,8 @@ function describe(feature, entry, now) {
   if (isPrice(feature))
     return `${String(value).replace('.', ',')} ${{ EUR: '€', GBP: '£', USD: '$' }[MONEY[entry.unit]]}`;
   if (feature.category === 'risk') return String(value);
-  if (isPower(feature)) return `${Math.round(value * (entry.unit === 'kilowatt' ? 1000 : 1))} W`;
+  if (isPower(feature) || sunKind(feature))
+    return `${Math.round(value * (entry.unit === 'kilowatt' ? 1000 : 1))} W`;
   if (isSwitch(feature)) return value === 1 ? 'allumé' : 'éteint';
   if (feature.category === 'opening-sensor') return value === 0 ? 'ouvert' : 'fermé';
   return value === 1 ? 'actif' : 'inactif';
@@ -70,6 +72,7 @@ export function indexDevices(devices, now = Date.now()) {
     window: [],
     day: [],
     price: [],
+    sun: [],
   };
   for (const device of devices ?? []) {
     if (isOwn(device)) continue;
@@ -104,6 +107,14 @@ export function indexDevices(devices, now = Date.now()) {
             ? power.selector
             : null,
       };
+      const sun = sunKind(feature);
+      if (sun) {
+        entry.sun = sun;
+        // Le même appareil dit souvent aussi ce que la maison achète.
+        entry.bought = device.features.find(
+          (f) => f.category === 'grid-sensor' && f.type === 'input-power',
+        )?.selector;
+      }
       features[feature.selector] = entry;
       const choice = {
         value: feature.selector,
@@ -118,6 +129,7 @@ export function indexDevices(devices, now = Date.now()) {
       if (isPresence(feature)) choices.presence.push(choice);
       if (isOpening(feature)) choices.window.push(choice);
       if (isDay(feature)) choices.day.push(choice);
+      if (sun) choices.sun.push({ ...choice, net: sun === 'net' });
       if (isPrice(feature)) choices.price.push(choice);
     }
   }

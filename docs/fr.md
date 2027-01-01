@@ -341,6 +341,28 @@ puissance maximale suffit pour eux et pour tous les chauffages ; sinon l'un apr�
 dernier, à la fin des heures creuses. Si elles sont trop courtes, un seul passe avant les chauffages, et
 les autres prennent la puissance qui reste. Sur une carte, choisis « Chauffe-eau 2 », « 3 » ou « 4 ».
 
+### Panneaux solaires
+
+Quand tes panneaux produisent plus que la maison ne consomme, ce courant en trop peut chauffer l'eau ou une pièce au lieu de
+partir sur le réseau. C'est toi qui choisis : **Réglages**, « Panneaux solaires », ou la Configuration dans Gladys.
+
+| Choix                                    | Ce qui se passe                                                                        |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| **À rien**                               | Au départ. Rien ne change.                                                             |
+| **L'eau chaude**                         | Le ballon n'attend plus les heures creuses.                                            |
+| **L'eau chaude, puis une pièce occupée** | Une fois l'eau chaude, ou s'il y a assez pour les deux, une pièce reçoit 1 °C de plus. |
+| **Une pièce occupée seulement**          | Le ballon garde ses heures habituelles.                                                |
+
+- **Il faut une mesure** de ce qui part sur le réseau, donnée par ton onduleur ou ton compteur dans Gladys. Elle est trouvée
+  toute seule, et tu peux en choisir une autre. La production seule ne suffit pas.
+- **Un appareil s'allume** quand le courant en trop couvre 80 % de sa puissance depuis 5 min. Il s'éteint quand le soleil en
+  couvre moins de la moitié. Un petit nuage ne change rien : au moins 10 min entre deux changements.
+- **Les heures creuses restent là** : si le soleil n'a pas suffi, l'eau chauffe comme d'habitude.
+- Une pièce en mode fixe, ou réglée à la main, n'est pas concernée. Pendant une absence non plus.
+- Les coûts affichés comptent ce courant au prix de ton contrat : ils sont donc un peu trop hauts.
+
+Essayé en simulation seulement, pas encore avec de vrais panneaux.
+
 ## 8. Ton contrat et tes prix
 
 Onglet **Réglages**, partie **Contrat d'électricité**. L'écran ne montre que les champs de ton contrat : prix unique,
@@ -596,6 +618,7 @@ Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appa
 - **L'eau chaude sert plutôt** : le matin, le soir ou les deux. Avec plusieurs plages d'heures creuses, le ballon chauffe
   dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En automatique, ce sont les horaires « Se
   laver » choisis dans **Activités**, sinon la plus longue plage.
+- **Panneaux solaires** : à quoi sert le courant en trop. Rien au départ, voir la partie 7.
 
 **Affichage et alertes**
 

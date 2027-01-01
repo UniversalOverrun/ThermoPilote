@@ -5,7 +5,7 @@ import { planOrders, realStates } from '../src/commande.js';
 import { needsReset } from '../src/rearmement.js';
 import { MIN } from '../src/temps.js';
 import { drawHouse } from '../src/vue.js';
-import { maison } from './aide.js';
+import { at, maison } from './aide.js';
 
 const silent = { info() {}, warn() {}, error() {}, debug() {} };
 const POWER = { 'c-salon': 1400, 'c-cuisine': 900, 'c-chambre': 1500, 'c-eau': 2300 };
@@ -71,6 +71,16 @@ async function vie({
       selector: 'd-compteur',
       features: [f('compteur', 'energy-sensor', 'power', seen.meter, seen.meterAt)],
     },
+    // Panneaux solaires : `w.sun(heure)` donne leur production, l'appareil dit l'échange avec le réseau.
+    ...(w.sun
+      ? [
+          {
+            name: 'Réseau',
+            selector: 'd-reseau',
+            features: [f('reseau', 'grid-sensor', 'power', seen.grid ?? 0, seen.gridAt ?? w.now)],
+          },
+        ]
+      : []),
     ...(w.window
       ? [
           {
@@ -144,6 +154,10 @@ async function vie({
       // `w.lag` : âge de la valeur, en demi-minutes ; `w.every` : une valeur toutes les… demi-minutes.
       if (i % (w.every ?? 4) === 0)
         Object.assign(seen, { meter: past.at(-1 - (w.lag ?? 0)) ?? past[0], meterAt: w.now });
+      if (w.sun && !w.blind && i % 2 === 0) {
+        Object.assign(seen, { grid: total() - w.sun(w.now), gridAt: w.now });
+        seen.meter = Math.max(0, seen.grid);
+      }
       each(i);
       await observer.refresh();
       w.peak = Math.max(w.peak, total());
@@ -863,4 +877,80 @@ test('four allumé : le compteur est lu entre deux passages, et un chauffage est
   w.glance();
   await observer.peek();
   assert.equal(w.orders.length, orders);
+});
+
+const solar = (use, over = {}) =>
+  vie({
+    config: { sun_use: use, off_peak: '22:00-06:00', max_power: 6000, ...over },
+    start: '2026-12-30T09:00',
+  });
+const noon = (peak) => (now) => {
+  const hour = (now - at('2026-12-30T00:00')) / (60 * MIN);
+  return hour > 10 && hour < 16 ? peak : 0;
+};
+const daylight = (w, dev) => w.log.filter((l) => l.dev === dev && l.at < at('2026-12-30T21:00'));
+
+test('panneaux solaires : sans ce réglage, ou sans courant en trop, rien ne change', async () => {
+  for (const [use, peak] of [
+    ['off', 5000],
+    ['both', 900],
+  ]) {
+    const { w, observer } = await solar(use);
+    w.t = { salon: 19, cuisine: 19, chambre: 18 };
+    w.sun = noon(peak);
+    await w.run(4 * 60);
+    assert.deepEqual(daylight(w, 'c-eau'), [], use);
+    assert.ok(
+      !Object.values(observer.snapshot().live.decision.rooms).some((r) => /panneaux/.test(r.why)),
+    );
+  }
+});
+
+test('panneaux solaires : l’eau chauffe avec le courant en trop, et s’arrête avec lui', async () => {
+  const { w, observer } = await solar('water');
+  w.t = { salon: 19, cuisine: 19, chambre: 18 };
+  w.sun = noon(4500);
+  await w.run(3 * 60);
+  assert.equal(w.on['c-eau'], true);
+  const { water } = observer.snapshot().live.decision;
+  assert.equal(water.why, 'Courant en trop des panneaux solaires');
+  // Un petit nuage ne l'éteint pas.
+  w.sun = noon(0);
+  await w.run(3);
+  w.sun = noon(4500);
+  await w.run(20);
+  assert.equal(daylight(w, 'c-eau').length, 1);
+  // Mesure muette : plus rien ne dit que le soleil est là.
+  w.blind = true;
+  await w.run(40);
+  assert.equal(w.on['c-eau'], false);
+});
+
+test('panneaux solaires : eau chaude, le reste va à une seule pièce, et la nuit reste normale', async () => {
+  const { w, observer } = await solar('both');
+  w.t = { salon: 19, cuisine: 19, chambre: 18 };
+  w.sun = noon(5500);
+  await w.run(2 * 60);
+  w.dead['c-eau'] = 'chaud';
+  let most = 0;
+  await w.run(3 * 60, () => {
+    const { rooms } = observer.snapshot().live.decision;
+    most = Math.max(most, Object.values(rooms).filter((r) => /panneaux/.test(r.why)).length);
+  });
+  assert.equal(most, 1);
+  assert.equal(w.on['c-eau'], false);
+  await w.run(5 * 60);
+  const late = observer.snapshot().live.decision;
+  assert.ok(!Object.values(late.rooms).some((r) => /panneaux/.test(r.why)));
+  await w.run(11 * 60);
+  assert.ok(w.log.some((l) => l.dev === 'c-eau' && l.on && l.at > at('2026-12-30T22:00')));
+});
+
+test('panneaux solaires : nuages toutes les quelques minutes, peu d’allumages', async () => {
+  const { w } = await solar('both');
+  w.t = { salon: 19, cuisine: 19, chambre: 18 };
+  w.sun = (now) => noon(5000)(now) * (Math.floor(now / (4 * MIN)) % 2 ? 1 : 0.3);
+  await w.run(8 * 60);
+  const flips = daylight(w, 'c-eau').length;
+  assert.ok(flips <= 12, `${flips} changements`);
 });
