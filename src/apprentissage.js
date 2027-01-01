@@ -69,6 +69,24 @@ export function learnRate(memory, runs, id, { heating, temperature }, now) {
 }
 
 /**
+ * L'appoint d'une pièce voisine se voit au bout d'un moment seulement. Quand il est vu (`spoiled`), ce que la dernière
+ * heure a appris est oublié. `log` : { [pièce]: { spoiled, list: [[instant, vitesse d'avant]] } }.
+ */
+export function forgetStart(log, memory, id, { spoiled, now }) {
+  const own = (log[id] ??= { spoiled, list: [], seen: memory.rates[id] });
+  const rate = memory.rates[id];
+  if (spoiled && !own.spoiled) {
+    const old = own.list.find(([at]) => now - at <= HOUR);
+    if (old && old[1] !== undefined) memory.rates[id] = old[1];
+    const climb = memory.climbs[id]?.at(-1);
+    if (climb && now - (climb[0] + climb[2] * HOUR) <= HOUR) memory.climbs[id].pop();
+    own.list = [];
+  } else if (own.seen !== rate) own.list = [...own.list, [now, own.seen]].slice(-6);
+  own.spoiled = spoiled;
+  own.seen = memory.rates[id];
+}
+
+/**
  * Un jour d'historique de Gladys : montée de température et heures de chauffe à pleine puissance, à
  * ajouter dans `sum` ({ rise, hours }). `temps` et `powers` : [[instant, valeur]], du plus ancien au
  * plus récent ; `full` : puissance du radiateur en marche. Un radiateur coupé ou à moitié allumé ne

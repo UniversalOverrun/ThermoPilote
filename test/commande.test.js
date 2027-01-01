@@ -771,7 +771,12 @@ test('relevés : un par quart d’heure, même si un réglage change souvent, et
 
 test('chauffage d’appoint : rien n’est appris, et l’éteindre n’ouvre pas de fenêtre', async () => {
   const run = async (gain) => {
-    const { w, observer } = await vie({ config: { window_drop_mode: 'auto' } });
+    const { w, observer } = await vie({
+      config: { window_drop_mode: 'auto' },
+      house: {
+        items: [...maison().items, { id: 'passage', k: 'door', l: 0, x: 3, y: 5, v: 0 }],
+      },
+    });
     const learned = () => observer.snapshot().learned;
     const said = () => observer.journal.some((j) => /autre chose que son radiateur/.test(j.text));
     await w.run(6 * 60);
@@ -796,10 +801,13 @@ test('chauffage d’appoint : rien n’est appris, et l’éteindre n’ouvre pa
   assert.equal(drawHouse(extra.shown, { names: 'cotes' }).match(/data-sign="other"/g).length, 1);
   assert.equal(extra.said, true);
   assert.equal(extra.airing, false);
-  const pause = (run, when) => run[when].lessons.find((r) => r.id === 'chambre').pause;
+  const pause = (run, when, id = 'chambre') => run[when].lessons.find((r) => r.id === id).pause;
   assert.equal(pause(plain, 'during'), null);
   assert.equal(pause(extra, 'during').why, 'chaleur');
   assert.equal(pause(extra, 'during').to, null);
+  // Derrière la porte, une pièce moins chaude n'apprend rien non plus.
+  assert.equal(pause(extra, 'during', 'salon').why, 'voisine');
+  assert.equal(pause(extra, 'during', 'cuisine'), null);
   const watch = extra.during.lessons.find((r) => r.id === 'chambre').extra;
   assert.equal(watch.rise, 1);
   assert.ok(watch.now === null || watch.now >= 0);

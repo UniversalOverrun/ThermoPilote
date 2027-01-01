@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { at } from './aide.js';
 import { otherHeat } from '../src/appoint.js';
+import { forgetStart } from '../src/apprentissage.js';
 import { detectDrop, readWindows } from '../src/fenetres.js';
 import { normalizeConfig } from '../src/reglages.js';
 
 const MIN = 60e3;
+const HOUR = 60 * MIN;
 /** Joue des mesures toutes les 5 minutes. `steps` : [minutes, °C/h, options]. Rend { seen, end, t }. */
 function play(steps, { t = 18, step = 5, now = 1e12 } = {}) {
   const memory = {};
@@ -208,4 +211,34 @@ test('fenêtre sans capteur : il faut que la pièce soit plus froide que dans la
   };
   assert.equal(fall(18, 20.5, 18), false); // elle revient à sa fraîcheur du matin
   assert.equal(fall(18, 20.5, 16), true);
+});
+
+test('appoint vu chez la voisine : ce que la dernière heure a appris est oublié', () => {
+  const t0 = at('2026-12-30T20:00');
+  const memory = {
+    rates: { chambre: 0.6 },
+    climbs: {
+      chambre: [
+        [t0 - 20 * HOUR, 1, 1],
+        [t0, 1, 0.5],
+      ],
+    },
+  };
+  const log = {};
+  const step = (minute, spoiled) =>
+    forgetStart(log, memory, 'chambre', { spoiled, now: t0 + minute * MIN });
+  step(0, false);
+  memory.rates.chambre = 0.8;
+  step(20, false);
+  memory.rates.chambre = 0.9;
+  step(40, false);
+  step(45, true);
+  assert.equal(memory.rates.chambre, 0.6);
+  assert.equal(memory.climbs.chambre.length, 1);
+  // Une chauffe d'avant l'appoint reste apprise.
+  memory.rates.chambre = 0.7;
+  step(60, false);
+  step(200, true);
+  assert.equal(memory.rates.chambre, 0.7);
+  assert.equal(memory.climbs.chambre.length, 1);
 });

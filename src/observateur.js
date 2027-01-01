@@ -62,6 +62,7 @@ import {
   learnCooling,
   learnOffsets,
   learnPower,
+  forgetStart,
   learnRate,
   learnWater,
   rateOf,
@@ -238,6 +239,7 @@ export function createObserver({
   let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
   let peeking = false;
   let summed = -Infinity; // derniers totaux par mois
+  const rateLog = {}; // vitesses d'avant les dernières chauffes
   const blanks = new Set(); // pièces sans température en ce moment
   const lastTemps = {}; // dernière température trouvée, pièce par pièce
   let overAt = 0; // dernière valeur du compteur au-dessus de la limite, déjà traitée
@@ -562,6 +564,17 @@ export function createObserver({
     // Ce que la pièce vaut pour apprendre : rien si la fenêtre est ouverte, si la pièce vient de chuter vite, ou si
     // autre chose la chauffe.
     const unusual = (room) => airing(room) || windows.quick[room.id] || others[room.id];
+    // Un appoint dans une pièce voisine plus chaude passe par la porte : la chauffe d'ici paraîtrait trop rapide.
+    // Sans aucune chauffe ordinaire depuis deux semaines, l'appoint est l'ordinaire : une chauffe compte quand même.
+    const spoiled = (room) =>
+      unusual(room) ||
+      (now - (memory.climbs[room.id]?.at(-1)?.[0] ?? 0) < 14 * 24 * HOUR &&
+        neighbours(real, room).some(
+          (n) =>
+            ['open', 'stairs', 'passage', 'door'].includes(n.link) &&
+            others[n.room.id] &&
+            measured[n.room.id] > (measured[room.id] ?? Infinity),
+        ));
     for (const room of house.rooms) {
       const why = airing(room)
         ? 'fenetre'
@@ -569,11 +582,14 @@ export function createObserver({
           ? 'chaleur'
           : windows.quick[room.id]
             ? 'chute'
-            : null;
+            : spoiled(room)
+              ? 'voisine'
+              : null;
       trackBreak(memory.breaks, room.id, why, now, memory.others[room.id]?.since);
     }
     for (const room of house.rooms) {
       const heaters = itemsOf(house, room, 'heater');
+      forgetStart(rateLog, memory, room.id, { spoiled: spoiled(room) && !unusual(room), now });
       if (heaters.length)
         trackClimb(
           memory.climbs,
@@ -581,7 +597,7 @@ export function createObserver({
           room.id,
           {
             heating: heating[room.id],
-            temperature: unusual(room) ? null : (measured[room.id] ?? null),
+            temperature: spoiled(room) ? null : (measured[room.id] ?? null),
             facts: {
               ...factsOf(room, { measured, heats, now }),
               power: heatPower(
@@ -599,7 +615,7 @@ export function createObserver({
         room.id,
         {
           heating: heating[room.id],
-          temperature: unusual(room) ? null : (measured[room.id] ?? null),
+          temperature: spoiled(room) ? null : (measured[room.id] ?? null),
         },
         now,
       );
@@ -609,7 +625,7 @@ export function createObserver({
         room.id,
         {
           // Une pièce ouverte sur celle-ci la réchauffe ou la refroidit : elle doit être au repos aussi.
-          resting: [room, ...openTo(room)].every((r) => !heating[r.id] && !unusual(r)),
+          resting: [room, ...openTo(room)].every((r) => !heating[r.id] && !spoiled(r)),
           temperature: measured[room.id] ?? null,
           outside: air,
         },
