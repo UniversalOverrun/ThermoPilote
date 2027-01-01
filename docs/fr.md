@@ -3,7 +3,7 @@
 > **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
 > signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-Ce mode d'emploi décrit la version 0.1.51. Sur chaque image, suis les numéros. La maison montrée est un exemple.
+Ce mode d'emploi décrit la version 0.1.52. Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ## 1. En bref
 

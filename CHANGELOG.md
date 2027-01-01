@@ -6,6 +6,17 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Fenêtre sans capteur : elle n'est annoncée que si la température chute vite et passe sous la température demandée. Un
+  appoint ou un sèche-linge qui s'arrête donne bien moins de fausses alertes.
+- Page Configuration de Gladys affichée avec des valeurs par défaut : si elle est enregistrée, Thermopilote propose de
+  remettre tes réglages, même si « Commander les appareils » a été recoché à la main.
+
+### Documentation
+
+- Les tableaux de bord expliqués avec de vrais écrans de Gladys.
+
 ## [0.1.51] - 2027-01-01
 
 ### Fixed

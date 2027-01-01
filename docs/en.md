@@ -3,7 +3,7 @@
 > **On trial.** Thermopilote is recent: let it watch for several days before it controls anything, and report
 > problems in the [GitHub issues](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-This guide describes version 0.1.51. Follow the numbers on each picture. The home shown is an example. The interface is in
+This guide describes version 0.1.52. Follow the numbers on each picture. The home shown is an example. The interface is in
 French; the configuration form and the dashboard cards are partly translated.
 
 ## 1. In short
