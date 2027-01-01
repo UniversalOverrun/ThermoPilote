@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.44] - 2027-01-01
+
 ### Added
 
 - Chauffage : chaque chauffe est gardée un an, avec le froid dehors, le soleil, le vent, l'humidité, la puissance, les
@@ -620,7 +622,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.43...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.44...HEAD
+[0.1.44]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.43...v0.1.44
 [0.1.43]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.40...v0.1.41
