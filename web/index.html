@@ -1688,7 +1688,7 @@
       // Page Réglages, rangée par sujet.
       const GROUPS = [
         ['Chauffage', ['heat', 'back', 'night', 'window', 'door', 'people']],
-        ['Électricité et eau chaude', ['power', 'hours', 'water']],
+        ['Électricité et eau chaude', ['power', 'hours', 'sun', 'water']],
         ['Affichage et alertes', ['look', 'places', 'alerts']],
         ['Sauvegarde et aide', ['export', 'help']],
         ['Accès', ['gladys', 'password']],
@@ -2443,7 +2443,7 @@
                     .map(([v, l]) => btn(`cfg:sun_use:${v}`, l, conf('sun_use') === v))
                     .join(
                       '',
-                    )}</div><small>La pièce reçoit 1 °C de plus, une seule à la fois. Un appareil s'allume quand le soleil couvre au moins 80 % de sa puissance.</small>${
+                    )}</div><small>La pièce reçoit 1 °C de plus, une seule à la fois. Un appareil s'allume quand le soleil couvre au moins 80&nbsp;% de sa puissance.</small>${
                     conf('sun_use') === 'off'
                       ? ''
                       : `<label class="f">Mesure du courant envoyé au réseau${pick('sun', 'sun', 'Mesure du courant envoyé au réseau')}</label><small>${

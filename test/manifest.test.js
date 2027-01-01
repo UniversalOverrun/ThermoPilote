@@ -71,3 +71,9 @@ test('page : ses scripts se lisent sans erreur', async () => {
   assert.ok(scripts.length);
   for (const [, code] of scripts) new Script(code);
 });
+
+test('chaque partie des Réglages est rangée dans un groupe', async () => {
+  const page = await readFile(new URL('../web/index.html', import.meta.url), 'utf8');
+  const groups = page.slice(page.indexOf("['Électricité et eau chaude', ["));
+  assert.match(groups.slice(0, 200), /'sun'/);
+});
