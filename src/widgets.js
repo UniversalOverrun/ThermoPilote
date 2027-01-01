@@ -934,8 +934,10 @@ const absence = withLive((s) => {
                   label: T('Prochaine chauffe de l’eau', 'Next water heating'),
                   value: s.live.decision.water.forced
                     ? T('Aucune, arrêt forcé', 'None, forced off')
-                    : trip.water
-                      ? dayClock(trip.water)
+                    : trip.waterAt
+                      ? trip.waterAt <= s.now
+                        ? T('Heures creuses en cours', 'Off-peak hours now')
+                        : dayClock(trip.waterAt)
                       : T('Au retour', 'On return'),
                 },
               ],

@@ -1904,7 +1904,7 @@
                   .map(([v, l]) => btn('how:' + v, l, A.how === v))
                   .join('')}</div>`
               : ''
-          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p>${whyStart(k)}</div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${k.water ? 'prochaine chauffe ' + hh(k.water) : 'il chauffera dès le retour'}</p></div></div><small>${esc(k.basis)}</small>`}`;
+          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p>${whyStart(k)}</div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${!k.waterAt ? 'il chauffera dès le retour' : k.waterAt <= Date.now() ? 'heures creuses en cours' : 'prochaine chauffe ' + hh(k.waterAt)}</p></div></div><small>${esc(k.basis)}</small>`}`;
         },
         reglages: () => {
           const two = (k, a, b) =>

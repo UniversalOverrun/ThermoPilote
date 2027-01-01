@@ -198,7 +198,7 @@ test('absence prévue : attend que tout le monde soit parti', () => {
   const parti = decide(entree({ house, now, people: absent }));
   assert.equal(parti.mode, 'Hors-gel');
   assert.equal(parti.water.on, false);
-  assert.match(parti.trip.why, /vaut le coup/);
+  assert.match(parti.trip.why, /^Hors-gel utile/);
 });
 
 test('chauffe-eau : rien juste avant un départ d’un jour ou plus', () => {
@@ -831,6 +831,19 @@ test('carte Maison : le texte dit à quelle température le chauffage changera',
   // Contacteur partagé qui suit une autre pièce : pas de température trompeuse.
   assert.equal(text(17.1, true, 0.2, { room: 'salon' }), 'chauffe');
   assert.equal(text(17.1, true, 0.2, { unknown: true }), 'chauffe 15 min par heure');
+});
+
+test('absence prévue : retour repoussé, l’heure de l’eau affichée n’est jamais passée', () => {
+  const ranges = parseRanges('00:52-05:52, 13:52-16:52');
+  const dates = { d1: '2027-01-01', h1: '00:00', d2: '2027-01-01', how: 'auto' };
+  const plan = (h2, time) =>
+    planTrip({ ...dates, h2 }, ranges, { now: at(`2027-01-01T${time}`) }, 1);
+  assert.equal(plan('14:00', '10:28').water, at('2027-01-01T05:00'));
+  assert.equal(plan('14:00', '10:28').waterAt, at('2027-01-01T13:52'));
+  assert.equal(plan('14:00', '03:00').waterAt, at('2027-01-01T05:00'));
+  assert.equal(plan('14:00', '05:30').waterAt, at('2027-01-01T05:00')); // en cours
+  assert.equal(plan('12:00', '10:28').waterAt, null); // après le retour
+  assert.match(plan('14:00', '10:28').why, /^Hors-gel inutile : il n’économiserait /);
 });
 
 test('chauffe-eau : la prochaine chauffe suit la date de retour, en mode automatique seulement', () => {

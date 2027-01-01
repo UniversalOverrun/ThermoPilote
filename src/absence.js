@@ -1,6 +1,6 @@
 // Absence prévue : faut-il passer en hors-gel, et quand relancer ?
 import { money } from './argent.js';
-import { HOUR, MIN, dayClock, localTime, startForHours } from './temps.js';
+import { HOUR, MIN, dayClock, inRanges, localTime, nextStart, startForHours } from './temps.js';
 
 const STEP = 15 * MIN;
 const START = 30 * MIN; // précision de l'heure de relance
@@ -141,6 +141,10 @@ export function planTrip(
   const start = kept?.start ?? chosen?.start ?? span.from;
   const reason = kept?.start ? (kept.reason ?? null) : reasonOf(chosen);
   const water = startForHours(ranges, back, whHours, from);
+  // L'heure à afficher. Ce début peut être passé, retour repoussé en route par exemple : c'est alors la
+  // plage en cours, sinon la prochaine avant le retour, sinon après lui (null).
+  const later = water !== null && water <= now && !inRanges(ranges, now) && nextStart(ranges, now);
+  const waterAt = later === false ? water : later && later < back ? later : null;
 
   const coldest = cold ? `, au plus bas vers ${degrees(cold.low)}` : '';
   const why =
@@ -149,17 +153,31 @@ export function planTrip(
       : absence.how === 'abs'
         ? 'Choisi à la main : les pièces restent à la consigne d’absence.'
         : frost
-          ? `Ça vaut le coup : environ ${saved} kWh économisés${gain}${kept ? '' : coldest}, et la maison sera chaude à temps.`
+          ? `Hors-gel utile : environ ${saved} kWh économisés${gain}${kept ? '' : coldest}, et la maison sera chaude à temps.`
           : cold || kept
-            ? `Ça ne vaut pas le coup : seulement ${saved} kWh d’économie${gain}.`
-            : 'Trop court : la maison ne serait pas chaude à temps.';
+            ? `Hors-gel inutile : il n’économiserait ${saved ? `que ${saved} kWh${gain}` : 'rien'}.`
+            : 'Hors-gel impossible : la maison ne serait pas chaude à temps.';
   const measured = rooms.filter((r) => r.rate != null).length;
   const basis = `Calculé avec tes consignes, ${home.outside == null ? '5 °C dehors (pas de météo dans Gladys)' : `${degrees(outside)} dehors`} et ${
     measured
       ? `la vitesse de chauffe connue dans ${measured} pièce${measured > 1 ? 's' : ''} sur ${rooms.length}`
       : 'une vitesse de chauffe moyenne (1 °C par heure)'
   }. L’estimation s’affine avec les mesures.`;
-  return { from, back, hours, frost, start, water, saved, spared, why, basis, key, reason };
+  return {
+    from,
+    back,
+    hours,
+    frost,
+    start,
+    water,
+    waterAt,
+    saved,
+    spared,
+    why,
+    basis,
+    key,
+    reason,
+  };
 }
 
 /** À retenir d'un passage à l'autre : le choix fait au départ, puis l'heure de la relance. */

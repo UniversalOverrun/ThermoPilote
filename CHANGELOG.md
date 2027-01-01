@@ -6,6 +6,14 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Absence : si le retour est repoussé en route, « Prochaine chauffe de l'eau » n'affiche plus une heure déjà passée.
+
+### Changed
+
+- Absence : la phrase sur l'économie nomme le hors-gel (« Hors-gel inutile : il n'économiserait rien. »).
+
 ## [0.1.40] - 2027-01-01
 
 ### Changed
