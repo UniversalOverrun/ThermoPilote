@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.45] - 2027-01-01
+
 ### Added
 
 - Carte « Maison » : la température cible de chaque pièce est écrite sous sa température. La liste dit seulement
@@ -627,7 +629,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.44...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.45...HEAD
+[0.1.45]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.44...v0.1.45
 [0.1.44]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.43...v0.1.44
 [0.1.43]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.41...v0.1.42
