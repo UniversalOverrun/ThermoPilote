@@ -4,6 +4,9 @@ import { HOUR, MIN } from './temps.js';
 
 const LOOK = 15 * MIN; // durée sur laquelle on cherche la chute
 const USUAL = 2 * HOUR; // durée qui donne la température habituelle du moment
+const WARM = 4 * HOUR; // durée sur laquelle on cherche une montée sans le radiateur
+const CLIMB = 0.6; // °C gagnés sans lui : sèche-linge, douche, four, soleil. Ensuite, redescendre est normal
+const BACK = 0.8; // °C : elle peut revenir un peu plus bas qu'avant
 const REST = 15 * MIN; // après une reprise, le temps que la pièce se stabilise
 const RISE = 0.3; // la température remonte : la fenêtre est refermée
 const COOLING = HOUR; // radiateur juste coupé : un capteur proche de lui redescend vite, c'est normal
@@ -46,14 +49,28 @@ export function readOpening(index, item, now) {
   return { ok: true, open: item.inv ? !open : open, at: f.since ?? f.at };
 }
 
+/** Température d'où la pièce est montée d'au moins CLIMB, du plus ancien au plus récent ; null sans montée. */
+function climbedFrom(list) {
+  let low = Infinity;
+  let most = CLIMB - 1e-6;
+  let from = null;
+  for (const t of list) {
+    low = Math.min(low, t);
+    if (t - low >= most) [most, from] = [t - low, low];
+  }
+  return from;
+}
+
 /**
  * Chute rapide : `heating` dit si la pièce chauffe en ce moment. Dans l'heure qui suit l'arrêt du
  * radiateur, ou quand la pièce revient d'un pic de chaleur (soleil, porte ouverte sur une pièce plus
- * chaude), il faut une chute deux fois plus forte pour croire à une fenêtre. `memory` garde
+ * chaude), il faut une chute deux fois plus forte pour croire à une fenêtre. Montée sans son radiateur
+ * (sèche-linge, douche, four), elle doit en plus passer sous sa température d'avant. `memory` garde
  * les dernières mesures et la pause en cours de la pièce.
  */
 export function detectDrop(memory, t, { drop, pause, heating = false, other = false }, now) {
   if (heating || other) memory.hotAt = now;
+  if (heating) memory.ranAt = now;
   if (memory.since) {
     memory.low = t === null ? memory.low : Math.min(memory.low, t);
     const closed = t !== null && t >= memory.low + RISE;
@@ -61,20 +78,25 @@ export function detectDrop(memory, t, { drop, pause, heating = false, other = fa
     Object.assign(memory, { since: null, restAt: now, points: [] });
     return false;
   }
-  memory.points = (memory.points ?? []).filter((p) => p[0] >= now - USUAL);
+  memory.points = (memory.points ?? []).filter((p) => p[0] >= now - WARM);
   if (t === null || now - (memory.restAt ?? 0) < REST) return false;
   memory.points.push([now, t]);
   const recent = memory.points.filter((p) => p[0] >= now - LOOK).map((p) => p[1]);
   const top = Math.max(...recent);
   // Température du milieu, avant la chute. Trop peu de mesures : rien à comparer.
   const older = memory.points
-    .filter((p) => p[0] < now - LOOK)
+    .filter((p) => p[0] >= now - USUAL && p[0] < now - LOOK)
     .map((p) => p[1])
     .sort((a, b) => a - b);
   const usual = older.length < 3 ? top : older[Math.floor(older.length / 2)];
   const cooling = !heating && now - (memory.hotAt ?? -Infinity) < COOLING;
   const peak = usual - t < drop - 1e-6;
-  if (top - t < drop * (cooling || peak ? 2 : 1) - 1e-6) return false;
+  const alone = memory.points.filter((p) => p[0] > (memory.ranAt ?? 0)).map((p) => p[1]);
+  const from = climbedFrom(alone);
+  if (from !== null && t >= from + CLIMB / 2) memory.rose = { at: now, from };
+  const rose = memory.rose && now - memory.rose.at < USUAL ? memory.rose : null;
+  if (rose && t >= rose.from - BACK) return false; // elle ne fait que revenir où elle était
+  if (top - t < drop * (cooling || peak || rose ? 2 : 1) - 1e-6) return false;
   Object.assign(memory, { since: now, from: top, low: t, points: [] });
   return true;
 }

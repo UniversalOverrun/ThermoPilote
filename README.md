@@ -90,6 +90,7 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 - Met une pièce en pause quand sa fenêtre est ouverte, avec un capteur ou sur une chute rapide de
   température.
 - Chauffe moins une pièce dont la porte reste ouverte vers une pièce plus fraîche, avec un capteur facultatif.
+- N'apprend rien de faux quand un appoint, un sèche-linge ou le soleil chauffe une pièce.
 - Réarme un radiateur qui se met en défaut, si tu le demandes.
 - Renvoie un ordre resté sans effet et ne compte la place comme libre qu'une fois l'arrêt confirmé.
 - Prévient sur ton téléphone, avec une scène Gladys et le déclencheur « Alerte Thermopilote ».

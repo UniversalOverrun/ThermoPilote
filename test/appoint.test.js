@@ -114,3 +114,47 @@ test('appoint éteint : la baisse ne passe pas pour une fenêtre ouverte', () =>
   assert.equal(run(false), true);
   assert.equal(run(true), false);
 });
+
+/** Une pièce minute par minute. `steps` : [minutes, °C/h, radiateur]. Rend la minute où une fenêtre est crue ouverte. */
+function window(steps, t = 20) {
+  const memory = {};
+  let now = 1e12;
+  let minute = 0;
+  for (const [minutes, speed, heating = false] of steps)
+    for (let m = 0; m < minutes; m++) {
+      now += MIN;
+      minute++;
+      t += speed / 60;
+      if (detectDrop(memory, Math.round(t * 10) / 10, { drop: 1, pause: 30, heating }, now))
+        return minute;
+    }
+  return null;
+}
+
+test('sèche-linge ou douche : la fin de la chaleur n’est pas une fenêtre ouverte', () => {
+  // 3 °C gagnés en 1 h 30 sans radiateur, puis perdus vite, et le radiateur qui reprend.
+  const dryer = [
+    [180, 0],
+    [90, 2],
+    [25, -7],
+  ];
+  assert.equal(window(dryer), null);
+  assert.equal(window([...dryer, [20, -1.5, true]]), null);
+  // Une douche : 2 °C en 10 minutes.
+  assert.equal(
+    window([
+      [180, 0],
+      [10, 12],
+      [20, -6],
+    ]),
+    null,
+  );
+  // Une vraie fenêtre est toujours vue, même juste après.
+  assert.ok(window([...dryer, [20, -12]]) > 295);
+  assert.ok(
+    window([
+      [180, 0],
+      [15, -6],
+    ]) > 180,
+  );
+});

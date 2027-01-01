@@ -3,7 +3,7 @@
 > **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
 > signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-Ce mode d'emploi décrit la version 0.1.50. Sur chaque image, suis les numéros. La maison montrée est un exemple.
+Ce mode d'emploi décrit la version 0.1.51. Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ## 1. En bref
 
@@ -359,6 +359,14 @@ allumée sans fin.
   5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous son Éco. Tu peux
   choisir d'être seulement prévenu. Une porte vers dehors compte comme une fenêtre.
 
+### Autre chose chauffe la pièce
+
+Un chauffage d'appoint, un sèche-linge, un four ou le grand soleil : quand une pièce monte nettement alors que son
+radiateur est éteint, Thermopilote n'apprend rien pendant ce temps, pour ne pas croire que la pièce chauffe plus vite. Le
+journal le dit. Quand cette chaleur s'arrête, la pièce redescend vite : ce n'est pas pris pour une fenêtre ouverte.
+
+Un appoint électrique compte dans la puissance de la maison, si Gladys connaît ton compteur.
+
 ### Un radiateur se met en défaut
 
 Certains radiateurs ne chauffent plus tant qu'on n'a pas coupé puis remis le
@@ -433,7 +441,7 @@ une partie des courbes manque dans le fichier.
    commander.
 3. Clique sur **Importer**.
 
-Un pourcentage montre ensuite la lecture des historiques dans Gladys. Tu peux quitter la page, la lecture continue.
+Pendant l'import, l'onglet **Maison** dit « Import en cours ». Un pourcentage montre ensuite la lecture des historiques dans Gladys. Tu peux quitter la page, la lecture continue.
 
 ![Lecture des historiques de Gladys, avec son pourcentage](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/import-lecture.png)
 
