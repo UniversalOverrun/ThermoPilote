@@ -20,6 +20,7 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Changed
 
+- Cartes du chauffe-eau et de l'énergie : plus de phrase quand l'image ou les cases disent déjà la même chose.
 - Chauffe-eau, temps automatique : 3 h pour commencer, puis appris d'après une semaine de chauffes complètes, en plus ou
   en moins. Une seule chauffe ne suffit plus à le faire baisser. La chauffe va jusqu'à ce que le thermostat du ballon
   coupe.
