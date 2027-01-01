@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Onglet Maison de l'interface : même image que sur la carte Maison du tableau de bord, avec les noms et les températures
+  sur les côtés, reliés à leur pièce. Sur un téléphone, ils sont au-dessus et au-dessous de la maison.
+
 ## [0.1.55] - 2027-01-01
 
 ### Changed

@@ -254,10 +254,13 @@
         padding: 8px;
       }
       #view {
-        overflow: hidden;
+        overflow: clip;
         background: var(--soft);
         border-radius: 10px;
         aspect-ratio: 16 / 9;
+      }
+      #view svg {
+        display: block;
       }
       #view [data-room] {
         cursor: pointer;
@@ -522,12 +525,14 @@
         border-top: 1px solid var(--line);
         padding-top: 18px;
       }
+      @media (max-width: 639px) {
+        #view {
+          aspect-ratio: 4 / 5;
+        }
+      }
       @media (max-width: 820px) {
         .two {
           grid-template-columns: minmax(0, 1fr);
-        }
-        #view {
-          aspect-ratio: 4 / 5;
         }
         .cards {
           columns: 1;

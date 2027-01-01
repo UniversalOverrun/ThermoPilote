@@ -3,7 +3,7 @@
 > **On trial.** Thermopilote is recent: let it watch for several days before it controls anything, and report
 > problems in the [GitHub issues](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-This guide describes version 0.1.55. Follow the numbers on each picture. The home shown is an example. The interface is in
+This guide describes version 0.1.56. Follow the numbers on each picture. The home shown is an example. The interface is in
 French; the configuration form and the dashboard cards are partly translated.
 
 ## 1. In short
@@ -113,7 +113,7 @@ An order without effect is sent again, then reported. A switch changed several t
 
 ![Home tab: the 3D home and the selected room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/maison.png)
 
-Touch a room to see its temperature, mode, reason and energy use. « Cible » is the target. A full flame means that the
+The picture is the same as on the **Maison** dashboard card. Touch a room or its name to see its temperature, mode, reason and energy use. « Cible » is the target. A full flame means that the
 heater really is heating. You can change the temperature until the next mode change, for a few hours, or for good
 (« Définitif »). An open window or an empty home still comes first.
 

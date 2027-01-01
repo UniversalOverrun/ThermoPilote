@@ -174,7 +174,8 @@ const signs = (facts, x, y, r) =>
     .join('');
 
 /**
- * `names` : 'bulles', 'cotes' (noms sur les côtés), 'numeros' ou 'chiffres' (températures seules).
+ * `names` : 'bulles', 'cotes' (noms sur les côtés), 'rangs' (noms au-dessus et au-dessous, pour un
+ * écran étroit), 'numeros' ou 'chiffres' (températures seules).
  * `turns` : quarts de tour. `level` : un seul étage, sinon tous. `text` : taille des étiquettes.
  */
 export function drawHouse(state, options = {}) {
@@ -199,6 +200,10 @@ export function drawHouse(state, options = {}) {
     return `${open}<text x="${width / 2}" y="${height / 2}" text-anchor="middle" font-size="34" fill="#8a9ba0">Dessine d’abord tes pièces dans le plan</text></svg>`;
 
   const shown = plan.rooms.filter((r) => levels.some(({ l }) => l === r.l));
+  // Noms en rangs : la maison garde la hauteur qui reste entre eux.
+  const [above, below] =
+    kind === 'rangs' ? rowsFor(shown.length).map((n) => n * (ROW + GAP) + GAP / 2) : [0, 0];
+  const room = height - above - below;
   const edge = (list, f) => Math[f](...list);
   const left = edge(
     shown.map((r) => r.x),
@@ -250,8 +255,13 @@ export function drawHouse(state, options = {}) {
     const x1 = Math.max(...corners.map((c) => c[0]));
     const y0 = Math.min(...corners.map((c) => c[1]));
     const y1 = Math.max(...corners.map((c) => c[1]));
-    const k = Math.min((width - 60 - 2 * side) / (x1 - x0), (height - 70) / (y1 - y0), 120);
-    return { place, k, dx: width / 2 - ((x0 + x1) / 2) * k, dy: height / 2 - ((y0 + y1) / 2) * k };
+    const k = Math.min((width - 60 - 2 * side) / (x1 - x0), (room - 70) / (y1 - y0), 120);
+    return {
+      place,
+      k,
+      dx: width / 2 - ((x0 + x1) / 2) * k,
+      dy: above + room / 2 - ((y0 + y1) / 2) * k,
+    };
   });
   const best = layouts.reduce((a, b) => (b.k > a.k * 1.05 ? b : a));
   const { k } = best;
@@ -437,7 +447,12 @@ export function drawHouse(state, options = {}) {
     )
     .join('');
   // Nom de chaque étage le long d'un bord avant, là où il ne recouvre aucun étage.
-  const sides = kind === 'cotes' ? columnsOf(labels, { width, height }) : null;
+  const sides =
+    kind === 'cotes'
+      ? columnsOf(labels, { width, height })
+      : kind === 'rangs'
+        ? rowsOf(labels, { width, height })
+        : null;
   const titles = [];
   if (levels.length > 1)
     levels.forEach(({ name }, i) => {
@@ -446,7 +461,7 @@ export function drawHouse(state, options = {}) {
       const spot = (px, py) => ({
         ...size,
         x: Math.min(width - side - size.w / 2 - 8, Math.max(side + size.w / 2 + 8, px)),
-        y: Math.min(height - size.h / 2 - 6, Math.max(size.h / 2 + 6, py)),
+        y: Math.min(height - below - size.h / 2 - 6, Math.max(above + size.h / 2 + 6, py)),
       });
       const P = spots[i];
       const choices = [0.32, 0.6, 0.1, 0.85].flatMap((f) => {
@@ -461,7 +476,8 @@ export function drawHouse(state, options = {}) {
         let n = titles.some((o) => overlap(c, o, 6) > 0) ? 20 : 0;
         for (const fx of [-0.5, -0.25, 0, 0.25, 0.5])
           for (const fy of [-0.5, 0.5]) if (covered(c.x + fx * c.w, c.y + fy * c.h)) n += 1;
-        for (const s of sides ?? []) if (crosses(s.at, { x: s.edge, y: s.y }, c)) n += 3;
+        for (const s of sides ?? [])
+          if (crosses(s.at, { x: s.from.at(-1)[0], y: s.from.at(-1)[1] }, c)) n += 3;
         return n;
       };
       const at = choices.map((c) => [hits(c), c]).reduce((p, q) => (q[0] < p[0] ? q : p))[1];
@@ -582,17 +598,86 @@ function columnsOf(labels, { width, height }) {
           name,
           f,
           x,
+          w: BOX,
           y: r1(step * (n + 0.5)),
           h: (76 + name.length * 34 + (aimOf(label.facts) ? 38 : 0)) * f,
-          edge: right ? x : x + BOX,
+          from: [[right ? x : x + BOX, r1(step * (n + 0.5))]],
         };
       });
   });
 }
 
+const ACROSS = 3; // bulles par rang, sur un écran étroit
+const GAP = 18;
+const SHRINK = 0.9;
+const ROW = 182 * SHRINK; // hauteur d'un rang : un nom sur deux lignes et la cible
+const PHONE = 720;
+/** Nombre de rangs au-dessus et au-dessous de la maison. */
+const rowsFor = (count) => {
+  const rows = Math.ceil(count / ACROSS);
+  return [Math.ceil(rows / 2), Math.floor(rows / 2)];
+};
+
+/**
+ * Taille du dessin dans l'interface, la même que sur la carte du tableau de bord. Il s'agrandit
+ * quand il y a beaucoup de pièces, pour que les noms restent lisibles.
+ */
+export function frameOf(count, narrow) {
+  if (!narrow)
+    return { names: 'cotes', width: 1280, height: Math.max(720, Math.ceil(count / 2) * 150) };
+  const [above, below] = rowsFor(count);
+  return {
+    names: 'rangs',
+    width: PHONE,
+    height: Math.round(560 + (above + below) * (ROW + GAP)),
+    text: 1.1,
+  };
+}
+
+/** Places des noms en rangs : les pièces du haut du dessin au-dessus, les autres au-dessous. */
+function rowsOf(labels, { width, height }) {
+  const sorted = [...labels].sort((a, b) => a.at[1] - b.at[1]);
+  const [above, below] = rowsFor(labels.length);
+  const half = Math.ceil((labels.length * above) / (above + below));
+  const w = (width - GAP * (ACROSS + 1)) / ACROSS;
+  return [sorted.slice(0, half), sorted.slice(half).reverse()].flatMap((list, low) => {
+    const rows = Math.ceil(list.length / ACROSS);
+    // Du bord du dessin vers la maison.
+    return Array.from({ length: rows }, (_, n) => {
+      // Un rang incomplet reste au bord : les traits passent entre les bulles des rangs pleins.
+      const row = list
+        .slice(
+          Math.max(0, list.length - (rows - n) * ACROSS),
+          list.length - (rows - n - 1) * ACROSS,
+        )
+        .sort((a, b) => a.at[0] - b.at[0]);
+      const pad = (width - row.length * w - (row.length - 1) * GAP) / 2;
+      const out = (v) => r1(low ? height - v : v); // distance au bord, en haut comme en bas
+      const top = GAP / 2 + n * (ROW + GAP);
+      return row.map((label, i) => {
+        const name = wrap(label.room.name, 12);
+        const h = (76 + name.length * 34 + (aimOf(label.facts) ? 38 : 0)) * SHRINK;
+        const x = r1(pad + i * (w + GAP));
+        const from = [[r1(x + w / 2), out(top + ROW / 2 + h / 2)]];
+        if (n < rows - 1) {
+          // Un rang plus près de la maison : le trait passe entre ses bulles.
+          const middle = Math.abs(x + w / 2 - width / 2) < w / 3;
+          const side = (middle ? label.at[0] : x) < width / 2 ? 1 : 2;
+          const lane = GAP / 2 + side * (w + GAP) + (middle === (side === 1) ? 4 : -4);
+          from.push(
+            [r1(lane), out(top + ROW + GAP / 2)],
+            [r1(lane), out(rows * (ROW + GAP) + GAP / 2)],
+          );
+        }
+        return { ...label, name, f: SHRINK, x, w, y: out(top + ROW / 2), h, from };
+      });
+    }).flat();
+  });
+}
+
 /** Noms et températures sur les côtés, reliés chacun à leur pièce. */
 function columns(boxes, { look }) {
-  const drawn = boxes.map(({ room, at, facts, name, f, x, y, h, edge }) => {
+  const drawn = boxes.map(({ room, at, facts, name, f, x, w, y, h, from }) => {
     const line = lineOf(facts, look);
     const strong = line === look.chip.line ? look.title : line;
     const row = (v, dy, size, color, weight) =>
@@ -600,10 +685,10 @@ function columns(boxes, { look }) {
     const value = warmth(facts);
     const aim = aimOf(facts);
     const base = 52 + name.length * 34;
-    const icons = `${facts.heated ? flame(facts.heating, x + BOX - 10 - 40 * f, y - h / 2 + (base - 37) * f, 40 * f) : ''}${signs(facts, x + BOX - 4, y - h / 2 + 3, 19 * f)}`;
+    const icons = `${facts.heated ? flame(facts.heating, x + w - 10 - 40 * f, y - h / 2 + (base - 37) * f, 40 * f) : ''}${signs(facts, x + w - 4, y - h / 2 + 3, 19 * f)}`;
     return [
-      `<path d="M${edge} ${y}L${at.join(' ')}" stroke="${strong}" stroke-width="2.5" opacity="0.75"/><circle cx="${at[0]}" cy="${at[1]}" r="9" fill="${strong}" stroke="#ffffff" stroke-width="2.5"/>`,
-      `<g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="${BOX}" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(value, base, facts.heated && value.length > 5 ? 42 : 50, look.ink[0], 700)}${aim ? row(aim, base + 38, 30, look.ink[1], 400) : ''}${icons}</g>`,
+      `<path d="M${[...from, at].map((p) => p.join(' ')).join('L')}" fill="none" stroke="${strong}" stroke-width="2.5" opacity="0.75"/><circle cx="${at[0]}" cy="${at[1]}" r="9" fill="${strong}" stroke="#ffffff" stroke-width="2.5"/>`,
+      `<g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="${r1(w)}" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(value, base, facts.heated && value.length > 5 ? 42 : 50, look.ink[0], 700)}${aim ? row(aim, base + 38, 30, look.ink[1], 400) : ''}${icons}</g>`,
     ];
   });
   return drawn.map((d) => d[0]).join('') + drawn.map((d) => d[1]).join('');

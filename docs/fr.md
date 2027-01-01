@@ -3,7 +3,7 @@
 > **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
 > signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-Ce mode d'emploi décrit la version 0.1.55. Sur chaque image, suis les numéros. La maison montrée est un exemple.
+Ce mode d'emploi décrit la version 0.1.56. Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ## 1. En bref
 
@@ -125,7 +125,7 @@ de Gladys. Tu peux aussi donner des horaires, ou un bouton. Sans personne, la ma
 
 ![Onglet Maison : la maison en 3D et la pièce choisie](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/maison.png)
 
-Touche une pièce : tu vois sa température, son mode, la raison et sa consommation. « Cible » est la température
+C'est la même image que sur la carte **Maison** du tableau de bord. Touche une pièce ou son nom : tu vois sa température, son mode, la raison et sa consommation. « Cible » est la température
 demandée. Une flamme pleine veut dire que le radiateur chauffe vraiment.
 
 Tu peux changer la température **jusqu'au prochain changement de mode**, **pendant** quelques heures, ou pour de bon avec

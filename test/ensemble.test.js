@@ -16,7 +16,7 @@ import { createRelay } from '../relais.js';
 import { connection } from '../src/appareil.js';
 import { indexDevices } from '../src/lectures.js';
 import { WIDGETS } from '../src/widgets.js';
-import { drawHouse } from '../src/vue.js';
+import { drawHouse, frameOf } from '../src/vue.js';
 import { dayClock, localDay } from '../src/temps.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
@@ -893,6 +893,33 @@ test('carte Maison : quatre façons de nommer les pièces', async () => {
   assert.match(svg, />Toilettes</);
   assert.equal(svg.match(/data-flame="on"/g).length, heaters.filter((h) => h.real).length);
   assert.equal(svg.match(/data-flame/g).length, s.house.rooms.length);
+  // L'interface montre la même image que la carte ; sur un téléphone, les bulles sont en rangs.
+  const web = await api('GET', '/api/view?turns=0&level=');
+  const card = drawHouse(app.observer.snapshot(), { names: 'cotes' });
+  assert.equal(web.body.svg, card);
+  for (const count of [1, 3, 7, 14]) {
+    const many = Array.from({ length: count }, (_, i) => ({
+      ...s.house.rooms[0],
+      id: `p${i}`,
+      name: `Pièce ${i}`,
+      x: 2 + (i % 4) * 3,
+      y: 2 + Math.floor(i / 4) * 3,
+      w: 3,
+      h: 3,
+    }));
+    const frame = frameOf(count, true);
+    const narrow = drawHouse({ ...s, house: { ...plan, rooms: many, items: [] } }, frame);
+    const boxes = [
+      ...narrow.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx/g),
+    ];
+    const all = boxes.map((m) => m.slice(1).map(Number));
+    assert.equal(all.length, count);
+    for (const [x, y, w, h] of all) {
+      assert.ok(x >= 0 && y >= 0 && x + w <= frame.width && y + h <= frame.height);
+      const over = all.filter(([a, b, c, d]) => a < x + w && x < a + c && b < y + h && y < b + d);
+      assert.equal(over.length, 1, 'deux bulles ne se touchent pas');
+    }
+  }
   // Capteur en panne : l'état du chauffage reste écrit, la panne est en dessous.
   const sensor = s.house.items.find((i) => i.k === 'sensor');
   const broken = await shown('cotes', {

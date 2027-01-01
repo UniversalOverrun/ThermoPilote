@@ -15,7 +15,7 @@ import {
 } from './graphes.js';
 import { liveRows, stateSvg, tankSvg, thermostatSvg } from './widgets.js';
 import { parseRanges } from './temps.js';
-import { drawHouse } from './vue.js';
+import { drawHouse, frameOf } from './vue.js';
 import { configChange } from './reglages.js';
 
 const PAGE = new URL('../web/index.html', import.meta.url);
@@ -148,11 +148,12 @@ export async function createWeb({
       const query = new URL(req.url, 'http://x').searchParams;
       const turns = Number(query.get('turns')) % 4 || 0;
       const level = /^\d+$/.test(query.get('level') ?? '') ? Number(query.get('level')) : null;
-      const size = query.get('narrow') ? { width: 720, height: 900, text: 1.25 } : {};
+      const state = observer.snapshot();
       return {
         body: {
-          svg: drawHouse(observer.snapshot(), {
-            ...size,
+          svg: drawHouse(state, {
+            // La même image que sur la carte Maison du tableau de bord.
+            ...frameOf(state.house.rooms.length, Boolean(query.get('narrow'))),
             turns,
             level,
             look: query.get('look') ?? undefined,
