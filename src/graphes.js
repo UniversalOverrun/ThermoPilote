@@ -504,15 +504,15 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     const time = date.getHours() + date.getMinutes() / 60;
     const [a, b] = [at(time, 78), at(time, 222)];
     const hand = `<path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.panel}" stroke-width="8"/><path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.hand}" stroke-width="4" stroke-linecap="round"/>`;
-    return `${open}${rings}${cheap}${hours}${hand}${text(cx, cy + 2, kwh(sum((u) => u.today.kwh)), 42, strong, bold)}${text(cx, cy + 25, 'kWh du jour', 18, soft, middle)}${text(
+    return `${open}${rings}${cheap}${hours}${hand}${text(cx, cy - 2, `${kwh(sum((u) => u.today.kwh))} kWh`, 34, strong, bold)}${text(cx, cy + 24, 'chauffage et eau', 17, soft, middle)}${text(
       cx,
       cy + 54,
       costs((u) => u.today),
       24,
       strong,
       bold,
-    )}${text(W - 20, 526, 'Après l’aiguille : hier', 18, soft, { anchor: 'end' })}${legend(
-      'Trait fin : heures creuses',
+    )}${text(W - 20, 526, 'Trait fin : heures creuses. Après l’aiguille : hier', 18, soft, { anchor: 'end' })}${legend(
+      'Aujourd’hui, en kWh',
       (r) => kwh(r.use.today.kwh),
       560,
       (r) => cost(r.use.today.cost),
@@ -539,7 +539,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
       strong,
       bold,
     )}${legend(
-      'Part de chaque pièce',
+      'Chauffage et eau, par pièce',
       (r) => `${percent(r.use.week.kwh, total)} %`,
       560,
       (r) => cost(r.use.week.cost),
@@ -640,7 +640,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     })
     .join('');
   return `${open}${bars}${legend(
-    'kWh sur 14 jours',
+    'Chauffage et eau, 14 jours',
     (r) => kwh(r.use.days.slice(-count).reduce((s, d) => s + d.kwh, 0)),
     630,
     (r) => cost(costOf(r.use.days.slice(-count))),
@@ -660,7 +660,7 @@ export function drawTotal({ use, look: lookName, sign }) {
   const bold = 'font-weight="700"';
   const end = 'text-anchor="end"';
   const block = ([title, part], i) => {
-    const y = 24 + i * 174;
+    const y = 62 + i * 160;
     const line = (n, label, value, cost, color) =>
       `<rect x="392" y="${y + 44 + n * 48}" width="10" height="32" rx="5" fill="${color}"/>${text(414, y + 70 + n * 48, label, 28, plain)}${text(790, y + 70 + n * 48, `${kwh(value)} kWh`, 30, strong, `${bold} ${end}`)}${text(W - 30, y + 70 + n * 48, money(cost, sign), 30, plain, end)}`;
     const share = part.kwh > 0 ? part.hc / part.kwh : 0;
@@ -669,14 +669,14 @@ export function drawTotal({ use, look: lookName, sign }) {
       part.kwh > 0
         ? `<rect x="392" y="${y + 20}" width="${wide}" height="12" rx="6" fill="${g.hp}"/>${share > 0 ? `<rect x="392" y="${y + 20}" width="${r1(Math.max(12, share * wide))}" height="12" rx="6" fill="${g.hc}"/>` : ''}`
         : `<rect x="392" y="${y + 20}" width="${wide}" height="12" rx="6" fill="${g.track}"/>`;
-    return `${i ? `<path d="M30 ${y - 8}H${W - 30}" stroke="${g.track}" stroke-width="2"/>` : ''}${text(30, y + 34, title, 28, soft)}${text(30, y + 88, `${kwh(part.kwh)} kWh`, 50, strong, bold)}${text(30, y + 130, money(part.cost, sign), 36, plain, bold)}${bar}${line(0, 'Heures creuses', part.hc, part.costHc, g.hc)}${line(1, 'Heures pleines', part.hp, part.costHp, g.hp)}`;
+    return `<path d="M30 ${y}H${W - 30}" stroke="${g.track}" stroke-width="2"/>${text(30, y + 34, title, 28, soft)}${text(30, y + 88, `${kwh(part.kwh)} kWh`, 50, strong, bold)}${text(30, y + 130, money(part.cost, sign), 36, plain, bold)}${bar}${line(0, 'Heures creuses', part.hc, part.costHc, g.hc)}${line(1, 'Heures pleines', part.hp, part.costHp, g.hp)}`;
   };
   const list = [
     ['Aujourd’hui', use.today],
     ['Hier', use.days.at(-2)],
     ['7 derniers jours', use.week],
   ];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(HOUSE_GRAPHS.total)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${list.map(block).join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(HOUSE_GRAPHS.total)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${text(30, 44, 'Toute la maison', 32, strong, bold)}${list.map(block).join('')}</svg>`;
 }
 
 /**

@@ -9,6 +9,8 @@ Les changements visibles de Thermopilote. Le format suit
 ### Changed
 
 - Carte « En direct » : « Reste maison » devient « Autres usages ».
+- Carte Énergie : « chauffage et eau » et « Toute la maison » sont écrits dans les images, pour ne plus confondre les deux
+  totaux.
 
 ### Fixed
 
