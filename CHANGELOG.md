@@ -6,6 +6,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Export : prévient quand les historiques sont encore en lecture dans Gladys.
+
 ## [0.1.48] - 2027-01-01
 
 ### Added
