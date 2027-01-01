@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.49] - 2027-01-01
+
 ### Added
 
 - Première ouverture de l'interface : une seule connexion, avec un compte Gladys. Elle ouvre l'interface et relie Gladys.
@@ -724,7 +726,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.48...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.49...HEAD
+[0.1.49]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.48...v0.1.49
 [0.1.48]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.47...v0.1.48
 [0.1.47]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.46...v0.1.47
 [0.1.46]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.45...v0.1.46
