@@ -94,6 +94,15 @@ const days = (now) =>
   });
 const within = (list, value, fallback) => (list.some((o) => o.value === value) ? value : fallback);
 
+/** La liste, avec la valeur déjà choisie si elle n'y est pas (16:15, ou un jour lointain). */
+const keeping = (list, value, from = '') =>
+  !value || value < from || list.some((o) => o.value === value)
+    ? list
+    : [...list, { value, label: T(value.replace(':', 'h'), value) }];
+/** L'heure du départ est passée, pas celle du retour. */
+const underway = (abs, now) =>
+  abs.on && localTime(abs.d1, abs.h1) <= now && now < localTime(abs.d2, abs.h2);
+
 const pending = (snapshot) => ({
   ttl_seconds: 30,
   components: [
@@ -557,46 +566,51 @@ const energy = withLive((s, { settings }) => {
 const absence = withLive((s) => {
   const { abs } = s.house;
   const { trip, phase } = s.live.decision;
+  // Absence commencée : on ne change que le retour. Son départ est passé, donc absent de la liste des
+  // jours : le redemander le remettait à aujourd'hui, et arrêtait l'absence jusqu'à l'heure du départ.
+  const leaving = underway(abs, s.now);
   const list = days(s.now);
-  const d1 = within(list, abs.d1, list[0].value);
+  const date = (n, label, value, wanted, other) => {
+    const day = keeping(list, abs[`d${n}`], localDay(new Date(s.now)));
+    const hour = keeping(HOURS, abs[`h${n}`]);
+    const select = { type: 'select', required: true };
+    return [
+      {
+        ...select,
+        key: `d${n}`,
+        label: label[0],
+        options: day,
+        default: within(day, wanted, other),
+      },
+      { ...select, key: `h${n}`, label: label[1], options: hour, default: value },
+    ];
+  };
   const form = button(
-    abs.on ? T('Changer les dates', 'Change dates') : T('Prévoir une absence', 'Plan an absence'),
+    leaving
+      ? T('Changer le retour', 'Change return')
+      : abs.on
+        ? T('Changer les dates', 'Change dates')
+        : T('Prévoir une absence', 'Plan an absence'),
     'absence',
     {
       style: abs.on ? 'secondary' : 'primary',
       fields: [
-        {
-          key: 'd1',
-          type: 'select',
-          required: true,
-          label: T('Jour du départ', 'Departure day'),
-          options: list,
-          default: d1,
-        },
-        {
-          key: 'h1',
-          type: 'select',
-          required: true,
-          label: T('Heure du départ', 'Departure time'),
-          options: HOURS,
-          default: within(HOURS, abs.h1, '10:00'),
-        },
-        {
-          key: 'd2',
-          type: 'select',
-          required: true,
-          label: T('Jour du retour', 'Return day'),
-          options: list,
-          default: within(list, abs.d2, list[2].value),
-        },
-        {
-          key: 'h2',
-          type: 'select',
-          required: true,
-          label: T('Heure du retour', 'Return time'),
-          options: HOURS,
-          default: within(HOURS, abs.h2, '18:00'),
-        },
+        ...(leaving
+          ? []
+          : date(
+              1,
+              [T('Jour du départ', 'Departure day'), T('Heure du départ', 'Departure time')],
+              abs.h1,
+              abs.d1,
+              list[0].value,
+            )),
+        ...date(
+          2,
+          [T('Jour du retour', 'Return day'), T('Heure du retour', 'Return time')],
+          abs.h2,
+          abs.d2,
+          list[2].value,
+        ),
       ],
     },
   );
@@ -1674,11 +1688,22 @@ export const WIDGETS = {
       else if (key === 'hors_gel' && values)
         await patch(observer, { abs: { ...abs, how: known(FROST, values.how) } });
       else if (key === 'absence' && values) {
-        const from = localTime(values.d1, values.h1);
-        const back = localTime(values.d2, values.h2);
+        // Sans départ dans la réponse, l'absence est déjà commencée : elle garde le sien.
+        const next = { ...abs, ...values, on: true };
+        // Nouveau départ déjà passé : il vaut maintenant, à la minute de la validation.
+        const same = abs.on && next.d1 === abs.d1 && next.h1 === abs.h1;
+        const past = localTime(next.d1, next.h1);
+        if (!same && past !== null && past < Date.now())
+          Object.assign(next, {
+            d1: localDay(Date.now()),
+            h1: clock(Date.now()).replace('h', ':'),
+          });
+        const from = localTime(next.d1, next.h1);
+        const back = localTime(next.d2, next.h2);
         if (from === null || back === null || back - from < HOUR)
           throw new Error('Le retour doit être après le départ');
-        await patch(observer, { abs: { ...abs, ...values, on: true } });
+        if (back <= Date.now()) throw new Error('Cette heure de retour est déjà passée');
+        await patch(observer, { abs: next });
       } else throw new Error('Action inconnue');
       return DONE;
     },

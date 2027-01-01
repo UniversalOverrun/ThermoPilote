@@ -17,7 +17,7 @@ import { connection } from '../src/appareil.js';
 import { indexDevices } from '../src/lectures.js';
 import { WIDGETS } from '../src/widgets.js';
 import { drawHouse } from '../src/vue.js';
-import { dayClock } from '../src/temps.js';
+import { dayClock, localDay } from '../src/temps.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
 const seen = [];
@@ -700,6 +700,55 @@ test('chauffe-eau : la date d’une absence change l’image et la phrase ensemb
     assert.match(after.text, /2 janv\. à 04h00/);
     assert.doesNotMatch(after.text, /Prochaines heures creuses/);
   }
+});
+
+test('absence en cours : changer le retour garde le vrai départ', async () => {
+  const s = app.observer.snapshot();
+  const local = (hours) => {
+    const date = new Date(Date.now() + hours * 36e5);
+    return [localDay(date), `${String(date.getHours()).padStart(2, '0')}:07`];
+  };
+  const [[d1, h1], [d2, h2], [far, late]] = [local(-30), local(10), local(40)];
+  const abs = { on: true, d1, h1, d2, h2, how: 'auto' };
+  const house = { ...s.house, abs };
+  const form = async (over) => {
+    const snapshot = () => ({
+      ...s,
+      now: Date.now(),
+      house: { ...house, abs: { ...abs, ...over } },
+    });
+    const content = await WIDGETS.absence.get({ snapshot }, {});
+    content.components.forEach((c) => assert.doesNotMatch(JSON.stringify(c), /undefined/));
+    assert.deepEqual(validateWidgetContent(content), []);
+    return content.components.find((c) => c.type === 'button');
+  };
+  const fields = (await form()).action.fields;
+  assert.deepEqual(
+    fields.map((f) => [f.key, f.default]),
+    [
+      ['d2', d2],
+      ['h2', h2], // 07 minutes : hors de la liste des demi-heures, gardé quand même
+    ],
+  );
+  const ahead = (await form({ d1: d2, h1: h2, d2: far, h2: late })).action.fields;
+  assert.deepEqual(
+    ahead.map((f) => f.default),
+    [d2, h2, far, late],
+  );
+
+  const observer = { house, setHouse: async (next) => (observer.house = next) };
+  const act = (values) => WIDGETS.absence.action(observer, 'absence', {}, values);
+  await act({ d2: far, h2: late });
+  assert.deepEqual(observer.house.abs, { ...abs, d2: far, h2: late });
+  // Nouvelle absence avec un départ déjà passé : elle commence à la minute de la validation.
+  observer.house = { ...house, abs: { ...abs, on: false } };
+  await act({ d1, h1, d2: far, h2: late });
+  const { abs: fresh } = observer.house;
+  assert.ok(Math.abs(at(`${fresh.d1}T${fresh.h1}`) - Date.now()) < 2 * 60e3);
+  observer.house = { ...house, abs: { ...abs, d2: far, h2: late } };
+  const [past, hour] = local(-2);
+  await assert.rejects(act({ d2: past, h2: hour }), /déjà passée/);
+  assert.deepEqual(observer.house.abs, { ...abs, d2: far, h2: late });
 });
 
 test('carte Maison : quatre façons de nommer les pièces', async () => {

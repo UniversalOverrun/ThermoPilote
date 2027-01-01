@@ -96,7 +96,8 @@ Good to know:
 
 ![Absences tab: checkbox and dates](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/absence.png)
 
-Open **Absences** (1), tick the box (2) and set the departure and return dates (3).
+Open **Absences** (1), tick the box (2) and set the departure and return dates (3). Once away, **Change return** on
+the card keeps the real departure.
 
 ## Alerts on your phone
 

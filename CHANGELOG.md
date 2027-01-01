@@ -18,6 +18,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Fixed
 
+- Absence commencée : la carte propose « Changer le retour » et garde le vrai départ. Avant, changer les dates remettait
+  le départ à aujourd'hui avec l'ancienne heure, et l'absence pouvait s'arrêter jusque-là.
+- Carte Absence : une nouvelle absence dont l'heure de départ est déjà passée commence à l'heure de la validation.
+- Carte Absence : une heure choisie dans l'interface, comme 16h15, n'est plus remplacée par une autre.
 - Chauffe-eau : l'image suit tout de suite un changement d'absence. Elle gardait l'ancienne date de prochaine chauffe
   jusqu'à 15 minutes, alors que la phrase donnait déjà la nouvelle.
 

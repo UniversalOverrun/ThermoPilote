@@ -150,6 +150,9 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 2. Coche **Une absence est prévue**.
 3. Choisis le jour et l'heure du départ, puis du retour. La maison sera chaude au retour.
 
+Une fois parti, **Changer le retour** sur la carte ne touche pas au départ. Pour un nouveau départ, annule l'absence et
+prévois-en une autre.
+
 ## Arrêter un appareil pour une maintenance
 
 ![Bouton Arrêt forcé dans l'onglet Énergie](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/arret-force.png)
