@@ -6,6 +6,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Relevés : un par quart d'heure, même quand des réglages sont changés entre-temps.
+
 ## [0.1.47] - 2027-01-01
 
 ### Added

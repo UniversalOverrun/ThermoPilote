@@ -14,6 +14,8 @@ function before(month, back) {
   return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, '0')}`;
 }
 const round = (v, by = 10) => (Number.isFinite(v) ? Math.round(v * by) / by : null);
+/** Numéro du quart d'heure. */
+export const slotOf = (t) => Math.floor(t / (15 * MIN));
 const empty = (month) => ({ month, rows: [], events: [] });
 
 /** Une ligne de relevé : ce qui est mesuré, estimé, visé et décidé à cet instant. */
@@ -62,7 +64,9 @@ export function createArchive(store) {
   return {
     async add(now, row, events) {
       const month = await open(now);
-      month.rows.push(row);
+      // Après un redémarrage, ce quart d'heure a peut-être déjà son relevé.
+      const last = month.rows.at(-1);
+      if (!last || slotOf(last.t) !== slotOf(row.t)) month.rows.push(row);
       month.events = [...month.events, ...events].slice(-MOST);
       dirty = true;
       if (now - saved >= HOUR) await this.save(now);
@@ -73,7 +77,6 @@ export function createArchive(store) {
      */
     async merge(now, { rows, events }, stamp) {
       const own = await open(now);
-      const slot = (t) => Math.floor(t / (15 * MIN));
       const sets = new Map();
       for (const [key, list, at] of [
         ['rows', rows, (r) => r.t],
@@ -88,11 +91,11 @@ export function createArchive(store) {
       for (const [name, more] of sets) {
         const month =
           name === own.month ? own : { ...empty(name), ...(await store.read(fileOf(name), null)) };
-        const slots = new Set(month.rows.map((r) => slot(r.t)));
+        const slots = new Set(month.rows.map((r) => slotOf(r.t)));
         const lines = new Set(month.events.map(([t, text]) => `${t} ${text}`));
         for (const r of more.rows) {
-          if (slots.has(slot(r.t))) continue;
-          slots.add(slot(r.t));
+          if (slots.has(slotOf(r.t))) continue;
+          slots.add(slotOf(r.t));
           month.rows.push({ ...r, i: stamp });
           count.rows += 1;
         }

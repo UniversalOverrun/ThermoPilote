@@ -702,3 +702,20 @@ test('avec le seul fichier d’aide, on retrouve pourquoi un chauffage s’est c
   assert.ok(file.journal.some((j) => /^Réglage : min_on : \d+ → 1$/.test(j[1])));
   assert.equal(file.about.zone, 'Europe/Paris');
 });
+
+test('relevés : un par quart d’heure, même si un réglage change souvent, et gardés à l’arrêt', async () => {
+  const { w, observer } = await vie({});
+  for (let i = 0; i < 12; i += 1) {
+    await w.run(10);
+    await observer.persist(); // comme après un réglage changé
+  }
+  await observer.close();
+  const other = await w.restart();
+  other.startExport('9.9.9', { kind: 'reglages' });
+  while (other.exportState.state === 'busy') await new Promise((r) => setTimeout(r, 5));
+  const { year } = JSON.parse(other.exported.join(''));
+  const slots = year.map((r) => Math.floor(r.t / 9e5));
+  const last = slots.at(-1);
+  for (let slot = last - 6; slot <= last; slot += 1)
+    assert.equal(slots.filter((x) => x === slot).length, 1, `relevé ${last - slot} avant la fin`);
+});

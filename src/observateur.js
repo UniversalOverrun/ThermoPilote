@@ -1,7 +1,7 @@
 // Boucle principale : lire Gladys, apprendre, décider, noter. Jamais de commande.
 import { randomUUID } from 'node:crypto';
 import { isOwn } from './appareil.js';
-import { createArchive, rowOf } from './archive.js';
+import { createArchive, rowOf, slotOf } from './archive.js';
 import { changesOf, pour, readGladys } from './dossier.js';
 import { DAY, makeCopy, readCopy } from './copie.js';
 import {
@@ -207,6 +207,7 @@ export function createObserver({
   let whole = null; // dernière lecture complète : { at, devices }
   let watched = 0; // dernier passage de quelqu'un sur l'interface
   let saved = 0;
+  let quarter = null; // quart d'heure du dernier relevé
   let weather = { at: -Infinity, t: null };
   let port = null;
   let fresh = true; // aucun plan sur cette machine
@@ -776,8 +777,11 @@ export function createObserver({
       decision,
       faults,
     };
-    if (now - saved >= 15 * MIN) {
-      await persist(now);
+    if (now - saved >= 15 * MIN) await persist(now);
+    // À part : un réglage changé enregistre aussi, et repousserait sinon le relevé.
+    const slot = slotOf(now);
+    if (slot !== quarter) {
+      quarter = slot;
       memory.names = { ...namesIn(house, users), ...memory.names };
       const outside = memory.air && now - memory.air.at < HOUR ? memory.air.t : null;
       // Un an de relevés : utile, mais jamais au point d'arrêter le chauffage si le disque est plein.
