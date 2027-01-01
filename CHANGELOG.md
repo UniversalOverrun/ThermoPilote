@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.36] - 2027-01-01
+
 ### Added
 
 - Contrat « Celui de Gladys » : prix, heures et jours spéciaux viennent du contrat enregistré dans Gladys, page Suivi
@@ -502,7 +504,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.35...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.36...HEAD
+[0.1.36]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.35...v0.1.36
 [0.1.35]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.34...v0.1.35
 [0.1.34]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.33...v0.1.34
 [0.1.33]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.32...v0.1.33
