@@ -301,8 +301,14 @@ test('ordre en cours : il compte comme l’état réel, le temps d’être confi
 });
 
 test('cuisine sans capteur : elle chauffe pour de bon, et s’arrête aussi', async () => {
+  // Même consigne la nuit ou non : l'essai ne dépend pas de l'heure où il est lancé.
+  const rooms = maison().rooms.map((r) => ({ ...r, t: [19, 19, 19, 16, 7] }));
   for (const learned of [false, true]) {
-    const { w } = await vie({ config: { max_power: 9000 }, mute: learned ? [] : ['cuisine'] });
+    const { w } = await vie({
+      config: { max_power: 9000 },
+      house: { rooms },
+      mute: learned ? [] : ['cuisine'],
+    });
     // Écart appris avec un capteur qui marchait, ou jamais appris.
     if (learned) await w.run(60);
     w.mute = ['cuisine'];

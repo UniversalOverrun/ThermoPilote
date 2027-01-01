@@ -271,6 +271,14 @@ function helping(house, room, known, { measured, offsets, heats, powers, outside
   return { t: t + more, weight: HELP * Math.min(1, own) };
 }
 
+const HALF = 72; // mesures, une toutes les 10 minutes
+const countOf = ({ m, n = 0 }) => m ?? n;
+/** Parts de chaque voisine, dont la somme vaut `part`. */
+const scaled = (list, part) => {
+  const total = list.reduce((sum, n) => sum + n.weight, 0);
+  return part > 0 ? list.map((n) => ({ ...n, share: (part * n.weight) / total })) : [];
+};
+
 /**
  * Pièces sans mesure autour de `room`, elle comprise, chacune avec les pièces dont elle dépend : `share`,
  * écart (`offset`), perte de la VMC (`vmc`) et effet de son chauffage (`heat`). Un écart appris avec des
@@ -284,40 +292,39 @@ function network(house, room, known, open, { measured, offsets, heats, powers, o
   for (const r of rooms) {
     const heated = heats[r.id];
     const learned = reach(house, r, known, open).filter((n) => offsets[`${r.id}>${n.room.id}`]);
-    let list;
-    if (learned.length) {
-      list = learned.map((n) => {
-        const { offset, gain, usual } = offsetOf(offsets[`${r.id}>${n.room.id}`]);
-        // Un écart appris sans l'effet du chauffage contient sa moyenne : on la retire. Il contient
-        // aussi l'effet de la VMC, qui tournait pendant l'apprentissage.
-        const heat = heated == null ? 0 : gain === null ? GAIN * (heated - usual) : gain * heated;
-        return { room: n.room, weight: 1 / Math.max(10, n.doubt - 10) ** 2, offset, vmc: 0, heat };
+    const near = neighbours(house, r);
+    const body = bodyOf(r, near, powers[r.id], inside - (outside ?? inside - 10));
+    const first = body?.gain ?? null;
+    const gainNow = first ?? (near.some((n) => n.link === 'open') ? GAIN_OPEN : GAIN);
+    // Moitié écart de départ, moitié calcul : l'isolation de la pièce n'est pas connue.
+    const vmc = vmcLoss(r, inside, outside) * (body ? 0.5 : 1);
+    const guessed = near
+      .filter((n) => known(n.room) || open(n.room))
+      .map((n) => {
+        const { offset, confidence } = defaultsOf(r, n);
+        return {
+          room: n.room,
+          weight: 1 / (110 - confidence) ** 2,
+          // Entre deux pièces sans mesure, aucune n'est plus froide que l'autre a priori.
+          offset: known(n.room) ? (body ? (offset - body.drop) / 2 : offset) : 0,
+          vmc,
+          heat: gainNow * (heated ?? 0),
+        };
       });
-    } else {
-      const near = neighbours(house, r);
-      const body = bodyOf(r, near, powers[r.id], inside - (outside ?? inside - 10));
-      const gain = body?.gain ?? (near.some((n) => n.link === 'open') ? GAIN_OPEN : GAIN);
-      // Moitié écart de départ, moitié calcul : l'isolation de la pièce n'est pas connue.
-      const vmc = vmcLoss(r, inside, outside) * (body ? 0.5 : 1);
-      list = near
-        .filter((n) => known(n.room) || open(n.room))
-        .map((n) => {
-          const { offset, confidence } = defaultsOf(r, n);
-          return {
-            room: n.room,
-            weight: 1 / (110 - confidence) ** 2,
-            // Entre deux pièces sans mesure, aucune n'est plus froide que l'autre a priori.
-            offset: known(n.room) ? (body ? (offset - body.drop) / 2 : offset) : 0,
-            vmc,
-            heat: gain * (heated ?? 0),
-          };
-        });
-    }
-    const total = list.reduce((sum, n) => sum + n.weight, 0);
-    links.set(
-      r,
-      list.map((n) => ({ ...n, share: n.weight / total })),
-    );
+    const taught = learned.map((n) => {
+      const memory = offsets[`${r.id}>${n.room.id}`];
+      const { offset, gain, usual } = offsetOf(memory, first);
+      // Un écart appris sans l'effet du chauffage contient sa moyenne : on la retire. Il contient
+      // aussi l'effet de la VMC, qui tournait pendant l'apprentissage.
+      const heat =
+        heated == null ? 0 : gain === null ? (first ?? GAIN) * (heated - usual) : gain * heated;
+      return { room: n.room, weight: 1 / Math.max(10, n.doubt - 10) ** 2, offset, vmc: 0, heat };
+    });
+    // Ce qui est appris remplace peu à peu le calcul : la moitié après 12 h de mesures, tout après 7 jours.
+    const seen = Math.max(0, ...learned.map((n) => countOf(offsets[`${r.id}>${n.room.id}`])));
+    const trust = guessed.length ? Math.min(1, (1.08 * seen) / (seen + HALF)) : 1;
+    const list = [...scaled(taught, trust), ...scaled(guessed, taught.length ? 1 - trust : 1)];
+    links.set(r, list);
     for (const n of list) if (!known(n.room)) rooms.add(n.room);
   }
   return links;

@@ -68,11 +68,22 @@ test('estimation : voisine par la porte, écart appris, pas de voisine', () => {
   assert.ok(Math.abs(e.t - 20.1) < 1e-9, String(e.t));
   const appris = estimate(house, cuisine, {
     measured: { salon: 20 },
-    offsets: { 'cuisine>salon': { v: -1.5, n: 9 } },
+    offsets: { 'cuisine>salon': { v: -1.5, n: 1e4 } },
     heats: { cuisine: 0.3 },
   });
   assert.equal(appris.t, 18.5);
   assert.ok(appris.confidence > e.confidence);
+  // L'écart appris (-1,5 °C) remplace peu à peu celui de départ : plus de mesures, plus de poids.
+  const after = [1, 72, 400, 1000].map((n) => {
+    const offsets = { 'cuisine>salon': { v: -1.5, n } };
+    return estimate(house, cuisine, { measured: { salon: 20 }, offsets, heats: { cuisine: 0.3 } })
+      .t;
+  });
+  assert.ok(
+    after.every((t, i) => !i || t < after[i - 1]),
+    after.join(' '),
+  );
+  assert.ok(after[0] > 19 && after[3] === 18.5, after.join(' '));
   assert.equal(estimate(house, cuisine, { measured: {} }), null);
 });
 
@@ -273,7 +284,7 @@ test('salon sans capteur : cuisine ouverte et palier par l’escalier comptent e
   // Jamais sous le seuil qui mettrait la pièce en protection contre le gel.
   assert.ok(guess({ k: 22, p: 10 }, { silentDays: 300 }).confidence >= 30);
   // Écarts appris : le salon est d'habitude 3 °C plus chaud que le palier.
-  const offsets = { 's>k': { v: 0.5, n: 90 }, 's>p': { v: 3, n: 90 } };
+  const offsets = { 's>k': { v: 0.5, n: 1e4 }, 's>p': { v: 3, n: 1e4 } };
   const learned = guess({ k: 19, p: 16.5 }, { offsets });
   assert.ok(Math.abs(learned.t - 19.5) < 0.01 && learned.confidence > agree.confidence);
   // Cuisine fenêtre ouverte : son air froid ne trompe pas le salon.
@@ -333,7 +344,7 @@ test('palier et salle de bain sans capteur : chambre, puis salon par l’escalie
   // Écart appris avec une pièce éloignée.
   const known = guess('bain', {
     measured: { salon: 19 },
-    offsets: { 'bain>salon': { v: 1, n: 50 } },
+    offsets: { 'bain>salon': { v: 1, n: 1e4 } },
   });
   assert.equal(known.t, 20);
   // Deux murs à traverser : trop loin, mieux vaut la chauffe courte et l'alerte.
@@ -437,7 +448,7 @@ test('VMC : pièce estimée plus fraîche s’il fait froid dehors, sauf si l’
   assert.ok(guess({ outside: -15 }) >= without - 1.5 && guess({ outside: -15 }) < guess());
   assert.equal(guess({ outside: 25 }), without);
   assert.ok(guess({ outside: null }) < without);
-  const offsets = { 'cuisine>salon': { v: -1, n: 90 } };
+  const offsets = { 'cuisine>salon': { v: -1, n: 1e4 } };
   assert.equal(guess({ offsets }), 19);
   assert.equal(normalizeHouse(house).rooms[1].vmc, true);
   assert.equal(normalizeHouse(house).rooms[0].vmc, false);
