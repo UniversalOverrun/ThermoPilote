@@ -396,8 +396,10 @@ const plus = (a, b) => ({
   hours: Math.max(a.hours, b.hours),
 });
 /** Au-delà de huit couleurs, on ne les distingue plus : les dernières pièces sont réunies. */
-function gather(rows) {
-  if (rows.length <= SLOTS) return rows;
+function gather(all) {
+  const other = all.filter((r) => r.other);
+  const rows = all.filter((r) => !r.other);
+  if (rows.length <= SLOTS) return all;
   const rest = rows.slice(SLOTS - 1).map((r) => r.use);
   return [
     ...rows.slice(0, SLOTS - 1),
@@ -412,6 +414,7 @@ function gather(rows) {
         dial: a.dial.map((m, i) => Math.max(m, b.dial[i])),
       })),
     },
+    ...other,
   ];
 }
 
@@ -437,9 +440,9 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
   const [cx, cy] = [270, 270];
   /** Colonne de droite : la couleur, le nom entier ou presque, et le chiffre. */
   const legend = (title, value, from = 560, price = () => '') => {
-    const step = Math.min(58, 440 / rows.length);
+    const step = Math.min(58, 424 / rows.length);
     const size = Math.min(25, step * 0.5);
-    const top = 300 - (step * rows.length) / 2;
+    const top = 288 - (step * rows.length) / 2;
     const room = Math.floor((W - 40 - from - 34 - 14) / (size * 0.58));
     return `${text(from, Math.max(34, top - 16), title, 20, soft)}${rows
       .map((r, i) => {
@@ -463,13 +466,16 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
       })
       .join('')}`;
   };
+  const full = rows.some((r) => r.other); // toute la maison, ou seulement les appareils suivis
   const sum = (get) => rows.reduce((total, r) => total + get(r.use), 0);
 
   if (kind === 'cadran') {
-    const pitch = Math.min(26, 118 / rows.length);
+    // Le compteur ne dit pas quand les autres appareils marchent : pas d'anneau pour eux.
+    const own = rows.filter((r) => !r.other);
+    const pitch = Math.min(26, 118 / own.length);
     const wide = pitch - 3;
     let rings = '';
-    rows.forEach((r, n) => {
+    own.forEach((r, n) => {
       const radius = 204 - n * pitch - wide / 2;
       rings += arc(cx, cy, radius, 0, 1, g.track, r1(wide));
       r.use.dial.forEach((minutes, i) => {
@@ -504,7 +510,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     const time = date.getHours() + date.getMinutes() / 60;
     const [a, b] = [at(time, 78), at(time, 222)];
     const hand = `<path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.panel}" stroke-width="8"/><path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.hand}" stroke-width="4" stroke-linecap="round"/>`;
-    return `${open}${rings}${cheap}${hours}${hand}${text(cx, cy - 2, `${kwh(sum((u) => u.today.kwh))} kWh`, 34, strong, bold)}${text(cx, cy + 24, 'chauffage et eau', 17, soft, middle)}${text(
+    return `${open}${rings}${cheap}${hours}${hand}${full ? text(cx, cy + 2, kwh(sum((u) => u.today.kwh)), 42, strong, bold) + text(cx, cy + 25, 'kWh du jour', 18, soft, middle) : text(cx, cy - 2, `${kwh(sum((u) => u.today.kwh))} kWh`, 34, strong, bold) + text(cx, cy + 24, 'chauffage et eau', 17, soft, middle)}${text(
       cx,
       cy + 54,
       costs((u) => u.today),
@@ -539,7 +545,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
       strong,
       bold,
     )}${legend(
-      'Chauffage et eau, par pièce',
+      full ? 'Part de chacun' : 'Chauffage et eau, par pièce',
       (r) => `${percent(r.use.week.kwh, total)} %`,
       560,
       (r) => cost(r.use.week.cost),
@@ -640,7 +646,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     })
     .join('');
   return `${open}${bars}${legend(
-    'Chauffage et eau, 14 jours',
+    full ? 'kWh sur 14 jours' : 'Chauffage et eau, 14 jours',
     (r) => kwh(r.use.days.slice(-count).reduce((s, d) => s + d.kwh, 0)),
     630,
     (r) => cost(costOf(r.use.days.slice(-count))),
@@ -731,22 +737,56 @@ export function drawLive({ rows: all, look: lookName }) {
 }
 
 /** Ce que `drawHouseGraph` attend, à partir de l'état affiché. */
-export function houseRows({ house, use, history }) {
+/**
+ * « Autre consommation » : ce que voit le compteur général, moins les chauffages et chauffe-eau. Les mesures
+ * n'arrivent pas toutes en même temps : jamais moins que zéro.
+ */
+function otherUse(whole, uses) {
+  const rest = (get) => {
+    const all = get(whole);
+    const own = uses.map(get);
+    const less = (k) => Math.max(0, all[k] - own.reduce((sum, u) => sum + u[k], 0));
+    const [hc, hp] = [less('hc'), less('hp')];
+    const known = all.cost != null && own.every((u) => u.cost != null || u.kwh < 0.001);
+    return { hc, hp, kwh: hc + hp, hours: 0, cost: known ? less('cost') : null };
+  };
+  return {
+    today: rest((u) => u.today),
+    week: rest((u) => u.week),
+    month: rest((u) => u.month),
+    days: whole.days.map(({ day }, i) => ({ day, ...rest((u) => u.days[i]) })),
+    dial: [],
+  };
+}
+
+export function houseRows({ house, use, history, whole = null }) {
   // Une pièce garde sa couleur d'un graphique à l'autre : la première est celle du chauffe-eau.
   const rooms = [...house.rooms]
     .sort((a, b) => Boolean(use[b.id]) - Boolean(use[a.id]))
     .map((r, i) => ({ id: r.id, name: r.name, slot: i + 1 }));
+  const rows = [
+    ...[{ id: 'wh', ...house.wh }, ...(house.tanks ?? [])]
+      .filter((t) => use[t.id])
+      .map((t) => ({
+        name: t.name ?? 'Chauffe-eau',
+        slot: t.id === 'wh' ? 0 : rooms.length + Number(t.id.slice(2)) - 1,
+        use: use[t.id],
+      })),
+    ...rooms.filter((r) => use[r.id]).map((r) => ({ ...r, use: use[r.id] })),
+  ];
+  // Sans compteur général, ou pendant la lecture de son historique : les appareils suivis seulement.
+  if (rows.length && whole && !whole.reading)
+    rows.push({
+      name: 'Autre consommation',
+      other: true,
+      grey: true,
+      use: otherUse(
+        whole,
+        rows.map((r) => r.use),
+      ),
+    });
   return {
-    rows: [
-      ...[{ id: 'wh', ...house.wh }, ...(house.tanks ?? [])]
-        .filter((t) => use[t.id])
-        .map((t) => ({
-          name: t.name ?? 'Chauffe-eau',
-          slot: t.id === 'wh' ? 0 : rooms.length + Number(t.id.slice(2)) - 1,
-          use: use[t.id],
-        })),
-      ...rooms.filter((r) => use[r.id]).map((r) => ({ ...r, use: use[r.id] })),
-    ],
+    rows,
     temps: rooms
       .filter((r) => (history[r.id] ?? []).length > 1)
       .map((r) => ({ ...r, points: history[r.id] })),

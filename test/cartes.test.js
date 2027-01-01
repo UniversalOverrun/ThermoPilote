@@ -137,6 +137,28 @@ test('graphiques de la maison : tous les styles, peu ou beaucoup de pièces, cou
       [0, ...rooms.map((_, i) => i + 1)],
     );
     assert.equal(temps[0].slot, rows[1].slot);
+    // Compteur général : le reste de la maison en plus, jamais négatif, et le total de toute la maison.
+    const twice = (d) => ({ ...d, hc: d.hc * 20, hp: 0, kwh: d.hc * 20 });
+    const whole = {
+      today: twice(day),
+      week: twice(day),
+      month: twice(day),
+      days: use.days.map(twice),
+      dial: [],
+    };
+    const full = houseRows({ ...state, whole }).rows;
+    const last = full.at(-1);
+    assert.equal(last.name, 'Autre consommation');
+    assert.deepEqual([last.use.today.hc, last.use.today.hp], [40 - 2 * (count + 1), 0]);
+    assert.equal(
+      houseRows({ ...state, whole: { ...whole, reading: true } }).rows.length,
+      count + 1,
+    );
+    for (const kind of ['cadran', 'anneau', 'anneaux', 'barres']) {
+      const svg = drawHouseGraph(kind, { rows: full, ranges: [], now, look: 'epure' });
+      assert.doesNotMatch(svg, /NaN|undefined|Infinity|height="-|chauffage et eau/i, kind);
+      assert.match(svg, /consommation/);
+    }
     for (const kind of Object.keys(HOUSE_GRAPHS))
       for (const look of Object.keys(LOOKS)) {
         const svg = drawHouseGraph(kind, { rows, temps, ranges: [], now, look });
