@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.46] - 2027-01-01
+
 ### Added
 
 - Réglages, « Exporter ou importer les réglages » : un fichier avec le plan, les réglages et tout ce qui est appris.
@@ -654,7 +656,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.45...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.46...HEAD
+[0.1.46]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.45...v0.1.46
 [0.1.45]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.44...v0.1.45
 [0.1.44]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.43...v0.1.44
 [0.1.43]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.42...v0.1.43
