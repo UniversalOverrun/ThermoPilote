@@ -2482,7 +2482,12 @@ export function createObserver({
         error,
         live: live && {
           ...live,
-          decision: { ...live.decision, virtual: undefined, balance: undefined },
+          decision: {
+            ...live.decision,
+            virtual: undefined,
+            balance: undefined,
+            sunState: undefined,
+          },
         },
         choices,
         users,

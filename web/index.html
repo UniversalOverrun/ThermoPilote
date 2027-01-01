@@ -2452,7 +2452,7 @@
                             : auto
                               ? `Vide : automatique, avec ${esc(auto.label)}.`
                               : 'Aucune mesure trouvée dans Gladys. Sans elle, Thermopilote regarde si le compteur de la maison passe en négatif.'
-                        }</small>${D.live?.decision?.sun ? `<ul class="calc"><li><span>En ce moment</span><b>${D.live.decision.sun.net > 0 ? `${W(D.live.decision.sun.net)} en trop` : 'rien en trop'}</b></li></ul>` : ''}`
+                        }</small><ul class="calc"><li><span>En ce moment</span><b id="sunNow">${sunNow()}</b></li></ul>`
                   }`;
                 },
               ],
@@ -2704,11 +2704,20 @@
           $('#app').contains(document.activeElement));
       let press = false,
         stale = false;
+      const sunNow = () => {
+        const sun = D.live?.decision?.sun;
+        return !sun
+          ? 'pas de mesure récente'
+          : sun.net > 0
+            ? `${W(sun.net)} en trop`
+            : 'rien en trop';
+      };
       const refreshView = () => {
         if (!D) return;
         // Redessiner entre l'appui et le relâchement ferait perdre le clic.
         if (press) stale = true;
-        else busy() ? head() : render(true);
+        else
+          busy() ? (head(), $('#sunNow') && ($('#sunNow').textContent = sunNow())) : render(true);
       };
       const login = (msg = '', first = false) => {
         D = null;
