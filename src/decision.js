@@ -1,9 +1,18 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
 import { rateAt } from './tarif.js';
 import { tanksOf } from './reglages.js';
-import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ballon.js';
+import { cheapHours, currentRange, stillWarm, waterHours, waterPlan, waterSlot } from './ballon.js';
 import { surpriseHeats, surpriseText } from './imprevu.js';
-import { MIN, HOUR, inRanges, startForHours, minutesToEnd, dayClock, clock } from './temps.js';
+import {
+  MIN,
+  HOUR,
+  inRanges,
+  nextStart,
+  startForHours,
+  minutesToEnd,
+  dayClock,
+  clock,
+} from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
 import { cheapStart, storeHeat } from './avance.js';
@@ -284,6 +293,39 @@ export function stopOf(water, config, now) {
   return Math.min(range.end, Math.round((now + left) / (5 * MIN)) * 5 * MIN);
 }
 
+/**
+ * Prochaine chauffe prévue, en refaisant la décision à chaque début possible : heures creuses, imprévu,
+ * absence. null si rien n'est prévu avant le retour de quelqu'un. `phaseAt` : phase de l'absence à un instant.
+ */
+export function nextHeatOf({ now, phaseAt, ...input }) {
+  const { config, house, trip, water } = input;
+  const { ranges } = config;
+  // Entre deux plages qui se partagent le temps, l'eau sert : la suivante chauffe de nouveau.
+  const split = waterPlan({ config, house }).split;
+  const cooled = split && water.day ? { ...water, day: { ...water.day, hot: false } } : water;
+  const extra = [trip?.water, water.surprise?.from, water.surprise?.night].filter((t) => t > now);
+  const range = currentRange(ranges, now);
+  let t = now;
+  for (let i = 0; i < 12; i += 1) {
+    const phase = phaseAt(t);
+    // Après le retour, tout dépend de l'heure où quelqu'un rentre vraiment.
+    if (trip && !['none', 'over'].includes(phase.phase) && t >= trip.back) return null;
+    const then = decideWater({
+      ...input,
+      now: t,
+      phase,
+      water: range && t < range.end ? water : cooled,
+      emptyHours: input.home ? 0 : input.emptyHours + (t - now) / HOUR,
+    });
+    const at = then.on ? t : then.startAt;
+    if (at > now) return at;
+    const later = [nextStart(ranges, t), ...extra].filter((x) => x > t);
+    if (!later.length) return null;
+    t = Math.min(...later);
+  }
+  return null;
+}
+
 /** Un départ dans les deux heures qui suivent la plage en cours : l'eau chauffée ne servirait presque pas. */
 const LEAVING = 2 * HOUR;
 
@@ -392,12 +434,11 @@ export function decide(given) {
         waterHours(config, learned.water),
       )
     : null;
-  const phase = tripPhase(
-    house.abs,
-    trip,
-    now,
-    people.some((p) => p.in),
-  );
+  const someone = people.some((p) => p.in);
+  const phase = tripPhase(house.abs, trip, now, someone);
+  // Plus tard, un départ prévu aura eu lieu.
+  const phaseAt = (t) =>
+    tripPhase(house.abs, trip, t, someone && !(now < trip?.from && t >= trip.from));
   // Le même instant est demandé pour chaque heure de départ essayée.
   const known = new Map();
   const price = (t) => {
@@ -431,20 +472,19 @@ export function decide(given) {
             water: startForHours(own.ranges, trip.back, hours + before('trip', turn), trip.from),
           }
         : trip;
-    const water = forced
-      ? { on: false, why: 'Arrêt forcé (maintenance)' }
-      : decideWater({
-          config: own,
-          house,
-          home,
-          emptyHours: input.emptyHours ?? 0,
-          trip: ownTrip,
-          phase,
-          water: memory,
-          now,
-          after: before('range', turn),
-          early: turn,
-        });
+    const wanted = {
+      config: own,
+      house,
+      home,
+      emptyHours: input.emptyHours ?? 0,
+      trip: ownTrip,
+      phase,
+      water: memory,
+      now,
+      after: before('range', turn),
+      early: turn,
+    };
+    const water = forced ? { on: false, why: 'Arrêt forcé (maintenance)' } : decideWater(wanted);
     if (tank.dev && !forced) {
       slots[turn] ??= { range: 0, trip: 0 };
       slots[turn].range = Math.max(slots[turn].range, water.reserve ?? 0);
@@ -465,6 +505,13 @@ export function decide(given) {
       ...water,
       ...(planned ? { nextAt: ownTrip.water } : {}),
       stopAt: resting ? null : stopOf(water, own, now),
+      // Rien à annoncer pendant une chauffe, ni quand il est arrêté ou allumé à la main.
+      next:
+        forced ||
+        (water.on && !resting) ||
+        ['force', memory.surprise ? '' : 'off'].includes(own.wh_mode)
+          ? undefined
+          : nextHeatOf({ ...wanted, phaseAt }),
       surprise: memory.surprise && !forced ? surpriseText(memory.surprise, own.ranges, now) : null,
       hours,
       id: tank.id,

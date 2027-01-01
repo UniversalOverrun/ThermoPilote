@@ -411,7 +411,7 @@ test('écart appris : l’effet du chauffage est séparé, une ancienne mémoire
   const cold = {};
   for (let i = 1; i <= 60; i += 1)
     learnOffsets(cold, [['a', 'b']], { a: 17, b: 18 }, now + i * 10 * MIN);
-  assert.deepEqual(offsetOf(cold.v['a>b']), { offset: -1, gain: 0.8 });
+  assert.deepEqual(offsetOf(cold.v['a>b']), { offset: -1, gain: 0.8, other: 0.8 });
 });
 
 test('chauffage par petits coups : il compte, et la pièce d’à côté sans capteur en profite un peu', () => {

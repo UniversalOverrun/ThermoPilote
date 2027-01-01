@@ -707,11 +707,11 @@ test('chauffe-eau : chaque choix de graphique donne un dessin différent', async
   }
 });
 
-test('chauffe-eau : la date d’une absence est dans la phrase, pas dans l’image', async () => {
+test('chauffe-eau : la date de la prochaine chauffe est dans l’image, pas dans la phrase', async () => {
   const s = app.observer.snapshot();
   const card = async (nextAt, view, later = 0) => {
     const why = `Absence prévue : prochaine chauffe ${dayClock(nextAt)}`;
-    const water = { ...s.live.decision.waters[0], on: false, forced: false, nextAt, why };
+    const water = { ...s.live.decision.waters[0], on: false, forced: false, next: nextAt, why };
     const live = { ...s.live, at: s.now + later };
     live.decision = { ...s.live.decision, waters: [water] };
     const fake = { snapshot: () => ({ ...s, now: s.now + later, live }) };
@@ -727,11 +727,10 @@ test('chauffe-eau : la date d’une absence est dans la phrase, pas dans l’ima
   for (const view of ['etat', 'conso']) {
     const before = await card(first, view, 1000);
     const after = await card(second, view, 2000);
-    // La date n'est que dans la phrase : elle ne peut plus contredire l'image.
-    assert.equal(after.key, before.key, view);
-    assert.notEqual(after.text, before.text, view);
-    assert.match(after.text, /2 janv\. à 04h00/);
-    assert.doesNotMatch(after.text, /Prochaines heures creuses/);
+    // La date n'est que dans l'image, refaite aussitôt : la phrase ne peut pas la contredire.
+    assert.notEqual(after.key, before.key, view);
+    assert.match(after.text, /Absence prévue\./);
+    assert.doesNotMatch(after.text, /04h00|Prochaines? /);
   }
 });
 

@@ -31,7 +31,6 @@ import {
   dayClock,
   localDay,
   localTime,
-  nextStart,
   parseRanges,
   formatRanges,
 } from './temps.js';
@@ -247,7 +246,7 @@ export const moodOf = (s) =>
     s.house.rooms.map((r) => ({ ...roomFacts(s, r), t: null })),
     s.live.decision.mode,
     s.peak?.name,
-    s.live.decision.waters.map((w) => [w.on, w.real, w.nextAt]),
+    s.live.decision.waters.map((w) => [w.on, w.real, w.next]),
     s.live.decision.trip?.back,
     Object.keys(s.house.stops).sort(),
   ]);
@@ -1223,20 +1222,33 @@ const stopText = (water) =>
     ? `\nArrêt prévu : ${clock(water.stopAt)}, ou avant si l’eau est chaude.`
     : '';
 /** Arrêt prévu ou prochaine chauffe d'un chauffe-eau, comme dans sa phrase : [titre, moment], ou null. */
-function nextHeat(s, { water, config }) {
+function nextHeat(s, { water }) {
   if (heatsNow(water) && water.stopAt) return ['Arrêt prévu', clock(water.stopAt)];
-  if (water.forced || water.on || ['force', 'off'].includes(config.wh_mode)) return null;
-  if (water.nextAt === null) return ['Prochaine chauffe', 'au retour'];
-  if (water.nextAt) return ['Prochaine chauffe', dayClock(water.nextAt).replace(/ \S+ à/, '')];
-  const off = nextStart(parseRanges(s.cheap.water), s.now);
-  return off && ['Heures creuses à', clock(off)];
+  if (water.next === null) return ['Prochaine chauffe', 'au retour'];
+  // Une lecture ancienne : plutôt rien qu'une heure passée.
+  return water.next > s.now ? ['Prochaine chauffe', whenText(water.next, s.now)] : null;
 }
+/** « à 13h52 » aujourd'hui, « samedi à 00h52 » dans la semaine, sinon la date entière. */
+const whenText = (time, now) => {
+  if (localDay(new Date(time)) === localDay(new Date(now))) return `à ${clock(time)}`;
+  if (time - now > 6 * 24 * 60 * MIN) return dayClock(time);
+  return `${new Date(time).toLocaleDateString('fr-FR', { weekday: 'long' })} à ${clock(time)}`;
+};
+/** Sous une image qui n'écrit pas la prochaine chauffe : elle est ici, sauf si la raison la donne déjà. */
+const nextText = (s, water) => {
+  const next = nextHeat(s, { water });
+  return !next || next[0] === 'Arrêt prévu' || /prochaine chauffe|Chauffera/.test(water.why)
+    ? ''
+    : `\n${next.join(' ')}.`;
+};
+/** La raison, sans la date que le cadran écrit déjà. */
+const reason = (water, inImage) =>
+  inImage && water.next ? water.why.replace(/ : prochaine chauffe .*$/, '') : water.why;
 /** Le cadran du chauffe-eau : allumé ou non, chauffe du jour face au temps prévu, et la prochaine. */
+// `bare` : sur une carte, l'état est déjà écrit à côté.
 export const tankSvg = (s, { id, name }, { bare = false } = {}) => {
   const tank = tankOf(s, id);
   const { water } = tank;
-  // `bare` : sur une carte, l'état et la date de la prochaine chauffe sont déjà écrits à côté.
-  const next = bare && water.nextAt && !heatsNow(water) ? null : nextHeat(s, tank);
   const real = realState([water]);
   return drawTank({
     name,
@@ -1248,7 +1260,7 @@ export const tankSvg = (s, { id, name }, { bare = false } = {}) => {
     plan: water.hours ?? 0,
     spans: s.use[id]?.spans ?? [],
     since: heatingSince(s, tank),
-    next,
+    next: nextHeat(s, tank),
     now: s.now,
     look: s.config.look,
   });
@@ -1706,7 +1718,7 @@ const waterAction = async (observer, key, params, values) => {
   return DONE;
 };
 const waterCard = (s, found, graph) => {
-  const { water, config } = tankOf(s, found.id);
+  const { water } = tankOf(s, found.id);
   const use = s.use[found.id];
   const power = powerNow([{ ...water, changedAt: water.reading?.changedAt }], s.now);
   // « En ce moment » dit déjà s'il chauffe : le texte ne garde que ce qui surprend.
@@ -1716,10 +1728,6 @@ const waterCard = (s, found, graph) => {
       : water.real && water.realPower !== null && water.realPower < 50
         ? 'Alimenté, mais ne chauffe pas. '
         : '';
-  const next =
-    config.wh_mode === 'force' || config.wh_mode === 'off' || water.forced || water.on
-      ? null
-      : nextStart(parseRanges(s.cheap.water), s.now);
   const perHour = hourly(s, power.value);
   const now = nowTile(power);
   const image = graphOf(s, found, graph);
@@ -1751,7 +1759,7 @@ const waterCard = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}`}.${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${next && water.nextAt === undefined && !inImage ? ` Prochaines heures creuses à ${clock(next)}.` : ''} ${use ? sinceText(use, s.now) : ''}`,
+          `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `${water.on ? 'À chauffer' : 'À laisser éteint'} : ${reason(water, inImage)}`}.${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${inImage ? '' : nextText(s, water)} ${use ? sinceText(use, s.now) : ''}`,
           300,
         ),
       },
@@ -1761,10 +1769,9 @@ const waterCard = (s, found, graph) => {
 };
 
 const waterState = (s, found, graph) => {
-  const { water, config } = tankOf(s, found.id);
+  const { water } = tankOf(s, found.id);
   const real = realState([water]);
   const wrong = s.live.faults.find((f) => f.key.split(':')[1] === found.id);
-  const next = water.on || water.forced ? null : nextStart(parseRanges(s.cheap.water), s.now);
   // Le cadran écrit déjà la chauffe du jour, l'arrêt prévu et la prochaine chauffe.
   const inImage = !Object.hasOwn(STATE_GRAPHS, graph ?? '') && graph !== 'courbe';
   return {
@@ -1800,7 +1807,7 @@ const waterState = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${next && !inImage && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
+          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${reason(water, inImage)}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${inImage ? '' : nextText(s, water)}`,
           300,
         ),
       },

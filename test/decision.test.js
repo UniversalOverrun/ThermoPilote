@@ -1,5 +1,12 @@
 import { planTrip } from '../src/absence.js';
-import { learnCooling, rateOf, replayRate } from '../src/apprentissage.js';
+import {
+  keepRuns,
+  learnCooling,
+  learnOffsets,
+  offsetOf,
+  rateOf,
+  replayRate,
+} from '../src/apprentissage.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
@@ -340,11 +347,28 @@ test('refroidissement : appris chauffage éteint, fenêtre fermée', () => {
   const [memory, runs] = [{}, {}];
   const see = (hour, temperature, resting = true) =>
     learnCooling(memory, runs, 'a', { resting, temperature, outside: 5 }, hour * 60 * MIN);
-  see(0, 19);
-  see(4, 18);
+  see(0, 20);
+  see(1, 19); // la première heure ne compte pas : l'air se refroidit plus vite que les murs
+  see(2, 18.8);
+  assert.equal(memory.a, undefined);
+  see(5, 18);
   assert.ok(Math.abs(memory.a - 54) < 1); // 13,5 °C d'écart, 1 °C perdu en 4 h
-  see(5, 18.5, false);
+  see(6, 18.5, false);
   assert.deepEqual(runs, {});
+});
+
+test('mesures en cours : un redémarrage court les garde, une longue coupure les oublie', () => {
+  const [memory, runs] = [{}, {}];
+  const see = (minute, temperature) => {
+    keepRuns(runs, minute * MIN);
+    learnCooling(memory, runs, 'a', { resting: true, temperature, outside: 5 }, minute * MIN);
+  };
+  for (const minute of [0, 30, 60, 80, 105, 130, 155, 180]) see(minute, 19 - minute / 200);
+  assert.ok(memory.a);
+  delete memory.a;
+  see(300, 18);
+  assert.equal(memory.a, undefined);
+  assert.equal(runs.a.wait, true);
 });
 
 test('absence prévue : choix manuel et dates impossibles', () => {
@@ -1009,4 +1033,25 @@ test('chauffe-eau : arrêt prévu à la fin des heures creuses ou au temps du jo
   assert.equal(of({ on: true, reserve: 1 }, { wh_time: 'auto' }), end);
   assert.equal(of({ on: false }), null);
   assert.equal(of({ on: true }, { wh_mode: 'force' }), null);
+});
+
+test('écart entre deux pièces : la chauffe des deux compte, et chaque pièce dit le contraire de l’autre', () => {
+  const memory = {};
+  const pairs = [
+    ['a', 'b'],
+    ['b', 'a'],
+  ];
+  // Sans chauffer, a est 0,5 °C plus chaude que b. Une heure de chauffe ajoute 1 °C à a, 2 °C à b.
+  for (let i = 0; i < 300; i += 1) {
+    const heats = { a: i % 3 === 0 ? 1 : 0, b: i % 4 === 0 ? 1 : 0 };
+    const measured = { a: 17.5 + heats.a, b: 17 + 2 * heats.b };
+    learnOffsets(memory, pairs, measured, i * 10 * MIN, heats);
+  }
+  const [ab, ba] = pairs.map(([x, y]) => offsetOf(memory.v[`${x}>${y}`]));
+  assert.ok(Math.abs(ab.offset - 0.5) < 0.05, ab.offset);
+  assert.ok(Math.abs(ab.gain - 1) < 0.05 && Math.abs(ab.other - 2) < 0.05);
+  assert.ok(Math.abs(ab.offset + ba.offset) < 1e-3);
+  // Mesures d'avant, sans la chauffe de la voisine : elles servent encore.
+  const { v, n, m, s } = memory.v['a>b'];
+  assert.ok(Number.isFinite(offsetOf({ v, n, m, s }).offset));
 });

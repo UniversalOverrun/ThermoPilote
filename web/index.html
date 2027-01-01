@@ -1831,7 +1831,9 @@
                   'Normal, fenêtre fermée',
                   L.cools ? `${(L.cools / 4).toFixed(2).replace('.', ',')} °C` : '–',
                   '',
-                  L.cools ? "Appris, s'il fait 10 °C de moins dehors" : 'Pas encore mesuré',
+                  L.cools
+                    ? "Appris, s'il fait 10 °C de moins dehors"
+                    : esc(L.coolWait ?? 'Pas encore mesuré'),
                 ],
                 ...(L.drop == null
                   ? []
@@ -1843,7 +1845,7 @@
                 : ''
             }<p>${text}</p>${
               L.links.length
-                ? `<div><b>Écart habituel, chauffage éteint</b><ul class="calc">${L.links.map((k) => row([`Face à ${esc(k.name)}`, gap(k.gap)])).join('')}</ul></div>`
+                ? `<div><b>Écart habituel, chauffages éteints</b><ul class="calc">${L.links.map((k) => row([`Face à ${esc(k.name)}`, gap(k.gap)])).join('')}</ul></div>`
                 : ''
             }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}<div><b>Refroidissement en 15 minutes</b><ul class="calc">${cooling.map(row).join('')}</ul></div>${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}</div>`;
           };

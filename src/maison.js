@@ -311,11 +311,13 @@ function network(house, room, known, open, { measured, offsets, heats, powers, o
       });
     const taught = learned.map((n) => {
       const memory = offsets[`${r.id}>${n.room.id}`];
-      const { offset, gain, usual } = offsetOf(memory, first);
+      const { offset, gain, usual, other = 0 } = offsetOf(memory, first);
       // Un écart appris sans l'effet du chauffage contient sa moyenne : on la retire. Il contient
       // aussi l'effet de la VMC, qui tournait pendant l'apprentissage.
-      const heat =
+      const own =
         heated == null ? 0 : gain === null ? (first ?? GAIN) * (heated - usual) : gain * heated;
+      // La voisine mesurée est plus chaude parce qu'elle chauffe, pas celle-ci.
+      const heat = own - other * (heats[n.room.id] ?? 0);
       return { room: n.room, weight: 1 / Math.max(10, n.doubt - 10) ** 2, offset, vmc: 0, heat };
     });
     // Ce qui est appris remplace peu à peu le calcul.
@@ -420,7 +422,9 @@ export function estimate(
     const guess = (n) => {
       const learned = offsets[`${room.id}>${n.room.id}`];
       const path = near.find((other) => other.room === n.room);
-      return measured[n.room.id] + (learned ? offsetOf(learned).offset : (path?.offset ?? offset));
+      if (!learned) return measured[n.room.id] + (path?.offset ?? offset);
+      const gap = offsetOf(learned);
+      return measured[n.room.id] + gap.offset - (gap.other ?? 0) * (heats[n.room.id] ?? 0);
     };
     const center = mean(guess);
     const spread = Math.sqrt(mean((n) => (guess(n) - center) ** 2)) * 2;

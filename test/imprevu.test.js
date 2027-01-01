@@ -30,6 +30,8 @@ function suite({
   };
   let [on, changedAt, ended] = [false, now - HOUR, null];
   const log = [];
+  const said = []; // prochaine chauffe annoncée une minute avant chaque allumage, et l'allumage
+  let next;
   for (const end = now + hours * HOUR; now < end; now += MIN) {
     const heating = on && missing > 0;
     if (heating) missing -= 1 / 60;
@@ -44,10 +46,13 @@ function suite({
     memory.run = water.on ? (water.run ?? null) : null;
     if (water.on !== on) {
       [on, changedAt] = [water.on, now];
+      if (on) said.push([next, now]);
       log.push(`${new Date(now).toTimeString().slice(0, 5)} ${on ? 'oui' : 'non'}`);
     }
+    next = water.next;
+    assert.ok(next == null || next > now, 'jamais une heure passée');
   }
-  return { log, memory, missing, ended };
+  return { log, memory, missing, ended, said };
 }
 
 test('plus d’eau chaude : chauffe tout de suite, puis s’arrête seul', () => {
@@ -133,4 +138,34 @@ test('le menu dit quand chaque choix démarre, sans être coupé', () => {
   assert.deepEqual(menu('10:00', '22:00-06:00')[2], '16h00, en HP');
   // Sans heures creuses, rien à attendre.
   assert.deepEqual(menu('17:10', ''), Array(3).fill('tout de suite'));
+});
+
+test('la prochaine chauffe annoncée est l’heure où il s’allume, pas le début des heures creuses', () => {
+  const clockOf = (t) => new Date(t).toTimeString().slice(0, 5);
+  const runs = [
+    { kind: 'used', off_peak: '22:00-06:00' },
+    { kind: 'guests' },
+    { kind: 'used', over: { wh_time: 'man', wh_max_hours: 2 } },
+    { kind: 'empty', over: { wh_use: 'both' } },
+  ];
+  for (const over of runs) {
+    const { said } = suite({ from: '2026-12-30T18:00', missing: 1, hours: 48, ...over });
+    // Le premier allumage peut être immédiat : rien n'était annoncé avant.
+    const told = said.filter(([next]) => next !== undefined);
+    assert.ok(told.length >= 2, JSON.stringify(over));
+    for (const [next, on] of told)
+      assert.equal(next && clockOf(next), clockOf(on), JSON.stringify(over));
+  }
+  const next = (time, over = {}, input = {}) =>
+    decide(
+      entree({
+        config: config({ off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto', ...over }),
+        now: at(time),
+        ...input,
+      }),
+    ).water.next;
+  assert.equal(next('2026-12-30T18:00'), at('2026-12-31T02:52')); // 3 h, finies à 5h52
+  assert.equal(next('2026-12-30T18:00', { wh_mode: 'hc' }), at('2026-12-31T02:52'));
+  assert.equal(next('2026-12-31T03:00'), undefined); // il chauffe : c'est l'arrêt qui est annoncé
+  assert.equal(next('2026-12-30T18:00', { wh_mode: 'off' }), undefined);
 });

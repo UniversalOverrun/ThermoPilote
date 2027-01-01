@@ -14,6 +14,10 @@ Les changements visibles de Thermopilote. Le format suit
 - Onglet « Apprentissage », chauffe-eau : jours appris, plus longue chauffe retenue, marge, et dernière fois que l'eau
   était chaude.
 
+- Cadran du chauffe-eau : « Prochaine chauffe » dit l'heure où il s'allumera vraiment, et non le début des heures
+  creuses.
+- Onglet « Apprentissage » : il dit pourquoi le refroidissement d'une pièce n'est pas encore appris.
+
 ### Changed
 
 - Chauffe-eau, temps automatique : 3 h pour commencer, puis appris d'après une semaine de chauffes complètes, en plus ou
@@ -22,6 +26,13 @@ Les changements visibles de Thermopilote. Le format suit
 - Chauffe-eau, temps automatique : les jours appris sont gardés un an. Il compare avec les jours où il y avait autant de
   personnes à la maison et où il faisait aussi froid dehors.
 - Chauffe-eau, temps automatique : les autres heures creuses de la journée complètent l'eau utilisée, sans rien faire.
+
+### Fixed
+
+- Refroidissement d'une pièce : un redémarrage ou une mise à jour ne fait plus recommencer la mesure. Elle ne compte
+  plus la première heure après l'arrêt du chauffage, ni les moments où une pièce ouverte sur celle-ci chauffe.
+- Écart habituel entre deux pièces : il tient compte du chauffage des deux. Chaque pièce donne maintenant la même
+  valeur, et la température d'une pièce sans capteur est mieux estimée.
 
 ## [0.1.42] - 2027-01-01
 

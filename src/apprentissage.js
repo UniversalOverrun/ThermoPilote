@@ -49,9 +49,10 @@ export function learnRate(memory, runs, id, { heating, temperature }, now) {
     return;
   }
   if (!run) {
-    runs[id] = { at: now, t: temperature };
+    runs[id] = { at: now, t: temperature, seen: now };
     return;
   }
+  run.seen = now;
   const hours = (now - run.at) / HOUR;
   if (hours < 1 / 3) return;
   const rate = (temperature - run.t) / hours;
@@ -61,7 +62,7 @@ export function learnRate(memory, runs, id, { heating, temperature }, now) {
     // Une longue période compte plus qu'une courte, et aucune n'efface tout le reste.
     memory[id] = ema(memory[id], between(rate, 0.2, 6), Math.min(0.5, hours / 3));
   }
-  runs[id] = { at: now, t: temperature };
+  runs[id] = { at: now, t: temperature, seen: now };
 }
 
 /**
@@ -97,9 +98,18 @@ export function replayRate(sum, temps, powers, full) {
 }
 export const rateOf = ({ rise, hours }) => (hours >= 0.5 ? between(rise / hours, 0.2, 6) : null);
 
+const PAUSED = 30 * MIN; // coupure la plus longue (redémarrage) qui ne fait pas tout recommencer
+/** Oublie les mesures en cours trop anciennes : personne ne sait ce qui s'est passé entre-temps. */
+export function keepRuns(runs, now) {
+  for (const [id, run] of Object.entries(runs))
+    if (!(now - (run.seen ?? 0) <= PAUSED)) delete runs[id];
+}
+
 /**
  * Temps de refroidissement d'une pièce (heures) : plus il est grand, mieux elle garde sa chaleur.
- * Mesuré chauffage éteint et fenêtre fermée, pendant au moins 3 heures.
+ * Mesuré chauffage éteint et fenêtre fermée, pendant 3 heures au moins. La première heure ne compte
+ * pas : juste après l'arrêt, l'air se refroidit bien plus vite que les murs, et la pièce semblerait
+ * perdre sa chaleur deux fois trop vite.
  */
 export function learnCooling(memory, runs, id, { resting, temperature, outside }, now) {
   const run = runs[id];
@@ -107,17 +117,19 @@ export function learnCooling(memory, runs, id, { resting, temperature, outside }
     delete runs[id];
     return;
   }
-  if (!run) {
-    runs[id] = { at: now, t: temperature };
+  if (!run || (run.wait && now - run.at >= HOUR)) {
+    runs[id] = { at: now, t: temperature, wait: !run, seen: now };
     return;
   }
+  run.seen = now;
+  if (run.wait) return;
   const hours = (now - run.at) / HOUR;
   const drop = run.t - temperature;
-  if (hours < 3 || (drop < 0.3 && hours < 8)) return;
+  if (hours < 2 || (drop < 0.3 && hours < 7)) return;
   const tau = ((run.t + temperature) / 2 - outside) * (hours / Math.max(drop, 0.05));
   // Une pièce qui se réchauffe sans chauffage (soleil, voisine) n'apprend rien.
   if (drop >= 0) memory[id] = ema(memory[id], between(tau, 8, 200), 0.3);
-  runs[id] = { at: now, t: temperature };
+  runs[id] = { at: now, t: temperature, seen: now };
 }
 
 const ENOUGH = 36; // six heures de mesures
@@ -146,7 +158,38 @@ export function learnOffsets(memory, pairs, measured, now, heats = {}) {
     const last = old?.s ?? [0, 0, 0, 0];
     memory.v[key].m = m;
     memory.v[key].s = [v, d, v * v, v * d].map((x, i) => short(last[i] + weight * (x - last[i])));
+    // Avec la chauffe des deux pièces. Compté à part : les mesures d'avant la 0.1.43 n'avaient pas la voisine.
+    const w = heats[b] ?? 0;
+    const k = Math.min(1e4, (old?.k ?? 0) + 1);
+    const part = Math.max(1 / k, SLOW);
+    const both = old?.b ?? Array(8).fill(0);
+    memory.v[key].k = k;
+    memory.v[key].b = [v, w, d, v * v, w * w, v * w, v * d, w * d].map((x, i) =>
+      short(both[i] + part * (x - both[i])),
+    );
   }
+}
+
+const BOTH = 72; // douze heures : les nouvelles mesures remplacent celles sans la voisine
+const EFFECT = 0.8; // °C par heure de chauffe récente, tant que les mesures ne le montrent pas
+
+/**
+ * Écart quand aucune des deux pièces ne chauffe, effet de la chauffe de la pièce (`gain`) et de la voisine
+ * (`other`), séparés par les moindres carrés. Vu de l'autre pièce, l'écart est exactement l'opposé.
+ */
+function pairOf([v, w, d, vv, ww, vw, vd, wd], deduced) {
+  const [A, B, C, D, E] = [vv - v * v, ww - w * w, vw - v * w, vd - v * d, wd - w * d];
+  const keep = (x) => between(x, 0.2, 4);
+  let gain = deduced ?? EFFECT;
+  let other = EFFECT;
+  const det = A * B - C * C;
+  // Deux pièces qui chauffent toujours ensemble : leurs effets ne se séparent pas.
+  if (A > SPREAD && B > SPREAD && det > 0.1 * A * B) {
+    gain = keep((D * B - E * C) / det);
+    other = keep((D * C - E * A) / det);
+  } else if (A > SPREAD && B <= SPREAD) gain = keep((D + other * C) / A);
+  else if (B > SPREAD && A <= SPREAD) other = keep((gain * C - E) / B);
+  return { offset: d - gain * v + other * w, gain, other };
 }
 
 /**
@@ -154,7 +197,8 @@ export function learnOffsets(memory, pairs, measured, now, heats = {}) {
  * alors celui d'une chauffe moyenne, `usual`). `deduced` : effet déduit de la puissance et de la taille, qui
  * sert seulement tant que les mesures ne le montrent pas.
  */
-export function offsetOf({ v, s, m = 0 }, deduced = null) {
+export function offsetOf({ v, s, m = 0, b, k = 0 }, deduced = null) {
+  if (k >= BOTH || (k >= ENOUGH && k >= m)) return pairOf(b, deduced);
   if (m < ENOUGH) return { offset: v, gain: null, usual: s ? s[0] : 0.3 };
   const [heat, gap, heat2, both] = s;
   const spread = heat2 - heat * heat;

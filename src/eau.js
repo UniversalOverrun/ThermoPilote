@@ -43,7 +43,7 @@ export function drawTank({
   const look = lookOf(lookName);
   const g = look.graph;
   const [strong, plain, soft] = look.ink;
-  const [cx, cy, R] = [262, 270, 206];
+  const [cx, cy, R] = [262, 244, 206];
   const [START, SWEEP] = [0.625, 0.75];
   const at = (f) => {
     const a = (f - 0.25) * 2 * Math.PI;
@@ -61,14 +61,13 @@ export function drawTank({
     since
       ? ['En cours depuis', clock(since)]
       : ['Dernière chauffe', last ? `${clock(last[0])} à ${clock(last[1])}` : 'aucune en 24 h'],
-    ...(next ? [next] : []),
   ]
     .map(([label, value], i) => {
-      const y = 96 + i * 160;
+      const y = 170 + i * 160;
       return `${write(530, y, label, 34, soft)}${write(530, y + 54, cut(value, 18), 42, strong, { weight: 700 })}`;
     })
     .join('');
-  return `${open(`Chauffe du jour : ${name}`, g.panel)}${arc(1, g.track)}${arc(Math.min(1, plan > 0 ? hours / plan : 0), g.hp)}${state.label ? middle(cy - 62, state.label, 44, state.on ? g.hp : plain, 700) : ''}${middle(cy + 32, lasting(hours), 78, strong, 700)}${middle(cy + 84, 'chauffé ce jour', 34, soft)}${facts}</svg>`;
+  return `${open(`Chauffe du jour : ${name}`, g.panel)}${arc(1, g.track)}${arc(Math.min(1, plan > 0 ? hours / plan : 0), g.hp)}${state.label ? middle(cy - 62, state.label, 44, state.on ? g.hp : plain, 700) : ''}${middle(cy + 32, lasting(hours), 78, strong, 700)}${middle(cy + 84, 'chauffé ce jour', 34, soft)}${next ? middle(458, next[0], 34, soft) + middle(512, next[1], 44, strong, 700) : ''}${facts}</svg>`;
 }
 
 /** Les dernières 24 h : une barre par chauffe avec ses heures, et les heures creuses en fond. */

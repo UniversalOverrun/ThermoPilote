@@ -267,5 +267,6 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
     on: false,
     why: `Chauffera de ${clock(start)} à ${clock(end)}, ${after ? 'avant le chauffe-eau suivant' : 'à la fin des heures creuses'}`,
     reserve: left,
+    startAt: start,
   };
 }

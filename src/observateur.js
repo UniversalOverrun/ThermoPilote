@@ -4,6 +4,7 @@ import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
 import { findFaults } from './defauts.js';
+import { lasting } from './graphes.js';
 import {
   chillShare,
   estimate,
@@ -11,6 +12,7 @@ import {
   humidities,
   itemsOf,
   lessonOf,
+  neighbours,
   roomOf,
   sharedFloor,
 } from './maison.js';
@@ -24,6 +26,7 @@ import {
 } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import {
+  keepRuns,
   learnCooling,
   learnOffsets,
   learnPower,
@@ -115,6 +118,8 @@ export function createObserver({
     power: {},
     rates: {},
     cooling: {},
+    runs: {}, // mesures en cours, gardées pendant un redémarrage
+    coolings: {},
     replay: {},
     filled: {},
     air: null,
@@ -173,8 +178,6 @@ export function createObserver({
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
   let writer = null;
-  const runs = {};
-  const coolings = {};
   let previous = {};
   const listeners = new Set();
 
@@ -408,10 +411,12 @@ export function createObserver({
       heats[room.id] = memory.heat[room.id].v;
       powers[room.id] = heatPower(house, heaters, memory.power);
     }
+    keepRuns(memory.runs, now);
+    keepRuns(memory.coolings, now);
     for (const room of house.rooms) {
       learnRate(
         memory.rates,
-        runs,
+        memory.runs,
         room.id,
         {
           heating: heating[room.id],
@@ -421,10 +426,11 @@ export function createObserver({
       );
       learnCooling(
         memory.cooling,
-        coolings,
+        memory.coolings,
         room.id,
         {
-          resting: !heating[room.id] && !airing(room),
+          // Une pièce ouverte sur celle-ci la réchauffe ou la refroidit : elle doit être au repos aussi.
+          resting: [room, ...openTo(room)].every((r) => !heating[r.id] && !airing(r)),
           temperature: measured[room.id] ?? null,
           outside: air,
         },
@@ -877,6 +883,26 @@ export function createObserver({
     };
   }
 
+  const openTo = (room) =>
+    neighbours(house, room)
+      .filter((n) => n.link === 'open')
+      .map((n) => n.room);
+
+  /** Pourquoi le refroidissement d'une pièce n'est pas encore appris, en quelques mots. */
+  function coolingWait(room, sensors) {
+    if (memory.cooling[room.id]) return null;
+    if (!sensors.length) return 'Il faut un capteur de température';
+    if (sensors.every((s) => s.state !== 'ok')) return 'Capteur muet';
+    if (weather.t === null) return 'Il faut la météo dans Gladys';
+    const run = memory.coolings[room.id];
+    const since = run ? clock() - run.at + (run.wait ? 0 : HOUR) : 0;
+    if (since >= 5 * MIN && since < 3 * HOUR)
+      return `En cours : ${lasting(Math.floor(since / 5 / MIN) / 12)} sur 3 h sans chauffer`;
+    if (since >= 3 * HOUR) return 'En cours : la température baisse encore trop peu';
+    const others = openTo(room).map((r) => r.name);
+    return `Il faut 3 h de suite sans chauffer${others.length ? `, ici et dans ${others.join(' et ')}` : ''}`;
+  }
+
   /**
    * Ce que chaque pièce a appris, pour l'onglet « Apprentissage ». `from` dit d'où vient chaque valeur :
    * 'learned' (apprise), 'default' (pas encore apprise) ou 'man' (choisie à la main).
@@ -898,6 +924,7 @@ export function createObserver({
         trust: trustOf(lesson.count),
         rate: rate ?? 1,
         cools: memory.cooling[room.id] ? 10 / memory.cooling[room.id] : null,
+        coolWait: coolingWait(room, own),
         power: heatPower(house, heaters, memory.power),
         drop: openings(house, room).length ? (drops[room.id] ?? dropLimit(config)) : null,
         from: {
@@ -1286,6 +1313,8 @@ export function createObserver({
         'holds',
         'rates',
         'cooling',
+        'runs',
+        'coolings',
         'replay',
         'filled',
         'virtual',
