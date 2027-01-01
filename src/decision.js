@@ -63,24 +63,25 @@ const LEVEL = { Confort: 0, Nuit: 1, Éco: 2, Absence: 3, 'Hors-gel': 4 };
 /** Chauffages d'une pièce, sans ceux en arrêt forcé. */
 const usable = (house, room) => itemsOf(house, room, 'heater').filter((i) => !house.stops?.[i.dev]);
 
+/** Puissance des chauffages d'une pièce, en W. Un contacteur partagé est réparti entre ses chauffages. */
+export const heatPower = (house, items, learned = {}) =>
+  items.reduce((sum, item) => {
+    const group = house.items.filter((i) => i.k === 'heater' && i.dev && i.dev === item.dev);
+    return sum + circuitPower(group.length ? group : [item], learned) / (group.length || 1);
+  }, 0);
+
 /** Ce que l'on sait de la maison pour prévoir une absence : consignes, puissances, vitesses apprises. */
 function thermalHome({ house, config, temps, learned, outside }) {
-  const shared = {};
-  for (const i of house.items) if (i.k === 'heater' && i.dev) (shared[i.dev] ??= []).push(i);
   const rooms = house.rooms
     .map((room) => {
       const items = usable(house, room);
-      const watts = items.reduce((sum, i) => {
-        const group = shared[i.dev] ?? [i];
-        return sum + circuitPower(group, learned.power ?? {}) / group.length;
-      }, 0);
       return {
         heated: items.length > 0,
         t: temps[room.id]?.t ?? null,
         comfort: room.t[LEVEL[room.fix] ?? 0],
         away: room.t[3],
         frost: room.t[4],
-        power: watts / 1000,
+        power: heatPower(house, items, learned.power) / 1000,
         rate: learned.rates?.[room.id] ?? null,
         tau: learned.cooling?.[room.id] ?? null,
       };

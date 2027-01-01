@@ -28,7 +28,7 @@ import {
 import { FIXED, MODES, TANKS, normalizeConfig, normalizeHouse, tanksOf } from './reglages.js';
 import { circuitsUsed, countUse, emptyUse, readPast, readSpans, useOf } from './consommation.js';
 import { autoHours, currentRange, lastHeat, trackWater, waterPlan } from './ballon.js';
-import { circuitsOf, powerOf } from './decision.js';
+import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { dropLimit, readWindows } from './fenetres.js';
@@ -314,6 +314,7 @@ export function createObserver({
     // Le chauffage d'une pièce compte aussi pour l'estimation des autres : on les suit toutes d'abord.
     const heating = {};
     const heats = {};
+    const powers = {};
     const chills = {};
     for (const room of house.rooms) {
       const heaters = itemsOf(house, room, 'heater');
@@ -321,7 +322,9 @@ export function createObserver({
       memory.heat[room.id] = heatShare(memory.heat[room.id], heating[room.id], now);
       memory.chill[room.id] = chillShare(memory.chill[room.id], airing(room), now);
       chills[room.id] = memory.chill[room.id].v;
-      if (heaters.length) heats[room.id] = memory.heat[room.id].v;
+      if (!heaters.length) continue;
+      heats[room.id] = memory.heat[room.id].v;
+      powers[room.id] = heatPower(house, heaters, memory.power);
     }
     for (const room of house.rooms) {
       learnRate(
@@ -355,6 +358,7 @@ export function createObserver({
           measured,
           offsets: memory.offsets.v,
           heats,
+          powers,
           chills,
           airing,
           outside: air,

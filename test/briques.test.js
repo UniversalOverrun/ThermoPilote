@@ -1003,3 +1003,41 @@ test('pile et signal du capteur : lus sur le même appareil, rouges si faibles, 
     drawThermostat({ ...base, health: null }),
   );
 });
+
+test('pièce ouverte sans capteur : la puissance, la taille et le salon qui tient seul comptent', () => {
+  const rect = (id, x, w, h) => ({
+    id,
+    l: 0,
+    name: id,
+    x,
+    y: 0,
+    w,
+    h,
+    t: [19, 17, 17, 16, 7],
+    types: ['other'],
+  });
+  const plan = (w) =>
+    normalizeHouse({
+      levels: ['RDC'],
+      rooms: [rect('salon', 0, 6, 5), rect('cuisine', 6, w, 3)],
+      items: [{ id: 'baie', k: 'open', l: 0, x: 6, y: 1.5, v: 1 }],
+    });
+  const guess = (over = {}, w = 3.5) => {
+    const house = plan(w);
+    const input = { measured: { salon: 17 }, outside: 6, heats: { cuisine: 2, salon: 1.5 } };
+    return estimate(house, house.rooms[1], { ...input, ...over }).t;
+  };
+  const powers = { cuisine: 725, salon: 1200 };
+  // Sans puissance connue, rien ne change.
+  assert.ok(Math.abs(guess() - (17 - 0.5 + 2 * 0.65)) < 0.01);
+  assert.ok(guess({ powers: { ...powers, cuisine: 1500 } }) > guess({ powers }) + 0.5);
+  assert.ok(guess({ powers }) > guess({ powers }, 7) + 0.1);
+  // Le salon tient 17 °C sans chauffer alors que la cuisine chauffe : elle l'aide, donc elle est plus chaude.
+  const alone = { powers, heats: { cuisine: 2, salon: 0 } };
+  assert.ok(guess(alone) > guess({ powers }) + 0.2);
+  assert.ok(guess(alone) > 17.5 && guess(alone) < 19.5);
+  // Cuisine éteinte : le salon qui ne chauffe pas ne prouve rien.
+  const cold = (salon) => guess({ powers, heats: { cuisine: 0, salon } });
+  assert.equal(cold(0), cold(1.5));
+  assert.ok(cold(0) < 17);
+});

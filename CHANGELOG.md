@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Température estimée d'une pièce ouverte sur une autre, ou reliée par un escalier : la puissance de ses chauffages et
+  sa taille comptent. Si la pièce d'à côté garde sa température presque sans chauffer pendant que celle-ci chauffe,
+  l'estimation monte aussi.
+
 ## [0.1.30] - 2027-01-01
 
 ### Added
