@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.38] - 2027-01-01
+
 ### Added
 
 - Carte « Énergie et chauffe-eau », graphique « En direct » : ce que chaque pièce et le chauffe-eau consomment en ce
@@ -529,7 +531,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.37...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.38...HEAD
+[0.1.38]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.37...v0.1.38
 [0.1.37]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.36...v0.1.37
 [0.1.36]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.35...v0.1.36
 [0.1.35]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.34...v0.1.35
