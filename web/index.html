@@ -1833,7 +1833,12 @@
                       ? [
                           ['Vitesse prévue maintenant', Y.now ? `${n1(Y.now)} °C par heure` : '–'],
                           ['Tient compte de', Y.used.join(', ')],
-                          ['Erreur de prévision', `${Y.after} min par °C, au lieu de ${Y.before}`],
+                          [
+                            'Erreur de prévision',
+                            `${Y.after} min par °C`,
+                            '',
+                            `${Y.before} min avec les dernières chauffes seules`,
+                          ],
                         ]
                       : Y.before != null
                         ? [['Prévision', 'les dernières chauffes suffisent']]
