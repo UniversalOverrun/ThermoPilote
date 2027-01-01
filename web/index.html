@@ -1917,7 +1917,7 @@
                 Object.entries(CONTRACTS).map(([k, c]) => [k, c.name]),
               )}<small>${sheetOf.text}</small>${
                 t.days
-                  ? `<ul class="calc"><li><span>Aujourd'hui</span><b>${day(t.days.today)}</b></li><li><span>Demain</span><b>${day(t.days.tomorrow)}</b></li></ul><small>Lu sur internet, chez Selectra. Seule cette lecture est faite, rien de ta maison n'est envoyé.</small>`
+                  ? `<ul class="calc"><li><span>Aujourd'hui</span><b>${day(t.days.today)}</b></li><li><span>Demain</span><b>${day(t.days.tomorrow)}</b></li></ul><b>${kind === 'tempo' ? 'Couleur du jour' : 'Jour de pointe'}</b><div class="row">${btn('cfg:days_mode:auto', 'Automatique', conf('days_mode') === 'auto')}${btn('cfg:days_mode:man', 'Appareil', conf('days_mode') === 'man')}</div>${conf('days_mode') === 'auto' ? "<small>Lu sur internet, chez Selectra. Seule cette lecture est faite, rien de ta maison n'est envoyé.</small>" : `<label class="f">Aujourd'hui${pick('colors.today', 'day', "Appareil pour aujourd'hui")}</label><label class="f">Demain${pick('colors.tomorrow', 'day', 'Appareil pour demain')}</label><small>Donné par une autre intégration de Gladys, par exemple Jour Tempo ou Calendrier Tempo EDF. Choisis la valeur qui dit « Rouge », « Blanc » ou « Bleu »${kind === 'ejp' ? ', ou « Jour EJP »' : ''}.</small>`}`
                   : ''
               }${fixed ? '' : hours('off_peak', flat ? "Heures de chauffe de l'eau" : 'Heures creuses')}${
                 kind === 'super' ? hours('super_peak', 'Heures super creuses') : ''

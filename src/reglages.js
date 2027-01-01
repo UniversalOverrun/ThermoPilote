@@ -33,6 +33,7 @@ export const DEFAULT_CONFIG = {
   ...Object.fromEntries(PRICES.map((key) => [key, 0])),
   super_peak: '02:00-06:00',
   week_day: 'none',
+  days_mode: 'auto', // couleur du jour : 'auto' sur internet, 'man' d'après un appareil de Gladys
   next_prices: '',
   dear_drop: 1,
   night: '22:30-06:30',
@@ -109,6 +110,7 @@ const NEXT = /^\d{4}-\d\d-\d\d( \d{1,2}(\.\d{1,5})?)+$/;
 const CHOICES = {
   contract: Object.keys(CONTRACTS),
   week_day: ['none', '1', '2', '3', '4', '5'],
+  days_mode: ['auto', 'man'],
   look: Object.keys(LOOKS),
   floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
@@ -173,6 +175,7 @@ export const emptyHouse = () => ({
   abs: { on: false, d1: '', h1: '10:00', d2: '', h2: '18:00', how: 'auto' },
   wh: { dev: '', name: WATER_NAME },
   tanks: [],
+  colors: { today: '', tomorrow: '' }, // appareils qui donnent la couleur Tempo ou le jour EJP
   stops: {},
   meter: '',
 });
@@ -352,6 +355,7 @@ export function normalizeHouse(raw = {}) {
         .filter(([dev, at]) => dev && dev.length <= 200 && Number.isFinite(at))
         .slice(0, 100),
     ),
+    colors: { today: text(raw.colors?.today, 200), tomorrow: text(raw.colors?.tomorrow, 200) },
     meter: text(raw.meter, 200),
   };
 }

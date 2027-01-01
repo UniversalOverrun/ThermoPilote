@@ -39,6 +39,7 @@ import { planOrders, realStates } from './commande.js';
 import {
   CONTRACTS,
   cheapHoursOf,
+  daysFrom,
   fetchDays,
   keepDays,
   parseNext,
@@ -106,7 +107,7 @@ export function createObserver({
   };
   let journal = [];
   let live = null;
-  let choices = { sensor: [], heater: [], meter: [], presence: [], window: [] };
+  let choices = { sensor: [], heater: [], meter: [], presence: [], window: [], day: [] };
   let users = [];
   let error = null;
   let running = null;
@@ -165,6 +166,7 @@ export function createObserver({
       [
         house.meter,
         house.wh.dev,
+        ...Object.values(house.colors),
         ...house.tanks.map((t) => t.dev),
         ...house.items.map((i) => i.dev),
       ]
@@ -206,6 +208,7 @@ export function createObserver({
     if (people) users = people;
     const index = indexDevices(devices);
     choices = index.choices;
+    dayDevices(index, now);
 
     trackChanges(
       index,
@@ -475,7 +478,7 @@ export function createObserver({
     if (dayLost(now))
       faults.push({
         key: 'tarif',
-        text: `${CONTRACTS[config.contract].name} : ${config.contract === 'ejp' ? 'jour de pointe ou non, pas encore connu. Compté comme un jour normal' : 'couleur du jour pas encore connue. Comptée comme un jour bleu'}`,
+        text: `${CONTRACTS[config.contract].name} : ${config.contract === 'ejp' ? 'jour de pointe ou non, pas encore connu. Compté comme un jour normal' : 'couleur du jour pas encore connue. Comptée comme un jour bleu'}${config.days_mode === 'man' && !house.colors.today ? '. Choisis l’appareil qui la donne, page Réglages' : ''}`,
       });
 
     if (config.control) faults.push(...(await command({ decision, meter, now })));
@@ -605,20 +608,38 @@ export function createObserver({
   let asked = -Infinity;
   const tariffDay = (now) => localDay(now - (config.contract === 'tempo' ? 6 : 1) * HOUR);
   const nextDay = (day) => localDay(new Date(`${day}T12:00`).getTime() + 24 * HOUR);
+  const sameSource = (kind) => {
+    const source = `${kind} ${config.days_mode}`;
+    if (memory.daysOf === source) return;
+    Object.assign(memory, { daysOf: source, days: {} });
+    asked = -Infinity;
+  };
+  /** La même chose d'après les appareils choisis dans l'interface. */
+  function dayDevices(index, now) {
+    const kind = CONTRACTS[config.contract].days;
+    if (!kind || config.days_mode !== 'man') return;
+    sameSource(kind);
+    const { today, tomorrow } = house.colors;
+    const found = daysFrom(
+      kind,
+      { today: index.features[today], tomorrow: index.features[tomorrow] },
+      now,
+    );
+    memory.days = keepDays({ ...memory.days, ...found }, now);
+  }
   async function readDays(now) {
     const kind = CONTRACTS[config.contract].days;
     if (!kind) return;
-    if (memory.daysOf !== kind) {
-      Object.assign(memory, { daysOf: kind, days: {} });
-      asked = -Infinity;
-    }
+    sameSource(kind);
+    if (config.days_mode === 'man') return;
     const today = localDay(now);
     const complete = memory.days[today] && memory.days[nextDay(today)];
     if (now - asked < (complete ? 3 * HOUR : 20 * MIN)) return;
     asked = now;
+    const source = memory.daysOf;
     try {
       const found = await fetchDays(kind, fetcher);
-      if (memory.daysOf === kind) memory.days = keepDays({ ...memory.days, ...found }, now);
+      if (memory.daysOf === source) memory.days = keepDays({ ...memory.days, ...found }, now);
     } catch (e) {
       log.warn(`${CONTRACTS[config.contract].name} : calendrier pas lu, ${e.message}`);
     }

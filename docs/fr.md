@@ -108,7 +108,7 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   spéciaux dans l'année, seules ses heures creuses habituelles sont suivies.
   - **Prix** : facultatifs. Ils servent à choisir l'heure de relance la moins chère avant un retour. « Prévoir un
     changement de prix » garde les nouveaux prix et les applique seul à leur date.
-  - **Tempo et EJP** : la couleur du jour est lue sur internet (selectra.info, sans rien envoyer sur ta maison). Les
+  - **Tempo et EJP** : en **Automatique**, la couleur du jour est lue sur internet (selectra.info, sans rien envoyer sur ta maison). En **Appareil**, choisis ceux d'une intégration déjà installée, comme Jour Tempo ou Calendrier Tempo EDF : un pour aujourd'hui, un pour demain. Les
     jours rouges et les pointes EJP, le chauffage baisse un peu, de 1 °C au départ. Si la lecture échoue,
     Thermopilote le signale et suit le reste du contrat.
 - **Heures creuses** : par exemple `22:00-06:00`.

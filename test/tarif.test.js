@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import {
   CONTRACTS,
+  dayFrom,
+  daysFrom,
   PRICES,
   fetchDays,
   holiday,
@@ -271,4 +273,33 @@ test('changer de contrat ne perd pas les heures creuses saisies', () => {
   const own = config({ contract: 'ejp', off_peak: '23:00-05:00' });
   assert.equal(own.off_peak, '23:00-05:00');
   assert.equal(own.ranges[0].from, 60);
+});
+
+test('couleur donnée par un appareil de Gladys', () => {
+  const tempo = (text) => dayFrom('tempo', { text, value: null });
+  assert.deepEqual(
+    ['Rouge', 'blanc', 'Jour bleu', 'inconnue', 'Pas encore annoncée', ''].map(tempo),
+    ['red', 'white', 'blue', null, null, null],
+  );
+  const ejp = (text, value = null) => dayFrom('ejp', { text, value });
+  assert.deepEqual(
+    ['Jour EJP', 'Jour normal', 'Pas encore publié', 'Inconnu'].map((t) => ejp(t)),
+    ['peak', 'normal', null, null],
+  );
+  assert.deepEqual([ejp(null, 1), ejp(null, 0), ejp(null)], ['peak', 'normal', null]);
+  const now = at('2027-01-07T12:00');
+  const from = (time, age = 1) =>
+    daysFrom(
+      'tempo',
+      {
+        today: { text: 'Rouge', alive: time - age * 36e5 },
+        tomorrow: { text: 'Blanc', alive: time - age * 36e5 },
+      },
+      time,
+    );
+  assert.deepEqual(from(now), { '2027-01-07': 'red', '2027-01-08': 'white' });
+  // La nuit, les intégrations ne changent pas toutes de jour à la même heure. Muet : rien de sûr.
+  assert.deepEqual(from(at('2027-01-07T03:00')), {});
+  assert.deepEqual(from(now, 20), {});
+  assert.deepEqual(daysFrom('tempo', { today: undefined, tomorrow: undefined }, now), {});
 });

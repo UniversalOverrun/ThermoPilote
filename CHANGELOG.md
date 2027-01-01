@@ -10,6 +10,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Contrat d'électricité : heures creuses, prix unique, week-end, week-end avec heures creuses, super creuses, Tempo et
   EJP. Seuls les champs du contrat choisi sont affichés.
+- Couleur du jour (Tempo, EJP) : lue automatiquement sur internet, ou donnée par un appareil de Gladys, comme ceux des
+  intégrations Jour Tempo et Calendrier Tempo EDF.
 - Prix du kWh facultatifs, pour choisir la relance la moins chère, et nouveaux prix appliqués seuls à leur date.
 - Jours rouges Tempo et pointes EJP : chauffage un peu moins chaud, baisse réglable.
 - Retour habituel (le soir après le travail, par exemple) : Thermopilote compare les heures de départ et choisit la

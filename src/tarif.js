@@ -185,6 +185,45 @@ export async function fetchDays(kind, fetcher = fetch) {
   return days;
 }
 
+/**
+ * Couleur donnée par un appareil de Gladys, d'après son texte (« Rouge », « Jour EJP ») ou, pour EJP, 0 ou 1.
+ * null si elle n'est pas encore connue.
+ */
+export function dayFrom(kind, { value, text } = {}) {
+  const word = String(text ?? '').toLowerCase();
+  if (/inconnu|unknown|pas encore|attente/.test(word)) return null;
+  if (kind === 'tempo')
+    return /rouge|red/.test(word)
+      ? 'red'
+      : /blanc|white/.test(word)
+        ? 'white'
+        : /bleu|blue/.test(word)
+          ? 'blue'
+          : null;
+  if (/normal|pas de|\bnon\b|hors/.test(word)) return 'normal';
+  if (/ejp|pointe|peak/.test(word)) return 'peak';
+  if (word || value === null || value === undefined) return null;
+  return Number(value) === 1 ? 'peak' : Number(value) === 0 ? 'normal' : null;
+}
+
+const SILENT = 12 * HOUR; // un appareil muet depuis plus longtemps peut montrer une vieille couleur
+
+/**
+ * La même chose pour aujourd'hui et demain. Avant 6 h, certaines intégrations ont déjà changé de jour et
+ * d'autres pas : on garde alors ce qui a été lu la veille.
+ */
+export function daysFrom(kind, { today, tomorrow }, now) {
+  const clock = new Date(now);
+  if (clock.getHours() * 60 + clock.getMinutes() < 6 * 60 + 5) return {};
+  const fresh = (f) => f && now - (f.alive ?? f.at) <= SILENT;
+  const read = { [localDay(now)]: today, [localDay(now + 24 * HOUR)]: tomorrow };
+  return Object.fromEntries(
+    Object.entries(read)
+      .map(([day, f]) => [day, fresh(f) ? dayFrom(kind, f) : null])
+      .filter(([, color]) => color),
+  );
+}
+
 /** Garde les jours utiles : de la veille au lendemain. */
 export const keepDays = (days, now) =>
   Object.fromEntries(Object.entries(days).filter(([day]) => day >= localDay(now - 36 * HOUR)));

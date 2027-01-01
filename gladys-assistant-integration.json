@@ -486,6 +486,31 @@
       "default": "02:00-06:00"
     },
     {
+      "key": "days_mode",
+      "type": "select",
+      "label": {
+        "en": "Tempo or EJP: where the day's colour comes from",
+        "fr": "Tempo ou EJP : d'où vient la couleur du jour"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic, from the internet",
+            "fr": "Automatique, sur internet"
+          }
+        },
+        {
+          "value": "man",
+          "label": {
+            "en": "A Gladys device, chosen in the interface",
+            "fr": "Un appareil Gladys, choisi dans l'interface"
+          }
+        }
+      ]
+    },
+    {
       "key": "dear_drop",
       "type": "number",
       "label": {

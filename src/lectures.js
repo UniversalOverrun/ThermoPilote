@@ -6,6 +6,9 @@ const isPower = (f) =>
   f.type === 'power' && ['switch', 'energy-sensor', 'teleinformation'].includes(f.category);
 const isSwitch = (f) => f.type === 'binary' && f.category === 'switch' && !f.read_only;
 const isTemperature = (f) => f.category === 'temperature-sensor' && f.type === 'decimal';
+// Un texte (« Rouge », « Jour EJP ») ou un jour de pointe donné par 0 ou 1.
+const isDay = (f) =>
+  f.category === 'text' || (f.category === 'energy-sensor' && f.type === 'binary');
 const isPresence = (f) =>
   (f.category === 'presence-sensor' || f.type === 'binary' || f.type === 'push') && !isSwitch(f);
 
@@ -17,6 +20,7 @@ const isEmptyBattery = (f) =>
 
 /** Valeur actuelle en clair, pour reconnaître le bon appareil dans une liste. */
 function describe(feature, entry, now) {
+  if (feature.category === 'text') return entry.text ? entry.text.slice(0, 40) : 'aucune valeur';
   const value = finite(entry.value);
   if (value === null) return 'aucune valeur';
   if (isTemperature(feature)) {
@@ -52,7 +56,7 @@ function healthOf(device) {
 /** Index des fonctionnalités par sélecteur, et listes proposées dans l'interface. */
 export function indexDevices(devices, now = Date.now()) {
   const features = {};
-  const choices = { sensor: [], heater: [], meter: [], presence: [], window: [] };
+  const choices = { sensor: [], heater: [], meter: [], presence: [], window: [], day: [] };
   for (const device of devices ?? []) {
     if (isOwn(device)) continue;
     const power = device.features?.find(isPower);
@@ -66,6 +70,7 @@ export function indexDevices(devices, now = Date.now()) {
       const label = several.length > 1 ? `${device.name} (${feature.name})` : device.name;
       const entry = {
         value: feature.last_value,
+        text: typeof feature.last_value_string === 'string' ? feature.last_value_string : null,
         // Humidité donnée par le même capteur que la température.
         humidity: isTemperature(feature)
           ? finite(device.features.find((f) => f.category === 'humidity-sensor')?.last_value)
@@ -98,6 +103,7 @@ export function indexDevices(devices, now = Date.now()) {
       if (isPower(feature)) choices.meter.push(choice);
       if (isPresence(feature)) choices.presence.push(choice);
       if (isOpening(feature)) choices.window.push(choice);
+      if (isDay(feature)) choices.day.push(choice);
     }
   }
   for (const list of Object.values(choices))
