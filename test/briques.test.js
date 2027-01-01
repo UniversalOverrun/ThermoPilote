@@ -686,10 +686,13 @@ test('consommation : heures creuses, demi-heures, contacteur partagé et histori
     })).filter((s) => new Date(s.created_at) > to - minutes * MIN && new Date(s.created_at) <= to);
   };
   let calls = 1;
-  while (await readPast(use, 'p', { ranges, now: end, read })) calls += 1;
+  const cost = (t) => (t < day + 30 * MIN ? 0.1 : 0.2);
+  while (await readPast(use, 'p', { ranges, cost, now: end, read })) calls += 1;
   assert.equal(calls, 30);
   const past = useOf(use, circuits, ['a', 'b'], end);
   assert.equal(Math.round(past.days.at(-2).hc * 100), 120);
+  // L'historique a son coût dès sa lecture.
+  assert.equal(Math.round(past.days.at(-2).cost * 1000), 180);
   assert.equal(past.since, day);
   assert.equal(past.reading, false);
 

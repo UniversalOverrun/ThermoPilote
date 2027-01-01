@@ -996,12 +996,17 @@ export function createObserver({
       for (const key of keys)
         while (memory.use.past[key]?.left && count < 5) {
           count += 1;
-          await readPast(memory.use, key, { ranges: cheapTime(), ...source(key) });
+          await readPast(memory.use, key, {
+            ranges: cheapTime(),
+            cost: costTime(),
+            ...source(key),
+          });
         }
       while (memory.whole.past[house.meter]?.left && count < 5) {
         count += 1;
         await readPast(memory.whole, house.meter, {
           ranges: cheapTime(),
+          cost: costTime(),
           ...source(house.meter),
         });
       }

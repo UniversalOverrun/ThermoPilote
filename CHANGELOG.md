@@ -10,6 +10,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Carte « En direct » : « Reste maison » devient « Autres usages ».
 
+### Fixed
+
+- Total de la maison : l'historique relu a son coût tout de suite. Il pouvait manquer jusqu'à 10 minutes.
+
 ## [0.1.39] - 2027-01-01
 
 ### Added

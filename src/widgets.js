@@ -164,8 +164,10 @@ function steady(observer, s) {
     s.tariff?.money,
     s.cheap.hours,
     [...heaters, ...waters].map((h) => h.real),
-    Object.values(s.use).map((u) => u && [u.reading, u.week.cost === null]),
-    Boolean(s.whole),
+    [...Object.values(s.use), s.whole].map(
+      (u) =>
+        u && [u.reading, ...[u.today, u.days.at(-2), u.week, u.month].map((p) => p.cost == null)],
+    ),
   ]);
   const last = steadies.get(observer);
   if (last?.mark === mark && s.now >= last.at && s.now - last.at < STEADY)
@@ -175,7 +177,10 @@ function steady(observer, s) {
 }
 /** Chiffres écrits dans une image et répétés dans une phrase : ils changent ensemble. */
 const figures = (use) =>
-  use && [kwh(use.today.kwh), lasting(use.today.hours), kwh(use.week.kwh), kwh(use.month.kwh)];
+  use && [
+    lasting(use.today.hours),
+    ...[use.today, use.week, use.month].flatMap((p) => [kwh(p.kwh), money(p.cost)]),
+  ];
 const withLive = (get) => async (observer, request) => {
   const fresh = observer.snapshot();
   if (!fresh.live) return inLines(pending(fresh));

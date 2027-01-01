@@ -118,7 +118,7 @@ export function countUse(use, circuits, { ranges, now, watts, cost }) {
  * Relit un jour d'historique dans Gladys, du plus ancien au plus récent. `read(clé, minutes,
  * décalage)` rend les mesures. Rend true s'il reste quelque chose à relire.
  */
-export async function readPast(use, key, { ranges, now, read, factor = 1 }) {
+export async function readPast(use, key, { ranges, cost, now, read, factor = 1 }) {
   const past = use.past[key];
   if (!past?.left) return false;
   const day = 24 * HOUR;
@@ -139,7 +139,7 @@ export async function readPast(use, key, { ranges, now, read, factor = 1 }) {
     const value = Number(state.value) * factor;
     if (!Number.isFinite(at) || !Number.isFinite(value) || at >= past.since) continue;
     if (past.at && at > past.at && past.value >= 1)
-      add(use.days, key, past.at, Math.min(at, past.at + HOLD), past.value, ranges);
+      add(use.days, key, past.at, Math.min(at, past.at + HOLD), past.value, ranges, cost);
     if (!past.at || at > past.at) {
       past.from = Math.min(past.from, at);
       Object.assign(past, { at, value });
