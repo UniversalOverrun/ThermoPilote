@@ -269,13 +269,13 @@ export function chooseMode({
   return { mode: 'Absence', why: 'Personne à la maison' };
 }
 
-/** Le chauffe-eau devrait-il chauffer ? */
+/** Le chauffe-eau devrait-il chauffer ? `usual` : raison ordinaire, que l'état et les heures disent déjà. */
 export function decideWater(input) {
   const base = wantWater(input);
   // Le temps du jour ne limite que la chauffe ordinaire, en heures creuses.
   if (!base.on || !base.daily) return base;
   const slot = waterSlot(input);
-  return { ...slot, why: slot.why ?? base.why };
+  return { usual: Boolean(base.usual && !slot.why), ...slot, why: slot.why ?? base.why };
 }
 
 /**
@@ -343,12 +343,14 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
   if (config.wh_mode === 'off') return { on: false, why: 'Arrêt choisi à la main' };
   if (config.wh_mode === 'force') return { on: true, why: 'Marche forcée' };
   if (config.wh_mode === 'hc')
-    return cheap ? { on: true, daily: true, why: 'Heures creuses' } : { on: false, why: wait };
+    return cheap
+      ? { on: true, daily: true, usual: true, why: 'Heures creuses' }
+      : { on: false, usual: true, why: wait };
   if (config.wh_mode === 'auto') {
     if (!home) return { on: false, why: 'Personne à la maison' };
     return cheap
-      ? { on: true, daily: true, why: 'Heures creuses et quelqu’un est là' }
-      : { on: false, why: wait };
+      ? { on: true, daily: true, usual: true, why: 'Heures creuses et quelqu’un est là' }
+      : { on: false, usual: true, why: wait };
   }
   if (phase.phase === 'away' || phase.phase === 'restart') {
     if (trip.water === null)
@@ -360,12 +362,12 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
       return { on: false, why: `Absence prévue : prochaine chauffe ${dayClock(trip.water)}` };
     return cheap
       ? { on: true, why: 'Eau chaude prête pour le retour', run: range.end }
-      : { on: false, why: wait };
+      : { on: false, usual: true, why: wait };
   }
   if (!home && emptyHours >= config.wh_empty_hours) {
     return { on: false, why: `Personne depuis ${Math.floor(emptyHours)} h : arrêt automatique` };
   }
-  if (!cheap) return { on: false, why: wait };
+  if (!cheap) return { on: false, usual: true, why: wait };
   if (phase.phase === 'before') {
     const range = currentRange(config.ranges, now);
     const leaves = `Départ ${dayClock(trip.from)}`;
@@ -388,6 +390,7 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
   return {
     on: true,
     daily: true,
+    usual: home,
     why: home
       ? 'Heures creuses'
       : 'Heures creuses. Personne pour le moment, mais aucune absence en cours',

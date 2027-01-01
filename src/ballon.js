@@ -226,6 +226,7 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
   if (auto && range.start !== key && (config.wh_use === 'auto' || water.run === range.end))
     return {
       on: true,
+      usual: true,
       why: 'Heures creuses, le ballon complète l’eau chaude',
       run: range.end,
       refill: true,
@@ -243,7 +244,12 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
   const left = (plan.split && main ? hours / 2 : hours) - day.used;
   // Un temps calculé trop court ne laisse pas l'eau tiède : le thermostat du ballon coupera.
   if (left < 0.5 / 60 && auto && !(plan.split && main))
-    return { on: true, why: 'Chauffe jusqu’à ce que l’eau soit chaude', run: range.end };
+    return {
+      on: true,
+      usual: true,
+      why: 'Chauffe jusqu’à ce que l’eau soit chaude',
+      run: range.end,
+    };
   if (left < 0.5 / 60)
     return {
       on: false,
@@ -257,6 +263,7 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
   if (water.run === range.end || now >= start)
     return {
       on: true,
+      usual: true,
       why: auto
         ? 'Heures creuses, jusqu’à ce que l’eau soit chaude'
         : `Heures creuses, ${lasting(hours)} par jour au plus`,
@@ -265,6 +272,7 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
     };
   return {
     on: false,
+    usual: true,
     why: `Chauffera de ${clock(start)} à ${clock(end)}, ${after ? 'avant le chauffe-eau suivant' : 'à la fin des heures creuses'}`,
     reserve: left,
     startAt: start,

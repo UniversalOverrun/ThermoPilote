@@ -764,11 +764,7 @@ const energy = withLive((s, { settings }) => {
   // La réserve prise en attendant le compteur n'est pas un vrai manque de puissance : on montre une estimation.
   const waiting = power.late && !power.over;
   // Sous un graphique : l'heure creuse, le chauffe-eau et ce qui cloche. Le détail est sur les autres cartes.
-  const tankText = (tanks.length ? tanks : [water])
-    .map(
-      (w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.${waitingText(w)}`,
-    )
-    .join('\n');
+  const tankText = (tanks.length ? tanks : [water]).map((w) => tankLine(s, w)).join('\n');
   const held = tanks.filter((w) => w.wait).map((w) => `${w.name} : ${w.wait}.`);
   const brief = [
     stopsText(s).trim(),
@@ -1237,13 +1233,28 @@ const whenText = (time, now) => {
 /** Sous une image qui n'écrit pas la prochaine chauffe : elle est ici, sauf si la raison la donne déjà. */
 const nextText = (s, water) => {
   const next = nextHeat(s, { water });
-  return !next || next[0] === 'Arrêt prévu' || /prochaine chauffe|Chauffera/.test(water.why)
+  return !next || next[0] === 'Arrêt prévu' || /prochaine chauffe/.test(water.why)
     ? ''
     : `\n${next.join(' ')}.`;
 };
-/** La raison, sans la date que le cadran écrit déjà. */
-const reason = (water, inImage) =>
-  inImage && water.next ? water.why.replace(/ : prochaine chauffe .*$/, '') : water.why;
+/**
+ * La raison, seulement si elle apprend quelque chose : ni « Attend les heures creuses », que l'état et l'heure
+ * disent déjà, ni la date écrite sur le cadran. S'il ne fait pas ce qui est prévu, la phrase le dit toujours.
+ */
+const reasonText = (water, inImage) => {
+  const wanted = `${water.on ? 'À chauffer' : 'À laisser éteint'} : `;
+  const same = water.real === water.on;
+  if (same && water.usual) return '';
+  const why = inImage && water.next ? water.why.replace(/ : prochaine chauffe .*$/, '') : water.why;
+  return `${same ? '' : wanted}${why}.`;
+};
+/** Une ligne par chauffe-eau sur la carte Énergie : l'heure qui compte, ou la raison si elle sort de l'ordinaire. */
+const tankLine = (s, water) => {
+  const next = nextHeat(s, { water });
+  if (next && water.usual && (water.real === water.on || water.real == null))
+    return `${water.name} : ${next[0].toLowerCase()} ${/^\d/.test(next[1]) ? 'à ' : ''}${next[1]}.${waitingText(water)}`;
+  return `${water.name} ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why}.${waitingText(water)}`;
+};
 /** Le cadran du chauffe-eau : allumé ou non, chauffe du jour face au temps prévu, et la prochaine. */
 // `bare` : sur une carte, l'état est déjà écrit à côté.
 export const tankSvg = (s, { id, name }, { bare = false } = {}) => {
@@ -1717,6 +1728,9 @@ const waterAction = async (observer, key, params, values) => {
   }
   return DONE;
 };
+/** Un texte vide n'a pas sa place sur la carte. */
+const bodyText = (text) =>
+  text.trim() ? [{ type: 'text', variant: 'body', text: cut(text.trim(), 300) }] : [];
 const waterCard = (s, found, graph) => {
   const { water } = tankOf(s, found.id);
   const use = s.use[found.id];
@@ -1755,14 +1769,9 @@ const waterCard = (s, found, graph) => {
         ],
       },
       ...image,
-      {
-        type: 'text',
-        variant: 'body',
-        text: cut(
-          `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `${water.on ? 'À chauffer' : 'À laisser éteint'} : ${reason(water, inImage)}`}.${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${inImage ? '' : nextText(s, water)} ${use ? sinceText(use, s.now) : ''}`,
-          300,
-        ),
-      },
+      ...bodyText(
+        `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention.` : reasonText(water, inImage)}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${inImage ? '' : nextText(s, water)} ${use ? sinceText(use, s.now) : ''}`,
+      ),
       ...waterButtons(s, found.id),
     ],
   };
@@ -1803,14 +1812,9 @@ const waterState = (s, found, graph) => {
           ]
         : []),
       stateImage(s, found, real.value.fr, graph),
-      {
-        type: 'text',
-        variant: 'body',
-        text: cut(
-          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${reason(water, inImage)}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${inImage ? '' : nextText(s, water)}`,
-          300,
-        ),
-      },
+      ...bodyText(
+        `${wrongText(wrong)}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention.` : reasonText(water, inImage)}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${inImage ? '' : nextText(s, water)}`,
+      ),
       ...(water.forced
         ? waterButtons(s, found.id)
         : [waterButtons(s, found.id)[0], waterButtons(s, found.id).at(-1)]),

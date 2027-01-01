@@ -709,9 +709,18 @@ test('chauffe-eau : chaque choix de graphique donne un dessin différent', async
 
 test('chauffe-eau : la date de la prochaine chauffe est dans l’image, pas dans la phrase', async () => {
   const s = app.observer.snapshot();
-  const card = async (nextAt, view, later = 0) => {
+  const card = async (nextAt, view, later = 0, over = {}) => {
     const why = `Absence prévue : prochaine chauffe ${dayClock(nextAt)}`;
-    const water = { ...s.live.decision.waters[0], on: false, forced: false, next: nextAt, why };
+    const water = {
+      ...s.live.decision.waters[0],
+      on: false,
+      forced: false,
+      real: false,
+      usual: false,
+      next: nextAt,
+      why,
+      ...over,
+    };
     const live = { ...s.live, at: s.now + later };
     live.decision = { ...s.live.decision, waters: [water] };
     const fake = { snapshot: () => ({ ...s, now: s.now + later, live }) };
@@ -731,6 +740,9 @@ test('chauffe-eau : la date de la prochaine chauffe est dans l’image, pas dans
     assert.notEqual(after.key, before.key, view);
     assert.match(after.text, /Absence prévue\./);
     assert.doesNotMatch(after.text, /04h00|Prochaines? /);
+    // Rien d'inhabituel : aucune phrase, l'état et l'heure sont déjà écrits.
+    const usual = await card(second, view, 3000, { usual: true });
+    assert.doesNotMatch(usual.text, /Absence|éteint|chauffe à/);
   }
 });
 
@@ -888,7 +900,10 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   );
   Object.assign(power, before);
   const text = (await said('energie', { graph: 'cadran' })).find((c) => c.type === 'text').text;
-  assert.match(text, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\.\nChauffe-eau à [^:]+ : /);
+  assert.match(
+    text,
+    /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\.\nChauffe-eau : (prochaine chauffe|arrêt prévu) /,
+  );
   assert.doesNotMatch(text, /Chauffe :/);
   const live = (await said('energie', { graph: 'direct' })).find((c) => c.type === 'image');
   assert.match(live.alt.fr ?? live.alt, /^En ce moment : Chauffe-eau .*Salon/);
