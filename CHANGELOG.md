@@ -21,6 +21,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Onglet Maison de l'interface : même image que sur la carte Maison du tableau de bord, avec les noms et les températures
   sur les côtés, reliés à leur pièce. Sur un téléphone, ils sont au-dessus et au-dessous de la maison.
+- Refroidissement d'une pièce : plusieurs arrêts du chauffage s'additionnent, 2 h en tout. Avant, il fallait 3 h de suite,
+  rares quand il fait froid. Un redémarrage garde ce qui est déjà compté.
 - Onglet Énergie : la marge de sécurité déjà retirée est écrite sous « Encore libre ».
 
 ### Fixed

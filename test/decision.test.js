@@ -1,12 +1,5 @@
 import { planTrip } from '../src/absence.js';
-import {
-  keepRuns,
-  learnCooling,
-  learnOffsets,
-  offsetOf,
-  rateOf,
-  replayRate,
-} from '../src/apprentissage.js';
+import { learnCooling, learnOffsets, offsetOf, rateOf, replayRate } from '../src/apprentissage.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
@@ -343,32 +336,65 @@ test('vitesse de chauffe : automatique, ou choisie à la main', () => {
   assert.equal(ahead({ rates: { salon: 0.6 } }), 2);
 });
 
-test('refroidissement : appris chauffage éteint, fenêtre fermée', () => {
-  const [memory, runs] = [{}, {}];
-  const see = (hour, temperature, resting = true) =>
-    learnCooling(memory, runs, 'a', { resting, temperature, outside: 5 }, hour * 60 * MIN);
-  see(0, 20);
-  see(1, 19); // la première heure ne compte pas : l'air se refroidit plus vite que les murs
-  see(2, 18.8);
-  assert.equal(memory.a, undefined);
-  see(5, 18);
-  assert.ok(Math.abs(memory.a - 54) < 1); // 13,5 °C d'écart, 1 °C perdu en 4 h
-  see(6, 18.5, false);
-  assert.deepEqual(runs, {});
+/** Une pièce qui perd `speed` °C par heure, 5 °C dehors. `spans` : [minutes, au repos, température connue]. */
+const cool = (spans, { speed = 0.25, t = 19, runs = {}, memory = {}, from = 1e6 } = {}) => {
+  let minute = from;
+  for (const [minutes, resting, known = true] of spans)
+    for (const end = minute + minutes; minute < end; minute += 5) {
+      // Juste après l'arrêt, l'air se refroidit vite : cela ne doit pas compter.
+      t += resting ? -speed / 12 : 0;
+      learnCooling(
+        memory,
+        runs,
+        'a',
+        { resting, temperature: known ? t : null, outside: 5 },
+        minute * MIN,
+      );
+    }
+  return { memory, runs, minute, t };
+};
+
+test('refroidissement : plusieurs arrêts courts s’additionnent', () => {
+  const stop = [70, true];
+  const heat = [20, false];
+  assert.equal(cool([stop, heat, stop, heat]).memory.a, undefined);
+  const { memory } = cool([stop, heat, stop, heat, stop, heat, stop, heat]);
+  assert.ok(Math.abs(memory.a - 54) < 4, `${memory.a} h`); // 13,5 °C d'écart, 0,25 °C par heure
+  // Un arrêt de moins d'une heure ne dit rien.
+  assert.equal(
+    cool(
+      Array(20)
+        .fill([[50, true], heat])
+        .flat(),
+    ).memory.a,
+    undefined,
+  );
 });
 
-test('mesures en cours : un redémarrage court les garde, une longue coupure les oublie', () => {
-  const [memory, runs] = [{}, {}];
-  const see = (minute, temperature) => {
-    keepRuns(runs, minute * MIN);
-    learnCooling(memory, runs, 'a', { resting: true, temperature, outside: 5 }, minute * MIN);
-  };
-  for (const minute of [0, 30, 60, 80, 105, 130, 155, 180]) see(minute, 19 - minute / 200);
-  assert.ok(memory.a);
-  delete memory.a;
-  see(300, 18);
-  assert.equal(memory.a, undefined);
-  assert.equal(runs.a.wait, true);
+test('refroidissement : une pièce qui se réchauffe seule n’apprend rien', () => {
+  assert.equal(cool([[20 * 60, true]], { speed: -0.1 }).memory.a, undefined);
+});
+
+test('refroidissement : mesure manquante, redémarrage court ou long, ancien format', () => {
+  // Cinq minutes sans température : l'arrêt continue.
+  const gap = [
+    [90, true],
+    [5, true, false],
+    [70, true],
+  ];
+  assert.ok(cool(gap).memory.a);
+  const before = cool([[100, true]]);
+  const again = (pause) =>
+    cool([[70, true]], {
+      runs: structuredClone(before.runs),
+      from: before.minute + pause,
+      t: before.t,
+    }).memory.a;
+  assert.ok(again(20));
+  // Deux heures d'arrêt : ce qui s'est passé n'est pas connu, l'arrêt d'avant ne compte plus.
+  assert.equal(again(120), undefined);
+  const old = { a: { at: 0, t: 19, wait: false, seen: 0 } };
+  assert.ok(cool([[3 * 60, true]], { runs: old }).memory.a);
 });
 
 test('absence prévue : choix manuel et dates impossibles', () => {

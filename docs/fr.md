@@ -186,6 +186,10 @@ On y voit aussi la vitesse de chauffe, la puissance, la baisse rapide qui fait c
 chauffe-eau, les habitudes de présence et le retard du compteur. Chaque valeur dit si elle est apprise, par défaut ou
 choisie à la main. Les réglages restent à leur place habituelle.
 
+**Refroidissement** : mesuré chauffage éteint et fenêtre fermée. Il faut 2 h en tout, en plusieurs fois. Les 30 premières
+minutes de chaque arrêt ne comptent pas, car l'air se refroidit alors plus vite que les murs, et un arrêt de moins d'une heure
+ne dit rien. Une pièce ouverte sur une autre attend que les deux soient éteintes en même temps.
+
 Chaque chauffe de 20 minutes ou plus est gardée un an, avec ce qui l'influence : froid dehors, soleil, vent, humidité,
 puissance, pièces proches, personnes, heure et saison. Le vent, l'humidité et le soleil viennent de la météo de Gladys,
 si elle les donne. Après 20 chauffes sur 10 jours, Thermopilote essaie ces informations et ne garde que celles qui

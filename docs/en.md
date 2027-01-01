@@ -146,6 +146,9 @@ temperature when a sensor fails. Learning is complete after 7 days of readings.
 It also shows heating speed, power, the quick drop that suggests an open window, water heaters, presence habits and the
 meter delay. Each value says whether it is learned, a default or chosen by hand.
 
+**Cooling** is measured with the heater off and the window closed: 2 hours in total, over several stops. The first 30 minutes of
+each stop are left out.
+
 Every heating of 20 minutes or more is kept for a year, with the weather, the people at home and the nearby rooms. After
 20 of them over 10 days, Thermopilote keeps only what really predicts better when the room will be warm.
 

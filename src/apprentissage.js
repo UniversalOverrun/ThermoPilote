@@ -131,32 +131,71 @@ export function keepRuns(runs, now) {
     if (!(now - (run.seen ?? 0) <= PAUSED)) delete runs[id];
 }
 
+const SKIP = 30 * MIN; // après un arrêt, l'air se refroidit bien plus vite que les murs : rien n'est compté
+const LEAST = 30 * MIN; // mesure la plus courte qui compte
+const PIECE = 2 * HOUR; // un long arrêt est compté en plusieurs fois
+/** Heures sans chauffer qu'il faut en tout pour apprendre, en plusieurs fois s'il le faut. */
+export const COOL_HOURS = 2;
+const COOL_MOST = 12; // heures sans baisse claire : tout est oublié
+
+/** Une mesure finie rejoint les précédentes. Sa pente vient de toutes ses températures, pas de deux seulement. */
+function addPiece(run) {
+  const p = run.piece;
+  delete run.piece;
+  const hours = p ? p.last / HOUR : 0;
+  if (!p?.n || p.last < LEAST) return;
+  const spread = p.n * p.tt - p.t * p.t;
+  if (!(spread > 0)) return;
+  run.drop += (-(p.n * p.ty - p.t * p.y) / spread) * hours;
+  run.gap += (p.gap / p.n) * hours;
+  run.hours += hours;
+}
+
 /**
- * Temps de refroidissement d'une pièce (heures) : plus il est grand, mieux elle garde sa chaleur.
- * Mesuré chauffage éteint et fenêtre fermée, pendant 3 heures au moins. La première heure ne compte
- * pas : juste après l'arrêt, l'air se refroidit bien plus vite que les murs, et la pièce semblerait
- * perdre sa chaleur deux fois trop vite.
+ * Temps de refroidissement d'une pièce (heures) : plus il est grand, mieux elle garde sa chaleur. Mesuré chauffage
+ * éteint et fenêtre fermée, en additionnant plusieurs arrêts. `runs` : { [pièce]: { drop, gap, hours, off, piece } },
+ * °C perdus, écart avec dehors × heures, heures comptées, début de l'arrêt, mesure en cours.
  */
 export function learnCooling(memory, runs, id, { resting, temperature, outside }, now) {
+  // Avant la 0.1.56, la mesure en cours avait une autre forme.
+  if (!Number.isFinite(runs[id]?.drop)) runs[id] = { drop: 0, gap: 0, hours: 0 };
   const run = runs[id];
-  if (!resting || temperature === null || outside === null || temperature - outside < 3) {
-    delete runs[id];
-    return;
+  // Arrêt de Thermopilote : personne ne sait ce qui s'est passé, l'arrêt en cours ne compte plus.
+  if (run.off && now - run.seen > PAUSED) Object.assign(run, { off: null, piece: undefined });
+  // Une mesure qui manque un instant ne dit rien : la suite continue si elle revient vite.
+  if (resting && run.off && (temperature === null || outside === null)) return;
+  const good = resting && temperature !== null && outside !== null && temperature - outside >= 3;
+  if (!good) {
+    addPiece(run);
+    run.off = null;
+  } else {
+    run.off ??= now;
+    run.seen = now;
+    if (now - run.off >= SKIP) {
+      const p = (run.piece ??= { at: now, last: 0, n: 0, t: 0, y: 0, tt: 0, ty: 0, gap: 0 });
+      p.last = now - p.at;
+      const t = p.last / HOUR;
+      p.n += 1;
+      p.t += t;
+      p.y += temperature;
+      p.tt += t * t;
+      p.ty += t * temperature;
+      p.gap += temperature - outside;
+      if (p.last >= PIECE) addPiece(run);
+    }
   }
-  if (!run || (run.wait && now - run.at >= HOUR)) {
-    runs[id] = { at: now, t: temperature, wait: !run, seen: now };
-    return;
+  const enough = run.hours >= COOL_HOURS - 1e-6 && run.drop >= 0.3;
+  if (enough || run.hours > COOL_MOST) {
+    // Une pièce qui se réchauffe sans chauffage (soleil, voisine) n'apprend rien.
+    if (run.drop > 0)
+      memory[id] = ema(memory[id], between(run.gap / Math.max(run.drop, 0.05), 8, 200), 0.3);
+    Object.assign(run, { drop: 0, gap: 0, hours: 0 });
   }
-  run.seen = now;
-  if (run.wait) return;
-  const hours = (now - run.at) / HOUR;
-  const drop = run.t - temperature;
-  if (hours < 2 || (drop < 0.3 && hours < 7)) return;
-  const tau = ((run.t + temperature) / 2 - outside) * (hours / Math.max(drop, 0.05));
-  // Une pièce qui se réchauffe sans chauffage (soleil, voisine) n'apprend rien.
-  if (drop >= 0) memory[id] = ema(memory[id], between(tau, 8, 200), 0.3);
-  runs[id] = { at: now, t: temperature, seen: now };
 }
+
+/** Heures sans chauffer déjà comptées, mesure en cours comprise. */
+export const cooledHours = (run) =>
+  Number.isFinite(run?.drop) ? run.hours + (run.piece?.last ?? 0) / HOUR : 0;
 
 const ENOUGH = 36; // six heures de mesures
 const SPREAD = 0.03; // en dessous, le chauffage n'a pas assez changé pour juger

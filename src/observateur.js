@@ -60,6 +60,8 @@ import {
   agree,
   calmRate,
   keepRuns,
+  COOL_HOURS,
+  cooledHours,
   learnCooling,
   learnOffsets,
   learnPower,
@@ -546,7 +548,6 @@ export function createObserver({
       powers[room.id] = heatPower(house, heaters, memory.power);
     }
     keepRuns(memory.runs, now);
-    keepRuns(memory.coolings, now);
     const others = {};
     for (const room of house.rooms) {
       const t = measured[room.id] ?? null;
@@ -1229,13 +1230,13 @@ export function createObserver({
     if (!sensors.length) return 'Il faut un capteur de température';
     if (sensors.every((s) => s.state !== 'ok')) return 'Capteur muet';
     if (weather.t === null) return 'Il faut la météo dans Gladys';
-    const run = memory.coolings[room.id];
-    const since = run ? clock() - run.at + (run.wait ? 0 : HOUR) : 0;
-    if (since >= 5 * MIN && since < 3 * HOUR)
-      return `En cours : ${lasting(Math.floor(since / 5 / MIN) / 12)} sur 3 h sans chauffer`;
-    if (since >= 3 * HOUR) return 'En cours : la température baisse encore trop peu';
+    const done = cooledHours(memory.coolings[room.id]);
+    if (done >= COOL_HOURS) return 'En cours : la température baisse encore trop peu';
     const others = openTo(room).map((r) => r.name);
-    return `Il faut 3 h de suite sans chauffer${others.length ? `, ici et dans ${others.join(' et ')}` : ''}`;
+    const where = others.length ? `, ici et dans ${others.join(' et ')} en même temps` : '';
+    return done >= 1 / 12
+      ? `En cours : ${lasting(Math.floor(done * 12) / 12)} sur ${COOL_HOURS} h sans chauffer, en plusieurs fois`
+      : `Il faut ${COOL_HOURS} h sans chauffer, en plusieurs fois${where}`;
   }
 
   /**
