@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import { autoHours, trackWater, waterPlan } from '../src/ballon.js';
 import { decide } from '../src/decision.js';
-import { followSurprise, newSurprise, surpriseText } from '../src/imprevu.js';
+import {
+  SURPRISES,
+  followSurprise,
+  newSurprise,
+  surpriseStart,
+  surpriseText,
+} from '../src/imprevu.js';
 import { HOUR, MIN, parseRanges } from '../src/temps.js';
 
 /** Un ballon où il manque `missing` heures de chauffe, suivi minute par minute après un signalement. */
@@ -109,4 +115,22 @@ test('un imprévu n’apprend rien et dit ce qu’il change', () => {
   assert.throws(() => newSurprise('pirate', { ranges, hours: 3, now }));
   // Sans heures creuses, tout de suite.
   assert.equal(newSurprise('used', { ranges: [], hours: 3, now }).from, now);
+});
+
+test('le menu dit quand chaque choix démarre, sans être coupé', () => {
+  const menu = (time, off_peak) =>
+    Object.entries(SURPRISES).map(([kind, name]) => {
+      const given = { ranges: parseRanges(off_peak), hours: 3, now: at(`2026-12-30T${time}`) };
+      const label = `${name} : ${surpriseStart(kind, given)[0]}`;
+      assert.ok(label.length <= 40, label);
+      return label.split(' : ')[1];
+    });
+  const two = '00:52-05:52, 13:52-16:52';
+  assert.deepEqual(menu('11:00', two), ['tout de suite', 'HC dès 13h52', 'HC dès 13h52']);
+  assert.deepEqual(menu('14:30', two), Array(3).fill('tout de suite'));
+  // Les heures creuses de l'après-midi sont finies.
+  assert.deepEqual(menu('17:10', two), ['tout de suite', 'HC dès 00h52', 'tout de suite, hors HC']);
+  assert.deepEqual(menu('10:00', '22:00-06:00')[2], '16h00, hors HC');
+  // Sans heures creuses, rien à attendre.
+  assert.deepEqual(menu('17:10', ''), Array(3).fill('tout de suite'));
 });

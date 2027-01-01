@@ -9,7 +9,8 @@ Les changements visibles de Thermopilote. Le format suit
 ### Added
 
 - Cartes du chauffe-eau : « Signaler un imprévu » remplace « Chauffer l'eau ». Plus d'eau chaude, beaucoup d'eau
-  utilisée, ou du monde ce soir. Il finit seul quand l'eau est chaude et ne change pas l'apprentissage.
+  utilisée, ou du monde ce soir. Il finit seul quand l'eau est chaude et ne change pas l'apprentissage. Chaque choix dit s'il démarre tout
+  de suite ou aux prochaines heures creuses.
 - Onglet « Apprentissage », chauffe-eau : jours appris, plus longue chauffe retenue, marge, et dernière fois que l'eau
   était chaude.
 

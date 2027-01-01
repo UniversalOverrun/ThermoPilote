@@ -31,6 +31,20 @@ export function newSurprise(kind, { ranges, hours, now }) {
   return { ...party, from, cheap, night, until: currentRange(ranges, night).end };
 }
 
+/** Quand il démarrerait, signalé maintenant : tout de suite, ou à la prochaine heure creuse. En français, anglais. */
+export function surpriseStart(kind, { ranges, hours, now }) {
+  const { from } = newSurprise(kind, { ranges, hours, now });
+  const cheap = inRanges(ranges, from);
+  const at = clock(from);
+  if (from <= now)
+    return kind === 'guests' && ranges.length && !cheap
+      ? ['tout de suite, hors HC', 'now, peak hours']
+      : ['tout de suite', 'starts now'];
+  return cheap
+    ? [`HC dès ${at}`, `off-peak from ${at}`]
+    : [`${at}${ranges.length ? ', hors HC' : ''}`, `from ${at}${ranges.length ? ', peak' : ''}`];
+}
+
 /** Faut-il chauffer maintenant pour cet imprévu ? */
 export function surpriseHeats(one, ranges, now) {
   if (!one || now < one.from || now >= one.until) return false;

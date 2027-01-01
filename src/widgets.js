@@ -2,6 +2,7 @@
 import { money } from './argent.js';
 import { placeName } from './cartes.js';
 import { restartWhy } from './absence.js';
+import { SURPRISES, surpriseStart } from './imprevu.js';
 import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
@@ -1559,11 +1560,18 @@ const tankOf = (s, id) => ({
 const WATER_FORM = [...WATER, STOP];
 const waterKeys = (tank) =>
   Object.fromEntries(Object.entries(tank ?? {}).filter(([key]) => key.startsWith('wh_')));
-const UNUSUAL = [
-  ['empty', T('Plus d’eau chaude : chauffer maintenant', 'No hot water left: heat now')],
-  ['used', T('Beaucoup d’eau utilisée : tout recharger', 'A lot of water used: full recharge')],
-  ['guests', T('Du monde ce soir : plein avant 19 h', 'Guests tonight: full by 7 pm')],
-];
+const UNUSUAL = {
+  empty: 'No hot water left',
+  used: 'A lot of water used',
+  guests: 'Guests tonight',
+};
+/** Chaque choix dit quand il démarre. 40 caractères au plus, sinon Gladys coupe. */
+const unusual = (s, water, config) =>
+  Object.entries(SURPRISES).map(([kind, name]) => {
+    const ranges = config.ranges ?? parseRanges(s.cheap.water);
+    const [fr, en] = surpriseStart(kind, { ranges, hours: water.hours ?? 3, now: s.now });
+    return [kind, T(`${name} : ${fr}`, `${UNUSUAL[kind]}: ${en}`)];
+  });
 /** Un imprévu qui attend son heure. Pendant la chauffe, la phrase du chauffe-eau le dit déjà. */
 const waitingText = (water) =>
   water.surprise && !water.asked ? `\nImprévu : ${water.surprise}.` : '';
@@ -1585,7 +1593,7 @@ const waterButtons = (s, id = 'wh') => {
                 type: 'select',
                 required: true,
                 label: T('Que se passe-t-il ?', 'What is happening?'),
-                options: options(UNUSUAL),
+                options: options(unusual(s, water, config)),
               },
             ],
           }),
