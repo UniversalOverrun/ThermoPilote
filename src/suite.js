@@ -30,6 +30,7 @@ export const FATE = {
     coolings: 'refroidissement en cours de mesure : même raison',
     climbing: 'montée en cours de mesure : même raison',
     windows: 'détection de fenêtre sans capteur : compare les dernières minutes, sans trou',
+    others: 'chaleur d’appoint en cours : observée de nouveau',
     pauses: 'pause du thermostat d’un radiateur : observée de nouveau en quelques minutes',
     orders: 'ordres déjà envoyés : l’état réel des contacteurs est relu',
     lost: 'réglages effacés par erreur dans Gladys : ne concerne que cette installation',
