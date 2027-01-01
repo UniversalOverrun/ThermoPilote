@@ -910,6 +910,32 @@ test('chauffe-eau : la prochaine chauffe suit la date de retour, en mode automat
   assert.equal(next('2027-01-01', '12:00', 'hc'), undefined);
 });
 
+test('absence : un temps appris plus court ne coupe pas une chauffe commencée', () => {
+  const dates = {
+    on: true,
+    d1: '2027-01-01',
+    h1: '00:00',
+    d2: '2027-01-01',
+    h2: '12:00',
+    how: 'abs',
+  };
+  const water = (time, hours, run = null) =>
+    decide(
+      entree({
+        house: maison({ abs: dates }),
+        people: absent,
+        config: config({ off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto' }),
+        learned: { water: { hours, run } },
+        now: at(`2027-01-01T${time}`),
+      }),
+    ).water;
+  const begun = water('03:00', 3);
+  assert.equal(begun.on, true);
+  // À 4h17, 1 h 20 apprise : la chauffe calculée ne partirait qu'à 4h25.
+  assert.equal(water('04:17', 80 / 60).on, false);
+  assert.equal(water('04:17', 80 / 60, begun.run).on, true);
+});
+
 const two = (over = {}, more = {}) => ({
   house: maison({ tanks: [{ id: 'wh2', name: 'Cumulus', dev: 'c-eau2' }], ...more }),
   config: config({

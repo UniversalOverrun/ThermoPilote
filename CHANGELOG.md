@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Chauffe-eau pendant une absence : il ne s'éteint plus quelques minutes quand le temps appris devient plus court en
+  pleine chauffe.
+
 ## [0.1.41] - 2027-01-01
 
 ### Added

@@ -263,7 +263,8 @@ export function chooseMode({
 export function decideWater(input) {
   const base = wantWater(input);
   // Le temps du jour ne limite que la chauffe ordinaire, en heures creuses.
-  if (!base.on || !base.daily) return { on: base.on, why: base.why };
+  if (!base.on || !base.daily)
+    return { on: base.on, why: base.why, ...(base.run ? { run: base.run } : {}) };
   const slot = waterSlot(input);
   return { ...slot, why: slot.why ?? base.why };
 }
@@ -300,9 +301,14 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
   if (phase.phase === 'away' || phase.phase === 'restart') {
     if (trip.water === null)
       return { on: false, why: 'Absence prévue : il chauffera dès le retour' };
-    if (now < trip.water)
+    // Chauffe déjà commencée : le temps appris en route, souvent plus court, ne la coupe pas.
+    const range = cheap ? currentRange(config.ranges, now) : null;
+    const begun = range && water.run === range.end && trip.water < range.end;
+    if (now < trip.water && !begun)
       return { on: false, why: `Absence prévue : prochaine chauffe ${dayClock(trip.water)}` };
-    return cheap ? { on: true, why: 'Eau chaude prête pour le retour' } : { on: false, why: wait };
+    return cheap
+      ? { on: true, why: 'Eau chaude prête pour le retour', run: range.end }
+      : { on: false, why: wait };
   }
   if (!home && emptyHours >= config.wh_empty_hours) {
     return { on: false, why: `Personne depuis ${Math.floor(emptyHours)} h : arrêt automatique` };
