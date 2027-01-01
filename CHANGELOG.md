@@ -8,6 +8,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Bilan du mois, dans l'onglet Énergie et sur la carte Énergie : kWh et coût par pièce, face au mois d'avant, sur autant
+  de jours et avec le même froid dehors. Il dit ce qui ne peut pas être comparé.
+- Onglet Apprentissage : en pause ou en cours pour chaque pièce, pourquoi et depuis quand, et la montée à partir de
+  laquelle une autre chaleur est détectée.
 - Pièce chauffée par autre chose que son radiateur (appoint, sèche-linge, soleil) : un rond violet à trois vagues sur sa
   vignette, dans l'interface et sur la carte Maison, et une phrase dans la fiche de la pièce et dans l'apprentissage.
 

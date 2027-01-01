@@ -1,7 +1,7 @@
 // Consommation et heures de chauffe de chaque contacteur, calculées avec sa puissance mesurée.
 import { HOUR, MIN, inRanges, localDay } from './temps.js';
 
-const KEPT = 35; // jours gardés
+export const KEPT = 35; // jours gardés
 const DETAILED = 8; // jours gardés demi-heure par demi-heure
 const HOLD = 10 * MIN; // une mesure plus vieille ne dit plus rien
 const HEATS = 50; // W

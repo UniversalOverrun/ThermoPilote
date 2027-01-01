@@ -17,6 +17,7 @@ import {
   unnamed,
 } from './partage.js';
 import { PARTS as PAST_PARTS, mergePast, mixPoints, progressOf } from './historiques.js';
+import { feelMonth, keepMonths, monthReport } from './bilan.js';
 import { mergeSuite } from './suite.js';
 import { tripDone } from './absence.js';
 import { decide } from './decision.js';
@@ -79,6 +80,7 @@ import {
 } from './reglages.js';
 import { costAt, pricesSigned } from './argent.js';
 import {
+  KEPT,
   circuitsUsed,
   countUse,
   PAST,
@@ -167,6 +169,7 @@ export function createObserver({
     rates: {},
     cooling: {},
     runs: {}, // mesures en cours, gardées pendant un redémarrage
+    months: {}, // totaux par mois, pendant un an
     breaks: {}, // dernière pause de l'apprentissage, par pièce
     others: {}, // chaleur qui ne vient pas du radiateur, pièce par pièce
     coolings: {},
@@ -234,6 +237,7 @@ export function createObserver({
   let resume = null; // fin d'une coupure qui réarme un radiateur
   let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
   let peeking = false;
+  let summed = -Infinity; // derniers totaux par mois
   const lastTemps = {}; // dernière température trouvée, pièce par pièce
   let overAt = 0; // dernière valeur du compteur au-dessus de la limite, déjà traitée
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
@@ -452,6 +456,12 @@ export function createObserver({
     for (const [id, reading] of Object.entries(readings)) {
       warming[id] = trackPauses(memory.pauses, id, reading, now);
       learnPower(memory.power, id, reading, memory.powerSeen);
+    }
+    feelMonth(memory.months, { outside: air, now });
+    if (now - summed >= 10 * MIN) {
+      summed = now;
+      for (const use of [memory.use, memory.whole])
+        keepMonths(memory.months, use, { kept: KEPT, now });
     }
     await locate(client, now);
     if (air !== null) {
@@ -1054,6 +1064,20 @@ export function createObserver({
       moving = false;
     }
   }
+
+  /** Pièces, chauffe-eau et compteur général, pour le bilan du mois. */
+  const monthParts = () => [
+    ...house.rooms.map((r) => ({
+      id: r.id,
+      heats: true,
+      circuits,
+      ids: itemsOf(house, r, 'heater').map((i) => i.id),
+    })),
+    ...['wh', ...TANKS].map((id) => ({ id, heats: false, circuits, ids: [id] })),
+    ...(house.meter
+      ? [{ id: 'whole', whole: true, circuits: { [house.meter]: { items: ['m'] } }, ids: ['m'] }]
+      : []),
+  ];
 
   /** Contrat et prix, pour l'interface. */
   function tariff() {
@@ -2483,6 +2507,10 @@ export function createObserver({
               clock(),
             )
           : null,
+        // Ce mois-ci, puis le mois dernier.
+        months: [0, 1].map((back) =>
+          monthReport(memory.months, monthParts(), { back, now: clock() }),
+        ),
         journal: journal.slice(0, 100),
       };
     },

@@ -1,6 +1,7 @@
 // Ce qui est en cours au moment d'un export : sans lui, une réinstallation ferait oublier une température choisie pour
 // deux heures, un radiateur réarmé ou une alerte déjà envoyée. Repris seulement dans la même maison.
 import { HOUR } from './temps.js';
+import { mergeMonths } from './bilan.js';
 import { bool, map, num, orNull, shape, text } from './valeurs.js';
 
 const DAY = 24 * HOUR;
@@ -15,6 +16,7 @@ export const FATE = {
     ...['people', 'delay', 'use', 'whole', 'history', 'marks', 'former', 'replay', 'homes'],
     ...['holds', 'trip', 'early', 'emptySince', 'inside', 'heat', 'chill', 'resets', 'alerts'],
     ...['changes', 'presence', 'days', 'daysOf', 'versions', 'names', 'powerSeen'],
+    'months',
   ],
   relu: {
     filled: 'courbes complétées avec Gladys après l’import',
@@ -41,11 +43,33 @@ export const FATE = {
 };
 
 const CARRIED = ['holds', 'trip', 'early', 'emptySince', 'inside', 'heat', 'chill', 'resets'];
-const MORE = ['alerts', 'presence', 'changes', 'days', 'daysOf', 'versions', 'names', 'powerSeen'];
+const MORE = [
+  'alerts',
+  'presence',
+  'changes',
+  'days',
+  'daysOf',
+  'versions',
+  'names',
+  'powerSeen',
+  'months',
+];
 export const suiteOf = (memory) =>
   Object.fromEntries([...CARRIED, ...MORE].map((k) => [k, memory[k]]));
 
 const share = map(shape({ v: num, at: num }, ['v', 'at']), 100);
+const month = shape(
+  {
+    use: map(
+      shape({ time: num, wh: num, paid: num, cost: num }, ['time', 'wh', 'paid', 'cost']),
+      60,
+    ),
+    cold: num,
+    felt: num,
+    gap: num,
+  },
+  ['use', 'cold', 'felt', 'gap'],
+);
 const read = shape({
   holds: map(
     shape({ t: num, until: orNull(num), state: orNull(text(80)), mode: text(20) }, ['t', 'until']),
@@ -86,6 +110,13 @@ const read = shape({
       : undefined,
   names: map(text(60), 400),
   powerSeen: map(shape({ at: num, low: orNull(num) }, ['at']), 100),
+  months: shape({
+    at: num,
+    list: (x) =>
+      Object.fromEntries(
+        Object.entries(map(month, 20)(x) ?? {}).filter(([name]) => /^\d{4}-\d\d$/.test(name)),
+      ),
+  }),
 });
 
 /** Les moments futurs sont retirés : une heure fausse bloquerait une alerte ou une chauffe. */
@@ -132,6 +163,7 @@ export function mergeSuite(memory, found, { at, now }) {
     memory.days = { ...found.days, ...memory.days };
     memory.daysOf ??= found.daysOf;
   }
+  if (found.months) mergeMonths((memory.months ??= {}), found.months);
   if (!fresh) return false;
   for (const key of ['alerts', 'holds', 'resets']) memory[key] = { ...found[key], ...memory[key] };
   for (const [dev, change] of Object.entries(found.changes ?? {}))

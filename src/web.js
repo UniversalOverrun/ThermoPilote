@@ -10,6 +10,8 @@ import {
   drawGraph,
   drawHouseGraph,
   drawLive,
+  drawMonth,
+  monthRows,
   drawTotal,
   houseRows,
 } from './graphes.js';
@@ -175,6 +177,10 @@ export async function createWeb({
       if (id === 'all' && kind === 'total') {
         const { whole } = state;
         return { body: { svg: whole ? drawTotal({ use: whole, look: config.look, sign }) : '' } };
+      }
+      if (id === 'all' && ['mois', 'dernier'].includes(kind)) {
+        const report = monthRows(state, kind === 'mois' ? 0 : 1);
+        return { body: { svg: report ? drawMonth(report, { look: config.look, sign }) : '' } };
       }
       if (id === 'all' && Object.hasOwn(HOUSE_GRAPHS, kind)) {
         const all = houseRows(state);

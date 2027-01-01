@@ -390,6 +390,8 @@ export const HOUSE_GRAPHS = {
   anneaux: 'Chaque pièce face à son jour moyen',
   barres: 'Barres par pièce sur 14 jours',
   courbe: 'Températures des pièces',
+  mois: 'Bilan de ce mois-ci',
+  dernier: 'Bilan du mois dernier',
 };
 const SLOTS = 8;
 
@@ -710,6 +712,102 @@ export function drawTotal({ use, look: lookName, sign }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(HOUSE_GRAPHS.total)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${text(30, 44, 'Toute la maison', 32, strong, bold)}${list.map(block).join('')}</svg>`;
 }
 
+const MONTHS =
+  'janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split(' ');
+const spoken = (month) => MONTHS[Number(month.slice(5)) - 1];
+const of = (word) => (/^[ao]/.test(word) ? `d’${word}` : `de ${word}`);
+const MOST = 9; // lignes du bilan
+
+/** Les pièces du bilan, avec leur nom et leur couleur, les plus gourmandes d'abord. */
+export function monthRows(state, back) {
+  const report = state.months?.[back];
+  if (!report?.total) return null;
+  const { rows } = houseRows(state);
+  const named = report.rows
+    .map((r) => {
+      if (r.id === 'other') return { ...r, name: 'Autre consommation', grey: true };
+      const row = rows.find((x) => x.id === r.id);
+      return row && { ...r, name: row.name, slot: row.slot };
+    })
+    .filter((r) => r && (r.kwh >= 0.05 || r.expected >= 0.05))
+    .sort((a, b) => b.kwh - a.kwh);
+  const rest = named.length > MOST ? named.splice(MOST - 1) : [];
+  const sum = (f) => (rest.some((r) => r[f] === null) ? null : rest.reduce((s, r) => s + r[f], 0));
+  if (rest.length)
+    named.push({
+      name: `${rest.length} autres`,
+      grey: true,
+      kwh: sum('kwh'),
+      cost: sum('cost'),
+      expected: sum('expected'),
+    });
+  return { ...report, rows: named };
+}
+
+/** Ce que le bilan ne peut pas dire, et pourquoi. */
+function monthNote({ note, before, days, cold, gap }) {
+  const old = spoken(before);
+  const lines = {
+    premier: `Aucune mesure ${of(old)} : rien à comparer pour l’instant.`,
+    tot: 'Comparaison à partir de 3 jours de mesures.',
+    court: `Seulement ${Math.floor(days?.before ?? 0)} jours mesurés en ${old} : pas de comparaison.`,
+    meteo: `Météo incomplète depuis ${old} : chauffages pas comparés.`,
+    doux: 'Il a fait trop doux dehors : chauffages pas comparés.',
+  };
+  const felt = Math.abs(cold ?? 0) < 0.5;
+  const same =
+    cold === null
+      ? ''
+      : felt
+        ? `Il a fait aussi froid qu’en ${old}.`
+        : `Il a fait ${Math.abs(cold).toFixed(1).replace('.', ',')} °C ${cold > 0 ? 'plus froid' : 'plus doux'} qu’en ${old} : c’est déjà pris en compte.`;
+  const hole = gap >= 1 ? ` ${Math.round(gap)} jour${gap >= 1.5 ? 's' : ''} sans mesure.` : '';
+  return `${lines[note] ?? same}${hole}`;
+}
+
+/** « 12 % de moins », ou rien quand la comparaison tromperait. */
+const gapOf = ({ kwh: value, expected }) =>
+  expected === null || expected < 0.5 ? null : Math.round((value / expected - 1) * 100);
+
+/** Bilan d'un mois, en image. `report` : voir `monthRows`. */
+export function drawMonth(report, { look: lookName, sign }) {
+  const look = lookOf(lookName);
+  const g = look.graph;
+  const [strong, plain, soft] = look.ink;
+  const text = (x, y, value, size, color, { anchor = 'start', weight = 400 } = {}) =>
+    `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
+  const right = { anchor: 'end' };
+  const bold = { anchor: 'end', weight: 700 };
+  const { rows, total, month, before, to } = report;
+  const name = spoken(month);
+  const last = new Date(to).getDate();
+  const whole = new Date(to).getMonth() !== new Date(to + 24 * 36e5).getMonth();
+  const title = `${name[0].toUpperCase()}${name.slice(1)} ${month.slice(0, 4)}${whole ? '' : last === 1 ? ', le 1er' : `, du 1er au ${last}`}`;
+  // Moins : vert. Plus : orange. Presque pareil : gris.
+  const change = (part, x, y, size, long = false) => {
+    const gap = gapOf(part);
+    if (gap === null) return text(x, y, long ? '' : '–', size, soft, right);
+    const calm = Math.abs(gap) < 3;
+    const words = calm ? 'pareil' : `${Math.abs(gap)} % de ${gap < 0 ? 'moins' : 'plus'}`;
+    const color = calm ? plain : gap < 0 ? g.hc : g.hp;
+    return text(x, y, `${words}`, size, color, bold);
+  };
+  const top = 158;
+  const step = Math.min(44, (H - top - 52) / rows.length);
+  const size = Math.min(23, step * 0.62);
+  const most = Math.max(...rows.map((r) => r.kwh), 0.001);
+  const cost = money(total.cost, sign);
+  const list = rows
+    .map((r, i) => {
+      const y = top + step * (i + 0.5);
+      const at = y + size * 0.36;
+      const color = r.grey ? '#8f9a9d' : g.rooms[r.slot % SLOTS];
+      return `<rect x="36" y="${r1(y - 9)}" width="18" height="18" rx="5" fill="${color}"/>${text(66, at, r.name.length > 20 ? `${r.name.slice(0, 19)}…` : r.name, r1(size), plain)}<rect x="316" y="${r1(y - 7)}" width="170" height="14" rx="7" fill="${g.track}"/><rect x="316" y="${r1(y - 7)}" width="${Math.max(6, Math.round((170 * r.kwh) / most))}" height="14" rx="7" fill="${color}"/>${text(610, at, `${kwh(r.kwh)} kWh`, r1(size), strong, bold)}${text(716, at, money(r.cost, sign), r1(size), plain, right)}${change(r, W - 36, at, r1(size))}`;
+    })
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Bilan du mois"><rect width="${W}" height="${H}" fill="${g.panel}"/>${text(36, 46, title, 26, plain, { weight: 700 })}${text(36, 104, `${kwh(total.kwh)} kWh${cost ? `, ${cost}` : ''}`, 46, strong, { weight: 700 })}${change(total, W - 36, 102, 38, true)}${gapOf(total) !== null ? text(W - 36, 46, `Face à ${spoken(before)}, autant de jours, même froid`, 20, soft, right) : ''}<path d="M36 128H${W - 36}" stroke="${g.track}" stroke-width="2"/>${list}${text(36, H - 20, monthNote(report), 20, soft)}</svg>`;
+}
+
 /**
  * Consommation en direct. `rows` : [{ name, slot, value, estimated }], `value` en W ou null si elle est
  * inconnue. Une puissance estimée est plus claire, avec « ≈ ».
@@ -794,6 +892,7 @@ export function houseRows({ house, use, history, whole = null }) {
     ...[{ id: 'wh', ...house.wh }, ...(house.tanks ?? [])]
       .filter((t) => use[t.id])
       .map((t) => ({
+        id: t.id,
         name: t.name ?? 'Chauffe-eau',
         slot: t.id === 'wh' ? 0 : rooms.length + Number(t.id.slice(2)) - 1,
         use: use[t.id],

@@ -1230,6 +1230,20 @@
                 "en": "Room temperatures, 24 h",
                 "fr": "Températures des pièces, 24 h"
               }
+            },
+            {
+              "value": "mois",
+              "label": {
+                "en": "This month, against last month",
+                "fr": "Ce mois-ci, face au mois d'avant"
+              }
+            },
+            {
+              "value": "dernier",
+              "label": {
+                "en": "Last month, against the one before",
+                "fr": "Le mois dernier, face à celui d'avant"
+              }
             }
           ]
         }

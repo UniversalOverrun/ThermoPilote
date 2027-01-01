@@ -141,13 +141,18 @@ Ils servent à la mise en route, et à chaque changement dans la maison : voir p
 
 En haut, ce que la maison consomme en ce moment, face à ta limite, avec une couleur par appareil. « Réservé en plus » :
 la puissance gardée pour un chauffage qui démarre, ou qui fait une courte pause. Puis un graphique au choix pour toute la maison, et un autre pour chaque
-pièce : watts en direct, cadran de 24 h, heures creuses et pleines, anneaux, 14 jours, températures. Le coût s'affiche si
+pièce : watts en direct, cadran de 24 h, heures creuses et pleines, anneaux, 14 jours, températures, bilan du mois. Le coût s'affiche si
 tes prix sont saisis.
 
 Plus bas, les réglages de chaque appareil : puissance mesurée ou donnée, priorité, arrêt forcé, radiateur à réarmer.
 
 La consommation est calculée avec la puissance mesurée par chaque contacteur. L'historique gardé par Gladys est relu une
 fois, sur 30 jours au plus.
+
+**Bilan du mois** (« Ce mois-ci » et « Mois dernier ») : les kWh et le coût de chaque pièce, du chauffe-eau et du reste de
+la maison, face au mois d'avant ramené au même nombre de jours. Pour les chauffages, le froid dehors est pris en compte :
+il faut la météo dans Gladys. Un tiret remplace la comparaison quand elle tromperait : moins de 3 jours dans le mois, moins
+de 7 jours le mois d'avant, météo inconnue, ou temps trop doux. Les totaux sont gardés un an, et suivent dans un export.
 
 ### Personnes
 
@@ -265,7 +270,7 @@ Ici, c'est la carte **Énergie et chauffe-eau**, posée trois fois avec un graph
 - **Températures des pièces**, sur 24 h.
 
 Les autres choix : la liste des pièces, **En direct** (les watts de chacun en ce moment), le cadran 24 h, les anneaux et
-les barres sur 14 jours. Au-delà de huit pièces, les dernières sont réunies.
+les barres sur 14 jours, et le bilan du mois face au mois d'avant. Au-delà de huit pièces, les dernières sont réunies.
 
 ### Choisir comment nommer les pièces sur le dessin
 

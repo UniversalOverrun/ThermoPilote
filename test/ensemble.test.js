@@ -953,6 +953,8 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
     'anneaux',
     'barres',
     'courbe',
+    'mois',
+    'dernier',
   ]) {
     const { data } = await gladys.fake.widgetGet('energie', { settings: { graph } });
     const content = data.content ?? data;

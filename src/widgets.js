@@ -17,6 +17,8 @@ import {
   drawHouseGraph,
   drawTotal,
   drawLive,
+  drawMonth,
+  monthRows,
   STATE_GRAPHS,
   drawState,
   drawStateGraph,
@@ -534,6 +536,23 @@ const hourly = (s, power, options) =>
 /** Le graphique de toute la maison choisi dans les réglages de la carte, sinon la liste des pièces. */
 const houseGraph = (s, kind) => {
   if (['direct', 'total'].includes(kind) || !Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
+  if (['mois', 'dernier'].includes(kind)) {
+    const report = monthRows(s, kind === 'mois' ? 0 : 1);
+    if (!report) return null;
+    const svg = drawMonth(report, { look: s.config.look, sign: s.tariff.money });
+    return {
+      type: 'image',
+      // Les chiffres bougent sans arrêt dans le mois : le style et le jour, eux, comptent tout de suite.
+      key: picture(
+        `maison-${kind}`,
+        svg,
+        { now: [s.config.look, priceKey(s), localDay(new Date(s.now))] },
+        s.now,
+      ),
+      fit: 'contain',
+      alt: cut(`${HOUSE_GRAPHS[kind]} : ${report.rows.map((r) => r.name).join(', ')}`, 200),
+    };
+  }
   const { rows, temps } = houseRows(s);
   if (!(kind === 'courbe' ? temps : rows).length) return null;
   const ranges = parseRanges(s.cheap.hours);

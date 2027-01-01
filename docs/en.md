@@ -209,7 +209,8 @@ With several bedrooms, the **Réglages** tab of the interface tells which one is
 
 This is the **Energy and water heater** card, added three times with a different chart: total of the home with its cost,
 share of each room over 7 days, and temperatures over 24 h. You can also pick the list of rooms, live watts, a 24 h dial,
-rings, or bars over 14 days.
+rings, bars over 14 days, or the monthly report: kWh and cost per room against the month before, for as many days and the
+same cold outside (needs the weather in Gladys). A dash shows when a comparison would mislead.
 
 ### How rooms are named on the drawing
 
