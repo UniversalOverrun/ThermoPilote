@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.30] - 2027-01-01
+
 ### Added
 
 - Hystérésis réglable de 0 à 1 °C, 0,2 par défaut : l'écart, de chaque côté de la température demandée, qui allume et
@@ -428,7 +430,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.29...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.30...HEAD
+[0.1.30]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.29...v0.1.30
 [0.1.29]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.26...v0.1.27
