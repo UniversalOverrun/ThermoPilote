@@ -52,8 +52,8 @@ export function readOpening(index, item, now) {
  * chaude), il faut une chute deux fois plus forte pour croire à une fenêtre. `memory` garde
  * les dernières mesures et la pause en cours de la pièce.
  */
-export function detectDrop(memory, t, { drop, pause, heating = false }, now) {
-  if (heating) memory.hotAt = now;
+export function detectDrop(memory, t, { drop, pause, heating = false, other = false }, now) {
+  if (heating || other) memory.hotAt = now;
   if (memory.since) {
     memory.low = t === null ? memory.low : Math.min(memory.low, t);
     const closed = t !== null && t >= memory.low + RISE;
@@ -96,6 +96,7 @@ export function readWindows({
   memory,
   config,
   heating = {},
+  others = {},
   drops = {},
   now,
 }) {
@@ -145,6 +146,8 @@ export function readWindows({
           drop,
           pause: config.window_pause,
           heating: Boolean(heating[room.id]),
+          // Un chauffage d'appoint qu'on éteint fait le même effet qu'un radiateur.
+          other: Boolean(others[room.id]?.since),
         },
         now,
       )

@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Chauffage d'appoint, poêle ou grand soleil : une pièce qui monte sans son radiateur, ou bien plus vite que d'habitude,
+  n'apprend plus rien de faux. Le journal le dit. Une pièce sans capteur ne se croit plus chaude à cause de lui, et
+  l'éteindre ne passe plus pour une fenêtre ouverte.
+
 ### Removed
 
 - Onglet Supervision : plus de bouton « Ouvrir Interface Thermopilote ». Gladys le construit avec l'adresse de la page
