@@ -10,7 +10,15 @@ import {
   HOUR,
   MIN,
 } from '../src/temps.js';
-import { chillShare, estimate, heatShare, neighbours, roomOf, sharedFloor } from '../src/maison.js';
+import {
+  chillShare,
+  estimate,
+  heatShare,
+  lessonOf,
+  neighbours,
+  roomOf,
+  sharedFloor,
+} from '../src/maison.js';
 import {
   confirmPresence,
   habitsReady,
