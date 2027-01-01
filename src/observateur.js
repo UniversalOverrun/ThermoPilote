@@ -53,7 +53,7 @@ import {
   readSpans,
   useOf,
 } from './consommation.js';
-import { autoHours, currentRange, lastHeat, leadHours, trackWater, waterPlan } from './ballon.js';
+import { autoHours, currentRange, lastHeat, trackWater, waterPlan } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
@@ -1548,7 +1548,6 @@ export function createObserver({
           drops,
           water: memory.water.hours ?? null,
           waterDay: autoHours(memory.water),
-          waterEmpty: leadHours({ wh_time: 'auto' }, memory.water),
           waterUse: waterPlan({ config: tanksOf(house, config)[0].config, house }).use,
           waterFull: memory.water.full?.length ?? 0,
           tanks: Object.fromEntries(
@@ -1559,7 +1558,6 @@ export function createObserver({
                 {
                   water: memory.waters[t.id]?.hours ?? null,
                   waterDay: autoHours(memory.waters[t.id]),
-                  waterEmpty: leadHours({ wh_time: 'auto' }, memory.waters[t.id]),
                   waterUse: waterPlan({ config: t.config, house }).use,
                   waterFull: memory.waters[t.id]?.full?.length ?? 0,
                 },

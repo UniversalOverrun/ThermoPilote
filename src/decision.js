@@ -1,7 +1,7 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
 import { rateAt } from './tarif.js';
 import { tanksOf } from './reglages.js';
-import { cheapHours, currentRange, leadHours, stillWarm, waterSlot } from './ballon.js';
+import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ballon.js';
 import { MIN, HOUR, inRanges, startForHours, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
@@ -325,7 +325,7 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
     const again =
       trip.water !== null &&
       cheapHours(config.ranges, Math.max(range.end, trip.from), trip.back) >=
-        leadHours(config, water);
+        waterHours(config, water);
     if (trip.from < range.end + LEAVING && again && stillWarm(water, range))
       return {
         on: false,
@@ -380,7 +380,7 @@ export function decide(given) {
           price: (t) => rateAt(config, input.days, t).price,
           sign: input.sign,
         },
-        leadHours(config, learned.water),
+        waterHours(config, learned.water),
       )
     : null;
   const phase = tripPhase(
@@ -414,7 +414,7 @@ export function decide(given) {
     const reading = (i ? input.tankReadings?.[tank.id] : whReading) ?? null;
     const own = tank.config;
     const forced = Boolean(tank.dev && house.stops?.[tank.dev]);
-    const hours = leadHours(own, memory);
+    const hours = waterHours(own, memory);
     const ownTrip =
       trip && i
         ? {

@@ -113,9 +113,10 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, now 
   if (memory.day?.key !== key) {
     const done = memory.day;
     if (done?.hot && done.used >= 0.25)
-      memory.full = [...(memory.full ?? []), { h: done.used, need: need(memory.outside) }].slice(
-        -5,
-      );
+      memory.full = [
+        ...(memory.full ?? []),
+        { h: done.big ?? done.used, need: need(memory.outside) },
+      ].slice(-LEARNT);
     // Chauffe arrêtée avant la fin : un peu plus de temps la prochaine fois.
     else if (done?.used > 0 && !done.hot) memory.short = Math.min(4, (memory.short ?? 0) + 0.5);
     memory.day = { key, used: 0, hot: false };
@@ -128,6 +129,10 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, now 
   if (!reading?.on) return;
   if (reading.power === null || reading.power >= 50) {
     day.used += step / HOUR;
+    // La plus longue chauffe du jour dans une même plage : ce qu'il faut pour remplir le ballon d'eau chaude.
+    const slot = range?.end ?? 0;
+    day.part = { slot, h: (day.part?.slot === slot ? day.part.h : 0) + step / HOUR };
+    day.big = Math.max(day.big ?? 0, day.part.h);
     day.heat = now;
     // Dernière chauffe de cette plage, et dernière chauffe d'une plage d'avant.
     const end = range?.end ?? null;
@@ -145,35 +150,24 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, now 
   memory.short = 0;
 }
 
-/** Temps calculé : la plus longue des dernières chauffes complètes, corrigée par le froid dehors. */
+/** Jours avec une chauffe complète avant de descendre sous le temps de départ : une semaine habituelle. */
+export const LEARNT = 7;
+
+/**
+ * Temps prévu : la plus longue chauffe de la dernière semaine de chauffes complètes, avec un peu de marge,
+ * corrigée par le froid dehors. Il monte et il descend ; avant cette semaine, jamais moins que le départ.
+ */
 export function autoHours(memory = {}) {
   const now = need(memory.outside);
-  const past = (memory.full ?? []).map((f) => f.h * (f.need && now ? now / f.need : 1));
-  // Pas encore de journée finie : la chauffe complète d'aujourd'hui compte déjà.
-  const today = memory.day?.hot && memory.day.used >= 0.25 ? memory.day.used * 1.1 : 0;
-  const base = past.length
-    ? Math.max(...past) * 1.1
-    : Math.max(memory.hours ?? 0, today) || DEFAULT;
+  const past = (memory.full ?? [])
+    .slice(-LEARNT)
+    .map((f) => f.h * 1.1 * (f.need && now ? now / f.need : 1));
+  const base = Math.max(past.length < LEARNT ? DEFAULT : 0, ...past);
   return Math.min(12, Math.max(1, Math.ceil((base + (memory.short ?? 0)) * 4 - 0.01) / 4));
 }
 
 export const waterHours = (config, memory) =>
   config.wh_time === 'man' ? config.wh_max_hours : autoHours(memory);
-
-const EMPTY = 4; // heures pour un ballon vide, tant qu'une chauffe plus longue n'a pas été vue
-
-/**
- * Heures à prévoir pour que l'eau soit chaude même si le ballon a été vidé. Une chauffe courte ne dit pas
- * combien de temps prend un ballon vide : jamais moins de 4 h, et plus que la plus longue chauffe vue.
- * Partir tôt coûte très peu : le thermostat du ballon coupe dès que l'eau est chaude.
- */
-export const leadHours = (config, memory = {}) =>
-  config.wh_time === 'man'
-    ? config.wh_max_hours
-    : Math.min(
-        12,
-        Math.max(autoHours(memory), EMPTY + (memory.short ?? 0), (memory.most ?? 0) * 1.25),
-      );
 
 const lasting = (hours) => {
   const minutes = Math.round(hours * 60);
@@ -226,8 +220,7 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
           : `Temps du jour atteint : ${lasting(hours)}`,
     };
   const end = range.end - after * HOUR;
-  // En automatique, assez tôt pour un ballon vide : le temps appris vient peut-être de jours calmes.
-  const start = end - (auto ? Math.max(left, leadHours(config, water) - day.used) : left) * HOUR;
+  const start = end - left * HOUR;
   if (water.run === range.end || now >= start)
     return {
       on: true,

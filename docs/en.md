@@ -11,7 +11,7 @@ going over the limit you choose. It follows presence, off-peak hours and habits,
 - **Heater that trips**: if ticked for that heater, when it is on but draws nothing for 30 min in a cold room, its
   power is cut for 1 min then restored, up to 3 times, then an alert is sent.
 - **Rooms**: comfort, night, eco, away and frost protection. Heating starts early to be ready on time.
-- **Water heater**: during off-peak hours, early enough for an empty tank, or for a daily time you choose. Five modes.
+- **Water heater**: during off-peak hours, for a time learned from your use, or for a daily time you choose. Five modes.
 - **Absences**: start and end with date and time. The home is warm when you return. Heating may restart hours
   earlier on purpose, when electricity is cheaper; the card says why.
 - **Electricity contract**: off-peak, flat price, cheaper weekends, super off-peak, Tempo or EJP, with optional

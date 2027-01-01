@@ -834,8 +834,8 @@
         "fr": "Temps de chauffe de l'eau par jour"
       },
       "description": {
-        "en": "Heating is placed at the end of the off-peak hours. Automatic: from the last full heatings, longer when it is cold outside. Once a week, the tank heats fully.",
-        "fr": "La chauffe est placée à la fin des heures creuses. Automatique : d'après les dernières chauffes complètes, plus long quand il fait froid dehors. Une fois par semaine, le ballon chauffe complètement."
+        "en": "Automatic: 3 hours at first, then learned from a week of use, and it stops when the water is hot. Chosen: at most this time per day, at the end of the off-peak hours.",
+        "fr": "Automatique : 3 heures pour commencer, puis appris d'après une semaine, et il s'arrête quand l'eau est chaude. Choisi à la main : au plus ce temps par jour, à la fin des heures creuses."
       },
       "default": "auto",
       "options": [

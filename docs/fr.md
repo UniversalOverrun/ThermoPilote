@@ -126,11 +126,12 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 - **L'eau chaude sert plutôt** le matin, le soir ou les deux : avec plusieurs plages d'heures creuses,
   le ballon chauffe dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En
   automatique, ce sont les horaires « Se laver » choisis dans **Activités**, sinon la plus longue plage.
-- **Temps de chauffe de l'eau** : en automatique, la chauffe part assez tôt pour réchauffer un ballon vide : 4 h avant
-  la fin des heures creuses, ou plus si une chauffe plus longue a été vue. Si la plage est plus courte, elle part dès
-  le début. Le thermostat du ballon coupe quand l'eau est chaude, donc partir tôt coûte très peu. S'il y a d'autres
-  heures creuses dans la journée, le ballon complète l'eau utilisée. Choisi à la main, c'est un maximum par jour, à la
-  fin des heures creuses. Une chauffe interrompue est rattrapée dans la plage suivante. Une fois par semaine, le ballon chauffe jusqu'à la coupure de son thermostat.
+- **Temps de chauffe de l'eau** : en automatique, la chauffe part 3 h avant la fin des heures creuses pour commencer.
+  Après 7 jours de chauffes complètes, elle suit tes besoins : la plus longue chauffe de ces 7 jours, avec un peu de
+  marge. Ce temps monte ou descend, par exemple moins en été. Le thermostat du ballon coupe quand l'eau est chaude.
+  S'il y a d'autres heures creuses dans la journée, le ballon complète l'eau utilisée. Choisi à la main, c'est un
+  maximum par jour, à la fin des heures creuses. Une chauffe interrompue est rattrapée dans la plage suivante. Une
+  fois par semaine, le ballon chauffe jusqu'à la coupure de son thermostat.
 - **Chauffe-eau** : automatique (l'intégration décide selon la présence et les
   absences prévues), heures creuses si présence, heures creuses même absent,
   marche forcée ou arrêt. En automatique, juste avant un départ prévu, il ne chauffe pas si une autre

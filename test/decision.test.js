@@ -289,8 +289,8 @@ test('absence prévue : relance avant le retour, puis fin', () => {
   // La pièce a tiédi : la relance commencée ne s'arrête plus.
   assert.equal(pass(back - 60 * MIN).mode, 'Confort');
   assert.equal(pass(back + 4 * 60 * MIN).mode, 'Absence');
-  // 4 h pour un ballon vide : une partie dès 14h, et le reste avant 6h.
-  assert.equal(new Date(trip.water).getHours(), 3);
+  // 3 h pour un ballon vide : une partie dès 14h, et le reste avant 6h.
+  assert.equal(new Date(trip.water).getHours(), 4);
   tripLock = null;
   assert.equal(pass(trip.water, cold).water.on, true);
 });
@@ -929,12 +929,12 @@ test('absence : un temps appris plus court ne coupe pas une chauffe commencée',
         now: at(`2027-01-01T${time}`),
       }),
     ).water;
-  // Dernière chauffe trop courte : elle part une heure plus tôt, soit 5 h avant la fin.
-  const begun = water('01:00', { short: 1 });
+  // Dernière chauffe trop courte : elle part une heure plus tôt, soit 4 h avant la fin.
+  const begun = water('02:00', { short: 1 });
   assert.equal(begun.on, true);
-  // L'eau est chaude : 4 h suffisent, et la chauffe calculée ne partirait qu'à 1h55.
-  assert.equal(water('01:20', { short: 0 }).on, false);
-  assert.equal(water('01:20', { short: 0, run: begun.run }).on, true);
+  // L'eau est chaude : 3 h suffisent, et la chauffe calculée ne partirait qu'à 2h55.
+  assert.equal(water('02:20', { short: 0 }).on, false);
+  assert.equal(water('02:20', { short: 0, run: begun.run }).on, true);
 });
 
 const two = (over = {}, more = {}, time = 'man') => ({
@@ -960,12 +960,6 @@ test('deux chauffe-eau : l’un après l’autre si les chauffages manqueraient 
   assert.deepEqual(night('00:30'), [false, true]); // de minuit à 3 h, puis l'autre de 3 h à 6 h
   assert.match(waters('23:30', low)[1].why, /de 00h00 à 03h00, avant le chauffe-eau suivant/);
   assert.match(waters('00:30', low)[0].why, /de 03h00 à 06h00, à la fin des heures creuses/);
-  // Temps automatique : le second part plus tôt, au cas où son ballon serait vide.
-  const auto = two({ max_power: 6000 }, {}, 'auto');
-  assert.deepEqual(
-    waters('23:30', auto).map((w) => w.on),
-    [false, true],
-  );
   // Compteur de 13 kW : assez pour eux et pour tous les chauffages, allumés ou non.
   const high = two({ max_power: 13000 });
   assert.deepEqual(

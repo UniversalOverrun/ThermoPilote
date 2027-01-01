@@ -1373,7 +1373,7 @@
           name = t?.name ?? S.wh.name,
           pre = t ? `tanks.${k}.` : 'config.',
           own = (key) => (t ? t[key] : conf(key)),
-          L = t ? (D.learned.tanks?.[id] ?? { waterDay: 3, waterEmpty: 4 }) : D.learned,
+          L = t ? (D.learned.tanks?.[id] ?? { waterDay: 3 }) : D.learned,
           w = D.live?.decision.waters.find((z) => z.id === id);
         return `<div class="side st"><h3>${esc(name)}</h3>${selc(
           pre + 'wh_mode',
@@ -1389,7 +1389,7 @@
           ['auto', 'Automatique'],
           ['man', 'Choisi à la main'],
           ['free', 'Sans limite : toutes les heures creuses'],
-        ])}${own('wh_time') === 'man' ? num(pre + 'wh_max_hours', 'Maximum par jour', 'heures', 0.5, 24, 0.5) : ''}${own('wh_time') === 'auto' ? `<small>La chauffe part jusqu'à <b>${lasts(L.waterEmpty * 60)}</b> avant la fin des heures creuses, assez tôt pour un ballon vide. Elle s'arrête dès que l'eau est chaude.</small>` : ''}${
+        ])}${own('wh_time') === 'man' ? num(pre + 'wh_max_hours', 'Maximum par jour', 'heures', 0.5, 24, 0.5) : ''}${own('wh_time') === 'auto' ? `<small>Calculé : la chauffe part <b>${lasts(L.waterDay * 60)}</b> avant la fin des heures creuses et s'arrête quand l'eau est chaude. ${L.waterFull >= 7 ? "D'après la plus longue chauffe de la dernière semaine." : `Il apprend : ${L.waterFull ?? 0} jour${L.waterFull > 1 ? 's' : ''} sur 7.`}</small>` : ''}${
           own('wh_time') === 'free'
             ? ''
             : selc(pre + 'wh_use', "L'eau chaude sert plutôt", [
@@ -1782,21 +1782,19 @@
                 .filter((t) => (t ?? S.wh).dev)
                 .map((t) => {
                   const own = (key) => (t ? t[key] : conf(key)),
-                    L = (t ? G.tanks?.[t.id] : G) ?? { waterDay: 3, waterEmpty: 4 },
+                    L = (t ? G.tanks?.[t.id] : G) ?? { waterDay: 3 },
                     seen = own('wh_power_mode') !== 'man' && G.power[t?.id ?? 'wh'],
                     time = own('wh_time');
                   return `<div class="side st"><h3>${esc(t?.name ?? S.wh.name ?? 'Chauffe-eau')}</h3><ul class="calc">${row(['Puissance', W(seen || own('wh_power')), '', origin(own('wh_power_mode') === 'man' ? 'man' : seen ? 'learned' : '', typed)])}${row(
                     [
-                      time === 'auto'
-                        ? 'Temps de chauffe un jour ordinaire'
-                        : 'Temps de chauffe par jour',
+                      'Temps de chauffe par jour',
                       time === 'free'
                         ? 'sans limite'
                         : lasts((time === 'man' ? own('wh_max_hours') : L.waterDay) * 60),
                       '',
-                      origin(time !== 'auto' ? 'man' : L.waterFull || L.water ? 'learned' : ''),
+                      origin(time !== 'auto' ? 'man' : L.waterFull >= 7 ? 'learned' : ''),
                     ],
-                  )}${time === 'auto' ? row(['Temps prévu pour un ballon vide', lasts(L.waterEmpty * 60), '', origin(L.waterEmpty > 4 ? 'learned' : '')]) : ''}</ul></div>`;
+                  )}</ul></div>`;
                 }),
               days = G.habitsSince ? (Date.now() - G.habitsSince) / 864e5 : 0,
               habit =
