@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.58] - 2027-01-01
+
 ### Changed
 
 - Capteur de température de retour après un long silence (pile changée) : rien n'est appris dans la pièce tant qu'il se
@@ -850,7 +852,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.57...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.58...HEAD
+[0.1.58]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.57...v0.1.58
 [0.1.57]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.56...v0.1.57
 [0.1.56]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.55...v0.1.56
 [0.1.55]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.54...v0.1.55
