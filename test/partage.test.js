@@ -1,4 +1,4 @@
-// Exporter et importer, un an de relevés, et les défauts vus dans une vraie maison (0.1.46).
+// Exporter et importer, un an de relevés, et les défauts corrigés en 0.1.46.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
@@ -221,7 +221,7 @@ test('absence : finie quand quelqu’un rentre, pas pour un simple passage', () 
 test('chauffe-eau : retour passé et quelqu’un là, la prochaine chauffe a une vraie heure', () => {
   const given = entree({
     now: at('2027-01-01T17:10'),
-    config: config({ off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto' }),
+    config: config({ off_peak: '00:30-05:30, 13:30-16:30', wh_time: 'auto' }),
   });
   given.house.abs = {
     ...given.house.abs,
@@ -233,16 +233,16 @@ test('chauffe-eau : retour passé et quelqu’un là, la prochaine chauffe a une
 
 test('ballon chaud : alimenté jusqu’au bout de la plage, sans prendre la place des chauffages', () => {
   const now = at('2026-12-30T15:30');
-  const ranges = { off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto', wh_use: 'evening' };
-  const end = at('2026-12-30T16:52');
+  const ranges = { off_peak: '00:30-05:30, 13:30-16:30', wh_time: 'auto', wh_use: 'evening' };
+  const end = at('2026-12-30T16:30');
   const water = {
     run: end,
-    day: { key: at('2026-12-30T13:52'), used: 1.6, hot: true },
+    day: { key: at('2026-12-30T13:30'), used: 1.6, hot: true },
     restAt: now,
   };
   const slot = waterSlot({ config: config(ranges), house: maison(), water, now });
   assert.deepEqual([slot.on, slot.run], [true, end]);
-  const given = (max_power, real = true, changedAt = at('2026-12-30T13:52')) =>
+  const given = (max_power, real = true, changedAt = at('2026-12-30T13:30')) =>
     decide(
       entree({
         now,

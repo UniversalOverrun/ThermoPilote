@@ -37,7 +37,7 @@ const arc = (from, to, color, width) =>
 /**
  * `state` : { on, label } d'après le contacteur. `mode` : celui de la pièce. `t`, `humidity` et
  * `target` valent null quand on ne les connaît pas ; `humidity` : { v, estimated } ;
- * `health` : { battery, low, signal, lost } du capteur (`lost` : « muet 25 j » s'il ne répond plus).
+ * `health` : { battery, low, signal, lost } du capteur (`lost` : « muet 9 j » s'il ne répond plus).
  */
 export function drawThermostat({
   name,

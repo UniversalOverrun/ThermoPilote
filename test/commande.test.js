@@ -553,7 +553,7 @@ test('départ bientôt, juste après une mise à jour : le chauffe-eau en marche
     const { w, observer } = await vie({
       start: '2026-12-31T01:00',
       house: { abs: plain },
-      config: { off_peak: '01:52-06:52, 13:52-15:52', max_power: 6000, wh_time: 'free' },
+      config: { off_peak: '01:30-06:30, 13:30-15:30', max_power: 6000, wh_time: 'free' },
     });
     if (!night) await observer.setStop('wh', true);
     await w.run(13 * 60);

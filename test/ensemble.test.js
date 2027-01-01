@@ -50,7 +50,7 @@ const devices = () => [
     name: 'Capteur cuisine',
     features: [
       feature('t-cuisine', 'temperature-sensor', 'decimal', 12, {
-        last_value_changed: new Date(Date.now() - 25.5 * 864e5).toISOString(),
+        last_value_changed: new Date(Date.now() - 9.5 * 864e5).toISOString(),
       }),
     ],
   },
@@ -284,8 +284,8 @@ test('maison dessinée : décisions, estimation, puissance et défauts', async (
   assert.equal(live.people[0].in, true);
   assert.equal(live.decision.power.meter, 1700);
   assert.equal(live.decision.power.other, 320);
-  assert.ok(live.faults.some((f) => /Cuisine : capteur muet depuis 25 jours/.test(f.text)));
-  assert.equal(live.health.cuisine.lost, 'muet 25 j');
+  assert.ok(live.faults.some((f) => /Cuisine : capteur muet depuis 9 jours/.test(f.text)));
+  assert.equal(live.health.cuisine.lost, 'muet 9 j');
   assert.equal(live.health.cuisine.signal, null);
   assert.equal(live.health.salon.lost, undefined);
   assert.ok(journal.length >= 4);
@@ -502,7 +502,7 @@ test('listes : la valeur actuelle aide à reconnaître un appareil', () => {
   assert.equal(now('heater', 'c-salon'), 'allumé');
   assert.equal(now('meter', 'p-salon'), '1380 W');
   assert.equal(now('sensor', 't-salon'), '17 °C');
-  assert.equal(now('sensor', 't-cuisine'), '12 °C, sans nouvelle valeur depuis 25 j');
+  assert.equal(now('sensor', 't-cuisine'), '12 °C, sans nouvelle valeur depuis 9 j');
 });
 
 test('notre appareil n’est pas proposé comme compteur', () => {

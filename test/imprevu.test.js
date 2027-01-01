@@ -18,7 +18,7 @@ function suite({
   from,
   missing,
   hours = 24,
-  off_peak = '00:52-05:52, 13:52-16:52',
+  off_peak = '00:30-05:30, 13:30-16:30',
   over = {},
 }) {
   const c = config({ off_peak, wh_time: 'auto', ...over });
@@ -84,14 +84,14 @@ test('beaucoup d’eau utilisée : toute la plage suivante, sans attendre sa fin
     missing: 2.5,
     hours: 12,
   });
-  assert.equal(log[0], '00:52 oui');
+  assert.equal(log[0], '00:30 oui');
   assert.ok(missing <= 0);
 });
 
 test('du monde ce soir : heures creuses de l’après-midi si possible, sinon juste à temps', () => {
   const day = suite({ kind: 'guests', from: '2026-12-30T10:00', missing: 2, hours: 20 });
-  assert.equal(day.log[0], '13:52 oui');
-  assert.ok(day.log.includes('00:52 oui'), day.log.join()); // rechargé la nuit, après la soirée
+  assert.equal(day.log[0], '13:30 oui');
+  assert.ok(day.log.includes('00:30 oui'), day.log.join()); // rechargé la nuit, après la soirée
   const single = suite({
     kind: 'guests',
     from: '2026-12-30T10:00',
@@ -110,12 +110,12 @@ test('un imprévu n’apprend rien et dit ce qu’il change', () => {
   const { memory } = suite({ kind: 'empty', from: '2026-12-30T18:00', missing: 5, hours: 40 });
   assert.equal(memory.full ?? null, null);
   assert.equal(autoHours(memory), 3);
-  const ranges = parseRanges('00:52-05:52');
+  const ranges = parseRanges('00:30-05:30');
   const now = at('2026-12-30T20:00');
   const used = newSurprise('used', { ranges, hours: 3, now });
   assert.equal(
     surpriseText(used, ranges, now),
-    'Beaucoup d’eau utilisée : recharge complète dès 00h52',
+    'Beaucoup d’eau utilisée : recharge complète dès 00h30',
   );
   assert.throws(() => newSurprise('pirate', { ranges, hours: 3, now }));
   // Sans heures creuses, tout de suite.
@@ -130,11 +130,11 @@ test('le menu dit quand chaque choix démarre, sans être coupé', () => {
       assert.ok(label.length <= 40, label);
       return label.split(' : ')[1];
     });
-  const two = '00:52-05:52, 13:52-16:52';
-  assert.deepEqual(menu('11:00', two), ['tout de suite', 'HC dès 13h52', 'HC dès 13h52']);
+  const two = '00:30-05:30, 13:30-16:30';
+  assert.deepEqual(menu('11:00', two), ['tout de suite', 'HC dès 13h30', 'HC dès 13h30']);
   assert.deepEqual(menu('14:30', two), Array(3).fill('tout de suite'));
   // Les heures creuses de l'après-midi sont finies.
-  assert.deepEqual(menu('17:10', two), ['tout de suite', 'HC dès 00h52', 'tout de suite, en HP']);
+  assert.deepEqual(menu('17:10', two), ['tout de suite', 'HC dès 00h30', 'tout de suite, en HP']);
   assert.deepEqual(menu('10:00', '22:00-06:00')[2], '16h00, en HP');
   // Sans heures creuses, rien à attendre.
   assert.deepEqual(menu('17:10', ''), Array(3).fill('tout de suite'));
@@ -159,13 +159,13 @@ test('la prochaine chauffe annoncée est l’heure où il s’allume, pas le dé
   const next = (time, over = {}, input = {}) =>
     decide(
       entree({
-        config: config({ off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto', ...over }),
+        config: config({ off_peak: '00:30-05:30, 13:30-16:30', wh_time: 'auto', ...over }),
         now: at(time),
         ...input,
       }),
     ).water.next;
-  assert.equal(next('2026-12-30T18:00'), at('2026-12-31T02:52')); // 3 h, finies à 5h52
-  assert.equal(next('2026-12-30T18:00', { wh_mode: 'hc' }), at('2026-12-31T02:52'));
+  assert.equal(next('2026-12-30T18:00'), at('2026-12-31T02:30')); // 3 h, finies à 5h30
+  assert.equal(next('2026-12-30T18:00', { wh_mode: 'hc' }), at('2026-12-31T02:30'));
   assert.equal(next('2026-12-31T03:00'), undefined); // il chauffe : c'est l'arrêt qui est annoncé
   assert.equal(next('2026-12-30T18:00', { wh_mode: 'off' }), undefined);
 });
