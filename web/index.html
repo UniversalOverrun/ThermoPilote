@@ -474,6 +474,9 @@
         max-width: 420px;
         margin: 8vh auto;
       }
+      a.b {
+        text-decoration: none;
+      }
       .raw {
         max-height: 240px;
         overflow: auto;
@@ -781,7 +784,7 @@
       };
       const pane = (i, p) => {
         const o = opening(i);
-        return `<label class="f">Capteur d'ouverture (facultatif)${pick(p + 'dev', 'window', "Capteur d'ouverture")}</label>${i.dev ? `<label class="c"><input type="checkbox" id="${p}inv" data-s="${p}inv" ${i.inv ? 'checked' : ''}>Inverser ouvert et fermé</label>` : ''}<small>${!i.dev ? 'Sans capteur, une chute rapide de température met la pièce en pause.' : !o ? '' : o.ok ? `En ce moment : ${o.open ? 'ouverte' : 'fermée'}.` : `Capteur ${esc(o.why)} : la chute rapide de température prend le relais.`}</small>`;
+        return `<label class="f">Capteur d'ouverture (facultatif)${pick(p + 'dev', 'window', "Capteur d'ouverture")}</label>${i.dev ? `<label class="c"><input type="checkbox" id="${p}inv" data-s="${p}inv" ${i.inv ? 'checked' : ''}>Inverser ouvert et fermé</label>` : ''}<small>${i.k === 'door' && sides(i).every(Boolean) ? (!i.dev ? 'Sans capteur, la porte compte comme une porte ordinaire, ni ouverte ni fermée. Avec un capteur, les calculs suivent son état.' : !o ? '' : o.ok ? `En ce moment : ${o.open ? 'ouverte' : 'fermée'}.` : `Capteur ${esc(o.why)} : Thermopilote fait comme sans capteur.`) : !i.dev ? 'Sans capteur, une chute rapide de température met la pièce en pause.' : !o ? '' : o.ok ? `En ce moment : ${o.open ? 'ouverte' : 'fermée'}.` : `Capteur ${esc(o.why)} : la chute rapide de température prend le relais.`}</small>`;
       };
       const stair = (i, p) => {
         const r = roomOf(i),
@@ -874,7 +877,11 @@
             rot = i.v ? `rotate(90 ${x} ${y})` : '',
             on = i.k === 'heater' && dec(i)?.real;
           let g = '';
-          if (i.k === 'door')
+          if (i.k === 'door' && i.dev && opening(i)?.ok)
+            g = opening(i).open
+              ? `<g data-open transform="${rot}"><path d="M${x - 20} ${y}v-40" stroke="#ff8a4c" stroke-width="7" stroke-linecap="round"/><path d="M${x - 20} ${y - 38}a38 38 0 0 1 38 38" fill="none" stroke="#ff8a4c" stroke-width="2.5"/></g>`
+              : `<g transform="${rot}"><path d="M${x - 20} ${y}h40" stroke="#fff" stroke-width="9"/><path d="M${x - 20} ${y}h40" stroke="#12414b" stroke-width="2"/></g>`;
+          else if (i.k === 'door')
             g = `<g transform="${rot}"><path d="M${x - 20} ${y}h40" stroke="#fff" stroke-width="8"/><path d="M${x - 20} ${y}v-38a38 38 0 0 1 38 38" fill="none" stroke="#fff" stroke-width="2.5"/></g>`;
           if (i.k === 'open')
             g = `<path transform="${rot}" d="M${x - 30} ${y}h60" stroke="#fff" stroke-width="8" stroke-dasharray="8 5"/>`;
@@ -1176,7 +1183,7 @@
             r = roomOf(i),
             p = 'items.' + x.i + '.',
             a = i.k === 'sensor' || i.k === 'heater';
-          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + rearm(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
+          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' || i.k === 'door' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + rearm(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
         return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire le carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce, choisis « Pièce » puis trace un rectangle.</p>';
       };
@@ -1558,7 +1565,7 @@
       };
       // Page Réglages, rangée par sujet.
       const GROUPS = [
-        ['Chauffage', ['heat', 'back', 'night', 'window', 'people']],
+        ['Chauffage', ['heat', 'back', 'night', 'window', 'door', 'people']],
         ['Électricité et eau chaude', ['power', 'hours', 'water']],
         ['Affichage et alertes', ['look', 'places', 'alerts']],
         ['Sauvegarde et aide', ['export', 'help']],
@@ -1637,7 +1644,8 @@
         const f = o.file;
         const more = {
           journal: () => `${f.journal.length} lignes, ${since(f.journal, (j) => j[0])}`,
-          year: () => `${f.year.length} relevés, ${since(f.year, (r) => r.t)}`,
+          year: () =>
+            `${f.year.length} relevé${f.year.length > 1 ? 's' : ''}, ${since(f.year, (r) => r.t)}`,
           gladys: () =>
             `${Object.values(f.gladys.values).reduce((s, l) => s + l.length, 0)} mesures, ${since(
               Object.values(f.gladys.values).flatMap((l) => l.slice(0, 1)),
@@ -2016,7 +2024,7 @@
                   .map(([v, l]) => btn('how:' + v, l, A.how === v))
                   .join('')}</div>`
               : ''
-          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance${k.eco ? ' en Éco' : ''} ${hh(k.start)}</p>${whyStart(k)}</div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${!k.waterAt ? 'il chauffera dès le retour' : k.waterAt <= Date.now() ? 'heures creuses en cours' : 'prochaine chauffe ' + hh(k.waterAt)}</p></div></div><small>${esc(k.basis)}</small>`}<div class="st">${backMode()}</div>`;
+          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance${k.eco ? ' en Éco' : ''} ${hh(k.start)}</p>${whyStart(k)}</div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p>${d.phase.phase === 'home' ? '' : `<p>Chauffe-eau : ${!k.waterAt ? 'il chauffera dès le retour' : k.waterAt <= Date.now() ? 'heures creuses en cours' : 'prochaine chauffe ' + hh(k.waterAt)}</p>`}</div></div><small>${esc(k.basis)}</small>`}<div class="st">${backMode()}</div>`;
         },
         reglages: () => {
           const two = (k, a, b) =>
@@ -2229,6 +2237,13 @@
                             '',
                           )}</ul><small>Calculée d'après le refroidissement normal de la pièce, visible dans l'onglet Apprentissage.</small></div>`
                   }${num('config.window_pause', 'Pause maximale sans capteur de fenêtre', 'min', 5, 240)}`,
+              ],
+              [
+                'door',
+                'Porte intérieure restée ouverte',
+                conf('door_mode') === 'warn' ? 'Prévenir seulement' : 'Chauffer moins',
+                () =>
+                  `<div class="row">${btn('cfg:door_mode:eco', 'Chauffer moins (automatique)', conf('door_mode') !== 'warn')}${btn('cfg:door_mode:warn', 'Prévenir seulement', conf('door_mode') === 'warn')}</div><small>Pour une porte avec un capteur, choisi sur la porte dans l'onglet Plan. Ouverte plus de 5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous sa température Éco.</small>`,
               ],
               [
                 'people',

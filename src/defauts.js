@@ -14,6 +14,7 @@ export function findFaults({
   meter,
   config,
   learned,
+  leaks = [],
   now,
 }) {
   const faults = [];
@@ -33,7 +34,9 @@ export function findFaults({
     if (!o.ok)
       add(
         `fenetre:${o.id}`,
-        `${o.room} : capteur de fenêtre ${o.why}. La chute rapide de température prend le relais`,
+        o.door
+          ? `${o.room} : capteur de porte ${o.why}. Thermopilote fait comme sans capteur`
+          : `${o.room} : capteur de fenêtre ${o.why}. La chute rapide de température prend le relais`,
       );
   }
   const seen = new Set();
@@ -102,6 +105,8 @@ export function findFaults({
       );
     }
   }
+  for (const l of leaks)
+    add(`porte:${l.id}`, `${l.room} : porte ouverte vers ${l.to}, la chaleur s’en va`);
   if (house.meter && meter === null)
     add('compteur', 'Compteur général muet : marge de sécurité agrandie');
   if (meter !== null && meter > config.max_power) {

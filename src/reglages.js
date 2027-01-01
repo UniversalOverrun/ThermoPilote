@@ -46,6 +46,7 @@ export const DEFAULT_CONFIG = {
   window_drop_mode: 'auto',
   window_drop: 1,
   window_pause: 30,
+  door_mode: 'eco', // porte ouverte vers une pièce moins chauffée : 'eco' ou 'warn' (prévenir seulement)
   wh_mode: 'smart',
   wh_time: 'auto',
   wh_max_hours: 3,
@@ -122,6 +123,7 @@ const CHOICES = {
   currency: Object.keys(MONEYS),
   look: Object.keys(LOOKS),
   back_mode: ['eco', 'comfort'],
+  door_mode: ['eco', 'warn'],
   floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
   wh_mode: ['smart', 'auto', 'hc', 'force', 'off'],
@@ -318,7 +320,9 @@ export function normalizeHouse(raw = {}) {
         ...(item.k === 'sensor' || item.k === 'heater' ? { dev: text(item.dev, 200) } : {}),
         // Jamais ouverte : une chute de température ne la fera pas croire ouverte.
         ...((item.k === 'window' || item.k === 'door') && item.shut ? { shut: true } : {}),
-        ...(item.k === 'window' ? { dev: text(item.dev, 200), inv: Boolean(item.inv) } : {}),
+        ...(item.k === 'window' || (item.k === 'door' && item.dev)
+          ? { dev: text(item.dev, 200), inv: Boolean(item.inv) }
+          : {}),
         ...(item.k === 'stairs' ? { to: id(item.to, '') } : {}),
         ...(item.k === 'heater'
           ? {

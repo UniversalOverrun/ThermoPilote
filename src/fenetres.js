@@ -110,10 +110,11 @@ export function readWindows({
       continue;
     }
     const reads = items
-      .filter((i) => i.k === 'window' && i.dev)
+      .filter((i) => i.dev)
       .map((i) => ({
         id: i.id,
         room: room.name,
+        door: i.k === 'door',
         roomId: room.id,
         inv: Boolean(i.inv),
         ...readOpening(index, i, now),
@@ -125,13 +126,16 @@ export function readWindows({
     const open = opened.find((r) => after(r) <= now);
     if (!open) for (const r of opened) next = Math.min(next ?? Infinity, after(r));
     // Un capteur sûr par fenêtre suffit ; sinon la chute de température prend le relais.
-    const covered = items.every(
-      (i) => i.k === 'window' && reads.some((r) => r.id === i.id && r.ok),
-    );
+    const covered = items.every((i) => reads.some((r) => r.id === i.id && r.ok));
     const state = (memory[room.id] ??= {});
     if (open) {
       memory[room.id] = {};
-      rooms[room.id] = { open: true, by: 'capteur', since: open.at, why: 'Fenêtre ouverte' };
+      rooms[room.id] = {
+        open: true,
+        by: 'capteur',
+        since: open.at,
+        why: open.door ? 'Porte ouverte sur dehors' : 'Fenêtre ouverte',
+      };
     } else if (covered || !drop) memory[room.id] = {};
     else if (
       detectDrop(

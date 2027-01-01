@@ -103,6 +103,9 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   le délai choisi, 5 secondes au départ, et reprend après la fermeture, une fois passée sa durée minimale d'arrêt. Sans capteur,
   une chute rapide de température met la pièce en pause. Le seuil est calculé pour chaque pièce, ou choisi à la main. Coche « Cette fenêtre ne s'ouvre jamais » pour
   l'éviter.
+- **Porte ouverte** : un capteur d'ouverture est facultatif, à choisir en touchant la porte sur le plan. Ouverte plus de
+  5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous son Éco. Tu peux
+  aussi choisir d'être seulement prévenu. Une porte vers dehors compte comme une fenêtre.
 - **Radiateur qui se met en défaut** : certains radiateurs ne chauffent plus tant qu'on n'a pas coupé puis remis le
   courant. Coche la case de ce chauffage, onglet **Énergie** : allumé à 0 W depuis 30 min dans une pièce trop froide,
   il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un contacteur qui mesure la puissance.
@@ -244,6 +247,25 @@ Il donne la puissance prévue et la puissance restante, et un badge :
   raison s'affiche au survol.
 
 Il n'y a jamais « Cloud » : tout passe par ton réseau.
+
+## Exporter, importer, demander de l'aide
+
+Dans **Réglages**, partie « Sauvegarde et aide » :
+
+- **Exporter mes réglages** : un fichier avec le plan, les appareils choisis, les horaires, les réglages et tout ce qui
+  est appris.
+- **Importer** : tu vois d'abord ce qui va changer. Un appareil que ta Gladys ne connaît pas est à choisir de nouveau. Un
+  fichier d'une autre installation décoche « Commander les appareils ». L'état d'avant est gardé : « Annuler
+  l'import » le remet.
+- **Exporter pour un problème** : en plus, les décisions, le journal et jusqu'à un an de mesures. Les noms des personnes,
+  des pièces et des appareils sont remplacés. L'écran montre la taille et le contenu avant d'enregistrer.
+
+Aucun de ces fichiers ne contient le mot de passe, la clé d'accès, une adresse ou ta position. **Ne publie pas un fichier
+pour un problème**, même sur GitHub : les heures de présence montrent quand la maison est vide. Ouvre un ticket sans le
+fichier, et demande comment l'envoyer en privé.
+
+Les relevés de Thermopilote commencent à la version 0.1.46, un tous les quarts d'heure, gardés un an. Pour la période
+d'avant, le fichier contient les mesures que Gladys a gardées.
 
 ## Bon à savoir
 

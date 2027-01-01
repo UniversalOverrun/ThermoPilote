@@ -93,10 +93,10 @@ import {
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
+import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
 import { dropLimit, openings, readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey, switchTo } from './gladys.js';
 import { cutPower, followResets, needsReset, ruleOf } from './rearmement.js';
-import { inTrip, trackDay } from './journees.js';
 import { planOrders, realStates, trustPower } from './commande.js';
 import {
   CONTRACTS,
@@ -164,7 +164,6 @@ export function createObserver({
     water: {},
     waters: {},
     habits: {},
-    calendar: {}, // une ligne par jour de présence, plus de deux ans
     presence: {},
     people: {},
     virtual: {},
@@ -314,7 +313,7 @@ export function createObserver({
       [
         house.wh.dev,
         ...house.tanks.map((t) => t.dev),
-        ...house.items.filter((i) => i.k === 'heater' || i.k === 'window').map((i) => i.dev),
+        ...house.items.filter((i) => ['heater', 'window', 'door'].includes(i.k)).map((i) => i.dev),
       ],
       memory.changes,
     );
@@ -368,6 +367,8 @@ export function createObserver({
       heating: heatingNow,
       now,
     });
+    const { doors, sensors: doorSensors } = readDoors({ house, index, now });
+    const real = withDoors(house, doors);
     const airing = (room) => Boolean(windows.rooms[room.id]);
     clearTimeout(settle);
     if (windows.next !== null) {
@@ -512,13 +513,14 @@ export function createObserver({
       );
       // Toutes les pièces, pas seulement les voisines : elles servent quand plusieurs capteurs se taisent.
       for (const other of house.rooms)
-        if (other !== room && !airing(room) && !airing(other)) pairs.push([room.id, other.id]);
+        if (other !== room && !airing(room) && !airing(other))
+          pairs.push([room.id, other.id, doorBetween(doors, room.id, other.id)]);
       if (measured[room.id] !== undefined) temps[room.id] = { t: measured[room.id] };
       else {
         const own = sensors.filter((s) => s.room === room.name && s.days);
-        const guess = estimate(house, room, {
+        const guess = estimate(real, room, {
           measured,
-          offsets: memory.offsets.v,
+          offsets: offsetsNow(memory.offsets.v, doors),
           heats,
           powers,
           chills,
@@ -541,16 +543,11 @@ export function createObserver({
     );
     const home = present.some((p) => p.in);
     await endTrip(home || !present.length, now);
-    // Une absence déclarée n'est pas une semaine ordinaire : elle ne change pas les habitudes.
-    const trip = inTrip(house.abs, now);
-    if (present.length) {
-      trackDay(memory.calendar, { count: present.filter((p) => p.in).length, trip, now });
-      if (!trip) learnPresence(memory.habits, home, now);
-    }
+    if (present.length) learnPresence(memory.habits, home, now);
     const known = new Set(present.map((p) => p.id));
     for (const id of Object.keys(memory.people)) if (!known.has(id)) delete memory.people[id];
     counted = present.length ? present.filter((p) => p.in).length : null;
-    for (const p of present) if (!trip) learnPresence((memory.people[p.id] ??= {}), p.in, now);
+    for (const p of present) learnPresence((memory.people[p.id] ??= {}), p.in, now);
     memory.emptySince = home || !present.length ? null : (memory.emptySince ?? now);
 
     const byDev = Object.fromEntries(
@@ -594,6 +591,7 @@ export function createObserver({
       tripLock: memory.trip,
       sign: costAt(config, memory.days, now, memory.former) === null ? null : tariff().money,
       early: memory.early,
+      doors,
       virtual: memory.virtual,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
     });
@@ -630,7 +628,8 @@ export function createObserver({
       },
       temps,
       sensors,
-      openings: windows.sensors,
+      openings: [...windows.sensors, ...doorSensors],
+      leaks: config.door_mode === 'warn' ? decision.leaks : [],
       readings,
       meter,
       config,
@@ -743,7 +742,8 @@ export function createObserver({
       warming,
       sensors,
       windows: windows.rooms,
-      openings: windows.sensors,
+      openings: [...windows.sensors, ...doorSensors],
+      doors,
       people: present,
       decision,
       faults,
@@ -1413,7 +1413,14 @@ export function createObserver({
     async peek() {
       const used = [
         ...new Set(
-          house.items.filter((i) => i.k === 'window' && i.dev && !i.shut).map((i) => i.dev),
+          house.items
+            .filter(
+              (i) =>
+                i.dev &&
+                !i.shut &&
+                (i.k === 'window' || (i.k === 'door' && !doorRooms(house, i).length)),
+            )
+            .map((i) => i.dev),
         ),
       ];
       if (!access || !used.length || peeking || running) return;

@@ -10,7 +10,9 @@ import { planOrders, trustPower } from '../src/commande.js';
 import { decide } from '../src/decision.js';
 import { createObserver } from '../src/observateur.js';
 import { keepKnown, makeExport, mask, namesIn, readExport, readLearned } from '../src/partage.js';
-import { inTrip, trackDay } from '../src/journees.js';
+import { readWindows } from '../src/fenetres.js';
+import { neighbours } from '../src/maison.js';
+import { offsetsNow, readDoors, withDoors } from '../src/portes.js';
 import { HOUR, MIN } from '../src/temps.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
@@ -28,7 +30,6 @@ const memory = () => ({
   waters: {},
   habits: { since: 1, slots: { '1-4': { p: 0.5, n: 3 } } },
   people: { a: { since: 2, slots: {} } },
-  calendar: { days: { '2026-08-01': { in: 0, out: 1440, top: 0, trip: true } } },
   delay: { samples: [2, 3] },
 });
 const file = (over = {}) => ({
@@ -264,9 +265,15 @@ test('contacteur : la puissance arrive avant son état, pas de fausse alerte', (
   trustPower(off, order);
   assert.equal(off.on, false);
   const faultsAt = (now) => {
-    const decision = decide(entree({ now, readings: { h1: { ...off, known: true } } }));
+    const decision = decide(
+      entree({
+        now,
+        temps: { salon: { t: 12 }, cuisine: { t: 17 }, chambre: { t: 17 } },
+        readings: { h1: { ...off, known: true } },
+      }),
+    );
     const { on } = decision.heaters.find((h) => h.id === 'h1');
-    assert.equal(on, true);
+    assert.equal(on, true, 'décision');
     const orders = { 'c-salon': { ...order } };
     return planOrders({
       house: maison(),
@@ -322,22 +329,95 @@ test('journal : une semaine, un mois pour les défauts', async () => {
   );
 });
 
-test('journées : présence, départ, retour et absence déclarée, sans gonfler', () => {
-  const log = {};
-  const home = (now) => {
-    const hour = new Date(now).getHours();
-    return hour < 7 || hour >= 17;
+// ---------------------------------------------------------------- portes
+
+const DOOR = { id: 'porte', k: 'door', l: 0, x: 6, y: 2, v: 1, dev: 'p1' };
+const doorHouse = (over = {}) => {
+  const house = maison();
+  return maison({
+    ...over,
+    items: [...house.items.filter((i) => i.id !== 'porte'), DOOR],
+  });
+};
+const indexOf = (value, since, over = {}) => ({
+  features: { p1: { value, opening: true, since, at: since, alive: since, ...over } },
+});
+
+test('porte : ouverte seulement après 5 minutes, et sans capteur sûr comme avant', () => {
+  const now = at('2026-12-30T03:00');
+  const house = doorHouse();
+  const open = (value, ago, over) =>
+    readDoors({ house, index: indexOf(value, now - ago * MIN, over), now });
+  assert.equal(open(0, 2).doors[0].open, false);
+  assert.equal(open(0, 6).doors[0].open, true);
+  assert.equal(open(1, 60).doors[0].open, false);
+  const mute = open(0, 60, { battery: true });
+  assert.deepEqual([mute.doors, mute.sensors[0].ok, mute.sensors[0].door], [[], false, true]);
+  assert.deepEqual(readDoors({ house: maison(), index: indexOf(0, 0), now }).doors, []);
+  const link = (doors) =>
+    neighbours(withDoors(house, doors), house.rooms[0]).find((n) => n.room.id === 'cuisine').link;
+  assert.deepEqual(
+    [link([]), link(open(0, 6).doors), link(open(1, 6).doors)],
+    ['door', 'passage', 'shut'],
+  );
+});
+
+test('porte ouverte vers une pièce moins chauffée : moins de chauffage, jamais sous l’Éco', () => {
+  const house = doorHouse();
+  house.rooms[0].t = [21, 20, 17, 16, 7];
+  house.rooms[1].t = [18, 17, 16, 15, 7];
+  const given = (open, over = {}) =>
+    decide(
+      entree({
+        house,
+        now: at('2026-12-30T12:00'),
+        temps: { salon: { t: 17.5 }, cuisine: { t: 17.2 }, chambre: { t: 17 } },
+        doors: [{ id: 'porte', rooms: ['salon', 'cuisine'], open, since: 1 }],
+        ...over,
+      }),
+    );
+  const target = (d, id = 'h1') => d.heaters.find((h) => h.id === id).target;
+  assert.equal(target(given(false)), 21);
+  const open = given(true);
+  assert.equal(target(open), 18);
+  assert.equal(target(open, 'h2'), 18, 'la pièce la moins chauffée ne change pas');
+  assert.match(open.rooms.salon.why, /Porte ouverte vers Cuisine : chauffage réduit$/);
+  // Voisine froide et sans chauffage : la pièce s'arrête à son Éco.
+  const cold = { ...house, items: house.items.filter((i) => i.id !== 'h2') };
+  const low = given(true, { house: cold, temps: { salon: { t: 17.5 }, cuisine: { t: 12 } } });
+  assert.equal(target(low), 17);
+  // Prévenir seulement, ou température choisie à la main : rien ne baisse.
+  const warn = given(true, { config: config({ off_peak_boost: false, door_mode: 'warn' }) });
+  assert.equal(target(warn), 21);
+  assert.deepEqual(warn.leaks, [{ id: 'salon', room: 'Salon', to: 'Cuisine' }]);
+  const held = given(true, {
+    holds: { salon: { t: 22, until: at('2026-12-30T14:00'), mode: null } },
+  });
+  assert.equal(target(held), 22);
+});
+
+test('porte : les écarts sont appris à part, ouverte et fermée', () => {
+  const memory = {};
+  const learn = (state, gap, from) => {
+    for (let i = 0; i < 60; i += 1)
+      learnOffsets(memory, [['a', 'b', state]], { a: 18 + gap, b: 18 }, from + i * 10 * MIN);
   };
-  const from = at('2026-08-03T00:00');
-  for (let now = from; now < from + 24 * HOUR; now += 10 * MIN)
-    trackDay(log, { count: home(now) ? 2 : 0, trip: false, now });
-  const day = log.days['2026-08-03'];
-  assert.deepEqual([day.a, day.b, day.top, day.out], [420, 1020, 2, 600]);
-  for (let i = 0; i < 900; i += 1)
-    trackDay(log, { count: 1, trip: true, now: from + i * 24 * HOUR });
-  assert.ok(Object.keys(log.days).length <= 801);
-  const abs = { on: true, d1: '2026-08-01', h1: '08:00', d2: '2026-08-10', h2: '12:00' };
-  assert.equal(inTrip(abs, from), true);
-  assert.equal(inTrip({ ...abs, on: false }, from), false);
-  assert.equal(inTrip(abs, at('2026-08-11T00:00')), false);
+  learn('open', 0.2, 0);
+  learn('shut', 2, 1e9);
+  const now = (open) => offsetsNow(memory.v, [{ rooms: ['a', 'b'], open }])['a>b'].v;
+  assert.ok(Math.abs(now(true) - 0.2) < 0.01 && Math.abs(now(false) - 2) < 0.01);
+});
+
+test('porte vers dehors avec un capteur : comme une fenêtre', () => {
+  const now = at('2026-12-30T12:00');
+  const house = maison({ items: [{ ...DOOR, x: 0, y: 2 }] });
+  const read = readWindows({
+    house,
+    index: indexOf(0, now - MIN),
+    measured: { salon: 19 },
+    memory: {},
+    config: config(),
+    now,
+  });
+  assert.equal(read.rooms.salon.why, 'Porte ouverte sur dehors');
 });

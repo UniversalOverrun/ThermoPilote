@@ -121,7 +121,10 @@ const vmcLoss = (room, inside, outside) =>
   room.vmc ? Math.min(1.5, Math.max(0, VMC * (inside - (outside ?? inside - 10)))) : 0;
 
 /** Du passage de chaleur le plus fort au plus faible. */
-const LINKS = ['open', 'stairs', 'door', 'wall', 'floor'];
+// `passage` et `shut` : porte avec un capteur, ouverte ou fermée.
+const LINKS = ['open', 'stairs', 'passage', 'door', 'shut', 'wall', 'floor'];
+const kindOf = (item) =>
+  item.k === 'door' && item.now ? (item.now === 'open' ? 'passage' : 'shut') : item.k;
 
 /** Pièces voisines, avec `link` : le meilleur passage de chaleur entre les deux. */
 export function neighbours(house, room) {
@@ -135,7 +138,7 @@ export function neighbours(house, room) {
         const pair = item.k === 'stairs' ? stairEnds(house, item) : sides(house, item);
         return pair.includes(room) && pair.includes(other);
       };
-      const kinds = house.items.filter(joins).map((item) => item.k);
+      const kinds = house.items.filter(joins).map(kindOf);
       if (wall) kinds.push('wall');
       const floor = kinds.length ? 0 : sharedFloor(house, room, other);
       if (floor) kinds.push('floor');
@@ -155,7 +158,9 @@ const DEFAULTS = {
   // réchauffé par le haut et est en général au moins aussi chaud.
   up: { offset: -0.5, confidence: 75 },
   down: { offset: 0, confidence: 60 },
+  passage: { offset: -0.7, confidence: 78 },
   door: { offset: -1, confidence: 75 },
+  shut: { offset: -1, confidence: 55 },
   wall: { offset: -1, confidence: 50 },
   above: { offset: -0.5, confidence: 45 }, // la pièce est au-dessus de l'autre
   below: { offset: -0.5, confidence: 40 },
@@ -176,7 +181,7 @@ const GAIN = 1.1;
 const GAIN_OPEN = 0.65;
 // Ce qui part d'une pièce, en W par °C d'écart : vers les autres pièces selon le passage, et vers dehors
 // selon sa surface et sa VMC. Une baie ouverte brasse beaucoup d'air.
-const FLOWS = { open: 250, stairs: 80, door: 30 };
+const FLOWS = { open: 250, stairs: 80, passage: 120, door: 30, shut: 10 };
 const [WALL, FLOOR] = [4, 1]; // par m de mur commun, par m² de plancher commun
 const LEAKS = 1.5; // par m² de pièce
 const VMC_FLOW = 15;

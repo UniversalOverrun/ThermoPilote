@@ -153,9 +153,17 @@ export function learnOffsets(memory, pairs, measured, now, heats = {}) {
   if (memory.at && now - memory.at < 10 * MIN) return;
   memory.at = now;
   memory.v ??= {};
-  for (const [a, b] of pairs) {
+  // `state` : porte avec un capteur, ouverte ou fermée. L'écart est appris à part dans chaque état.
+  const keys = pairs.flatMap(([a, b, state]) =>
+    state
+      ? [
+          [a, b, `${a}>${b}`],
+          [a, b, `${a}>${b}|${state}`],
+        ]
+      : [[a, b, `${a}>${b}`]],
+  );
+  for (const [a, b, key] of keys) {
     if (measured[a] == null || measured[b] == null) continue;
-    const key = `${a}>${b}`;
     const old = memory.v[key];
     const n = Math.min(500, (old?.n ?? 0) + 1);
     memory.v[key] = { v: ema(old?.v, measured[a] - measured[b], Math.max(1 / n, 0.01)), n };

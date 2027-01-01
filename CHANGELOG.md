@@ -6,6 +6,31 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Réglages, « Exporter ou importer les réglages » : un fichier avec le plan, les réglages et tout ce qui est appris.
+  L'import montre d'abord ce qui change, garde l'état d'avant et peut être annulé. Un appareil inconnu est à choisir de
+  nouveau. Un fichier d'une autre installation décoche « Commander les appareils ».
+- Réglages, « Exporter pour un problème » : en plus, les décisions, le journal et jusqu'à un an de mesures. Les noms sont
+  remplacés par défaut. Jamais de mot de passe, de clé d'accès, d'adresse ni de position.
+- Un relevé tous les quarts d'heure est gardé un an : températures, consignes, appareils allumés, puissance.
+- Capteur d'ouverture facultatif sur une porte. L'estimation suit son état et les écarts sont appris porte ouverte et
+  porte fermée. Ouverte plus de 5 minutes vers une pièce moins chauffée, la pièce chauffe moins, jamais sous son Éco, ou
+  Thermopilote prévient seulement. Une porte vers dehors compte comme une fenêtre.
+- Journal : une semaine gardée au lieu de 300 lignes, un mois pour les défauts, et un filtre « Défauts ».
+
+### Fixed
+
+- Chauffe-eau en automatique : il reste prêt à compléter jusqu'à la fin des heures creuses, même une fois l'eau chaude,
+  tant que les chauffages laissent assez de puissance.
+- Absence : elle se termine seule quand quelqu'un rentre, sauf pour un simple passage.
+- « Prochaine chauffe au retour » ne s'affiche plus quand quelqu'un est déjà rentré.
+- Contacteur dont la puissance arrive avant l'état : plus de fausse alerte « peut-être collé » ou « ne répond pas ».
+- Écarts entre deux pièces : chacune ne peut plus sembler plus froide que l'autre.
+- Vitesse de chauffe : trop peu de mesures ne donnent plus une valeur extrême.
+- Moyenne par jour : seulement les jours mesurés.
+- Textes en double dans le journal et la liste « Puissance des appareils ».
+
 ## [0.1.45] - 2027-01-01
 
 ### Added

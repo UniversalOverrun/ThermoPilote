@@ -99,6 +99,8 @@ Good to know:
   An oven switched on between two readings stays invisible until the next one: keep a margin.
 - Select a window on the plan to pick its opening sensor. Heating pauses after the delay you choose (5 seconds by default). Without one, a fast temperature
   drop pauses the room.
+- A door can have an opening sensor too, optional. Left open for 5 minutes towards a cooler room, the room is not
+  heated above its neighbour, and never below its own Eco. You can also choose to be told only.
 
 ## See what has been learned
 
@@ -136,6 +138,19 @@ and remaining power, and a badge:
 - **Unreachable**: not linked yet, key refused or Gladys not answering.
 
 It never shows "Cloud": everything stays on your network.
+
+## Export, import, get help
+
+In **Réglages**, under « Sauvegarde et aide »:
+
+- **Export**: one file with the plan, devices, schedules, settings and everything learned.
+- **Import**: shows what will change first, and can be undone. Unknown devices have to be selected again. A file from
+  another installation turns "Control the devices" off.
+- **Export for a problem**: also decisions, the log and up to a year of readings. Names are replaced by default.
+
+These files never hold the password, the access key, an address or your location. **Do not post a problem file in
+public**, not even on GitHub: presence hours show when the home is empty. Open an issue without it and ask how to send it
+privately.
 
 ## Good to know
 

@@ -20,7 +20,6 @@ export const KEPT = [
   'habits',
   'presence',
   'people',
-  'calendar',
   'delay',
   'balance',
 ];

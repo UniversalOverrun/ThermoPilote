@@ -14,6 +14,7 @@ import {
   clock,
 } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
+import { leakOf } from './portes.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
 import { cheapStart, storeHeat } from './avance.js';
 import { nextArrival, presenceAt } from './presence.js';
@@ -607,8 +608,7 @@ export function decide(given) {
   const likely = likelyRooms({ house, people, config, now });
   const usedBy = (room) =>
     people.filter((p) => likely[p.id]?.rooms.includes(room.id)).map((p) => p.name);
-  for (const room of house.rooms) {
-    const temp = temps[room.id] ?? { t: null };
+  const ownOf = (room) => {
     const wanted = roomMode({
       room,
       home: { mode, why },
@@ -617,12 +617,24 @@ export function decide(given) {
       config,
       phase,
       habits: input.peopleHabits ?? {},
-      temp: temp.t,
+      temp: temps[room.id]?.t ?? null,
       rate: learned.rates[room.id] ?? 1,
       now,
       early,
     });
-    const own = home ? wanted : beforeBack(config, wanted);
+    return home ? wanted : beforeBack(config, wanted);
+  };
+  const doors = input.doors ?? [];
+  // Seulement pour les portes ouvertes : ce que chaque pièce chauffée viserait, portes fermées.
+  const targets = Object.fromEntries(
+    (doors.some((d) => d.open) ? house.rooms : [])
+      .filter((r) => itemsOf(house, r, 'heater').length)
+      .map((r) => [r.id, usualTarget(r, ownOf(r))]),
+  );
+  const leaks = [];
+  for (const room of house.rooms) {
+    const temp = temps[room.id] ?? { t: null };
+    const own = ownOf(room);
     let target = usualTarget(room, own);
     const hold = input.holds?.[room.id];
     const held = Boolean(hold) && holdable(own) && !holdOver(hold, own, now);
@@ -647,6 +659,19 @@ export function decide(given) {
       const lower = Math.min(target, Math.max(room.t[3], target - config.dear_drop));
       if (lower < target) rooms[room.id].why += `. ${rate(now).name} : un peu moins chaud`;
       target = lower;
+    }
+    // Porte ouverte vers une pièce moins chauffée : chauffer plus qu'elle ne sert qu'à la chauffer, elle. Jamais
+    // sous la consigne Éco de la pièce, et une température choisie à la main passe devant.
+    const leak = held || target === null ? null : leakOf(room, { doors, house, targets, temps });
+    if (leak) {
+      const lower = Math.min(target, Math.max(room.t[2], leak.level));
+      const eco = config.door_mode !== 'warn';
+      leaks.push({ id: room.id, room: room.name, to: leak.to });
+      rooms[room.id].leak = { to: leak.to, since: leak.since, eco: eco && lower < target };
+      if (eco && lower < target) {
+        rooms[room.id].why += `. Porte ouverte vers ${leak.to} : chauffage réduit`;
+        target = lower;
+      } else rooms[room.id].why += `. Porte ouverte vers ${leak.to} : la chaleur s’en va`;
     }
     let lowTrust = false;
     if (target !== null && temp.estimated && temp.confidence < 30 && target > room.t[4]) {
@@ -821,6 +846,7 @@ export function decide(given) {
     ahead: { ...ahead, early },
     likely,
     heaters: result,
+    leaks,
     power: {
       max: config.max_power,
       limit,

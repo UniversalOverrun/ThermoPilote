@@ -98,12 +98,6 @@ const LEARNED = {
   waters: map(water, 5),
   habits,
   people: map(habits, 20),
-  calendar: shape({
-    days: map(
-      shape({ in: num, out: num, top: num, a: num, b: num, trip: bool }, ['in', 'out']),
-      810,
-    ),
-  }),
   delay: shape({ samples: list(num, 10) }),
 };
 const NONE = { air: null };
@@ -114,7 +108,12 @@ export const readLearned = (raw) =>
     Object.entries(LEARNED).map(([k, read]) => [k, read(raw?.[k]) ?? (k in NONE ? NONE[k] : {})]),
   );
 
-const KINDS = { sensor: 'Capteur', heater: 'Chauffage', window: 'Capteur de fenêtre' };
+const KINDS = {
+  sensor: 'Capteur',
+  heater: 'Chauffage',
+  window: 'Capteur de fenêtre',
+  door: 'Capteur de porte',
+};
 const roomAt = (house, item) =>
   house.rooms.find(
     (r) =>

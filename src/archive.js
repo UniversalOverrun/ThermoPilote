@@ -32,6 +32,9 @@ export function rowOf({ live, outside, now }) {
         [round(t), estimated ? 1 : 0, round(decision.rooms[id]?.t ?? null)],
       ]),
     ),
+    ...(live.doors?.some((d) => d.open)
+      ? { doors: live.doors.filter((d) => d.open).map((d) => d.id) }
+      : {}),
     // Chauffages et chauffe-eau allumés.
     on: [...decision.heaters, ...decision.waters].filter((x) => x.on).map((x) => x.id),
   };

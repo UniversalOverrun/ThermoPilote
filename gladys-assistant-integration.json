@@ -368,8 +368,20 @@
       },
       "default": "eco",
       "options": [
-        { "value": "eco", "label": { "en": "In Eco (automatic)", "fr": "En Éco (automatique)" } },
-        { "value": "comfort", "label": { "en": "In Comfort", "fr": "En Confort" } }
+        {
+          "value": "eco",
+          "label": {
+            "en": "In Eco (automatic)",
+            "fr": "En Éco (automatique)"
+          }
+        },
+        {
+          "value": "comfort",
+          "label": {
+            "en": "In Comfort",
+            "fr": "En Confort"
+          }
+        }
       ]
     },
     {
@@ -1039,6 +1051,35 @@
       "default": 30,
       "min": 5,
       "max": 240
+    },
+    {
+      "key": "door_mode",
+      "type": "select",
+      "label": {
+        "en": "Inside door left open (with a sensor)",
+        "fr": "Porte intérieure restée ouverte (avec un capteur)"
+      },
+      "description": {
+        "en": "Only towards a cooler room, after 5 minutes.",
+        "fr": "Seulement vers une pièce moins chauffée, après 5 minutes."
+      },
+      "default": "eco",
+      "options": [
+        {
+          "value": "eco",
+          "label": {
+            "en": "Heat less, down to Eco (automatic)",
+            "fr": "Chauffer moins, jusqu’à l’Éco (auto)"
+          }
+        },
+        {
+          "value": "warn",
+          "label": {
+            "en": "Only tell me",
+            "fr": "Prévenir seulement"
+          }
+        }
+      ]
     }
   ],
   "containers": [
