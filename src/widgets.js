@@ -472,7 +472,7 @@ const house = withLive((s, { settings }) => {
       s.config.floors,
       facts.map((f) => f.window),
       s.live.openings?.filter((o) => o.ok && o.open).map((o) => o.id),
-      names === 'bulles' && facts.map((f) => f.target), // « vise 17° » y est écrit
+      ['bulles', 'cotes'].includes(names) && facts.map((f) => f.target), // « Cible 17° » y est écrit
     ],
     soon: facts.map((f) => [f.heating, f.target, f.alert]),
   };

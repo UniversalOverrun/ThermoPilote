@@ -1165,3 +1165,16 @@ test('entre deux lectures complètes, seuls les appareils utilisés sont relus',
   assert.deepEqual(await next(30e3), ['used', null]);
   assert.equal(observer.snapshot().live.temps.r.t, null);
 });
+
+test('carte Maison : la température cible est sous celle de chaque pièce chauffée', () => {
+  const s = app.observer.snapshot();
+  const [first, ...rest] = s.live.decision.heaters;
+  const draw = (target) => {
+    const heaters = [{ ...first, target }, ...rest.map((h) => ({ ...h, target: null }))];
+    const live = { ...s.live, decision: { ...s.live.decision, heaters } };
+    return drawHouse({ ...s, live }, { names: 'cotes' });
+  };
+  const rooms = first.rooms.length;
+  assert.equal(draw(17.5).match(/>Cible 17,5°</g).length, rooms);
+  assert.doesNotMatch(draw(null), /Cible/); // à l'arrêt
+});

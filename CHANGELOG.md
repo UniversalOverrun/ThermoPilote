@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Carte « Maison » : la température cible de chaque pièce est écrite sous sa température. La liste dit seulement
+  « chauffe » ou « éteint », sans répéter un chiffre.
+
 ## [0.1.44] - 2027-01-01
 
 ### Added

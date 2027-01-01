@@ -561,16 +561,17 @@ const lineOf = ({ alert, heating, window }, look) =>
 const warmth = (facts) =>
   facts.t == null ? '?' : `${facts.estimated ? '≈ ' : ''}${one(facts.t)}°`;
 
-/** Places des deux colonnes de noms, de part et d'autre de la maison, dans l'ordre du dessin. */
-const UNDER = process.env.CIBLE === 'B'; // maquette : la cible sous la température
-const BOX = UNDER ? 250 : 330; // largeur des bulles sur les côtés
+const BOX = 250; // largeur des bulles sur les côtés
+/** La température visée, ou rien sans chauffage ou à l'arrêt. */
+const aimOf = ({ target }) => (target == null ? '' : `Cible ${String(target).replace('.', ',')}°`);
 
+/** Places des deux colonnes de noms, de part et d'autre de la maison, dans l'ordre du dessin. */
 function columnsOf(labels, { width, height }) {
   const sorted = [...labels].sort((a, b) => a.at[0] - b.at[0]);
   const half = Math.ceil(sorted.length / 2);
   return [sorted.slice(0, half), sorted.slice(half)].flatMap((list, right) => {
     const step = height / list.length;
-    const f = Math.min(1, step / (UNDER ? 206 : 170));
+    const f = Math.min(1, step / 206);
     return list
       .sort((a, b) => a.at[1] - b.at[1])
       .map((label, n) => {
@@ -582,7 +583,7 @@ function columnsOf(labels, { width, height }) {
           f,
           x,
           y: r1(step * (n + 0.5)),
-          h: (76 + name.length * 34 + (UNDER && label.facts.target != null ? 38 : 0)) * f,
+          h: (76 + name.length * 34 + (aimOf(label.facts) ? 38 : 0)) * f,
           edge: right ? x : x + BOX,
         };
       });
@@ -594,23 +595,15 @@ function columns(boxes, { look }) {
   const drawn = boxes.map(({ room, at, facts, name, f, x, y, h, edge }) => {
     const line = lineOf(facts, look);
     const strong = line === look.chip.line ? look.title : line;
-    const row = (v, dy, size, color, weight, more = '') =>
-      `<text x="${x + 16}" y="${r1(y - h / 2 + dy * f)}" font-size="${r1(size * f)}" font-weight="${weight}" fill="${color}">${esc(v)}${more}</text>`;
+    const row = (v, dy, size, color, weight) =>
+      `<text x="${x + 16}" y="${r1(y - h / 2 + dy * f)}" font-size="${r1(size * f)}" font-weight="${weight}" fill="${color}">${esc(v)}</text>`;
     const value = warmth(facts);
-    const aim = facts.target == null ? '' : `→ ${String(facts.target).replace('.', ',')}°`;
-    // La mesure et la température visée tiennent sur une ligne, à côté de la flamme.
-    const wide = value.length * 0.61 * 46 + (aim.length * 0.61 + 0.3) * 34;
-    const fit = Math.min(1, (BOX - 26 - (facts.heated ? 44 : 0)) / wide);
-    const big = UNDER ? (value.length > 5 && facts.heated ? 42 : 50) : aim ? 46 * fit : 50;
-    const goal =
-      aim && !UNDER
-        ? `<tspan dx="${r1(10 * fit * f)}" font-size="${r1(34 * fit * f)}" font-weight="400" fill="${look.ink[1]}">${esc(aim)}</tspan>`
-        : '';
+    const aim = aimOf(facts);
     const base = 52 + name.length * 34;
     const icons = `${facts.heated ? flame(facts.heating, x + BOX - 10 - 40 * f, y - h / 2 + (base - 37) * f, 40 * f) : ''}${signs(facts, x + BOX - 4, y - h / 2 + 3, 19 * f)}`;
     return [
       `<path d="M${edge} ${y}L${at.join(' ')}" stroke="${strong}" stroke-width="2.5" opacity="0.75"/><circle cx="${at[0]}" cy="${at[1]}" r="9" fill="${strong}" stroke="#ffffff" stroke-width="2.5"/>`,
-      `<g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="${BOX}" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(value, base, big, look.ink[0], 700, goal)}${UNDER && aim ? row(aim.replace('→', 'Cible'), base + 38, 30, look.ink[1], 400) : ''}${icons}</g>`,
+      `<g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="${BOX}" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(value, base, facts.heated && value.length > 5 ? 42 : 50, look.ink[0], 700)}${aim ? row(aim, base + 38, 30, look.ink[1], 400) : ''}${icons}</g>`,
     ];
   });
   return drawn.map((d) => d[0]).join('') + drawn.map((d) => d[1]).join('');
@@ -647,7 +640,7 @@ function tags(labels, { width, height, text: asked, look, busy, titles }) {
   const boxes = labels.map(({ room, at, facts }) => {
     const name = wrap(room.name);
     const temp = facts.t == null ? '?' : `${facts.estimated ? '≈ ' : ''}${one(facts.t)}°`;
-    const goal = facts.target == null ? '' : `vise ${String(facts.target).replace('.', ',')}°`;
+    const goal = aimOf(facts);
     const w = Math.max(
       ...name.map((line) => line.length * small * 0.68),
       temp.length * big * 0.66 + (facts.heated ? big * 0.95 : 0),
