@@ -189,6 +189,31 @@ test('anticipation auto : l’avance suit la vitesse de chauffe', () => {
   );
 });
 
+test('retour habituel en Éco : lancé plus tard, même en heures creuses, et Éco partout', () => {
+  const house = maison({
+    people: [{ id: 'e', name: 'Enfant', how: 'hours', a: '17:00', b: '07:00' }],
+  });
+  const given = {
+    house,
+    people: [{ id: 'e', in: false }],
+    learned: { rates: { salon: 2, cuisine: 2, chambre: 2 } },
+  };
+  const plan = (time, back_mode) =>
+    decide(
+      entree({
+        ...given,
+        now: at(`2026-12-30T${time}`),
+        temps: { salon: { t: 16 } },
+        config: config({ off_peak_boost: false, back_mode }),
+      }),
+    );
+  const [comfort, eco] = ['comfort', 'eco'].map((mode) => plan('12:00', mode).ahead);
+  assert.ok(eco.start > comfort.start);
+  const running = plan('16:55', 'eco'); // heures creuses jusqu'à 17h
+  assert.equal(running.mode, 'Éco');
+  assert.ok(Object.values(running.rooms).every((r) => r.mode !== 'Confort'));
+});
+
 const abs = { on: true, d1: '2026-12-31', h1: '10:00', d2: '2027-01-02', h2: '15:00', how: 'auto' };
 
 test('absence prévue : attend que tout le monde soit parti', () => {
@@ -831,6 +856,25 @@ test('carte Maison : le texte dit à quelle température le chauffage changera',
   // Contacteur partagé qui suit une autre pièce : pas de température trompeuse.
   assert.equal(text(17.1, true, 0.2, { room: 'salon' }), 'chauffe');
   assert.equal(text(17.1, true, 0.2, { unknown: true }), 'chauffe 15 min par heure');
+});
+
+test('avant un retour : Éco au choix, puis Confort quand quelqu’un rentre', () => {
+  const house = maison({ abs: { ...abs, d1: '2026-12-31', h1: '10:00', h2: '15:00', how: 'abs' } });
+  const back = at('2027-01-02T15:00');
+  const cold = { salon: { t: 16 }, cuisine: { t: 16 }, chambre: { t: 16 } };
+  const plan = (back_mode, now, people = absent) =>
+    decide(entree({ house, people, now, temps: cold, config: config({ back_mode }) }));
+  const early = at('2027-01-02T09:00');
+  const [comfort, eco] = ['comfort', 'eco'].map((mode) => plan(mode, early).trip);
+  assert.ok(eco.start > comfort.start, 'moins à chauffer : relance plus tard');
+  assert.notEqual(eco.key, comfort.key); // changer le réglage en route recalcule l'heure
+  const running = plan('eco', back - 10 * MIN);
+  assert.equal(running.phase.phase, 'restart');
+  assert.equal(running.mode, 'Éco');
+  assert.ok(Object.values(running.rooms).every((r) => r.mode === 'Éco'));
+  assert.equal(plan('comfort', back - 10 * MIN).mode, 'Confort');
+  const home = plan('eco', back - 10 * MIN, [{ id: 'e', in: true }]);
+  assert.equal(home.mode, 'Confort');
 });
 
 test('absence prévue : retour repoussé, l’heure de l’eau affichée n’est jamais passée', () => {

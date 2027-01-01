@@ -184,11 +184,17 @@ choisie à la main. Les réglages restent à leur place habituelle.
 Une fois parti, **Changer le retour** sur la carte ne touche pas au départ. Pour un nouveau départ, annule l'absence et
 prévois-en une autre.
 
-### Pourquoi le chauffage repart si tôt, et en Confort ?
+### Éco ou Confort avant ton retour
+
+Dans **Absences** ou **Réglages**, choisis la température de la maison à l'heure du retour. En **Éco (automatique)**,
+la relance est plus courte et le Confort commence quand quelqu'un rentre. En **Confort**, la maison est déjà chaude.
+Ce choix sert aussi pour les retours habituels. Une pièce en mode fixe garde le sien.
+
+### Pourquoi le chauffage repart si tôt ?
 
 Ce n'est pas une erreur. Thermopilote compare toutes les heures de départ possibles et garde la moins chère qui
 arrive à l'heure. Chauffer pendant les heures creuses et garder la chaleur coûte souvent moins cher que tout
-chauffer juste avant ton retour, au prix fort. En Éco, il faudrait chauffer une deuxième fois avant l'arrivée. La
+chauffer juste avant ton retour, au prix fort. La
 carte et l'onglet Absences donnent la raison du moment : un prix plus bas, ou le temps qu'il faut pour réchauffer.
 
 Pour une arrivée habituelle, le soir après le travail par exemple, le départ se fait juste à temps, 4 heures avant

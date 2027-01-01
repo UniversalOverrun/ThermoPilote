@@ -6,7 +6,12 @@ process.env.TZ = 'Europe/Paris';
 export const at = (text) => new Date(text).getTime();
 
 export const config = (over = {}) =>
-  normalizeConfig({ off_peak: '01:00-06:00, 14:00-17:00', wh_time: 'free', ...over });
+  normalizeConfig({
+    off_peak: '01:00-06:00, 14:00-17:00',
+    wh_time: 'free',
+    back_mode: 'comfort', // les essais d'avance comptent jusqu'au Confort
+    ...over,
+  });
 
 export const maison = (over = {}) =>
   normalizeHouse({

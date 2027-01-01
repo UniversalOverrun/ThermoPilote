@@ -103,12 +103,13 @@ const degrees = (t) => `${(Math.round(t * 10) / 10).toString().replace('.', ',')
 /**
  * `home` : { rooms: [{ t, comfort, away, frost, power (kW), rate, tau }], outside, limit (kW) }.
  * `ranges` : heures où l'eau chauffe. `price(t)` : prix du kWh, un prix unique sans lui.
+ * `eco` : le retour se prépare en Éco, déjà compté dans `comfort`.
  * `lock` : ce qui a été décidé au départ, pour ne plus changer d'avis en route.
  */
 export function planTrip(
   absence,
   ranges,
-  { home = {}, lock = null, now = 0, price: priceAt, sign = null } = {},
+  { home = {}, lock = null, now = 0, price: priceAt, sign = null, eco = false } = {},
   whHours = 3,
 ) {
   const from = localTime(absence.d1, absence.h1);
@@ -117,7 +118,9 @@ export function planTrip(
   const hours = (back - from) / HOUR;
   const { rooms = [], limit = Infinity } = home;
   const outside = home.outside ?? 5;
-  const key = [absence.d1, absence.h1, absence.d2, absence.h2, absence.how].join(' ');
+  const key = [absence.d1, absence.h1, absence.d2, absence.h2, absence.how, eco ? 'eco' : '']
+    .join(' ')
+    .trim();
   const kept = lock?.key === key ? lock : null;
 
   // Le même instant est demandé pour chaque heure de relance essayée.
@@ -153,7 +156,7 @@ export function planTrip(
       : absence.how === 'abs'
         ? 'Choisi à la main : les pièces restent à la consigne d’absence.'
         : frost
-          ? `Hors-gel utile : environ ${saved} kWh économisés${gain}${kept ? '' : coldest}, et la maison sera chaude à temps.`
+          ? `Hors-gel utile : environ ${saved} kWh économisés${gain}${kept ? '' : coldest}, et la maison sera ${eco ? 'en Éco' : 'chaude'} à temps.`
           : cold || kept
             ? `Hors-gel inutile : il n’économiserait ${saved ? `que ${saved} kWh${gain}` : 'rien'}.`
             : 'Hors-gel impossible : la maison ne serait pas chaude à temps.';
@@ -177,6 +180,7 @@ export function planTrip(
     basis,
     key,
     reason,
+    eco,
   };
 }
 

@@ -39,6 +39,7 @@ export const DEFAULT_CONFIG = {
   next_prices: '',
   dear_drop: 1,
   night: '22:30-06:30',
+  back_mode: 'eco', // température visée par la relance avant un retour : 'eco' ou 'comfort'
   away_delay: 10,
   sensor_hours: 12,
   window_delay: 5,
@@ -120,6 +121,7 @@ const CHOICES = {
   price_mode: ['man', 'dev'],
   currency: Object.keys(MONEYS),
   look: Object.keys(LOOKS),
+  back_mode: ['eco', 'comfort'],
   floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
   wh_mode: ['smart', 'auto', 'hc', 'force', 'off'],

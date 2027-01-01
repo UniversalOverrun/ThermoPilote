@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Réglage « Chauffer la maison avant un retour » : en Éco (automatique) ou en Confort. En Éco, choisi au départ,
+  l'heure de relance est recalculée et le Confort commence quand quelqu'un rentre. Avant, c'était toujours Confort. Pour les absences prévues et les retours habituels.
+
 ### Fixed
 
 - Absence : si le retour est repoussé en route, « Prochaine chauffe de l'eau » n'affiche plus une heure déjà passée.

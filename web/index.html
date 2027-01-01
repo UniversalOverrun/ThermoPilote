@@ -1540,7 +1540,7 @@
       };
       // Page Réglages, rangée par sujet.
       const GROUPS = [
-        ['Chauffage', ['heat', 'night', 'window', 'people']],
+        ['Chauffage', ['heat', 'back', 'night', 'window', 'people']],
         ['Électricité et eau chaude', ['power', 'hours', 'water']],
         ['Affichage et alertes', ['look', 'places', 'alerts']],
         ['Accès', ['gladys', 'password']],
@@ -1582,6 +1582,9 @@
         setTimeout(loadLooks);
         return `<div class="st"><div class="looks">${LOOKS.map(([k, l]) => `<button type="button" class="b" data-a="cfg:look:${k}" aria-pressed="${conf('look') === k}"><span class="graph" data-look="${k}">${V.looks[k] || ''}</span>${l}</button>`).join('')}</div>${S.levels.length > 1 ? `<div class="row"><b>Étages</b>${btn('cfg:floors:superposes', 'Superposés', conf('floors') === 'superposes')}${btn('cfg:floors:decales', 'Décalés', conf('floors') === 'decales')}</div>` : ''}</div>`;
       };
+      // Le même choix dans l'onglet Absences et dans les Réglages.
+      const backMode = () =>
+        `<h3>Température avant ton retour</h3><div class="row">${btn('cfg:back_mode:eco', 'Éco (automatique)', conf('back_mode') === 'eco')}${btn('cfg:back_mode:comfort', 'Confort', conf('back_mode') !== 'eco')}</div><small>${conf('back_mode') === 'eco' ? "La maison est en Éco à l'heure du retour. Le Confort commence quand quelqu'un rentre." : "La maison est déjà en Confort à l'heure du retour."} Ce choix sert pour les absences prévues et les retours habituels.</small>`;
       const T = {
         vue: () => {
           const r = S.rooms.find((q) => q.id === V.room);
@@ -1880,7 +1883,7 @@
               late: 'Il reste peu de temps avant le retour : la maison risque de ne pas être tout à fait chaude.',
             }[k.reason?.kind];
             return text
-              ? `<details><summary>Pourquoi à cette heure ?</summary><p>${text}</p><p>Toutes les pièces passent alors en Confort : l'Éco demanderait une deuxième chauffe juste avant le retour, aux heures où le courant est souvent plus cher.</p></details>`
+              ? `<details><summary>Pourquoi à cette heure ?</summary><p>${text}</p><p>${k.eco ? 'Toutes les pièces passent alors en Éco, même en heures creuses. Le Confort commence quand quelqu’un rentre.' : "Toutes les pièces passent alors en Confort. Tu peux choisir l'Éco plus bas : la maison finit alors de chauffer après ton arrivée."}</p></details>`
               : '';
           };
           const A = S.abs,
@@ -1904,7 +1907,7 @@
                   .map(([v, l]) => btn('how:' + v, l, A.how === v))
                   .join('')}</div>`
               : ''
-          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p>${whyStart(k)}</div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${!k.waterAt ? 'il chauffera dès le retour' : k.waterAt <= Date.now() ? 'heures creuses en cours' : 'prochaine chauffe ' + hh(k.waterAt)}</p></div></div><small>${esc(k.basis)}</small>`}`;
+          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance${k.eco ? ' en Éco' : ''} ${hh(k.start)}</p>${whyStart(k)}</div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${!k.waterAt ? 'il chauffera dès le retour' : k.waterAt <= Date.now() ? 'heures creuses en cours' : 'prochaine chauffe ' + hh(k.waterAt)}</p></div></div><small>${esc(k.basis)}</small>`}<div class="st">${backMode()}</div>`;
         },
         reglages: () => {
           const two = (k, a, b) =>
@@ -2076,6 +2079,12 @@
                 () => tank(null, -1) + S.tanks.map(tank).join(''),
               ],
               ['hours', "Contrat d'électricité", contractNow(), contract],
+              [
+                'back',
+                'Avant un retour',
+                conf('back_mode') === 'eco' ? 'Maison en Éco' : 'Maison en Confort',
+                backMode,
+              ],
               ['night', 'Nuit', list('night'), () => hours('night', 'Horaires de nuit')],
               [
                 'heat',

@@ -421,7 +421,7 @@ function houseText(s) {
   if (phase.phase === 'away')
     return `Maison vide : chauffage réduit jusqu’au retour, ${dayClock(trip.back)}.`;
   if (phase.phase === 'restart')
-    return `La maison se réchauffe pour le retour, ${dayClock(trip.back)}. ${early(trip)}`.trim();
+    return `La maison se réchauffe${trip.eco ? ' en Éco' : ''} pour le retour, ${dayClock(trip.back)}. ${early(trip)}`.trim();
   if (manual) return `Mode ${mode}, choisi à la main.`;
   if (mode === 'Absence') return `${why} : chauffage réduit.`;
   return `Mode ${mode} : ${why}.`;
@@ -925,7 +925,9 @@ const absence = withLive((s) => {
                 { label: T('Départ', 'Departure'), value: dayClock(trip.from) },
                 { label: T('Retour', 'Return'), value: dayClock(trip.back) },
                 {
-                  label: T('Relance du chauffage', 'Heating restarts'),
+                  label: trip.eco
+                    ? T('Relance en Éco', 'Restart in Eco')
+                    : T('Relance du chauffage', 'Heating restarts'),
                   value: s.config.summer
                     ? T('Aucune, c’est l’été', 'None, summer')
                     : dayClock(trip.start),

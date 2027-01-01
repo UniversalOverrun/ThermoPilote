@@ -356,6 +356,23 @@
       "default": "22:30-06:30"
     },
     {
+      "key": "back_mode",
+      "type": "select",
+      "label": {
+        "en": "Heating the home before someone returns",
+        "fr": "Chauffer la maison avant un retour"
+      },
+      "description": {
+        "en": "In Eco, Comfort starts when someone is back.",
+        "fr": "En Éco, le Confort commence quand quelqu'un rentre."
+      },
+      "default": "eco",
+      "options": [
+        { "value": "eco", "label": { "en": "In Eco (automatic)", "fr": "En Éco (automatique)" } },
+        { "value": "comfort", "label": { "en": "In Comfort", "fr": "En Confort" } }
+      ]
+    },
+    {
       "key": "s_contract",
       "type": "section",
       "label": {

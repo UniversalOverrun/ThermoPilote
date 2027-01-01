@@ -65,6 +65,12 @@ const ratesOf = (house, learned = {}) => ({
 
 const LEVEL = { Confort: 0, Nuit: 1, Éco: 2, Absence: 3, 'Hors-gel': 4 };
 
+/** Température visée tant que personne n'est rentré : en Éco, le Confort attend l'arrivée. */
+const backMode = (config) => (config.back_mode === 'comfort' ? 'Confort' : 'Éco');
+/** Le mode d'une pièce chauffée avant une arrivée, d'après ce choix. Un mode fixe passe avant. */
+const beforeBack = (config, own) =>
+  config.auto && !own.fixed && own.mode === 'Confort' ? { ...own, mode: backMode(config) } : own;
+
 /** Chauffages d'une pièce, sans ceux en arrêt forcé. */
 const usable = (house, room) => itemsOf(house, room, 'heater').filter((i) => !house.stops?.[i.dev]);
 
@@ -109,7 +115,7 @@ function thermalHome({ house, config, temps, learned, outside }, goal = null) {
       return {
         heated: items.length > 0,
         t: temps[room.id]?.t ?? null,
-        comfort: goal ? goal(room) : room.t[LEVEL[room.fix] ?? 0],
+        comfort: goal ? goal(room) : room.t[LEVEL[room.fix] ?? LEVEL[backMode(config)]],
         away: room.t[3],
         frost: room.t[4],
         power: heatPower(house, items, learned.power) / 1000,
@@ -126,14 +132,15 @@ function thermalHome({ house, config, temps, learned, outside }, goal = null) {
  * Chauffer avant l'arrivée : seuil de présence, prochaine arrivée et avance, avec le détail de
  * chaque pièce. L'interface montre ces mêmes valeurs.
  */
-export function anticipation({ house, habits, temps, rates, now }) {
+export function anticipation({ house, config, habits, temps, rates, now }) {
+  const level = LEVEL[backMode(config)];
   const threshold = house.probM === 'man' ? house.prob / 100 : 0.55;
   const rooms = house.rooms
     .filter((r) => usable(house, r).length && temps[r.id]?.t != null)
     .map((r) => {
       const rate = rates[r.id] ?? 1;
-      const minutes = Math.min(240, (Math.max(0, r.t[0] - temps[r.id].t) / rate) * 60);
-      return { id: r.id, rate, learned: rates[r.id] != null, target: r.t[0], minutes };
+      const minutes = Math.min(240, (Math.max(0, r.t[level] - temps[r.id].t) / rate) * 60);
+      return { id: r.id, rate, learned: rates[r.id] != null, target: r.t[level], minutes };
     });
   const lead = house.adv === 'fix' ? house.advMin : Math.max(5, ...rooms.map((r) => r.minutes));
   const arrival = nextArrival(house, habits, now, threshold, 24);
@@ -164,7 +171,7 @@ function cheapReturn(input, ahead, price) {
   const back = expected.length ? expected : people;
   const goals = new Map(
     house.rooms.map((room) => {
-      const own = roomMode({
+      const arriving = roomMode({
         room,
         home: { mode: arrivalMode(config, at), why: '' },
         plan: house,
@@ -176,7 +183,7 @@ function cheapReturn(input, ahead, price) {
         rate: 1,
         now: at,
       });
-      return [room.id, usualTarget(room, own) ?? room.t[3]];
+      return [room.id, usualTarget(room, beforeBack(config, arriving)) ?? room.t[3]];
     }),
   );
   const home = thermalHome(input, (room) => goals.get(room.id));
@@ -197,7 +204,7 @@ function cheapReturn(input, ahead, price) {
 }
 
 /** Le mode d'une arrivée : la nuit, inutile de chauffer en Confort. */
-const arrivalMode = (config, at) => (inRanges(config.nightRanges, at) ? 'Nuit' : 'Confort');
+const arrivalMode = (config, at) => (inRanges(config.nightRanges, at) ? 'Nuit' : backMode(config));
 
 /** Mode de la maison, avec la raison en une phrase. `early` : départ choisi d'après les prix. */
 export function chooseMode({
@@ -220,7 +227,7 @@ export function chooseMode({
   if (phase.phase === 'restart') {
     const reason = restartWhy(trip);
     return {
-      mode: 'Confort',
+      mode: backMode(config),
       why: `${phase.text}, prévu ${dayClock(trip.back)}${reason ? `. ${reason}` : ''}`,
     };
   }
@@ -235,7 +242,7 @@ export function chooseMode({
             : 'Personne n’est déclaré, la maison est considérée comme occupée',
         };
   }
-  const { arrival, lead, start } = anticipation({ house, habits, temps, rates, now });
+  const { arrival, lead, start } = anticipation({ house, config, habits, temps, rates, now });
   if (early?.on)
     return {
       mode: arrivalMode(config, early.at),
@@ -360,6 +367,7 @@ export function decide(given) {
         config.waterRanges,
         {
           home: thermalHome(input),
+          eco: config.back_mode === 'eco',
           lock: input.tripLock,
           now,
           price: (t) => rateAt(config, input.days, t).price,
@@ -521,7 +529,7 @@ export function decide(given) {
     people.filter((p) => likely[p.id]?.rooms.includes(room.id)).map((p) => p.name);
   for (const room of house.rooms) {
     const temp = temps[room.id] ?? { t: null };
-    const own = roomMode({
+    const wanted = roomMode({
       room,
       home: { mode, why },
       plan: house,
@@ -534,6 +542,7 @@ export function decide(given) {
       now,
       early,
     });
+    const own = home ? wanted : beforeBack(config, wanted);
     let target = usualTarget(room, own);
     const hold = input.holds?.[room.id];
     const held = Boolean(hold) && holdable(own) && !holdOver(hold, own, now);

@@ -113,6 +113,9 @@ meter delay. Each value says whether it is learned, a default or chosen by hand.
 Open **Absences** (1), tick the box (2) and set the departure and return dates (3). Once away, **Change return** on
 the card keeps the real departure.
 
+By default the home is heated to Eco for your return, and Comfort starts when someone is back. In **Absences** or
+**Settings** you can choose Comfort instead: the home is then already warm.
+
 ## Alerts on your phone
 
 ![Gladys scene: Thermopilote alert trigger, send a message action](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/alerte.png)
