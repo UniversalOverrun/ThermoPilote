@@ -3,38 +3,43 @@
 > **On trial.** Thermopilote is recent: let it watch for several days before it controls anything, and report
 > problems in the [GitHub issues](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
+This guide describes version 0.1.50. Follow the numbers on each picture. The home shown is an example. The interface is in
+French; the configuration form and the dashboard cards are partly translated.
+
+## 1. In short
+
 Thermopilote shares the power of your home between electric heaters and the water heater, without
 going over the limit you choose. It follows presence, off-peak hours and habits, and says why.
 **At first it only watches and explains.** It switches devices only when you tick "Control the devices".
 
-- **Power**: the water heater goes first, then each room in turn. Heater power is learned or typed.
-- **Heater that trips**: if ticked for that heater, when it is on but draws nothing for 30 min in a cold room, its
-  power is cut for 1 min then restored, up to 3 times, then an alert is sent.
+- **Power**: the water heater goes first, then each room in turn.
 - **Rooms**: comfort, night, eco, away and frost protection. Heating starts early to be ready on time.
-- **Water heater**: during off-peak hours, for a time learned from your use, or for a daily time you choose. Five modes.
-- **Absences**: start and end with date and time. The home is warm when you return. Heating may restart hours
-  earlier on purpose, when electricity is cheaper; the card says why.
-- **Electricity contract**: off-peak, flat price, cheaper weekends, super off-peak, Tempo or EJP, with optional
-  prices. Or follow the contract set up in Gladys (Energy monitoring page), from any integration that provides one:
-  prices, hours, special days and market prices. Prices can also come from a device, such as EDF Energy UK (day and
-  night rates; type the off-peak hours yourself). Tempo and EJP days come from Gladys, else from selectra.info.
-- **Home**: draw floors, rooms and heaters, then see it in 3D with every temperature.
-- **Broken sensor**: reported, then replaced by an estimate ("≈") from a neighbouring room, so the room
-  stays heated. With no neighbouring reading, it heats 15 min per hour, with an alert.
-- **Alerts**: heater at 0 W, stuck switch, open window.
+- **Water heater**: at the end of off-peak hours, for a time learned from your use, or one you choose.
+- **Absences**: departure and return, with date and time.
+- **Home**: draw it, then see it in 3D with the temperature and the target of each room.
+- **Costs**: in euros or cents, if you type your prices.
+- **Broken sensor**: reported, then replaced by an estimate ("≈").
+- **Alerts**: on your phone, through a Gladys scene.
 
-Before controlling devices, turn off your older heating scenes. **If Thermopilote or Gladys stops, each
-device keeps its last state**, so keep every heater's own thermostat at a sensible temperature. It does
-not replace your electrical panel's protection.
+## 2. Before you start
 
-The interface is in French for now. The configuration form and the dashboard
-cards are partly translated.
+You need:
 
-## Getting started
+- Gladys 5.3 or later, and a Gladys **administrator account**;
+- heaters and a water heater that Gladys can already switch on and off;
+- if possible, a temperature sensor in each room, and switches that measure power.
 
-Follow the numbers on each picture. The home shown is an example. The interface is in French.
+**If Thermopilote or Gladys stops, each device keeps its last state.** Keep every heater's own thermostat at a sensible
+temperature. Thermopilote does not replace your electrical panel's protection.
 
-### 1. Open the interface
+## 3. Getting started
+
+### Install
+
+In Gladys, open the **Integrations** page, search for "Thermopilote" and install it. The version offered can be a few hours
+late: in the **Supervision** tab, **Force update** installs the latest one.
+
+### Open the interface
 
 ![Gladys page: Configuration tab, address of the interface](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
 
@@ -45,7 +50,7 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 If the full address is missing, type the IP address of your Gladys followed by the number shown. It is in Gladys:
 **Settings**, **System**.
 
-### 2. Sign in with your Gladys account
+### Sign in with your Gladys account
 
 ![Sign-in page: email, password, button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
 
@@ -58,13 +63,14 @@ Each device stays signed in if you come back at least once a month, even after a
 
 - **Other accounts are refused**, as for the settings of an integration in Gladys. The dashboard cards work for everyone.
 - **Forgot the password?** Change it in Gladys. Thermopilote has no other one.
+- **Eight failed tries?** Wait 5 minutes.
 - **Gladys is down?** Nobody can sign in. A device already signed in can still open the interface.
 - **Two-factor authentication** protects Gladys Plus, not the local account. Use the email and password of the local account.
 
 The interface uses `http`, like Gladys opened through its local address: on your home network, the password is not encrypted
 while you sign in. Only sign in from a network you trust, and never open this port to the internet.
 
-### 3. Draw your home
+### Draw your home
 
 ![Plan tab: room, sensor and heater tools, settings panel](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
@@ -74,7 +80,9 @@ while you sign in. Only sign in from a network you trust, and never open this po
 3. Do the same with **Chauffage** (heater), doors, windows and stairs.
 4. Touch anything on the plan to see its settings here.
 
-### 4. Pick the devices
+Tick « Bouche de VMC » for rooms with an air extraction vent: the estimated temperature is then more accurate.
+
+### Pick the devices
 
 ![Devices tab: sensor and switch of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
 
@@ -82,7 +90,76 @@ while you sign in. Only sign in from a network you trust, and never open this po
 2. Pick the temperature sensor of each room. Type a few letters to search.
 3. Pick the switch of each heater. Its power measurement is found automatically.
 
-### 5. Add the cards to your dashboard
+Without a power measurement, type the power of the heater in the **Énergie** tab.
+
+### Say who is home
+
+![People tab: presence, habits and early start](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
+
+In **Personnes**, add each person and choose how their presence is known: Gladys presence, set hours, or a button. With
+nobody listed, the home counts as occupied.
+
+## 4. Let it control the devices
+
+![Settings tab (1), control checkbox (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/commander.png)
+
+Turn off your older heating scenes first. Then open **Réglages** (1) and tick **Commander les appareils** (2).
+
+An order without effect is sent again, then reported. A switch changed several times by something else is reported too.
+
+## 5. The interface, tab by tab
+
+### Maison (home)
+
+![Home tab: the 3D home and the selected room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/maison.png)
+
+Touch a room to see its temperature, mode, reason and energy use. « Cible » is the target. A full flame means that the
+heater really is heating. You can change the temperature until the next mode change, for a few hours, or for good
+(« Définitif »). An open window or an empty home still comes first.
+
+### Énergie (energy)
+
+![Energy tab: planned power and share of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
+
+Planned power against your limit, then a chart of your choice for the whole home and for each room. Costs are shown when your
+prices are known. Below: the power, priority and forced stop of each device. Energy use comes from the power measured by each
+switch. The history kept by Gladys is read once, up to 30 days.
+
+### Activités (activities)
+
+![Activities tab: what each room is for](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/activites.png)
+
+Say what each room is for: sleeping, washing, cooking, working… The hours are estimated, or replaced by your own, up to
+6 time slots. Each activity can have its own temperature. A room can also keep the same mode while someone is home; it
+switches to away when everyone leaves.
+
+### Températures
+
+One row per room, one column per mode. Below, the heating speed, measured or chosen by hand.
+
+### Apprentissage (learning)
+
+![Learning tab: what each room has learned](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/apprentissage.png)
+
+The **Apprentissage** tab shows, room by room, what the sensors have taught. These habits are used to estimate the
+temperature when a sensor fails. Learning is complete after 7 days of readings.
+It also shows heating speed, power, the quick drop that suggests an open window, water heaters, presence habits and the
+meter delay. Each value says whether it is learned, a default or chosen by hand.
+
+Every heating of 20 minutes or more is kept for a year, with the weather, the people at home and the nearby rooms. After
+20 of them over 10 days, Thermopilote keeps only what really predicts better when the room will be warm.
+
+### Journal (log)
+
+![Log tab: things to check and decisions](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/journal.png)
+
+At the top, what needs your attention. Below, each decision with its reason. One week is kept, one month for faults.
+
+### Réglages (settings)
+
+![Settings tab: sections to open](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/reglages.png)
+
+## 6. Dashboard cards
 
 ![Three cards with their buttons](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/cartes.png)
 
@@ -92,29 +169,46 @@ while you sign in. Only sign in from a network you trust, and never open this po
 4. **Something unusual**, on the water heater: no hot water left, a lot of water used, or guests tonight. It ends by
    itself once the water is hot, and does not change what has been learned.
 
-### 6. Let it control the devices
+There are five cards: **Home**, **Energy and water heater**, **Absence**, **One room or the water heater** and **Quick
+settings**.
 
-![Settings tab (1), control checkbox (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/commander.png)
+- The room card has two types: **heating state**, with a thermostat dial, and **energy use**. Add it twice to have both.
+- To show the water heater, pick it in the settings of the room card.
+- The energy card can show a chart of the whole home instead of the list of rooms.
+- With several bedrooms, the **Réglages** tab tells which one is "Bedroom 1", "Bedroom 2"…
 
-Turn off your older heating scenes first. Then open **Réglages** (1) and tick **Commander les appareils** (2).
+## 7. The water heater
 
-Good to know:
+In automatic mode there is nothing to do.
 
-- Readings can arrive minutes late. A new heater waits until the room for it is certain.
-  An oven switched on between two readings stays invisible until the next one: keep a margin.
-- Select a window on the plan to pick its opening sensor. Heating pauses after the delay you choose (5 seconds by default). Without one, a fast temperature
-  drop pauses the room.
-- A door can have an opening sensor too, optional. Left open for 5 minutes towards a cooler room, the room is not
-  heated above its neighbour, and never below its own Eco. You can also choose to be told only.
+- **At first**, it starts 3 hours before the end of off-peak hours.
+- **After 7 days of full heatings**, the time follows your needs: the longest of 7 days, with a small margin. Days are kept
+  for a year, and compared with days with as many people and the same cold.
+- The tank's own thermostat stops it when the water is hot. Once a week, it heats until that stop.
+- With more off-peak hours during the day, it tops up the water used.
 
-## See what has been learned
+Five modes: automatic, off-peak if someone is home, off-peak even when away, always on, off.
 
-The **Apprentissage** tab shows, room by room, what the sensors have taught. These habits are used to estimate the
-temperature when a sensor fails. Learning is complete after 7 days of readings.
-It also shows heating speed, power, the quick drop that suggests an open window, water heaters, presence habits and the
-meter delay. Each value says whether it is learned, a default or chosen by hand.
+**Something unusual**, on the card: no hot water left (heats now), a lot of water used (full recharge at the next off-peak
+hours), guests tonight (full before 7 pm, then again at night). It ends by itself.
 
-## Plan an absence
+Up to four water heaters, each with its own settings: **Appareils** tab, "Ajouter un chauffe-eau".
+They heat together when the maximum power covers them and all the heaters. Otherwise they take turns, so
+that the heaters keep some power.
+
+## 8. Contract and prices
+
+In **Réglages**, « Contrat d'électricité »: flat price, off-peak, cheaper weekends, super off-peak, Tempo or EJP. Only the
+fields of your contract are shown.
+
+- **The one in Gladys** (Energy monitoring page), from any integration that provides one: prices, hours, special days and
+  market prices.
+- **Prices from a device**, such as EDF Energy UK (day and night rates). Type the off-peak hours yourself.
+- **Prices** are optional. They help choose the cheapest time to restart heating before a return. New prices can be typed
+  ahead, with their start date.
+- **Tempo and EJP** days come from the Gladys calendar, else from selectra.info, or from a device you pick.
+
+## 9. Absences and returns
 
 ![Absences tab: checkbox and dates](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/absence.png)
 
@@ -124,7 +218,25 @@ the card keeps the real departure.
 By default the home is heated to Eco for your return, and Comfort starts when someone is back. In **Absences** or
 **Settings** you can choose Comfort instead: the home is then already warm.
 
-## Alerts on your phone
+Heating may restart hours earlier on purpose, when electricity is cheaper; the card says why.
+
+## 10. Faults and surprises
+
+- **Silent sensor**: replaced by an estimate from the neighbouring rooms ("≈"). An open room counts more than stairs, a door
+  or a wall. With no reading nearby, the room heats 15 min per hour, with an alert.
+- **Window**: pick its sensor by touching the window on the plan. Heating stops after 5 seconds by default. Without a sensor,
+  a fast temperature drop pauses the room.
+- **Inside door**: a sensor is optional. Left open for 5 minutes towards a cooler room, the room is not heated above its
+  neighbour, and never below its own Eco. You can also choose to be told only.
+- **Heater that trips**: if ticked for that heater, when it is on but draws nothing for 30 min in a cold room, its power is
+  cut for 1 min then restored, up to 3 times, then an alert is sent.
+- **Summer: all heaters off** comes before everything else, frost protection included. The water heater
+  goes on. Without "Control the devices", turn the heaters off in Gladys too.
+- **Forced off (maintenance)** blocks one heater or water heater until you turn it back on, even after an
+  update. It comes before everything else. It is not an electrical safety device: always switch off the
+  circuit breaker before working on an appliance.
+
+### Alerts on your phone
 
 ![Gladys scene: Thermopilote alert trigger, send a message action](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/alerte.png)
 
@@ -132,7 +244,7 @@ Create a Gladys scene with the **Thermopilote alert** trigger and a **Send a mes
 "Alert text" variable. Each problem is sent once, after 5 minutes. Urgent ones come back every 24 hours.
 The **Réglages** tab of the interface has a test button, under **Alertes sur ton téléphone**.
 
-## Connection badge
+### Connection badge
 
 Add the **Thermopilote** device from the **Discovery** tab. It gives the planned
 and remaining power, and a badge:
@@ -144,61 +256,81 @@ and remaining power, and a badge:
 
 It never shows "Cloud": everything stays on your network.
 
-## Address and port of the interface
+## 11. Back up, import, reinstall
 
-Gladys picks a free port for the interface; an integration cannot choose it. It survives updates and restarts, and only
-changes after an uninstall. The "Open the interface" button on the cards and the Configuration page always have the
-current address.
+In **Réglages**, under « Sauvegarde et aide ».
 
-## Export, import, get help
+### Export
 
-In **Réglages**, under « Sauvegarde et aide »:
+![Export: the export button, then save the file](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/exporter.png)
 
-- **Export**: one file with the plan, devices, schedules, settings and everything learned, the log, the records, consumption, costs and curves. Tick what you want in it.
-- **Import**: shows what will change first, and can be undone. Unknown devices have to be selected again. A file from
-  another installation turns "Control the devices" off, and its consumption is ignored. A percentage shows the import,
-  then how much history has been read back from Gladys; you can leave the page meanwhile.
-- **Export for a problem**: also decisions, the log and up to a year of readings. Names are replaced by default.
+Keep everything ticked for a full copy. If the histories are still being read, wait for the end. Click the export button (1),
+wait for « Fichier prêt », then save the file (2).
 
-These files never hold the password, the access key, an address or your location. **Do not post a problem file in
-public**, not even on GitHub: presence hours show when the home is empty. Open an issue without it and ask how to send it
-privately.
+### Import
 
-## Good to know
+![Import: pick the file, tick control, import button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/importer.png)
 
-- "≈" means the temperature is estimated from the neighbouring rooms. An open room counts more than stairs, a door
-  or a wall. In the **Plan** tab, tick « Bouche de VMC » for rooms with an air extraction vent.
+Pick the file (1): what will change is shown first. Tick the box (2) if Thermopilote must control the devices here; only one
+installation should. Then click **Importer** (3). A percentage shows how much history has been read back from Gladys; you can
+leave the page meanwhile.
+
+What the file does not contain stays as it was. An import can be undone, except for consumption and curves. Unknown devices
+have to be selected again. A file from another home turns control off, and its consumption is ignored.
+
+### Reinstall without losing anything
+
+An update keeps everything. **Uninstalling erases the data of Thermopilote**, so:
+
+1. Export with everything ticked, wait for « Fichier prêt », and save the file.
+2. Uninstall. Devices keep their last state: check that no heater stays on for nothing.
+3. Install again. If the version is older than yours, use **Force update** in the **Supervision** tab.
+4. Open the **Configuration** tab: the address of the interface may have changed.
+5. Sign in and import your file, with the control box ticked.
+6. Wait for the histories to reach 100 %.
+
+Your dashboard cards stay and work again by themselves.
+
+### Get help
+
+**Exporter pour un problème** adds decisions, versions and up to a year of readings. Names are replaced. No file holds the
+password, the access key, an address or your location. **Do not post any of these files in public**, not even on GitHub:
+presence hours show when the home is empty. Open an issue without it and ask how to send it privately.
+
+A copy of the plan, devices, schedules and learned values is also kept in Gladys, so it is part of its backups. After a
+restore on another machine, you only have to sign in again.
+
+## 12. Common problems
+
+- **The interface does not open.** It works on your home network, not through Gladys Plus. Take the address from the
+  **Configuration** tab.
+- **The address changed.** Gladys picks a free port; an integration cannot choose it. It survives updates and restarts, and
+  can change after an uninstall. The button on the Home card always has the current address.
+- **My account is refused.** It must be a Gladys administrator.
+- **The Configuration page shows old or default values.** Leave it and open it again from the integration list before saving.
+  Do not refresh it: Gladys 5.3.8 then shows default values, and saving them replaces your settings. If that happens, the
+  interface offers to put them back.
+- **Charts are empty.** After an installation or an import, reading the histories takes time.
+
+## 13. Settings
+
+General settings are in two places: the Gladys **Configuration** tab and the **Réglages** tab of the interface. A change on
+one side shows on the other. Those of a room or a device are only in the interface.
+
+- **Maximum power**: 6,000 W by default; set it to match your contract. **Safety margin**: 200 W.
+- **Meter delay**: automatic, 5 min at least. An oven switched on between two readings stays invisible until the next one:
+  keep a margin.
+- **Heater turns**: 5 min on and 5 min off at least, 30 min before leaving its turn.
+- **Hysteresis**: 0.2 °C on each side of the target.
+- **Night**: `22:30-06:30`. **Off-peak hours**: for example `22:00-06:00`.
+- **1 °C more before the end of off-peak hours**: on by default.
+- **Before a return**: Eco or Comfort.
+- **Hot water is mostly used** in the morning, in the evening or both: picks the off-peak period that ends just before.
+- **A departure** is believed after 10 min. **A sensor** is silent after 12 hours.
+- **Style**: four styles for the home and the charts.
+- **Sign-in**: sign out every device.
+
+## 14. Good to know
+
 - Habits need a few weeks before they are used.
-- The interface does not open through Gladys Plus. The cards do.
-- A copy of the plan, devices, schedules and learned values is kept in Gladys, so it is part of its backups.
-  After a restore on another machine, only the link to Gladys has to be made again.
-
-## Settings
-
-Every setting of the Gladys **Configuration** is also in the **Réglages** tab of the interface. A change on
-one side shows on the other. Before
-saving in Gladys, leave its Configuration page and open it again from the integration list. Do not
-refresh it: Gladys 5.3.8 then shows default values, and saving them replaces your settings. If that
-happens, the interface offers to put them back.
-
-## Temperatures, energy use and charts
-
-- Change a room temperature from its card or the **Maison** tab: for good, for a few hours, or until
-  the next mode change. An open window or an empty home still comes first.
-- **Summer: all heaters off** comes before everything else, frost protection included. The water heater
-  goes on. Without "Control the devices", turn the heaters off in Gladys too.
-- **Forced off (maintenance)** blocks one heater or water heater until you turn it back on, even after an
-  update. It comes before everything else. It is not an electrical safety device: always switch off the
-  circuit breaker before working on an appliance.
-- Up to four water heaters, each with its own settings: **Appareils** tab, "Ajouter un chauffe-eau".
-  They heat together when the maximum power covers them and all the heaters. Otherwise they take turns, so
-  that the heaters keep some power.
-- A room can keep the same mode while someone is home. It switches to away when everyone leaves. An
-  open window and the power limit still come first.
-- The estimated hours of an activity can be replaced by your own, up to 6 time slots.
-- Each activity of a room can have its own temperature.
-- Energy use comes from the power measured by each switch. The history kept by Gladys is read once,
-  up to 30 days.
-- To show the water heater, add a "One room or the water heater" card and pick it in the card settings.
-  With several bedrooms, the **Réglages** tab tells which one is "Bedroom 1", "Bedroom 2"…
-  The chart is chosen in the settings of each card, and the drawing style in **Réglages**.
+- Thermopilote switches devices on and off. It does not drive a pilot wire or the temperature of a smart thermostat.
