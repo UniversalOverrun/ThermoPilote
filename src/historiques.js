@@ -4,6 +4,7 @@ import { PAST, edgeOf, joinSpans } from './consommation.js';
 import { HOUR, MIN, localDay } from './temps.js';
 
 const DAY = 24 * HOUR;
+const NEAR = 2.6 * MIN; // deux points plus proches disent la même chose
 const POINTS = 288; // 24 heures, un point toutes les 5 minutes
 
 export const PARTS = ['use', 'whole', 'history', 'marks', 'former'];
@@ -14,8 +15,8 @@ export function mixPoints(own, more, now) {
   const points = [...own];
   let i = 0;
   for (const p of more) {
-    while (i < own.length && own[i][0] < p[0] - 4 * MIN) i += 1;
-    if (!(own[i]?.[0] <= p[0] + 4 * MIN)) points.push(p);
+    while (i < own.length && own[i][0] < p[0] - NEAR) i += 1;
+    if (!(own[i]?.[0] <= p[0] + NEAR)) points.push(p);
   }
   return points
     .filter((p) => p[0] > now - DAY && p[0] <= now)

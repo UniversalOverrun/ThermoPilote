@@ -13,6 +13,7 @@ Les changements visibles de Thermopilote. Le format suit
 ### Fixed
 
 - Écran de connexion : plus de « Observation : aucune commande » quand les appareils sont commandés.
+- Import sur une installation déjà en marche : courbes complètes, et heure d'origine gardée pour une alerte et une absence.
 
 ## [0.1.48] - 2027-01-01
 

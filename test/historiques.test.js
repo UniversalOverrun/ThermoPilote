@@ -73,6 +73,12 @@ test('courbe : les points du fichier ne remplacent pas ceux d’ici', () => {
   ]);
 });
 
+test('import par-dessus des points déjà là : la courbe reste complète', () => {
+  const file = Array.from({ length: 280 }, (_, i) => [now - (280 - i) * 5 * MIN, 18]);
+  const own = Array.from({ length: 130 }, (_, i) => [now - (130 - i) * 10.3 * MIN, 19]);
+  assert.ok(mixPoints(own, file, now).length >= 270);
+});
+
 test('fichier abîmé : valeurs fausses, futures ou inconnues ignorées', () => {
   const use = copy(file('p'));
   use.days['2030-01-01'] = { p: heat(1) };
@@ -159,6 +165,7 @@ test('ce qui était en cours : repris dans une nouvelle installation, jamais dan
     },
     alerts: { x: { since: saved, seen: saved, sent: saved } },
     emptySince: saved,
+    presence: { p: { in: false, goneAt: saved } },
     names: { Ancien: 'Pièce 9' },
     versions: [[now - 9 * DAY, '0.1.40']],
   };
@@ -174,6 +181,7 @@ test('ce qui était en cours : repris dans une nouvelle installation, jamais dan
     powerSeen: {},
     heat: {},
     chill: {},
+    presence: {},
     emptySince: null,
   });
   const memory = empty(back);
@@ -182,6 +190,13 @@ test('ce qui était en cours : repris dans une nouvelle installation, jamais dan
   // Jamais un radiateur laissé coupé.
   assert.deepEqual([memory.resets.r.cut, memory.resets.r.wins], [null, [saved]]);
   assert.deepEqual([memory.emptySince, memory.alerts.x.sent], [saved, saved]);
+  // Alerte revue ici entre-temps, et personne absente : les heures d'origine restent.
+  const busy = empty(back);
+  busy.alerts.x = { since: now, seen: now, sent: 0 };
+  busy.presence.p = { in: false, goneAt: null };
+  mergeSuite(busy, found(), { at: saved, now });
+  assert.deepEqual(busy.alerts.x, { since: saved, seen: now, sent: saved });
+  assert.equal(busy.presence.p.goneAt, saved);
   const older = empty(now - 5 * DAY);
   assert.equal(mergeSuite(older, found(), { at: saved, now }), false);
   assert.deepEqual([older.holds, older.emptySince], [{}, null]);

@@ -14,12 +14,11 @@ export const FATE = {
     ...['power', 'rates', 'cooling', 'climbs', 'offsets', 'air', 'water', 'waters', 'habits'],
     ...['people', 'delay', 'use', 'whole', 'history', 'marks', 'former', 'replay', 'homes'],
     ...['holds', 'trip', 'early', 'emptySince', 'inside', 'heat', 'chill', 'resets', 'alerts'],
-    ...['changes', 'days', 'daysOf', 'versions', 'names', 'powerSeen'],
+    ...['changes', 'presence', 'days', 'daysOf', 'versions', 'names', 'powerSeen'],
   ],
   relu: {
     filled: 'courbes complétées avec Gladys après l’import',
     deal: 'contrat relu dans Gladys',
-    presence: 'présence relue dans Gladys au premier passage',
     virtual: 'état des contacteurs relu dans Gladys',
     balance: 'puissance du moment, mesurée au premier passage',
     priced: 'signature des prix, calculée avec les réglages repris',
@@ -39,7 +38,7 @@ export const FATE = {
 };
 
 const CARRIED = ['holds', 'trip', 'early', 'emptySince', 'inside', 'heat', 'chill', 'resets'];
-const MORE = ['alerts', 'changes', 'days', 'daysOf', 'versions', 'names', 'powerSeen'];
+const MORE = ['alerts', 'presence', 'changes', 'days', 'daysOf', 'versions', 'names', 'powerSeen'];
 export const suiteOf = (memory) =>
   Object.fromEntries([...CARRIED, ...MORE].map((k) => [k, memory[k]]));
 
@@ -73,6 +72,7 @@ const read = shape({
   ),
   alerts: map(shape({ since: num, seen: num, sent: num }, ['since', 'seen', 'sent']), 200),
   changes: map(shape({ v: num, at: num }, ['v', 'at']), 300),
+  presence: map(shape({ in: bool, goneAt: orNull(num) }, ['in']), 50),
   days: map(text(20), 400),
   daysOf: text(200),
   versions: (x) =>
@@ -135,10 +135,20 @@ export function mergeSuite(memory, found, { at, now }) {
     if (memory.changes[dev]?.v === change.v)
       memory.changes[dev].at = Math.min(memory.changes[dev].at, change.at);
   for (const [id, seen] of Object.entries(found.powerSeen ?? {})) memory.powerSeen[id] = seen;
+  // Une même panne garde son heure d'origine.
+  for (const [key, alert] of Object.entries(found.alerts ?? {})) {
+    const own = memory.alerts[key];
+    own.since = Math.min(own.since, alert.since);
+    own.sent = Math.max(own.sent, alert.sent);
+  }
   // Au-delà d'un jour, ce qui se passait alors ne dit plus rien de maintenant.
   if (now - at > DAY) return true;
   for (const key of ['trip', 'early', 'emptySince', 'inside'])
     if (found[key] !== undefined) memory[key] = found[key];
+  for (const [id, seen] of Object.entries(found.presence ?? {})) {
+    const own = (memory.presence[id] ??= { ...seen, goneAt: null });
+    if (own.in === seen.in && seen.goneAt <= now) own.goneAt = seen.goneAt ?? own.goneAt;
+  }
   Object.assign(memory.heat, found.heat);
   Object.assign(memory.chill, found.chill);
   return true;
