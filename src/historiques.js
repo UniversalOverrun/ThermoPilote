@@ -1,6 +1,6 @@
 // Historiques : consommations, coûts et courbes. Les remettre depuis un fichier sans rien compter deux fois, et
 // dire où en est leur lecture dans Gladys.
-import { joinSpans, PAST } from './consommation.js';
+import { PAST, edgeOf, joinSpans } from './consommation.js';
 import { HOUR, MIN, localDay } from './temps.js';
 
 const DAY = 24 * HOUR;
@@ -47,31 +47,38 @@ export function mergeUse(use, more, { now, read }) {
     // Lecture jamais finie dans le fichier : Gladys la refera mieux, du début.
     if (theirs.left > 0 && read(key)) continue;
     const own = use.past[key] ?? { since: now, left: PAST, from: now };
-    const reread = own.at >= last || (own.at && !own.left);
-    const apart = own.since > last && !reread;
+    const edge = edgeOf(own);
+    const again = own.at >= last; // déjà repris, ou relu au-delà du fichier
+    const gap = !again && last < edge;
+    const first = localDay(new Date(edge));
+    // Gladys relira le début de cette journée : ce qui est compté ici ne doit pas être remplacé.
+    const kept = !again && !gap && own.left && read(key) && localDay(new Date(last)) === first;
     for (const [day, list] of Object.entries(more.days)) {
       const found = list[key];
       if (!found) continue;
       const days = (use.days[day] ??= {});
       const mine = days[key];
       if (!mine) days[key] = found;
-      else if (apart && day === localDay(new Date(own.since))) days[key] = sum(mine, found);
+      else if (gap && day === first) days[key] = sum(mine, found);
+      else if (kept && day === first) continue;
       else if (found.hc + found.hp > mine.hc + mine.hp) days[key] = found;
     }
     const from = Math.min(own.from, theirs.from ?? own.from);
-    if (apart && own.left && read(key))
-      use.past[key] = {
-        ...own,
-        from,
-        at: last,
-        value: 0,
-        left: Math.min(own.left, Math.ceil((own.since - last) / DAY)),
-      };
-    else if (apart) use.past[key] = { ...own, from, since: Math.min(own.since, theirs.since) };
-    else use.past[key] = { ...own, from, left: own.since <= last && !theirs.left ? 0 : own.left };
+    if (again) use.past[key] = { ...own, from };
+    else if (own.left && read(key)) {
+      // Gladys complète entre le fichier et ici, ou le début de la première journée comptée ici.
+      const floor = gap ? last : new Date(edge).setHours(0, 0, 0, 0);
+      use.past[key] = { ...own, from, at: floor, value: 0, left: Math.ceil((edge - floor) / DAY) };
+      if (!gap && localDay(new Date(last)) !== first) use.past[key].left = 0;
+    } else if (gap) use.past[key] = { ...own, from, since: Math.min(own.since, theirs.since) };
+    else use.past[key] = { ...own, from };
   }
   for (const [key, spans] of Object.entries(more.spans ?? {})) {
-    (use.spans ??= {})[key] = joinSpans([...(use.spans[key] ?? []), ...spans], now);
+    // Le fichier est plus précis que les mesures relues dans Gladys, jusqu'à sa date.
+    const here = (use.spans?.[key] ?? [])
+      .filter(([, to]) => to > last)
+      .map(([from, to]) => [Math.max(from, last), to]);
+    (use.spans ??= {})[key] = joinSpans([...here, ...spans], now);
     if (!use.spansRead?.[key]) (use.spansFrom ??= {})[key] = last;
   }
 }

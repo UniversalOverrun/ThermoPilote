@@ -235,7 +235,19 @@ const useRead = (now) => {
           ),
         ),
       past: map(
-        shape({ since: past, left: plus, from: past, at: past, value: num }, ['since', 'left']),
+        shape(
+          {
+            since: past,
+            left: plus,
+            from: past,
+            at: past,
+            value: num,
+            step: plus,
+            next: past,
+            no: bool,
+          },
+          ['since', 'left'],
+        ),
         60,
       ),
       spans: map(list(list(past, 2, true), 300), 60),

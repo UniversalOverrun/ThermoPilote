@@ -114,19 +114,23 @@ export function countUse(use, circuits, { ranges, now, watts, cost }) {
   }
 }
 
+const DAY = 24 * HOUR;
+/** Début de ce qui est déjà compté sans trou jusqu'à maintenant. */
+export const edgeOf = (past) =>
+  past.left || past.step || !past.at ? past.since - (past.step ?? 0) * DAY : past.from;
+
 /**
- * Relit un jour d'historique dans Gladys, du plus ancien au plus récent. `read(clé, minutes,
- * décalage)` rend les mesures. Rend true s'il reste quelque chose à relire.
+ * Relit un jour d'historique dans Gladys, du plus récent au plus ancien : aujourd'hui et hier sont justes tout de
+ * suite. `read(clé, minutes, décalage)` rend les mesures. `past.at` : ce qui précède est déjà compté. Rend true
+ * s'il reste quelque chose à relire.
  */
 export async function readPast(use, key, { ranges, cost, now, read, factor = 1 }) {
   const past = use.past[key];
   if (!past?.left) return false;
-  const day = 24 * HOUR;
-  const start = past.since - past.left * day;
-  const offset = Math.max(0, Math.round((now - start - day) / MIN));
+  const edge = edgeOf(past);
   let states;
   try {
-    states = await read(key, 1440, offset);
+    states = await read(key, 1440, Math.max(0, Math.round((now - edge) / MIN)));
   } catch (error) {
     // Pas d'historique pour cet appareil : inutile d'insister. Sinon, on réessaiera.
     if (![400, 403, 404, 422].includes(error.status)) throw error;
@@ -134,18 +138,27 @@ export async function readPast(use, key, { ranges, cost, now, read, factor = 1 }
     return false;
   }
   if (use.past[key] !== past) return false;
-  for (const state of states) {
-    const at = new Date(state.created_at).getTime();
-    const value = Number(state.value) * factor;
-    if (!Number.isFinite(at) || !Number.isFinite(value) || at >= past.since) continue;
-    if (past.at && at > past.at && past.value >= 1)
-      add(use.days, key, past.at, Math.min(at, past.at + HOLD), past.value, ranges, cost);
-    if (!past.at || at > past.at) {
-      past.from = Math.min(past.from, at);
-      Object.assign(past, { at, value });
-    }
-  }
+  const next = past.next ?? past.since; // plus ancienne mesure déjà lue
+  const points = states
+    .map((s) => ({ at: new Date(s.created_at).getTime(), value: Number(s.value) * factor }))
+    .filter(
+      (p) =>
+        Number.isFinite(p.at) && Number.isFinite(p.value) && p.at < next && p.at > (past.at ?? 0),
+    )
+    .sort((a, b) => a.at - b.at);
+  past.step = (past.step ?? 0) + 1;
   past.left -= 1;
+  // La dernière d'avant, gardée avec sa valeur, va jusqu'à la première relue.
+  if (!past.left && past.at && past.value >= 1) points.unshift({ at: past.at, value: past.value });
+  for (const [i, p] of points.entries()) {
+    const to = points[i + 1]?.at ?? past.next;
+    if (to && p.value >= 1)
+      add(use.days, key, p.at, Math.min(to, p.at + HOLD), p.value, ranges, cost);
+  }
+  if (points.length) {
+    past.next = points[0].at;
+    past.from = Math.min(past.from, points[0].at);
+  }
   return past.left > 0;
 }
 
@@ -202,18 +215,31 @@ export function useOf(use, circuits, ids, now) {
   };
   const noon = new Date(now).setHours(12, 0, 0, 0);
   const days = Array.from({ length: PAST }, (_, i) => of(noon - (PAST - 1 - i) * 24 * HOUR));
+  // Sans puissance mesurée, il n'y a rien à relire.
+  const gaps = parts
+    .filter(([, , c]) => c.power !== null)
+    .map(([key]) => use.past[key])
+    .filter((p) => p?.left > 0);
+  /** Une partie de ces jours n'est pas encore relue : leur total serait faux. */
+  const waits = (list) => {
+    const first = new Date(`${list[0].day}T00:00`).getTime();
+    const end = new Date(`${list.at(-1).day}T23:59`).getTime();
+    return gaps.some((p) => first < edgeOf(p) && end > (p.at ?? 0));
+  };
   const sum = (list) => {
     const [hc, hp, min] = ['hc', 'hp', 'min'].map((k) => list.reduce((s, d) => s + d[k], 0));
     const all = (k) => list.reduce((s, d) => s + d[k], 0);
     // Un coût n'est donné que si presque toute l'énergie a un prix connu.
     const cost = (energy, paid, value) => (energy >= 1 && paid >= energy * 0.98 ? value : null);
     const [paidHc, paidHp, costHc, costHp] = ['paidHc', 'paidHp', 'costHc', 'costHp'].map(all);
+    const reading = waits(list);
     return {
+      ...(reading ? { reading } : {}),
       hc: hc / 1000,
       hp: hp / 1000,
       kwh: (hc + hp) / 1000,
       hours: min / 60,
-      cost: cost(hc + hp, paidHc + paidHp, costHc + costHp),
+      cost: reading ? null : cost(hc + hp, paidHc + paidHp, costHc + costHp),
       costHc: cost(hc, paidHc, costHc),
       costHp: cost(hp, paidHp, costHp),
     };

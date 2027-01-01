@@ -1502,7 +1502,7 @@
         setTimeout(() => loadGraph(id));
         const k = (v) => (v < 10 ? n1(v) : Math.round(v)) + ' kWh';
         const line = (label, p) =>
-          `<li><span>${label}</span><b>${[k(p.kwh), p.cost == null ? '' : price(p.cost), lasts(p.hours * 60)].filter(Boolean).join(', ')}</b></li>`;
+          `<li><span>${label}</span><b>${p.reading ? 'Lecture en cours…' : [k(p.kwh), p.cost == null ? '' : price(p.cost), lasts(p.hours * 60)].filter(Boolean).join(', ')}</b></li>`;
         return `<div class="row">${GRAPHS.map(([g, l]) => btn('graph:' + g, l, V.graph === g)).join(
           '',
         )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc">${line("Aujourd'hui", u.today)}${line('Hier', u.days.at(-2))}${line('7 jours', u.week)}${line('30 jours', u.month)}</ul><small>${u.month.cost == null ? '' : 'Coûts hors abonnement. '}${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;

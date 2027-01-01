@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { keepDay } from '../src/ballon.js';
+import { readPast, useOf } from '../src/consommation.js';
 import { mergeUse, mixPoints, progressOf } from '../src/historiques.js';
 import { readPastOf } from '../src/partage.js';
 import { FATE, mergeSuite, readSuite } from '../src/suite.js';
@@ -185,4 +186,62 @@ test('ce qui était en cours : repris dans une nouvelle installation, jamais dan
   assert.equal(mergeSuite(older, found(), { at: saved, now }), false);
   assert.deepEqual([older.holds, older.emptySince], [{}, null]);
   assert.deepEqual([older.versions.length, older.names.Ancien], [2, 'Pièce 9']);
+});
+
+test('historique relu du plus récent au plus ancien : mêmes totaux, et jamais un faux total', async () => {
+  const noon = new Date('2027-01-01T18:00').getTime();
+  const watts = 1200;
+  const read = async (key, minutes, offset) => {
+    const to = noon - offset * MIN;
+    const list = [];
+    for (let t = noon - 31 * DAY; t < noon; t += 5 * MIN)
+      if (t > to - minutes * MIN && t <= to)
+        list.push({ created_at: new Date(t).toISOString(), value: watts });
+    return list;
+  };
+  const circuits = { p: { on: true, power: 0, items: ['a'] } };
+  const start = (past = {}) => ({
+    last: noon,
+    days: {},
+    past: { p: { since: noon, left: 30, from: noon, ...past } },
+    spans: {},
+  });
+  const ranges = [];
+  const use = start();
+  assert.equal(useOf(use, circuits, ['a'], noon).today.reading, true);
+  await readPast(use, 'p', { ranges, now: noon, read });
+  const first = useOf(use, circuits, ['a'], noon);
+  assert.deepEqual(
+    [first.today.reading, first.week.reading, first.week.cost],
+    [undefined, true, null],
+  );
+  assert.ok(Math.abs(first.today.kwh - 18 * 1.2) < 0.2);
+  while (await readPast(use, 'p', { ranges, now: noon, read }));
+  const done = useOf(use, circuits, ['a'], noon);
+  assert.equal(done.month.reading, undefined);
+  for (const d of done.days.slice(2, -1))
+    assert.ok(Math.abs(d.kwh - 28.8) < 0.01, `${d.day} ${d.kwh}`);
+
+  // Repris d'un fichier d'il y a trois jours, au milieu ou après la lecture : toujours les mêmes totaux.
+  const source = start({ since: noon - 3 * DAY });
+  source.last = noon - 3 * DAY;
+  while (
+    await readPast(source, 'p', {
+      ranges,
+      now: noon - 3 * DAY,
+      read: async (k, m, o) => await read(k, m, o + 3 * 1440),
+    })
+  );
+  for (const before of [0, 1, 2, 5, 30]) {
+    const mine = start();
+    for (let i = 0; i < before; i += 1) await readPast(mine, 'p', { ranges, now: noon, read });
+    mergeUse(mine, copy(source), { now: noon, read: () => true });
+    while (await readPast(mine, 'p', { ranges, now: noon, read }));
+    mergeUse(mine, copy(source), { now: noon, read: () => true });
+    while (await readPast(mine, 'p', { ranges, now: noon, read }));
+    const all = useOf(mine, circuits, ['a'], noon);
+    assert.ok(Math.abs(all.week.kwh - done.week.kwh) < 0.5, `${before} : ${all.week.kwh}`);
+    assert.ok(Math.abs(all.month.kwh - done.month.kwh) < 30, `${before} : ${all.month.kwh}`);
+    assert.equal(all.month.reading, undefined);
+  }
 });

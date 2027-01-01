@@ -1245,7 +1245,7 @@ export function createObserver({
   function fetchPast(client, index) {
     if (reread) return;
     const end = Date.now() + READING;
-    const attempt = async (name, go) => {
+    const attempt = async (name, go, giveUp) => {
       const miss = tries.get(name);
       if (miss && clock() < miss.next) return false;
       const start = Date.now();
@@ -1256,6 +1256,8 @@ export function createObserver({
         const n = (miss?.n ?? 0) + 1;
         tries.set(name, { n, next: clock() + Math.min(HOUR, MIN * 2 ** (n - 1)) });
         log.warn(`Historique non relu : ${e.message}`);
+        // Une demi-journée sans réponse : ce qui est compté ici s'affiche quand même.
+        if (n >= 15) giveUp?.();
         return false;
       }
       await new Promise((resolve) => setTimeout(resolve, Math.min(2e3, Date.now() - start)));
@@ -1275,14 +1277,23 @@ export function createObserver({
       for (const room of house.rooms)
         if (!memory.filled[room.id])
           await attempt(`f:${room.id}`, () => fillHistory(client, index, room));
-      for (const [use, key] of [
-        ...keys.map((k) => [memory.use, k]),
+      // Un jour de chaque à la fois, le plus récent d'abord : aujourd'hui est juste partout en quelques secondes.
+      const sources = [
         ...(house.meter ? [[memory.whole, house.meter]] : []),
-      ])
-        while (
-          use.past[key]?.left &&
-          (await attempt(`u:${key}`, () => readPast(use, key, { ...priced(), ...source(key) })))
-        );
+        ...keys.map((k) => [memory.use, k]),
+      ];
+      for (let more = true; more;) {
+        more = false;
+        for (const [use, key] of sources)
+          if (use.past[key]?.left)
+            more =
+              (await attempt(
+                `u:${key}`,
+                () => readPast(use, key, { ...priced(), ...source(key) }),
+                () => Object.assign(use.past[key], { left: 0, no: true }),
+              )) || more;
+        if (Date.now() >= end) break;
+      }
       for (const { room, sensor, power } of replayed(index, keys)) {
         const past = (memory.replay[room.id] ??= {
           left: REPLAYED,
@@ -1826,7 +1837,10 @@ export function createObserver({
           rooms: house.rooms.map((r) => r.id),
           meter: house.meter,
           // Un contacteur pas encore lu : on se fie à ce que Gladys avait donné dans le fichier.
-          read: (key) => (circuits[key] ? own.has(key) : Boolean(next.past.use?.past[key]?.at)),
+          read: (key) =>
+            circuits[key]
+              ? own.has(key)
+              : Boolean(next.past.use?.past[key]?.at ?? next.past.use?.past[key]?.step),
         });
         memory.back = null;
       }

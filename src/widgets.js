@@ -21,6 +21,7 @@ import {
   drawState,
   drawStateGraph,
   houseRows,
+  amount,
   kwh,
   lasting,
 } from './graphes.js';
@@ -167,7 +168,10 @@ function steady(observer, s) {
     [...heaters, ...waters].map((h) => h.real),
     [...Object.values(s.use), s.whole].map(
       (u) =>
-        u && [u.reading, ...[u.today, u.days.at(-2), u.week, u.month].map((p) => p.cost == null)],
+        u && [
+          u.reading,
+          ...[u.today, u.days.at(-2), u.week, u.month].flatMap((p) => [p.cost == null, p.reading]),
+        ],
     ),
   ]);
   const last = steadies.get(observer);
@@ -180,7 +184,7 @@ function steady(observer, s) {
 const figures = (use) =>
   use && [
     lasting(use.today.hours),
-    ...[use.today, use.week, use.month].flatMap((p) => [kwh(p.kwh), money(p.cost)]),
+    ...[use.today, use.week, use.month].flatMap((p) => [amount(p), money(p.cost)]),
   ];
 const withLive = (get) => async (observer, request) => {
   const fresh = observer.snapshot();
@@ -743,7 +747,7 @@ const total = (s) => {
         ),
         fit: 'contain',
         alt: cut(
-          `Toute la maison. Aujourd’hui : ${kwh(use.today.kwh)} kWh. Hier : ${kwh(use.days.at(-2).kwh)} kWh. 7 derniers jours : ${kwh(use.week.kwh)} kWh.`,
+          `Toute la maison. Aujourd’hui : ${amount(use.today)} kWh. Hier : ${amount(use.days.at(-2))} kWh. 7 derniers jours : ${amount(use.week)} kWh.`,
           200,
         ),
       },
@@ -1106,6 +1110,8 @@ const WRITTEN = {
   thermo: ['hours'],
 };
 const writtenIn = ([image]) => WRITTEN[image?.key?.split('-')[0]] ?? [];
+/** Temps de chauffe du jour, pas avant d'avoir relu le début de la journée. */
+const heated = (use) => (use.today.reading ? '…' : lasting(use.today.hours));
 /** Consommation et coût, une ligne par période, sans ce que le dessin montre. */
 const useRows = (s, use, written) => {
   if (!use) return [];
@@ -1115,11 +1121,17 @@ const useRows = (s, use, written) => {
   const past = measured.filter((d) => d !== use.days.at(-1));
   const list = past.length ? past : measured;
   const over = (k) => list.reduce((sum, d) => sum + d[k], 0) / (list.length || 1);
-  const mean = { kwh: over('kwh'), cost: list.some((d) => d.cost == null) ? null : over('cost') };
+  const mean = {
+    reading: use.reading,
+    kwh: over('kwh'),
+    cost: list.some((d) => d.cost == null) ? null : over('cost'),
+  };
   const say = (part) =>
-    [`${kwh(part.kwh)} kWh`, money(part.cost, s.tariff.money)].filter(Boolean).join(' · ');
+    part.reading
+      ? T('Lecture en cours…', 'Reading…')
+      : [`${kwh(part.kwh)} kWh`, money(part.cost, s.tariff.money)].filter(Boolean).join(' · ');
   return [
-    ['hours', T('Chauffé aujourd’hui', 'Heated today'), lasting(use.today.hours)],
+    ['hours', T('Chauffé aujourd’hui', 'Heated today'), heated(use)],
     ['today', T('Aujourd’hui', 'Today'), say(use.today)],
     ['yesterday', T('Hier', 'Yesterday'), say(use.days.at(-2))],
     ['week', T('7 jours', '7 days'), say(use.week)],
@@ -1554,7 +1566,7 @@ const stateCard = (s, found, graph) => {
             ? [
                 {
                   label: T('Chauffé aujourd’hui', 'Heated today'),
-                  value: lasting(s.use[found.id].today.hours),
+                  value: heated(s.use[found.id]),
                 },
               ]
             : []),
@@ -1826,7 +1838,7 @@ const waterState = (s, found, graph) => {
             {
               type: 'value',
               label: T('Chauffe du jour', 'Heated today'),
-              value: lasting(s.use[found.id].today.hours),
+              value: heated(s.use[found.id]),
             },
           ]
         : []),

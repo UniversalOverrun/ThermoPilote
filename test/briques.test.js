@@ -1119,6 +1119,7 @@ test('coût : prix de chaque heure, historique sans prix, prix corrigé ou chang
   // Sans prix saisi : pas de coût, même à zéro.
   const none = normalizeConfig({ contract: 'hc', off_peak: '01:00-06:00' });
   run((t) => costAt(none, {}, t));
+  use.past.p.left = 0; // historique relu : avant, aucun coût n'est montré
   assert.deepEqual(today(), [null, null, null]);
   // Prix saisis après coup, puis corrigés.
   priceUse(use, { ranges, cost: (t) => costAt(config, {}, t) });

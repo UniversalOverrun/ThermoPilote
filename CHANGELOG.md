@@ -18,7 +18,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Changed
 
-- Historiques relus plus vite dans Gladys, avec une pause après chaque lecture. Une mesure qui ne répond pas n'arrête plus
+- Historiques relus plus vite dans Gladys, aujourd'hui d'abord, avec une pause après chaque lecture. Un total pas encore
+  complet affiche « Lecture en cours » au lieu d'un chiffre trop petit. Une mesure qui ne répond pas n'arrête plus
   les autres.
 
 - L'adresse de l'interface est écrite en haut de la Configuration dès l'installation, avant de relier Gladys. Pour la
