@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createObserver } from '../src/observateur.js';
 import { planOrders, realStates } from '../src/commande.js';
+import { needsReset } from '../src/rearmement.js';
 import { MIN } from '../src/temps.js';
 import { maison } from './aide.js';
 
@@ -28,6 +29,7 @@ async function vie({
     t: { salon: 16, cuisine: 16, chambre: 15 },
     other: 300,
     down: false,
+    dead: {}, // contacteur allumé sans rien consommer : 'defaut' (guéri par une coupure) ou 'froid'
     mute,
     orders: [],
     changed: {},
@@ -45,7 +47,8 @@ async function vie({
     last_value_changed: new Date(at).toISOString(),
   });
   const total = () =>
-    w.other + Object.keys(WATTS).reduce((sum, d) => sum + (w.on[d] ? WATTS[d] : 0), 0);
+    w.other +
+    Object.keys(WATTS).reduce((sum, d) => sum + (w.on[d] && !w.dead[d] ? WATTS[d] : 0), 0);
   const devices = () => [
     ...Object.entries(w.t).map(([room, t]) => ({
       name: room,
@@ -92,6 +95,8 @@ async function vie({
       const on = JSON.parse(body).value === 1;
       w.orders.push({ at: w.now, dev, on });
       if (!lose(dev, on, w) && w.on[dev] !== on) {
+        if (on && w.dead[dev] === 'defaut' && w.now - w.changed[dev] >= 0.9 * MIN)
+          delete w.dead[dev];
         w.on[dev] = on;
         w.changed[dev] = w.now;
         w.log.push({ at: w.now, dev, on });
@@ -127,10 +132,11 @@ async function vie({
   w.run = async (minutes, each = () => {}) => {
     for (let i = 0; i < minutes * 2; i++) {
       w.now += MIN / 2;
-      for (const [dev, room] of Object.entries(ROOM)) w.t[room] += w.on[dev] ? 2 / 120 : -0.6 / 120;
+      for (const [dev, room] of Object.entries(ROOM))
+        w.t[room] += w.on[dev] && !w.dead[dev] ? 2 / 120 : -0.6 / 120;
       if (i % 6 === 0) {
         seen.at = w.now;
-        for (const d of Object.keys(WATTS)) seen.power[d] = w.on[d] ? WATTS[d] : 0;
+        for (const d of Object.keys(WATTS)) seen.power[d] = w.on[d] && !w.dead[d] ? WATTS[d] : 0;
       }
       if (i % 4 === 0) Object.assign(seen, { meter: total(), meterAt: w.now });
       each(i);
@@ -585,4 +591,84 @@ test('chauffe-eau arrêté puis relancé : il attend l’arrêt minimal, sa puis
   await w.run(2);
   assert.equal(w.on['c-eau'], true);
   assert.ok(w.peak <= 3500, `pic ${w.peak}`);
+});
+
+/** Salon seul à chauffer, en défaut depuis avant que le réglage soit coché. */
+async function enDefaut(kind, rule = {}) {
+  const life = await vie({ config: { max_power: 9000 } });
+  const { w, observer } = life;
+  w.t.salon = 17;
+  await w.run(6);
+  w.dead['c-salon'] = kind;
+  await w.run(45);
+  const before = life.faults();
+  w.log.length = 0;
+  const on = (house) => ({
+    ...house,
+    items: house.items.map((i) => (i.dev === 'c-salon' ? { ...i, rs: true, ...rule } : i)),
+  });
+  await observer.setHouse(on(observer.snapshot().house), observer.snapshot().rev);
+  return { ...life, before };
+}
+const cuts = (w) => w.log.filter((l) => l.dev === 'c-salon' && !l.on).length;
+
+test('radiateur en défaut : courant coupé une minute, puis il repart', async () => {
+  const { w, observer, faults, before } = await enDefaut('defaut');
+  assert.ok(before.some((t) => /Salon : allumé, mais aucune puissance/.test(t)));
+  await w.run(10);
+  const [off, on] = w.log.filter((l) => l.dev === 'c-salon');
+  assert.equal(off.on, false);
+  assert.equal(on.on, true);
+  const length = (on.at - off.at) / MIN;
+  assert.ok(length >= 1 && length <= 2.5, `${length} min`);
+  await w.run(10);
+  assert.ok(!faults().some((t) => /Salon/.test(t)));
+  const shot = observer.snapshot();
+  assert.deepEqual(shot.resets['c-salon'], { cut: false, wins: 1 });
+  assert.ok(shot.journal.some((j) => /essai 1 sur 3/.test(j.text)));
+  assert.ok(shot.journal.some((j) => /chauffe de nouveau/.test(j.text)));
+  assert.ok(w.peak <= 9000);
+});
+
+test('radiateur en panne : essais limités, puis alerte, et rien avant le lendemain', async () => {
+  const { w, faults } = await enDefaut('froid', { rsn: 2 });
+  await w.run(6 * 60);
+  assert.equal(cuts(w), 2);
+  assert.ok(faults().some((t) => /Salon : toujours aucune puissance après 2 coupures/.test(t)));
+  await w.run(20 * 60);
+  assert.ok(cuts(w) > 2);
+});
+
+test('réarmement : rien sans la case, ni redémarrage perdu, et bouton à la main', async () => {
+  const none = await enDefaut('defaut', { rs: false });
+  await none.w.run(60);
+  assert.equal(cuts(none.w), 0);
+  await none.observer.rearm('h1');
+  await none.w.run(8);
+  assert.equal(none.w.on['c-salon'], true);
+  assert.equal(none.w.dead['c-salon'], undefined);
+  await assert.rejects(none.observer.rearm('inconnu'), /Aucun contacteur/);
+  await none.observer.setStop('salon', true);
+  await assert.rejects(none.observer.rearm('h1'), /arrêt forcé/);
+});
+
+test('réarmement : un radiateur arrêté par son propre thermostat n’est pas coupé sans cesse', () => {
+  const now = Date.now();
+  const ask = (t, state) =>
+    needsReset({
+      state,
+      rule: { minutes: 1, tries: 3 },
+      reading: { on: true, power: 0 },
+      zero: now - 40 * MIN,
+      temp: { t },
+      target: 19,
+      eco: 17,
+      now,
+    });
+  assert.equal(ask(18.7), false); // presque à la consigne
+  assert.equal(ask(18.1), true);
+  assert.equal(ask(18.1, { tries: 1, t: 18.1 }), false); // un essai n'a rien changé
+  assert.equal(ask(17.5, { tries: 1, t: 18.1 }), true);
+  assert.equal(ask(16.5, { tries: 3, t: 17 }), false);
+  assert.equal(ask(null), false);
 });

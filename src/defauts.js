@@ -1,5 +1,6 @@
 // Défauts visibles dans les lectures réelles.
 import { BLIND } from './decision.js';
+import { failed, ruleOf } from './rearmement.js';
 import { MIN } from './temps.js';
 
 const LONG_PAUSE = 30; // minutes
@@ -69,7 +70,16 @@ export function findFaults({
     const zero = learned.pauses?.[h.id]?.zero;
     const minutes = zero ? Math.floor((now - zero) / MIN) : 0;
     const cold = t?.t != null && t.t < h.eco;
-    if (!forced && r.on && r.power < 50 && cold && minutes >= LONG_PAUSE)
+    const silent = !forced && r.on && r.power < 50 && minutes >= LONG_PAUSE;
+    const state = learned.resets?.[h.dev];
+    const rule = config.control ? ruleOf({ items: house.heaters }, h.dev) : null;
+    if (silent && failed(state, rule))
+      add(
+        `chauffage:${h.id}`,
+        `${h.room} : toujours aucune puissance après ${state.tries} coupure${state.tries > 1 ? 's' : ''} du courant. Panne, ou radiateur éteint ou réglé plus bas à la main. Nouvel essai demain`,
+      );
+    // Sinon Thermopilote coupe et remet le courant tout seul : pas encore d'alerte.
+    else if (silent && cold && !rule)
       add(
         `chauffage:${h.id}`,
         `${h.room} : allumé, mais aucune puissance depuis plus de ${LONG_PAUSE} min alors que la pièce est froide. Panne, ou radiateur éteint ou réglé plus bas à la main`,

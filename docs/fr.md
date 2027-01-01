@@ -101,6 +101,10 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   le délai choisi, 5 secondes au départ, et reprend après la fermeture, une fois passée sa durée minimale d'arrêt. Sans capteur,
   une chute rapide de température met la pièce en pause. Le seuil est calculé pour chaque pièce, ou choisi à la main. Coche « Cette fenêtre ne s'ouvre jamais » pour
   l'éviter.
+- **Radiateur qui se met en défaut** : certains radiateurs ne chauffent plus tant qu'on n'a pas coupé puis remis le
+  courant. Coche la case de ce chauffage, onglet **Énergie** : allumé à 0 W depuis 30 min dans une pièce trop froide,
+  il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un contacteur qui mesure la puissance.
+  « Réarmer maintenant » le fait tout de suite. Un radiateur souvent en défaut doit être vérifié ou remplacé.
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
 - **Contrat d'électricité** : heures creuses, prix unique, week-end moins cher (avec un jour choisi et des heures
   creuses si ton contrat en a), heures super creuses, Tempo ou EJP. L'écran ne montre que les champs de ton

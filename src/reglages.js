@@ -319,7 +319,14 @@ export function normalizeHouse(raw = {}) {
         ...(item.k === 'window' ? { dev: text(item.dev, 200), inv: Boolean(item.inv) } : {}),
         ...(item.k === 'stairs' ? { to: id(item.to, '') } : {}),
         ...(item.k === 'heater'
-          ? { pm: oneOf(item.pm, ['auto', 'man'], 'auto'), w: number(item.w, 0, 9000, 1000) }
+          ? {
+              pm: oneOf(item.pm, ['auto', 'man'], 'auto'),
+              w: number(item.w, 0, 9000, 1000),
+              // Radiateur qui se met en défaut : couper puis remettre le courant, tant de minutes, tant d'essais.
+              rs: Boolean(item.rs),
+              rsm: number(item.rsm, 1, 15, 1),
+              rsn: number(item.rsn, 1, 5, 3),
+            }
           : {}),
       })),
     people: list(raw.people, 20).map((person, i) => ({

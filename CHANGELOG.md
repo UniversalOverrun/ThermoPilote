@@ -6,6 +6,16 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Radiateur qui se met en défaut : si c'est coché pour ce chauffage, Thermopilote coupe puis remet le courant quand il
+  est allumé sans rien consommer depuis 30 min et que la pièce est trop froide. Durée de coupure et nombre d'essais
+  réglables, puis une alerte. Bouton « Réarmer maintenant ».
+
+### Fixed
+
+- Tempo : plus de « couleur du jour pas encore connue » avant 6 h, quand seule la couleur de la veille manque.
+
 ## [0.1.36] - 2027-01-01
 
 ### Added

@@ -14,7 +14,7 @@ const pending = (order, now) =>
   order?.want !== undefined && !order.ok && now - order.first < CONFIRM ? order.want : null;
 
 /** État de départ des durées minimales : l'ordre en cours, sinon l'état réel du contacteur. */
-export function realStates({ house, readings, orders, virtual, now }) {
+export function realStates({ house, readings, orders, virtual, now, resets = {} }) {
   const states = { ...virtual };
   for (const item of house.items) {
     const reading = item.k === 'heater' && item.dev ? readings[item.id] : null;
@@ -22,6 +22,8 @@ export function realStates({ house, readings, orders, virtual, now }) {
     const want = pending(orders[item.dev], now);
     if (want !== null) states[item.id] = { on: want, since: orders[item.dev].first };
     else if (reading.on !== null) states[item.id] = { on: reading.on, since: reading.changedAt };
+    // Courant coupé exprès pour réarmer le radiateur : il se rallume sans attendre l'arrêt minimal.
+    if (resets[item.dev]?.back && reading.on === false) states[item.id] = { on: false, since: 0 };
   }
   return states;
 }

@@ -1068,6 +1068,20 @@
                 : ''))
         );
       };
+      // Radiateur qui se met en défaut : couper puis remettre le courant.
+      const rearm = (i, p) => {
+        if (!i.dev) return '';
+        const c = D.choices.heater.find((c) => c.value === i.dev),
+          past = D.resets?.[i.dev],
+          off = halted(i.dev);
+        if (c && !c.power)
+          return '<small>Réarmement automatique impossible : ce contacteur ne donne pas sa puissance.</small>';
+        return `${chk(p + 'rs', 'Ce radiateur se met parfois en défaut : couper puis remettre le courant')}${
+          i.rs
+            ? `<small>Quand il est allumé sans rien consommer depuis 30 min et qu'il fait trop froid. Si les essais ne changent rien, tu reçois une alerte et Thermopilote attend le lendemain.</small>${num(p + 'rsm', 'Durée de la coupure', 'min', 1, 15)}${num(p + 'rsn', "Nombre d'essais avant l'alerte", 'essais', 1, 5)}`
+            : ''
+        }${past?.cut ? '<div class="note">Courant coupé en ce moment.</div>' : ''}${past?.wins ? `<small>Reparti ${past.wins} fois après une coupure, ces 30 derniers jours.</small>` : ''}${off ? '' : `<div>${btn('rearm:' + i.id, 'Réarmer maintenant')}</div>`}`;
+      };
       // Vitesse de chauffe : la valeur mesurée se voit, le champ n'apparaît qu'en manuel.
       const speed = (r, i) => {
         const v = D.learned.rates[r.id];
@@ -1144,7 +1158,7 @@
             r = roomOf(i),
             p = 'items.' + x.i + '.',
             a = i.k === 'sensor' || i.k === 'heater';
-          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
+          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + rearm(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
         return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire le carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce, choisis « Pièce » puis trace un rectangle.</p>';
       };
@@ -1628,7 +1642,7 @@
    .filter(([i]) => i.k === 'heater')
    .map(
      ([i, k]) =>
-       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}${halt(i.id, i.dev)}</li>`,
+       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}${rearm(i, 'items.' + k + '.')}${halt(i.id, i.dev)}</li>`,
    )
    .join('')}</ul>${d.waters
    .filter((w) => w.dev || w.id === 'wh')
@@ -2436,7 +2450,7 @@
             y: t === 'sensor' ? f.y + 0.4 : f.y + f.h - 0.4,
             v: 0,
             dev: '',
-            ...(t === 'heater' ? { pm: 'auto', w: 1000 } : {}),
+            ...(t === 'heater' ? { pm: 'auto', w: 1000, rs: false, rsm: 1, rsn: 3 } : {}),
           });
         },
         up: (v) => {
@@ -2543,6 +2557,22 @@
               take(d, count);
               status = d.said;
               document.activeElement?.blur();
+              render();
+            },
+            (m) => {
+              status = m;
+              refreshView();
+            },
+          ),
+        rearm: (b) =>
+          send(
+            b,
+            async () => {
+              if (dirty) await upload();
+              const count = cfgCount;
+              const d = await api('POST', '/api/rearm', { id: b.dataset.a.split(':')[1] });
+              take(d, count);
+              status = d.said;
               render();
             },
             (m) => {
@@ -2839,7 +2869,8 @@
           mark();
           const i = { id: uid(V.tool[0]), k: V.tool, l: V.level, x: snap(x), y: snap(y), v: 0 };
           if (['sensor', 'heater', 'window'].includes(i.k)) i.dev = '';
-          if (i.k === 'heater') Object.assign(i, { pm: 'auto', w: 1000 });
+          if (i.k === 'heater')
+            Object.assign(i, { pm: 'auto', w: 1000, rs: false, rsm: 1, rsn: 3 });
           if (isW(i)) wall(i);
           if (i.k === 'heater') along(i);
           S.items.push(i);

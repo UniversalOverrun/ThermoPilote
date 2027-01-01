@@ -50,6 +50,7 @@ import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { dropLimit, openings, readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey, switchTo } from './gladys.js';
+import { cutPower, followResets, needsReset, ruleOf } from './rearmement.js';
 import { planOrders, realStates } from './commande.js';
 import {
   CONTRACTS,
@@ -115,6 +116,7 @@ export function createObserver({
     emptySince: null,
     powerSeen: {},
     pauses: {},
+    resets: {},
     holds: {},
     delay: {},
     balance: {},
@@ -144,6 +146,7 @@ export function createObserver({
   let recheck = null; // relecture peu après un ordre
   let drops = {}; // baisse qui fait croire à une fenêtre ouverte, par pièce
   let seenInside = {}; // températures vraiment mesurées au dernier passage
+  let resume = null; // fin d'une coupure qui réarme un radiateur
   let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
   let peeking = false;
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
@@ -425,6 +428,13 @@ export function createObserver({
     for (const p of present) learnPresence((memory.people[p.id] ??= {}), p.in, now);
     memory.emptySince = home || !present.length ? null : (memory.emptySince ?? now);
 
+    const byDev = Object.fromEntries(
+      house.items.filter((i) => readings[i.id]).map((i) => [i.dev, readings[i.id]]),
+    );
+    for (const dev of followResets(memory.resets, byDev, now)) {
+      previous[`r:${dev}`] = null;
+      note(now, `r:${dev}`, `${namesOf(dev)} : le radiateur chauffe de nouveau après la coupure`);
+    }
     // En commande, les durées minimales partent de l'état réel des contacteurs.
     if (config.control)
       memory.virtual = realStates({
@@ -433,6 +443,7 @@ export function createObserver({
         orders: memory.orders,
         virtual: memory.virtual,
         now,
+        resets: memory.resets,
       });
     const decision = decide({
       house,
@@ -474,6 +485,8 @@ export function createObserver({
       previous[`t:${room.id}`] = null;
       note(now, `t:${room.id}`, `${room.name} : fin du changement à la main, réglage normal`);
     }
+
+    if (config.control) rearm(decision, temps, readings, now);
 
     const faults = findFaults({
       house: {
@@ -745,7 +758,10 @@ export function createObserver({
     }
   }
   const dayLost = (now) =>
-    Boolean(CONTRACTS[config.contract].days) && !memory.days?.[tariffDay(now)];
+    Boolean(CONTRACTS[config.contract].days) &&
+    // Avant 6 h, c'est encore la nuit du jour Tempo d'avant : le petit prix, quelle que soit la couleur.
+    !(config.contract === 'tempo' && new Date(now).getHours() < 6) &&
+    !memory.days?.[tariffDay(now)];
 
   /** Les nouveaux prix deviennent ceux du contrat le jour venu. */
   let moving = false;
@@ -833,6 +849,55 @@ export function createObserver({
   }
 
   /** Envoie les ordres du moment, arrêts d'abord. Au premier échec, le prochain passage réessaie. */
+  const namesOf = (dev) =>
+    [
+      ...new Set(
+        house.items
+          .filter((i) => i.k === 'heater' && i.dev === dev)
+          .map((i) => roomOf(house, i)?.name)
+          .filter(Boolean),
+      ),
+    ].join(' et ') || 'Chauffage';
+
+  /** Radiateur allumé mais en défaut : le courant est coupé un instant, avant les ordres du passage. */
+  function rearm(decision, temps, readings, now) {
+    for (const h of decision.heaters) {
+      const dev = house.items.find((i) => i.id === h.id)?.dev;
+      if (!dev || h.forced) continue;
+      const rule = ruleOf(house, dev);
+      const room = house.rooms.find((r) => r.id === h.room);
+      const need =
+        h.on &&
+        needsReset({
+          state: memory.resets[dev],
+          rule,
+          reading: readings[h.id],
+          zero: memory.pauses[h.id]?.zero,
+          temp: temps[h.room],
+          target: h.target,
+          eco: room.t[1],
+          now,
+        });
+      if (need) {
+        const { minutes } = rule;
+        const { tries } = cutPower(memory.resets, dev, { minutes, now, t: temps[h.room].t });
+        previous[`r:${dev}`] = null;
+        note(
+          now,
+          `r:${dev}`,
+          `${namesOf(dev)} : allumé à 0 W depuis 30 min, courant coupé ${minutes} min pour le réarmer (essai ${tries} sur ${rule.tries})`,
+        );
+      }
+      const { cut } = memory.resets[dev] ?? {};
+      if (!cut) continue;
+      h.on = false;
+      h.state = 'Courant coupé un instant pour réarmer le radiateur';
+      clearTimeout(resume);
+      resume = setTimeout(() => observer.refresh(), cut.minutes * MIN + 2e3);
+      resume.unref?.();
+    }
+  }
+
   async function command({ decision, meter, now }) {
     const { send, waits, faults } = planOrders({
       house,
@@ -1204,6 +1269,26 @@ export function createObserver({
           : 'La commande des appareils est décochée : éteins-le aussi toi-même'
       }. Coupe le disjoncteur avant toute intervention.`;
     },
+    /** Réarmer tout de suite : coupe puis remet le courant du contacteur de ce chauffage. */
+    async rearm(id) {
+      const refuse = (text) => Object.assign(new Error(text), { status: 400 });
+      const item = house.items.find((i) => i.id === id && i.k === 'heater');
+      if (!item?.dev) throw refuse('Aucun contacteur choisi pour ce chauffage');
+      if (!config.control) throw refuse('La commande des appareils est décochée');
+      if (house.stops[item.dev]) throw refuse('Ce chauffage est en arrêt forcé');
+      const minutes = item.rsm;
+      if (running) await running;
+      const { heaters = [] } = live?.decision ?? {};
+      const own = heaters.find((h) => h.ids.includes(id));
+      if (!own?.real) throw refuse('Ce chauffage est déjà éteint : rien à couper');
+      const now = clock();
+      cutPower(memory.resets, item.dev, { minutes, now, counted: false });
+      previous[`r:${item.dev}`] = null;
+      const names = namesOf(item.dev);
+      note(now, `r:${item.dev}`, `${names} : courant coupé ${minutes} min, demandé à la main`);
+      await refresh(true);
+      return `${names} : courant coupé ${minutes} min, puis remis si la pièce a besoin de chauffer`;
+    },
     /**
      * Change le mode d'une pièce : pendant quelques heures, jusqu'au prochain changement, ou pour de
      * bon. `mode` vaut 'auto' pour revenir au fonctionnement habituel.
@@ -1381,6 +1466,12 @@ export function createObserver({
         estimates: estimates(config.nightRanges),
         config: shown,
         lost: memory.lost ? { at: memory.lost.at, lines: memory.lost.lines } : null,
+        resets: Object.fromEntries(
+          Object.entries(memory.resets).map(([dev, r]) => [
+            dev,
+            { cut: Boolean(r.cut), wins: r.wins?.length ?? 0 },
+          ]),
+        ),
         linked: Boolean(access),
         // Adresse de l'interface sur le réseau de la maison, une fois l'adresse et le port connus.
         site: host.ip && port ? `${host.ip}:${port}` : null,

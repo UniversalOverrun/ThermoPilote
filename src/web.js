@@ -195,6 +195,12 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
       const said = await observer.setStop(id, on);
       return { body: { ...observer.snapshot(), said } };
     },
+    'POST /api/rearm': async (req) => {
+      const { id } = await readJson(req);
+      if (typeof id !== 'string') return { status: 400, body: { error: 'Demande incomplète' } };
+      const said = await observer.rearm(id);
+      return { body: { ...observer.snapshot(), said } };
+    },
     'POST /api/link': async (req) => {
       const { email, password } = await readJson(req);
       if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {

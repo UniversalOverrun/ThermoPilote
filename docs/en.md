@@ -8,6 +8,8 @@ going over the limit you choose. It follows presence, off-peak hours and habits,
 **At first it only watches and explains.** It switches devices only when you tick "Control the devices".
 
 - **Power**: the water heater goes first, then each room in turn. Heater power is learned or typed.
+- **Heater that trips**: if ticked for that heater, when it is on but draws nothing for 30 min in a cold room, its
+  power is cut for 1 min then restored, up to 3 times, then an alert is sent.
 - **Rooms**: comfort, night, eco, away and frost protection. Heating starts early to be ready on time.
 - **Water heater**: at the end of off-peak hours, for a daily time that is automatic or chosen. Five modes.
 - **Absences**: start and end with date and time. The home is warm when you return. Heating may restart hours
