@@ -234,7 +234,11 @@ test('ballon chaud : alimenté jusqu’au bout de la plage, sans prendre la plac
   const now = at('2026-12-30T15:30');
   const ranges = { off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto', wh_use: 'evening' };
   const end = at('2026-12-30T16:52');
-  const water = { run: end, day: { key: at('2026-12-30T13:52'), used: 1.6, hot: true } };
+  const water = {
+    run: end,
+    day: { key: at('2026-12-30T13:52'), used: 1.6, hot: true },
+    restAt: now,
+  };
   const slot = waterSlot({ config: config(ranges), house: maison(), water, now });
   assert.deepEqual([slot.on, slot.run], [true, end]);
   const given = (max_power, real = true, changedAt = at('2026-12-30T13:52')) =>

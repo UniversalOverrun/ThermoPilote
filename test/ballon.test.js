@@ -151,6 +151,39 @@ test('automatique : retour à 14 h après une nuit de chauffe, le ballon reste c
   assert.equal(water('14:10').on, true);
 });
 
+test('eau plutôt le soir, choisi à la main : l’après-midi seulement, et l’heure annoncée le dit', () => {
+  const { log } = vie({
+    conf: { wh_use: 'evening' },
+    from: '2026-12-10T13:52',
+    days: 2,
+    need: () => 1.5,
+  });
+  assert.ok(log.length && log.every((l) => hour(l.at) >= '13:52' && hour(l.at) <= '16:52'));
+  const { water } = decide(
+    entree({
+      now: at('2027-01-01T17:30'),
+      config: config({ off_peak: RANGES, wh_time: 'auto', wh_use: 'evening' }),
+      learned: { water: { day: { key: at('2027-01-01T13:52'), used: 1.6, hot: true } } },
+    }),
+  );
+  assert.equal(water.next, at('2027-01-02T13:52'));
+});
+
+test('ballon chaud la nuit, eau utilisée le matin : l’après-midi il garde sa priorité', () => {
+  const now = at('2027-01-01T14:10');
+  const given = (restAt) =>
+    decide(
+      entree({
+        now,
+        config: config({ off_peak: RANGES, wh_time: 'auto', max_power: 5000 }),
+        learned: { water: { day: { key: at('2027-01-01T00:52'), used: 2, hot: true }, restAt } },
+        whReading: { on: false, power: 0, powerAt: now, changedAt: at('2027-01-01T05:52') },
+      }),
+    ).water;
+  assert.equal(given(at('2027-01-01T04:00')).needs, true);
+  assert.equal(given(at('2027-01-01T14:05')).needs, false);
+});
+
 test('complément de l’après-midi : ballon chaud, sa puissance va aux chauffages', () => {
   const given = (power) =>
     decide(

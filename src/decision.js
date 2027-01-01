@@ -506,7 +506,7 @@ export function decide(given) {
     const spare = Boolean(
       water.on &&
       !water.asked &&
-      memory.day?.hot &&
+      memory.restAt >= (currentRange(own.ranges, now)?.start ?? now) &&
       (water.refill || water.why.includes('déjà chaud')),
     );
     // Pendant une absence, l'heure de la prochaine chauffe ; null : seulement après le retour.
@@ -647,7 +647,10 @@ export function decide(given) {
     };
     const stopped = held && hold.t === null;
     const airing = Boolean(windows[room.id]?.open);
-    if (!held && !own.fixed && target !== null && own.mode === 'Confort' && rises) target += 1;
+    if (!held && !own.fixed && target !== null && own.mode === 'Confort' && rises) {
+      target += 1;
+      rooms[room.id].why += '. 1 °C de plus avant la fin des heures creuses';
+    }
     // Jour rouge ou pointe : un peu moins chaud, sans descendre sous la consigne d'absence.
     const saves =
       dear &&

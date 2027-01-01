@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Eau utilisée depuis la dernière chauffe : le complément de l'après-midi passe de nouveau avant les chauffages, jusqu'à
+  ce que le ballon soit chaud.
+- Le degré ajouté avant la fin des heures creuses est expliqué sur la carte de la pièce.
+
 ## [0.1.46] - 2027-01-01
 
 ### Added

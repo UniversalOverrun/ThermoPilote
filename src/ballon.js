@@ -153,7 +153,10 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, peop
   // Alimenté sans consommer, avec une mesure plus récente que l'allumage : son thermostat a coupé.
   const since = Math.max(day.heat ?? 0, reading.changedAt ?? 0);
   const fresh = (reading.powerAt ?? 0) > (reading.changedAt ?? 0);
-  if (day.hot || !fresh || now - since < 10 * MIN) return;
+  if (!fresh || now - since < 10 * MIN) return;
+  // L'eau est chaude maintenant, et pas seulement à une heure passée de la journée.
+  memory.restAt = now;
+  if (day.hot) return;
   day.hot = true;
   memory.fullAt = now;
   memory.short = 0;
