@@ -628,11 +628,15 @@ const energy = withLive((s, { settings }) => {
   const peak = peakOf(s);
   // La réserve prise en attendant le compteur n'est pas un vrai manque de puissance : on montre une estimation.
   const waiting = power.late && !power.over;
-  // Sous un graphique : l'heure creuse et ce qui cloche, rien d'autre. Le détail est sur les autres cartes.
+  // Sous un graphique : l'heure creuse, le chauffe-eau et ce qui cloche. Le détail est sur les autres cartes.
+  const tankText = (tanks.length ? tanks : [water])
+    .map((w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.`)
+    .join(' ');
   const held = tanks.filter((w) => w.wait).map((w) => `${w.name} : ${w.wait}.`);
   const brief = [
     stopsText(s).trim(),
     peak ? `${peak.long}.` : '',
+    tankText,
     power.over ? 'La maison dépasse sa puissance maximale.' : '',
     ...held,
   ]
@@ -673,7 +677,7 @@ const energy = withLive((s, { settings }) => {
               type: 'text',
               variant: 'body',
               text: cut(
-                `${stopsText(s)}${(tanks.length ? tanks : [water]).map((w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.`).join(' ')}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}`,
+                `${stopsText(s)}${tankText}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}`,
                 300,
               ),
             },

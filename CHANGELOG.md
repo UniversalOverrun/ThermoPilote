@@ -14,8 +14,8 @@ Les changements visibles de Thermopilote. Le format suit
 ### Changed
 
 - « Attend que le compteur soit à jour » devient « Attend quelques minutes, le temps de mesurer la puissance libre ».
-- Carte Énergie avec un graphique : moins de texte dessous. Il ne reste que l'heure creuse ou pleine, un arrêt forcé, un
-  dépassement ou une attente du chauffe-eau.
+- Carte Énergie avec un graphique : moins de texte dessous. Il reste l'heure creuse ou pleine, le chauffe-eau, et un
+  arrêt forcé ou un dépassement s'il y en a.
 
 ## [0.1.37] - 2027-01-01
 
