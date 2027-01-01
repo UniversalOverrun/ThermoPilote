@@ -427,6 +427,13 @@
       .key span {
         flex: 1;
       }
+      /* Largeur gardée : un nom long ne change pas de ligne quand l'appareil s'allume. */
+      .key b {
+        flex: none;
+        min-width: 5.8em;
+        text-align: right;
+        white-space: nowrap;
+      }
       ul {
         list-style: none;
         margin: 0;
@@ -1959,7 +1966,7 @@
                 ? { w: 0, idle: 'éteint' }
                 : x.real == null || x.realPower == null || (x.readAt ?? 0) < (x.changedAt ?? 0)
                   ? { w: x.real || x.on ? x.power : 0, about: true, idle: 'éteint' }
-                  : { w: x.realPower < 50 ? 0 : x.realPower, idle: 'allumé, en pause' },
+                  : { w: x.realPower < 50 ? 0 : x.realPower, idle: 'en pause' },
             own = [
               ...d.waters
                 .filter((w) => w.dev)
