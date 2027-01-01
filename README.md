@@ -124,7 +124,15 @@ le chauffe-eau** et **Réglages rapides**. La carte Énergie
 peut montrer toute la maison, avec une couleur par pièce. La carte d'une pièce montre l'état du chauffage, avec un cadran de
 thermostat et des boutons, ou sa consommation, avec le graphique de ton choix.
 
-![Trois cartes : Maison, une pièce et chauffe-eau](docs/images/guide/cartes.png)
+![Un tableau de bord Gladys avec les cinq cartes, maison d'exemple](docs/images/guide/tableau-maison.jpg)
+
+Tu peux aussi faire une page par pièce, ou une page de consommation :
+
+![La page d'une chambre](docs/images/guide/tableau-piece.jpg)
+
+![La page de consommation de la maison](docs/images/guide/tableau-consommation.jpg)
+
+Comment les faire, étape par étape : [mode d'emploi, partie 6](docs/fr.md#6-les-tableaux-de-bord).
 
 ## Installer
 

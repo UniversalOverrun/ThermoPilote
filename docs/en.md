@@ -159,23 +159,83 @@ At the top, what needs your attention. Below, each decision with its reason. One
 
 ![Settings tab: sections to open](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/reglages.png)
 
-## 6. Dashboard cards
+## 6. Dashboards
 
-![Three cards with their buttons](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/cartes.png)
+The pictures in this part come from a real Gladys dashboard, in French, filled with an example home.
 
-1. **Open the interface**, even through Gladys Plus, if you can reach your home network.
-2. **+ 0.5 °C** and **− 0.5 °C** change the room temperature.
-3. **Change mode** picks a mode and how long it lasts, or a forced stop.
-4. **Something unusual**, on the water heater: no hot water left, a lot of water used, or guests tonight. It ends by
-   itself once the water is hot, and does not change what has been learned.
+![A Gladys dashboard with the five Thermopilote cards](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-maison.jpg)
 
-There are five cards: **Home**, **Energy and water heater**, **Absence**, **One room or the water heater** and **Quick
-settings**.
+Thermopilote adds five cards to Gladys:
 
-- The room card has two types: **heating state**, with a thermostat dial, and **energy use**. Add it twice to have both.
-- To show the water heater, pick it in the settings of the room card.
-- The energy card can show a chart of the whole home instead of the list of rooms.
-- With several bedrooms, the **Réglages** tab tells which one is "Bedroom 1", "Bedroom 2"…
+- **Home**: the drawing of your home, each room's temperature and target, off-peak or peak hours, and the mode.
+- **Energy and water heater**: planned power, power still available, total read on the meter, and the state of each room
+  or a chart.
+- **Absence**: departure, return, restart time and frost protection.
+- **One room or the water heater**: pick which one in the card settings.
+- **Quick settings**: automatic or manual, summer, maximum power, faults.
+
+"≈" in front of a value means it is estimated, for example in a room without a sensor.
+
+### Add a card
+
+![The "new widget" panel of Gladys, with the Thermopilote cards at the bottom](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-ajouter.jpg)
+
+1. Open the dashboard, press the pencil at the top right, then a **+** where you want the card.
+2. In the panel, scroll down to the integration widgets and pick a Thermopilote card.
+3. Fill in the card settings if it has some, then save.
+
+To create a new page, use the **+** next to the names of your dashboards. To change a card, press its gear.
+
+![The settings of the room card](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-carte.jpg)
+
+You can add the same card several times with different settings.
+
+### Example: one page per room
+
+![A bedroom page: thermostat, 24 h dial and bars over 14 days](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-piece.jpg)
+
+This page holds the **One room or the water heater** card three times, set to the same bedroom:
+
+1. type **heating state**: a thermostat dial with target, temperature, humidity and mode. The sensor's battery and signal
+   are at the top left, in red when weak;
+2. type **energy use** with the 24 h dial: when the room was heated;
+3. type **energy use** with bars over 14 days.
+
+With several bedrooms, the **Réglages** tab of the interface tells which one is "Bedroom 1", "Bedroom 2"…
+
+### Example: an energy page
+
+![Three charts of the whole home: total, share over 7 days and temperatures](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-consommation.jpg)
+
+This is the **Energy and water heater** card, added three times with a different chart: total of the home with its cost,
+share of each room over 7 days, and temperatures over 24 h. You can also pick the list of rooms, live watts, a 24 h dial,
+rings, or bars over 14 days.
+
+### How rooms are named on the drawing
+
+![The Home card with numbers, with temperatures only and with bubbles](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-dessin.jpg)
+
+The **Home** card settings offer four choices: names on the sides (first picture of this part), numbers, temperatures
+only, or bubbles.
+
+### Control from the cards
+
+![The "change mode" and "plan an absence" forms opened in the cards](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-boutons.jpg)
+
+Drawings do not react to touch: use the buttons.
+
+- **+ 0.5 °C** and **− 0.5 °C** change the room temperature.
+- **Change mode** picks a mode and how long it lasts, or a forced stop.
+- **Plan an absence** asks for departure and return.
+- **Something unusual**, for hot water: no hot water left, a lot of water used, or guests tonight. It ends by itself once
+  the water is hot, and does not change what has been learned.
+- **Open the interface** works even through Gladys Plus, if you can reach your home network.
+
+### On a phone
+
+![The same pages on a phone](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-telephone.jpg)
+
+Cards stack on top of each other and pages move to the bottom of the screen. Put the card you check most first.
 
 ## 7. The water heater
 
