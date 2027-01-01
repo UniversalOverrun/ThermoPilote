@@ -121,10 +121,36 @@ const pending = (snapshot) => ({
   ],
 });
 const stale = (snapshot) => snapshot.now - snapshot.live.at > 5 * 60e3;
+/**
+ * Une info, une ligne : chaque phrase d'une carte va à la ligne. Gladys garde les retours à la ligne des
+ * textes « body ». Le point d'un nom (« Ch. Nord ») ne coupe rien.
+ */
+export const perLine = (text, names = []) => {
+  const dotted = names.filter((name) => /[.!?] /.test(name ?? ''));
+  const hide = (name) => name.replace(/([.!?]) /g, '$1\u0000');
+  return dotted
+    .reduce((all, name) => all.replaceAll(name, hide(name)), text)
+    .replace(/([.!?]) +(?=[\p{Lu}≈])/gu, '$1\n')
+    .replaceAll('\u0000', ' ')
+    .replace(/ *\n+ */g, '\n');
+};
+const inLines = (content, house) => {
+  const names = house
+    ? [...house.rooms, house.wh, ...(house.tanks ?? []), ...house.items].map((x) => x?.name ?? x?.n)
+    : [];
+  for (const c of content.components) {
+    if (c.type !== 'text' || c.variant !== 'body') continue;
+    c.text =
+      typeof c.text === 'string'
+        ? perLine(c.text, names)
+        : Object.fromEntries(Object.entries(c.text).map(([k, v]) => [k, perLine(v, names)]));
+  }
+  return content;
+};
 const withLive = (get) => async (observer, request) => {
   const s = observer.snapshot();
-  if (!s.live) return pending(s);
-  const content = get(s, request);
+  if (!s.live) return inLines(pending(s));
+  const content = inLines(get(s, request), s.house);
   if (stale(s))
     content.components.unshift({
       type: 'text',
@@ -421,7 +447,9 @@ const house = withLive((s, { settings }) => {
             ? SUMMER_ON
             : SUMMER
           : cut(
-              `${s.config.control ? '' : 'Observation. '}${houseText(s)} ${stopsText(s)}${note ? `${note}.` : ''}`.trim(),
+              `${s.config.control ? '' : 'Observation. '}${houseText(s)}\n${stopsText(s)}${note ? `\n${note}.` : ''}`
+                .replace(/\s*\n+/g, '\n')
+                .trim(),
               300,
             ),
       },
@@ -571,7 +599,7 @@ const direct = (s) => {
     rough ? '≈ : estimé, en attendant la mesure.' : '',
   ]
     .filter(Boolean)
-    .join(' ');
+    .join('\n');
   return {
     components: [
       {
@@ -631,7 +659,7 @@ const energy = withLive((s, { settings }) => {
   // Sous un graphique : l'heure creuse, le chauffe-eau et ce qui cloche. Le détail est sur les autres cartes.
   const tankText = (tanks.length ? tanks : [water])
     .map((w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.`)
-    .join(' ');
+    .join('\n');
   const held = tanks.filter((w) => w.wait).map((w) => `${w.name} : ${w.wait}.`);
   const brief = [
     stopsText(s).trim(),
@@ -677,7 +705,7 @@ const energy = withLive((s, { settings }) => {
               type: 'text',
               variant: 'body',
               text: cut(
-                `${stopsText(s)}${tankText}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}`,
+                `${[stopsText(s).trim(), tankText].filter(Boolean).join('\n')}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}`,
                 300,
               ),
             },
@@ -963,7 +991,7 @@ const useTiles = (use, power) => [
 const useText = (use, now) => {
   if (!use) return '';
   const counted = Math.min(30, Math.max(1, (now - use.since) / (24 * HOUR)));
-  return ` ${use.today.hours >= 1 / 60 ? `Chauffé ${lasting(use.today.hours)} aujourd’hui. ` : ''}7 jours : ${kwh(use.week.kwh)} kWh, 30 jours : ${kwh(use.month.kwh)} kWh, soit ${kwh(use.month.kwh / counted)} kWh par jour. ${sinceText(use, now)}`;
+  return `\n${use.today.hours >= 1 / 60 ? `Chauffé ${lasting(use.today.hours)} aujourd’hui.\n` : ''}7 jours : ${kwh(use.week.kwh)} kWh.\n30 jours : ${kwh(use.month.kwh)} kWh.\nMoyenne : ${kwh(use.month.kwh / counted)} kWh par jour.\n${sinceText(use, now)}`;
 };
 /**
  * Le graphique de consommation choisi sur la carte. « Courbe » : la consommation de chaque jour. La
@@ -1114,11 +1142,16 @@ const windowState = (s, room) => {
       ? [T('Ouverte', 'Open'), 'warning']
       : [T('Sans doute ouverte', 'Probably open'), 'warning'];
   const sensors = (s.live.openings ?? []).filter((o) => o.roomId === room.id);
-  if (!sensors.length) return [T('Pas de capteur', 'No sensor'), 'neutral'];
+  if (!sensors.length) return null;
   if (sensors.some((o) => o.ok && o.open)) return [T('Ouverte', 'Open'), 'warning'];
   if (sensors.some((o) => !o.ok)) return [T('Capteur muet', 'Sensor silent'), 'danger'];
   return [T('Fermée', 'Closed'), 'success'];
 };
+/** Ligne « Fenêtre » : rien sans capteur, sauf si une fenêtre ouverte est devinée. */
+const windowRow = (state) =>
+  state ? [{ label: T('Fenêtre', 'Window'), value: state[0], color: state[1] }] : [];
+/** « À vérifier », sur sa propre ligne. */
+const wrongText = (wrong) => (wrong ? `À vérifier : ${wrong.text}.\n` : '');
 /** Arrêt forcé d'une pièce : le texte à montrer, et s'il concerne tous ses chauffages. */
 const stopped = (heaters) => {
   const count = heaters.filter((h) => h.forced).length;
@@ -1194,7 +1227,7 @@ const thermostatCard = (s, found) => {
   const shown = thermostatOf(s, found);
   const own = s.live.decision.rooms[found.id];
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
-  const [open, openColor] = windowState(s, found);
+  const open = windowState(s, found);
   const items = new Set(
     s.house.items.filter((i) => roomOf(s.house, i)?.id === found.id).map((i) => i.id),
   );
@@ -1220,12 +1253,12 @@ const thermostatCard = (s, found) => {
         fit: 'contain',
         alt: cut(`Thermostat : ${found.name}, ${shown.mode ?? ''}, ${shown.state.label}`, 100),
       },
-      { type: 'status', items: [{ label: T('Fenêtre', 'Window'), value: open, color: openColor }] },
+      ...(open ? [{ type: 'status', items: windowRow(open) }] : []),
       {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${stop.text}${wrong ? `À vérifier : ${wrong.text}. ` : ''}${stop.all ? '' : `${own?.hold ? heldText(own.hold, s.now) : (own?.why ?? '')}. `}${[...new Set(heaters.map((h) => h.state))].join('. ')}.`,
+          `${stop.text}${wrongText(wrong)}${stop.all ? '' : `${own?.hold ? heldText(own.hold, s.now) : (own?.why ?? '')}. `}${[...new Set(heaters.map((h) => h.state))].join('. ')}.`,
           300,
         ),
       },
@@ -1274,7 +1307,7 @@ const stateCard = (s, found, graph) => {
   const heaters = s.live.decision.heaters.filter((h) => h.rooms.includes(found.id));
   const own = s.live.decision.rooms[found.id];
   const real = realState(heaters);
-  const [open, openColor] = windowState(s, found);
+  const open = windowState(s, found);
   const target = heaters[0]?.target;
   const items = new Set(
     s.house.items.filter((i) => roomOf(s.house, i)?.id === found.id).map((i) => i.id),
@@ -1303,11 +1336,11 @@ const stateCard = (s, found, graph) => {
       ...(target == null
         ? []
         : [{ type: 'value', label: T('Consigne', 'Target'), value: target, unit: '°C' }]),
-      stateImage(s, found, [real.value.fr, target ?? null, open.fr], graph),
+      stateImage(s, found, [real.value.fr, target ?? null, open?.[0].fr ?? null], graph),
       {
         type: 'status',
         items: [
-          { label: T('Fenêtre', 'Window'), value: open, color: openColor },
+          ...windowRow(open),
           ...(dampness(s, found)
             ? [{ label: T('Humidité', 'Humidity'), value: dampness(s, found) }]
             : []),
@@ -1331,7 +1364,7 @@ const stateCard = (s, found, graph) => {
               type: 'text',
               variant: 'body',
               text: cut(
-                `${wrong ? `À vérifier : ${wrong.text}. ` : ''}${stop.text}${held}${own && !stop.all ? `${own.why}. ` : ''}${[...new Set(heaters.map((h) => h.state))].join('. ')}.`,
+                `${wrongText(wrong)}${stop.text}${held}${own && !stop.all ? `${own.why}. ` : ''}${[...new Set(heaters.map((h) => h.state))].join('. ')}.`,
                 300,
               ),
             },
@@ -1558,7 +1591,7 @@ const waterState = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${wrong ? `À vérifier : ${wrong.text}. ` : ''}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
+          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
           300,
         ),
       },
@@ -1733,7 +1766,7 @@ const settings = withLive((s) => ({
       variant: 'body',
       text: cut(
         s.live.faults.length
-          ? `À vérifier : ${s.live.faults.map((f) => f.text).join('. ')}`
+          ? `À vérifier :\n${s.live.faults.map((f) => f.text).join('\n')}`
           : 'Aucun défaut vu.',
         300,
       ),

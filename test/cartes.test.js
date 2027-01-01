@@ -10,6 +10,7 @@ import { toPng } from '../src/image.js';
 import { normalizeHouse } from '../src/reglages.js';
 import { LOOKS } from '../src/styles.js';
 import { drawHouse } from '../src/vue.js';
+import { perLine } from '../src/widgets.js';
 
 const room = (id, name, more = {}) => ({ id, name, x: 0, y: 0, w: 3, h: 3, l: 0, ...more });
 const placesOf = (house) => Object.fromEntries(house.rooms.map((r) => [r.id, r.place]));
@@ -180,4 +181,13 @@ test('alertes : une fois par panne, rappel des urgentes, rien pour un défaut br
   assert.deepEqual(memory, {});
   assert.deepEqual(send([sensor(3)], end + 95 * MIN), []);
   assert.equal(send([sensor(3)], end + 100 * MIN).length, 1);
+});
+
+test('une info par ligne : chaque phrase à la ligne, sauf le point d’un nom', () => {
+  assert.equal(
+    perLine('Mode Éco : il est 17.2 h. Retour le 2 janv. à 15h00. Ch. Nord : éteint. ≈ : estimé.', [
+      'Ch. Nord',
+    ]),
+    'Mode Éco : il est 17.2 h.\nRetour le 2 janv. à 15h00.\nCh. Nord : éteint.\n≈ : estimé.',
+  );
 });

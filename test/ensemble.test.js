@@ -263,7 +263,20 @@ test('carte « Une pièce » : la pièce se choisit dans une liste sur la carte'
   assert.equal((await card({ card: 'kitchen1' })).title, 'Cuisine');
   assert.equal((await card({ card: 'kitchen1' })).list, undefined);
   assert.equal((await card({ card: 'bedroom1', room: 'CUIS' })).title, 'Cuisine');
-  assert.match((await card({ card: 'bedroom7' })).text, /Aucune pièce « Chambre 7 ».*Chambre 1 = /);
+  assert.match(
+    (await card({ card: 'bedroom7' })).text,
+    /Aucune pièce « Chambre 7 »\.\n.*Chambre 1 = /,
+  );
+  // Sans capteur de fenêtre : pas de ligne « Fenêtre ».
+  for (const graph of ['auto', 'cadran'])
+    for (const place of ['kitchen1', 'bedroom1']) {
+      const { data } = await gladys.fake.widgetGet('piece', {
+        settings: { card: place, view: 'etat', graph },
+      });
+      const list = (data.content ?? data).components;
+      const rows = list.filter((c) => c.type === 'status').flatMap((c) => c.items);
+      assert.equal(JSON.stringify(rows).includes('Pas de capteur'), false);
+    }
   // Anciennes cartes. Sans rien choisir, chaque numéro montre déjà une pièce différente.
   assert.equal((await card({ card: '1' })).title, 'Salon');
   assert.equal((await card({ card: '2' })).title, 'Cuisine');
