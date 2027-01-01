@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Interface : la page Réglages est rangée par sujet. Chaque partie montre sa valeur du moment et s'ouvre d'un appui ; les
+  « réglages fins » sont rangés avec leur sujet. Aucun réglage ne disparaît.
+
 ## [0.1.33] - 2027-01-01
 
 ### Added

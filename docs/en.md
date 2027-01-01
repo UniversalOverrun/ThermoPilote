@@ -112,7 +112,7 @@ the card keeps the real departure.
 
 Create a Gladys scene with the **Thermopilote alert** trigger and a **Send a message** action using the
 "Alert text" variable. Each problem is sent once, after 5 minutes. Urgent ones come back every 24 hours.
-The **Réglages** tab of the interface has a test button.
+The **Réglages** tab of the interface has a test button, under **Alertes sur ton téléphone**.
 
 ## Connection badge
 

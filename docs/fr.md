@@ -177,7 +177,7 @@ Dans l'onglet **Énergie**, clique sur **Arrêt forcé (maintenance)** (1) sous 
    pour tout recevoir, ou choisis « Urgentes ».
 2. Ajoute l'action **Envoyer un message**, choisis la personne, et mets la variable « Texte de l'alerte ».
    Le message passe par le moyen déjà réglé dans ta Gladys, comme Telegram.
-3. Dans l'interface, onglet **Réglages**, clique sur **Envoyer une alerte d'essai**.
+3. Dans l'interface, onglet **Réglages**, partie **Alertes sur ton téléphone**, clique sur **Envoyer une alerte d'essai**.
 
 Une panne est envoyée après 5 minutes, une seule fois. Si elle est urgente et toujours là, elle revient
 toutes les 24 h. Urgent : arrêt ou marche refusés, contacteur collé ou introuvable, puissance dépassée,
@@ -211,7 +211,7 @@ Il n'y a jamais « Cloud » : tout passe par ton réseau.
 
 ## Réglages
 
-Tous les réglages de la **Configuration** Gladys sont aussi dans l'onglet **Réglages** de l'interface.
+Tous les réglages de la **Configuration** Gladys sont aussi dans l'onglet **Réglages** de l'interface, rangés par sujet : appuie sur une partie pour l'ouvrir.
 Un changement d'un côté se retrouve de l'autre. Avant
 d'enregistrer dans Gladys, quitte sa page Configuration puis rouvre-la depuis la liste des
 intégrations. Ne l'actualise pas : Gladys 5.3.8 affiche alors des valeurs par défaut, et les
