@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.56] - 2027-01-01
+
 ### Added
 
 - Panneaux solaires, au choix : le courant en trop chauffe l'eau, puis une pièce occupée (1 °C de plus), ou l'un des deux
@@ -824,7 +826,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.55...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.56...HEAD
+[0.1.56]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.55...v0.1.56
 [0.1.55]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.54...v0.1.55
 [0.1.54]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.53...v0.1.54
 [0.1.53]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.52...v0.1.53
