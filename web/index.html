@@ -1599,7 +1599,7 @@
             origin = (from, wait = 'Par défaut, pas encore appris') =>
               ({ learned: 'Appris', man: 'Choisi à la main' })[from] ?? wait,
             typed = 'Valeur saisie, pas encore mesurée',
-            drop = (v) => (v ? `${n1(v)} °C en 15 min` : 'jamais'),
+            drop = (v) => (v ? `${n1(v)} °C` : 'jamais'),
             word = (L) => {
               const share = `${Math.round(L.trust * 100)} %`;
               if (L.sensor === 'mute')
@@ -1679,25 +1679,21 @@
                       ['Puissance du chauffage', W(L.power), '', origin(L.from.power, typed)],
                     ]
                   : []),
+              ],
+              missing = values.filter((v) => !v[1]).map((v) => v[2]),
+              known = values.filter((v) => v[1]),
+              // Même unité pour les deux : la perte normale, et celle qui fait croire à une fenêtre ouverte.
+              cooling = [
                 [
-                  "Refroidissement, s'il fait 10 °C de moins dehors",
-                  L.cools && `${n1(L.cools)} °C par heure`,
-                  'refroidissement',
-                  'Appris',
+                  'Normal, fenêtre fermée',
+                  L.cools ? `${(L.cools / 4).toFixed(2).replace('.', ',')} °C` : '–',
+                  '',
+                  L.cools ? "Appris, s'il fait 10 °C de moins dehors" : 'Pas encore mesuré',
                 ],
                 ...(L.drop == null
                   ? []
-                  : [
-                      [
-                        'Fenêtre crue ouverte si la pièce perd',
-                        drop(L.drop),
-                        '',
-                        origin(L.from.drop),
-                      ],
-                    ]),
-              ],
-              missing = values.filter((v) => !v[1]).map((v) => v[2]),
-              known = values.filter((v) => v[1]);
+                  : [['Fenêtre crue ouverte à partir de', drop(L.drop), '', origin(L.from.drop)]]),
+              ];
             return `<div class="side st"><div class="row sp"><h3>${esc(L.name)}</h3><b><span class="dot ${dot}"></span>${title}</b></div>${
               L.count
                 ? `<div class="track"><i style="width:${Math.min(100, (L.days / 7) * 100)}%"></i></div><small>${L.days >= 7 ? '7 jours de mesures ou plus' : `${n1(L.days)} jour${L.days >= 2 ? 's' : ''} de mesures sur 7`}</small>`
@@ -1706,7 +1702,7 @@
               L.links.length
                 ? `<div><b>Écart habituel, chauffage éteint</b><ul class="calc">${L.links.map((k) => row([`Face à ${esc(k.name)}`, gap(k.gap)])).join('')}</ul></div>`
                 : ''
-            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}</div>`;
+            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}<div><b>Refroidissement en 15 minutes</b><ul class="calc">${cooling.map(row).join('')}</ul></div>${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}</div>`;
           };
           return `<div class="st"><h2>Ce que Thermopilote a appris</h2><p>Quand les capteurs marchent, chaque pièce apprend ses habitudes. Elles servent à estimer sa température le jour où son capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.</p><small>Ici, tout est à lire seulement. Chaque valeur dit si elle est apprise, par défaut ou choisie à la main.</small></div>${
             all.length
