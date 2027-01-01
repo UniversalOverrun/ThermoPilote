@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.51] - 2027-01-01
+
 ### Fixed
 
 - Chauffage d'appoint, sèche-linge, poêle ou grand soleil : une pièce qui monte sans son radiateur n'apprend plus rien de
@@ -750,7 +752,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.50...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.51...HEAD
+[0.1.51]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.50...v0.1.51
 [0.1.50]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.49...v0.1.50
 [0.1.49]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.48...v0.1.49
 [0.1.48]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.47...v0.1.48
