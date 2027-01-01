@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Fenêtre sans capteur : la pièce doit aussi être plus froide que ses heures les plus fraîches des dernières 24 h. La fin
+  d'une douche, d'un appoint ou une porte ouverte sur une pièce froide ne donne presque plus de fausse alerte.
+
 ## [0.1.52] - 2027-01-01
 
 ### Fixed

@@ -7,6 +7,9 @@ const USUAL = 2 * HOUR; // durée qui donne la température habituelle du moment
 const WARM = 4 * HOUR; // durée sur laquelle on cherche une montée sans le radiateur
 const CLIMB = 0.6; // °C gagnés sans lui : sèche-linge, douche, four, soleil. Ensuite, redescendre est normal
 const BACK = 0.8; // °C : elle peut revenir un peu plus bas qu'avant
+const DAY = 24 * HOUR; // durée qui donne les heures les plus fraîches de la pièce
+const SAMPLE = 15 * MIN; // une mesure gardée par quart d'heure pour cette durée
+const COLDER = 0.2; // °C de moins que ces heures-là : la pièce est vraiment plus froide que d'habitude
 const REST = 15 * MIN; // après une reprise, le temps que la pièce se stabilise
 const RISE = 0.3; // la température remonte : la fenêtre est refermée
 const COOLING = HOUR; // radiateur juste coupé : un capteur proche de lui redescend vite, c'est normal
@@ -49,6 +52,12 @@ export function readOpening(index, item, now) {
   return { ok: true, open: item.inv ? !open : open, at: f.since ?? f.at };
 }
 
+/** Température des heures les plus fraîches de la pièce, hors dernières minutes ; null si on la connaît trop peu. */
+function coolest(day, now) {
+  const list = day.filter((p) => p[0] < now - LOOK).map((p) => p[1]);
+  return list.length < 4 ? null : list.sort((a, b) => a - b)[Math.floor(list.length * 0.1)];
+}
+
 /** Température d'où la pièce est montée d'au moins CLIMB, du plus ancien au plus récent ; null sans montée. */
 function climbedFrom(list) {
   let low = Infinity;
@@ -66,8 +75,9 @@ function climbedFrom(list) {
  * radiateur, ou quand la pièce revient d'un pic de chaleur (soleil, porte ouverte sur une pièce plus
  * chaude), il faut une chute deux fois plus forte pour croire à une fenêtre. Montée sans son radiateur
  * (sèche-linge, douche, four), elle doit en plus passer sous sa température d'avant. Au-dessus de `target`, la
- * température demandée, le radiateur est éteint de toute façon : rien n'est annoncé, `memory.fastAt` garde seulement
- * l'heure de la chute, pour ne rien en apprendre. `memory` garde les dernières mesures et la pause en cours.
+ * température demandée, le radiateur est éteint de toute façon : rien n'est annoncé. Rien non plus tant que la pièce
+ * n'est pas plus froide que ses heures les plus fraîches des dernières 24 h : elle ne fait que revenir d'un moment
+ * chaud. `memory.fastAt` garde alors l'heure de la chute, pour ne rien en apprendre. `memory` garde les dernières mesures et la pause en cours.
  */
 export function detectDrop(
   memory,
@@ -87,6 +97,9 @@ export function detectDrop(
   memory.points = (memory.points ?? []).filter((p) => p[0] >= now - WARM);
   if (t === null || now - (memory.restAt ?? 0) < REST) return false;
   memory.points.push([now, t]);
+  const day = (memory.day ?? []).filter((p) => p[0] >= now - DAY);
+  if (!day.length || now - day.at(-1)[0] >= SAMPLE) day.push([now, t]);
+  memory.day = day;
   const recent = memory.points.filter((p) => p[0] >= now - LOOK).map((p) => p[1]);
   const top = Math.max(...recent);
   // Température du milieu, avant la chute. Trop peu de mesures : rien à comparer.
@@ -105,6 +118,8 @@ export function detectDrop(
   if (top - t < drop * (cooling || peak || rose ? 2 : 1) - 1e-6) return false;
   memory.fastAt = now;
   if (target !== null && t >= target) return false;
+  const cool = coolest(day, now);
+  if (cool !== null && t >= cool - COLDER) return false;
   Object.assign(memory, { since: now, from: top, low: t, points: [] });
   return true;
 }

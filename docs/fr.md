@@ -3,7 +3,7 @@
 > **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
 > signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-Ce mode d'emploi décrit la version 0.1.52. Sur chaque image, suis les numéros. La maison montrée est un exemple.
+Ce mode d'emploi décrit la version 0.1.53. Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ## 1. En bref
 
@@ -400,7 +400,9 @@ allumée sans fin.
 - **Fenêtre avec capteur** : choisis-le en touchant la fenêtre sur le plan. Le chauffage est coupé après 5 secondes au
   départ, et reprend après la fermeture, une fois passée sa durée minimale d'arrêt.
 - **Fenêtre sans capteur** : une chute rapide de température, jusque sous la température demandée, met la pièce en pause.
-  Au-dessus, le chauffage est déjà éteint : rien n'est annoncé. Coche « Cette fenêtre ne s'ouvre jamais » pour l'éviter.
+  Elle doit aussi être plus froide que ses heures les plus fraîches des dernières 24 h : la fin d'une douche ou d'un
+  appoint n'est donc pas prise pour une fenêtre. Une fenêtre entrouverte est rarement vue : pour être sûr, mets un
+  capteur. Coche « Cette fenêtre ne s'ouvre jamais » pour l'éviter.
 - **Porte** : un capteur d'ouverture est facultatif, à choisir en touchant la porte sur le plan. Ouverte plus de
   5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous son Éco. Tu peux
   choisir d'être seulement prévenu. Une porte vers dehors compte comme une fenêtre.

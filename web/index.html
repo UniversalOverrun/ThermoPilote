@@ -2334,7 +2334,7 @@
                 'Fenêtres',
                 `Chauffage coupé après ${conf('window_delay')} s`,
                 () =>
-                  `${num('config.window_delay', 'Fenêtre ouverte : couper le chauffage après', 'secondes', 2, 120)}<b>Fenêtre sans capteur : détection par la température</b><small>Si une pièce perd autant ou plus que sa limite en 15 minutes et passe sous la température demandée, Thermopilote croit une fenêtre ouverte et coupe son chauffage.</small>${two('window_drop_mode', 'Automatique', 'Manuel')}${
+                  `${num('config.window_delay', 'Fenêtre ouverte : couper le chauffage après', 'secondes', 2, 120)}<b>Fenêtre sans capteur : détection par la température</b><small>Si une pièce perd autant ou plus que sa limite en 15 minutes et devient plus froide que d'habitude et que la température demandée, Thermopilote croit une fenêtre ouverte et coupe son chauffage.</small>${two('window_drop_mode', 'Automatique', 'Manuel')}${
                     conf('window_drop_mode') === 'man'
                       ? num(
                           'config.window_drop',

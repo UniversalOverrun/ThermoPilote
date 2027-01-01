@@ -193,3 +193,19 @@ test('fenêtre sans capteur : au-dessus de la température demandée, rien n’e
   // Température demandée inconnue : comme avant.
   assert.ok(fall(23, 20.5, null).open > 21);
 });
+
+test('fenêtre sans capteur : il faut que la pièce soit plus froide que dans la journée', () => {
+  // Une journée à `cool` puis `warm`, et une chute rapide jusqu'à `to`, toujours sous la température demandée.
+  const fall = (cool, warm, to) => {
+    const memory = {};
+    let open = false;
+    for (let m = 0; m < 900; m++) {
+      const t = m < 300 ? cool : m < 800 ? warm : Math.max(to, warm - (m - 800) * 0.1);
+      const shown = Math.round(t * 10) / 10;
+      open ||= detectDrop(memory, shown, { drop: 1, pause: 30, target: 21 }, m * MIN);
+    }
+    return open;
+  };
+  assert.equal(fall(18, 20.5, 18), false); // elle revient à sa fraîcheur du matin
+  assert.equal(fall(18, 20.5, 16), true);
+});

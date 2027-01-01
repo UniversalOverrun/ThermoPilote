@@ -3,7 +3,7 @@
 > **On trial.** Thermopilote is recent: let it watch for several days before it controls anything, and report
 > problems in the [GitHub issues](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-This guide describes version 0.1.52. Follow the numbers on each picture. The home shown is an example. The interface is in
+This guide describes version 0.1.53. Follow the numbers on each picture. The home shown is an example. The interface is in
 French; the configuration form and the dashboard cards are partly translated.
 
 ## 1. In short
@@ -285,7 +285,8 @@ Heating may restart hours earlier on purpose, when electricity is cheaper; the c
 - **Silent sensor**: replaced by an estimate from the neighbouring rooms ("≈"). An open room counts more than stairs, a door
   or a wall. With no reading nearby, the room heats 15 min per hour, with an alert.
 - **Window**: pick its sensor by touching the window on the plan. Heating stops after 5 seconds by default. Without a sensor,
-  a fast temperature drop, down below the requested temperature, pauses the room.
+  a fast temperature drop, down below the requested temperature and below the room's coolest hours of the last 24 h, pauses
+  the room. A window left ajar is rarely noticed: use a sensor to be sure.
 - **Inside door**: a sensor is optional. Left open for 5 minutes towards a cooler room, the room is not heated above its
   neighbour, and never below its own Eco. You can also choose to be told only.
 - **Something else heats the room** (extra heater, tumble dryer, oven, strong sun): when a room clearly warms up with its
