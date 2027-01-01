@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Interface : un onglet « Apprentissage » montre ce que chaque pièce a appris (écarts avec les autres pièces, effet du
+  chauffage, refroidissement) et si cela suffit déjà pour remplacer son capteur en panne.
+
 ## [0.1.31] - 2027-01-01
 
 ### Changed

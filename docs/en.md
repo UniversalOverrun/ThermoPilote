@@ -92,6 +92,11 @@ Good to know:
 - Select a window on the plan to pick its opening sensor. Heating pauses after the delay you choose (5 seconds by default). Without one, a fast temperature
   drop pauses the room.
 
+## See what has been learned
+
+The **Apprentissage** tab shows, room by room, what the sensors have taught. These habits are used to estimate the
+temperature when a sensor fails. Learning is complete after 7 days of readings.
+
 ## Plan an absence
 
 ![Absences tab: checkbox and dates](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/absence.png)

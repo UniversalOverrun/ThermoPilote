@@ -121,6 +121,7 @@ export function learnCooling(memory, runs, id, { resting, temperature, outside }
 }
 
 const ENOUGH = 36; // six heures de mesures
+const SPREAD = 0.03; // en dessous, le chauffage n'a pas assez changé pour juger
 const SLOW = 0.003; // environ deux jours : le jour et la nuit comptent autant
 const short = (v) => Math.round(v * 1e6) / 1e6;
 
@@ -158,9 +159,18 @@ export function offsetOf({ v, s, m = 0 }, deduced = null) {
   const [heat, gap, heat2, both] = s;
   const spread = heat2 - heat * heat;
   // Chauffage presque toujours allumé, ou presque jamais : son effet ne se voit pas encore.
-  const gain = spread > 0.03 ? between((both - heat * gap) / spread, 0.2, 4) : (deduced ?? 0.8);
+  const gain = spread > SPREAD ? between((both - heat * gap) / spread, 0.2, 4) : (deduced ?? 0.8);
   return { offset: gap - gain * heat, gain };
 }
+
+const HALF = 72;
+/** Mesures retenues pour un écart : une toutes les 10 minutes, capteurs des deux pièces en marche. */
+export const countOf = ({ m, n = 0 }) => m ?? n;
+/** Part de l'appris face au calcul de départ : la moitié après 12 h de mesures, tout après 7 jours. */
+export const trustOf = (count) => Math.min(1, (1.08 * count) / (count + HALF));
+
+/** Effet du chauffage vu dans les mesures, et non supposé. */
+export const heatSeen = ({ s, m = 0 }) => m >= ENOUGH && s[2] - s[0] * s[0] > SPREAD;
 
 /** Durée d'une chauffe complète du ballon : elle finit quand il est alimenté sans consommer. */
 export function learnWater(memory, reading, now) {

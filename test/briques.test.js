@@ -33,6 +33,7 @@ import { findFaults } from '../src/defauts.js';
 import {
   learnOffsets,
   offsetOf,
+  trustOf,
   learnPower,
   learnRate,
   learnWater,
@@ -1051,4 +1052,20 @@ test('pièce ouverte sans capteur : la puissance, la taille et le salon qui tien
   const cold = (salon) => guess({ powers, heats: { cuisine: 0, salon } });
   assert.equal(cold(0), cold(1.5));
   assert.ok(cold(0) < 17);
+});
+
+test('onglet Apprentissage : écarts, effet du chauffage et nombre de mesures', () => {
+  const house = maison();
+  const cuisine = house.rooms[1];
+  assert.deepEqual(lessonOf(house, cuisine, {}), { count: 0, links: [], warms: null, than: null });
+  // Chauffe moyenne 0,5 h, écart moyen -0,5 °C, effet 1 °C par heure de chauffe.
+  const pair = { v: -0.5, n: 400, m: 1008, s: [0.5, -0.5, 0.5, 0] };
+  const full = lessonOf(house, cuisine, { 'cuisine>salon': pair });
+  assert.equal(full.count, 1008);
+  assert.deepEqual(full.links, [{ name: 'Salon', gap: -1 }]);
+  assert.ok(Math.abs(full.warms - 0.85) < 0.01 && full.than === 'Salon');
+  // Chauffage qui n'a pas assez changé : son effet n'est pas encore montré.
+  const flat = { ...pair, s: [0.5, -0.5, 0.25, -0.25] };
+  assert.equal(lessonOf(house, cuisine, { 'cuisine>salon': flat }).warms, null);
+  assert.ok(trustOf(1008) === 1 && trustOf(0) === 0 && Math.abs(trustOf(72) - 0.54) < 1e-9);
 });

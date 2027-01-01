@@ -1,6 +1,6 @@
 // Plan de la maison : pièces voisines, portes, et température estimée d'une pièce sans capteur.
 
-import { offsetOf } from './apprentissage.js';
+import { countOf, heatSeen, offsetOf, trustOf } from './apprentissage.js';
 
 export const inRoom = (room, item) =>
   item.l === room.l &&
@@ -271,8 +271,6 @@ function helping(house, room, known, { measured, offsets, heats, powers, outside
   return { t: t + more, weight: HELP * Math.min(1, own) };
 }
 
-const HALF = 72; // mesures, une toutes les 10 minutes
-const countOf = ({ m, n = 0 }) => m ?? n;
 /** Parts de chaque voisine, dont la somme vaut `part`. */
 const scaled = (list, part) => {
   const total = list.reduce((sum, n) => sum + n.weight, 0);
@@ -320,9 +318,9 @@ function network(house, room, known, open, { measured, offsets, heats, powers, o
         heated == null ? 0 : gain === null ? (first ?? GAIN) * (heated - usual) : gain * heated;
       return { room: n.room, weight: 1 / Math.max(10, n.doubt - 10) ** 2, offset, vmc: 0, heat };
     });
-    // Ce qui est appris remplace peu à peu le calcul : la moitié après 12 h de mesures, tout après 7 jours.
+    // Ce qui est appris remplace peu à peu le calcul.
     const seen = Math.max(0, ...learned.map((n) => countOf(offsets[`${r.id}>${n.room.id}`])));
-    const trust = guessed.length ? Math.min(1, (1.08 * seen) / (seen + HALF)) : 1;
+    const trust = guessed.length ? trustOf(seen) : 1;
     const list = [...scaled(taught, trust), ...scaled(guessed, taught.length ? 1 - trust : 1)];
     links.set(r, list);
     for (const n of list) if (!known(n.room)) rooms.add(n.room);
@@ -451,6 +449,24 @@ export function estimate(
     heat,
     vmc,
     confidence: Math.round(Math.min(90, confidence)),
+  };
+}
+
+const HOUR_OF_HEAT = FADES * (1 - Math.exp(-1 / FADES)); // chauffe récente après une heure allumé
+/**
+ * Ce qui est appris pour remplacer un jour le capteur de `room` : `count` mesures, `links` : écart
+ * habituel avec les pièces les plus utiles, chauffage éteint, et `warms` : °C gagnés face à la première
+ * en une heure de chauffe, ou null si les mesures ne le montrent pas encore.
+ */
+export function lessonOf(house, room, offsets) {
+  const pair = (r) => offsets[`${room.id}>${r.id}`];
+  const near = reach(house, room, pair).sort((a, b) => a.doubt - b.doubt);
+  const seen = near.find((n) => heatSeen(pair(n.room)));
+  return {
+    count: Math.max(0, ...near.map((n) => countOf(pair(n.room)))),
+    links: near.slice(0, 3).map(({ room: r }) => ({ name: r.name, gap: offsetOf(pair(r)).offset })),
+    warms: seen ? offsetOf(pair(seen.room)).gain * HOUR_OF_HEAT : null,
+    than: seen?.room.name ?? null,
   };
 }
 

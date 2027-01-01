@@ -10,6 +10,7 @@ import {
   heatShare,
   humidities,
   itemsOf,
+  lessonOf,
   roomOf,
   sharedFloor,
 } from './maison.js';
@@ -24,6 +25,7 @@ import {
   rateOf,
   replayRate,
   trackPauses,
+  trustOf,
 } from './apprentissage.js';
 import { FIXED, MODES, TANKS, normalizeConfig, normalizeHouse, tanksOf } from './reglages.js';
 import { circuitsUsed, countUse, emptyUse, readPast, readSpans, useOf } from './consommation.js';
@@ -571,6 +573,27 @@ export function createObserver({
     return weather.t;
   }
 
+  /** Ce que chaque pièce a appris, pour l'onglet « Apprentissage ». */
+  function lessons() {
+    return house.rooms.map((room) => {
+      const own = (live?.sensors ?? []).filter((s) => s.room === room.name);
+      const heaters = itemsOf(house, room, 'heater');
+      const measured = heaters.some((i) => i.pm !== 'man' && memory.power[i.id]);
+      const lesson = lessonOf(house, room, memory.offsets.v ?? {});
+      return {
+        id: room.id,
+        sensor: own.some((s) => s.state === 'ok') ? 'ok' : own.length ? 'mute' : 'none',
+        heated: heaters.length > 0,
+        ...lesson,
+        days: lesson.count / 144,
+        trust: trustOf(lesson.count),
+        rate: memory.rates[room.id] ?? null,
+        cools: memory.cooling[room.id] ? 10 / memory.cooling[room.id] : null,
+        power: measured ? heatPower(house, heaters, memory.power) : null,
+      };
+    });
+  }
+
   /** Envoie les ordres du moment, arrêts d'abord. Au premier échec, le prochain passage réessaie. */
   async function command({ decision, meter, now }) {
     const { send, waits, faults } = planOrders({
@@ -1113,6 +1136,7 @@ export function createObserver({
         learned: {
           power: memory.power,
           rates: memory.rates,
+          lessons: lessons(),
           delay: meterDelay(config, memory.delay),
           drops,
           water: memory.water.hours ?? null,

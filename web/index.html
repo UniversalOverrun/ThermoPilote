@@ -273,6 +273,23 @@
         padding: 8px 0;
         border-top: 1px solid var(--line);
       }
+      .lessons {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+        gap: 16px;
+        align-items: start;
+      }
+      .track {
+        height: 10px;
+        border-radius: 5px;
+        background: var(--line);
+        overflow: hidden;
+      }
+      .track i {
+        display: block;
+        height: 100%;
+        background: var(--ok);
+      }
       .calc li > :last-child {
         flex: none;
         max-width: 50%;
@@ -1571,6 +1588,92 @@
             )}</ul>${S.rooms.length ? '' : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`}`,
         temp: () =>
           `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}<br><small>°C</small></th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div><div class="st"><h2>Vitesse de chauffe</h2><p>Elle sert à démarrer à la bonne heure avant une arrivée ou un retour d'absence. Elle s'affine toute seule à chaque chauffe.</p><div class="half">${S.rooms.map((r, i) => (its(r, 'heater').length ? `<div class="side st"><b>${esc(r.name)}</b>${speed(r, i)}</div>` : '')).join('')}</div></div>`,
+        appris: () => {
+          const gap = (v) =>
+              Math.abs(v) < 0.15
+                ? 'même température'
+                : `${n1(Math.abs(v))} °C ${v > 0 ? 'de plus' : 'de moins'}`,
+            row = ([l, v]) => `<li><span>${l}</span><b>${v}</b></li>`,
+            word = (L) => {
+              const share = `${Math.round(L.trust * 100)} %`;
+              if (L.sensor === 'mute')
+                return [
+                  'bad',
+                  'Capteur en panne',
+                  L.count
+                    ? `Apprentissage en pause. L'estimation se sert de ce qui a été appris avant : ${share}.`
+                    : "Apprentissage en pause. Rien n'a été appris avant la panne : l'estimation utilise le calcul de départ.",
+                ];
+              if (!L.count)
+                return [
+                  '',
+                  'Pas commencé',
+                  'Il faut aussi un capteur qui marche dans une pièce proche.',
+                ];
+              if (L.days >= 7)
+                return [
+                  'good',
+                  'Prête',
+                  "Si son capteur tombe en panne, l'estimation se servira de ce qui est appris ici.",
+                ];
+              return [
+                'on',
+                'Apprend',
+                `Si son capteur tombait en panne maintenant : ${share} de l'estimation viendrait de ce qui est appris, le reste du calcul de départ.`,
+              ];
+            },
+            all = (D.learned.lessons ?? [])
+              .map((L) => ({ ...L, name: S.rooms.find((r) => r.id === L.id)?.name }))
+              .filter((L) => L.name != null),
+            none = all.filter((L) => L.sensor === 'none');
+          const card = (L) => {
+            const [dot, title, text] = word(L),
+              // [libellé, valeur, nom court quand elle manque]
+              values = [
+                ...(L.heated
+                  ? [
+                      [
+                        `1 h de chauffage${L.than ? `, face à ${esc(L.than)}` : ''}`,
+                        L.warms != null && `+${n1(L.warms)} °C`,
+                        'effet du chauffage',
+                      ],
+                      [
+                        'Vitesse de chauffe',
+                        L.rate && `${n1(L.rate)} °C par heure`,
+                        'vitesse de chauffe',
+                      ],
+                      ['Puissance du chauffage', L.power && W(L.power), 'puissance du chauffage'],
+                    ]
+                  : []),
+                [
+                  "Refroidissement, s'il fait 10 °C de moins dehors",
+                  L.cools && `${n1(L.cools)} °C par heure`,
+                  'refroidissement',
+                ],
+              ],
+              missing = values.filter((v) => !v[1]).map((v) => v[2]),
+              known = values.filter((v) => v[1]);
+            return `<div class="side st"><div class="row sp"><h3>${esc(L.name)}</h3><b><span class="dot ${dot}"></span>${title}</b></div>${
+              L.count
+                ? `<div class="track"><i style="width:${Math.min(100, (L.days / 7) * 100)}%"></i></div><small>${L.days >= 7 ? '7 jours de mesures ou plus' : `${n1(L.days)} jour${L.days >= 2 ? 's' : ''} de mesures sur 7`}</small>`
+                : ''
+            }<p>${text}</p>${
+              L.links.length
+                ? `<div><b>Écart habituel, chauffage éteint</b><ul class="calc">${L.links.map((k) => row([`Face à ${esc(k.name)}`, gap(k.gap)])).join('')}</ul></div>`
+                : ''
+            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}</div>`;
+          };
+          return `<div class="st"><h2>Ce que Thermopilote a appris</h2><p>Quand les capteurs marchent, chaque pièce apprend ses habitudes. Elles servent à estimer sa température le jour où son capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.</p></div>${
+            all.length
+              ? `<div class="lessons">${all
+                  .filter((L) => L.sensor !== 'none')
+                  .map(card)
+                  .join(
+                    '',
+                  )}${none.length ? `<div class="side st"><h3>Pièces sans capteur</h3><p>${none.map((L) => esc(L.name)).join(', ')}</p><small>Leur température est toujours estimée : il n'y a rien à apprendre sans capteur.</small></div>` : ''}</div>`
+              : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`
+          }`;
+        },
         absences: () => {
           const A = S.abs,
             d = D.live?.decision,
@@ -1642,6 +1745,7 @@ ${S.rooms.length ? `<div class="st"><h3>Pièces sur les cartes de Gladys</h3><sm
         ['personnes', 'Personnes'],
         ['usages', 'Activités'],
         ['temp', 'Températures'],
+        ['appris', 'Apprentissage'],
         ['absences', 'Absences'],
         ['journal', 'Journal'],
         ['reglages', 'Réglages'],

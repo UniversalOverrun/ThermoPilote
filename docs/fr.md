@@ -142,6 +142,11 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 - **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
   avance, défauts.
 
+## Voir ce qui est appris
+
+L'onglet **Apprentissage** montre, pièce par pièce, ce que les capteurs ont appris. Ces habitudes servent à estimer la
+température quand un capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.
+
 ## Prévoir une absence
 
 ![Onglet Absences : case à cocher et dates](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/absence.png)
