@@ -1,4 +1,5 @@
 // Ce que l'intégration apprend en regardant : puissances, vitesse de chauffe, écarts entre pièces.
+import { solve } from './montees.js';
 import { HOUR, MIN } from './temps.js';
 
 const ema = (old, value, k) => (old === undefined ? value : old + (value - old) * k);
@@ -213,7 +214,11 @@ function pairOf([v, w, d, vv, ww, vw, vd, wd], deduced) {
  * sert seulement tant que les mesures ne le montrent pas. `back` : le même écart vu de l'autre pièce. Sans lui,
  * la chauffe de la voisine reste dans l'écart, et chacune semble plus froide que l'autre.
  */
-export function offsetOf({ v, s, m = 0, b, k = 0 }, deduced = null, back = null) {
+export function offsetOf({ v, s, m = 0, b, k = 0, fit }, deduced = null, back = null) {
+  if (fit) {
+    if (fit.seen || deduced === null) return fit;
+    return { ...fit, gain: deduced, offset: fit.offset + (fit.gain - deduced) * fit.heat };
+  }
   if (k >= BOTH || (k >= ENOUGH && k >= m)) return pairOf(b, deduced);
   if (m < ENOUGH) return { offset: v, gain: null, usual: s ? s[0] : 0.3 };
   const gain = gainOf(s, deduced);
@@ -226,6 +231,105 @@ export function offsetOf({ v, s, m = 0, b, k = 0 }, deduced = null, back = null)
 function gainOf([heat, gap, heat2, both], deduced) {
   const spread = heat2 - heat * heat;
   return spread > SPREAD ? between((both - heat * gap) / spread, 0.2, 4) : (deduced ?? EFFECT);
+}
+
+/**
+ * Accorde tous les écarts entre eux. Deux à deux, chaque paire donne à la même pièce un effet du chauffage
+ * différent : A plus froide que B, B égale à C, et pourtant A plus chaude que C. Ici chaque pièce a un seul niveau
+ * sans chauffer et un seul effet de sa chauffe, cherchés ensemble sur toutes les mesures des paires (moindres
+ * carrés). Tous les écarts en découlent. Rend les mêmes écarts avec `fit` en plus. `missing` : seulement là où la
+ * chauffe des deux pièces n'a pas encore été assez mesurée ensemble. Ailleurs, pour estimer une température, la
+ * paire seule est un peu plus juste (40 maisons simulées : 0,22 °C d'erreur contre 0,25).
+ */
+export function agree(offsets = {}, missing = false) {
+  const pairs = [];
+  for (const [key, own] of Object.entries(offsets)) {
+    const [a, b, more] = key.split('>');
+    // Une seule fois par paire : vue de l'autre pièce, c'est la même mesure.
+    if (!b || more !== undefined || b.includes('|') || a > b) continue;
+    const back = offsets[`${b}>${a}`];
+    if (!(own.m >= ENOUGH) || !(back?.m >= ENOUGH)) continue;
+    const n = Math.min(own.m, back.m, 1000);
+    if (own.b && own.k >= BOTH) pairs.push({ a, b, n, s: own.b });
+    else {
+      // Mesures d'avant la 0.1.43 : chaque sens ne connaît que sa pièce. Les deux chauffes sont crues sans lien.
+      const [v, d, vv, vd] = own.s;
+      const [w, e, ww, we] = back.s;
+      const gap = (d - e) / 2;
+      pairs.push({
+        a,
+        b,
+        n,
+        s: [v, w, gap, vv, ww, v * w, vd + v * (gap - d), w * (gap + e) - we],
+      });
+    }
+  }
+  const rooms = [...new Set(pairs.flatMap((p) => [p.a, p.b]))];
+  if (rooms.length < 3) return offsets;
+  const size = rooms.length;
+  const at = new Map(rooms.map((id, i) => [id, i]));
+  const total = pairs.reduce((sum, p) => sum + p.n, 0);
+  const grid = (n) => Array.from({ length: n }, () => Array(n).fill(0));
+
+  // Effet de chaque chauffe : sur ce qui varie autour de la moyenne de chaque paire.
+  const M = grid(size);
+  const y = Array(size).fill(0);
+  const spread = Array(size).fill(0);
+  for (const { a, b, n, s } of pairs) {
+    const [v, w, d, vv, ww, vw, vd, wd] = s;
+    const [i, j, part] = [at.get(a), at.get(b), n / total];
+    M[i][i] += part * (vv - v * v);
+    M[j][j] += part * (ww - w * w);
+    M[i][j] -= part * (vw - v * w);
+    M[j][i] -= part * (vw - v * w);
+    y[i] += part * (vd - v * d);
+    y[j] -= part * (wd - w * d);
+    spread[i] = Math.max(spread[i], vv - v * v);
+    spread[j] = Math.max(spread[j], ww - w * w);
+  }
+  const PRIOR = 0.02 / size; // l'effet habituel, tant que les mesures n'en disent rien
+  for (let i = 0; i < size; i += 1) {
+    M[i][i] += PRIOR;
+    y[i] += PRIOR * EFFECT;
+  }
+  const gains = solve(M, y)?.map((g) => between(g, 0.2, 4));
+  if (!gains) return offsets;
+
+  // Puis le niveau de chaque pièce, sans chauffer. Leur moyenne est libre : seuls les écarts comptent.
+  const L = grid(size);
+  const z = Array(size).fill(0);
+  for (const { a, b, n, s } of pairs) {
+    const [i, j, part] = [at.get(a), at.get(b), n / total];
+    const gap = s[2] - gains[i] * s[0] + gains[j] * s[1];
+    L[i][i] += part;
+    L[j][j] += part;
+    L[i][j] -= part;
+    L[j][i] -= part;
+    z[i] += part * gap;
+    z[j] -= part * gap;
+  }
+  for (let i = 0; i < size; i += 1) L[i][i] += 1e-6;
+  const levels = solve(L, z);
+  if (!levels) return offsets;
+
+  const out = { ...offsets };
+  for (const { a, b, s } of pairs)
+    for (const [from, to, heat] of [
+      [a, b, s[0]],
+      [b, a, s[1]],
+    ]) {
+      if (missing && offsets[`${from}>${to}`].k >= BOTH) continue;
+      const [i, j] = [at.get(from), at.get(to)];
+      const fit = {
+        offset: levels[i] - levels[j],
+        gain: gains[i],
+        other: gains[j],
+        heat,
+        seen: spread[i] > SPREAD,
+      };
+      out[`${from}>${to}`] = { ...offsets[`${from}>${to}`], fit };
+    }
+  return out;
 }
 
 const HALF = 72;

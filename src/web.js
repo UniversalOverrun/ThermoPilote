@@ -1,6 +1,8 @@
 // Serveur de l'interface à part. Il n'est joignable que par le petit relais (relais.js).
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { readFile } from 'node:fs/promises';
 import {
   GRAPHS,
@@ -19,8 +21,8 @@ import { configChange } from './reglages.js';
 const PAGE = new URL('../web/index.html', import.meta.url);
 const DAY = 24 * 3600e3;
 const MAX_BODY = 512 * 1024;
-// Un fichier exporté porte jusqu'à un an d'apprentissage.
-const MAX_IMPORT = 8 * 1024 * 1024;
+// Un fichier exporté porte jusqu'à un an d'apprentissage, de journal et de relevés.
+const MAX_IMPORT = 60 * 1024 * 1024;
 const MAX_TRIES = 8;
 const TRY_WINDOW = 5 * 60e3;
 
@@ -224,18 +226,31 @@ export async function createWeb({
       return { body: { ...observer.snapshot(), said } };
     },
     'GET /api/journal': async () => ({ body: { journal: observer.journal } }),
-    'GET /api/export': async (req) => {
-      const query = new URL(req.url, 'http://x').searchParams;
+    'GET /api/export': async () => {
+      const chunks = observer.exported;
+      return chunks
+        ? { chunks }
+        : { status: 409, body: { error: 'Le fichier n’est pas prêt. Prépare-le d’abord' } };
+    },
+    'GET /api/export/state': async () => ({ body: observer.exportState }),
+    'POST /api/export': async (req) => {
+      const { kind, names, parts } = await readJson(req);
       return {
-        body:
-          query.get('kind') === 'probleme'
-            ? await observer.exportProblem(version, query.get('names') === '1')
-            : observer.exportSettings(version),
+        body: observer.startExport(version, {
+          kind: kind === 'probleme' ? kind : 'reglages',
+          names: names === true,
+          // Sans liste : tout.
+          parts: Array.isArray(parts) ? parts.filter((p) => typeof p === 'string') : undefined,
+        }),
       };
     },
     'POST /api/import': async (req) => {
-      const { file, apply } = await readJson(req, MAX_IMPORT);
-      const shown = await observer.importFile(file, { apply: apply === true, labels });
+      const { file, apply, control } = await readJson(req, MAX_IMPORT);
+      const shown = await observer.importFile(file, {
+        apply: apply === true,
+        control: control === true,
+        labels,
+      });
       return { body: apply === true ? { ...observer.snapshot(), shown } : { shown } };
     },
     'POST /api/import/undo': async () => {
@@ -288,7 +303,11 @@ export async function createWeb({
       if (!handler) return send(404, { error: 'Page inconnue' });
       if (route !== 'POST /api/login' && !logged(req))
         return send(401, { error: 'Connexion nécessaire' });
-      const { status = 200, body, cookie } = await handler(req);
+      const { status = 200, body, cookie, chunks } = await handler(req);
+      if (chunks) {
+        res.writeHead(200, { ...headers, 'Content-Type': 'application/json; charset=utf-8' });
+        return await pipeline(Readable.from(chunks), res);
+      }
       return send(status, body, cookie ? { 'Set-Cookie': cookie } : {});
     } catch (error) {
       if (!error.status) log.error(`Interface : ${error.message}`);

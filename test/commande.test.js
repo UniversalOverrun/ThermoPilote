@@ -672,3 +672,33 @@ test('réarmement : un radiateur arrêté par son propre thermostat n’est pas 
   assert.equal(ask(16.5, { tries: 3, t: 17 }), false);
   assert.equal(ask(null), false);
 });
+
+test('avec le seul fichier d’aide, on retrouve pourquoi un chauffage s’est coupé', async () => {
+  const { w, observer } = await vie({});
+  await observer.started('9.9.9');
+  await observer.setConfig({ ...observer.config, min_on: 1 });
+  await w.run(30);
+  assert.ok(Object.values(w.on).some(Boolean));
+  // Un four s'allume : la limite de puissance est dépassée.
+  w.other = 3300;
+  await w.run(10);
+  observer.startExport('9.9.9', { kind: 'probleme', names: true });
+  // Un second clic ne lance pas un second travail.
+  assert.equal(observer.startExport('9.9.9', { kind: 'reglages' }).kind, 'probleme');
+  while (observer.exportState.state === 'busy') await new Promise((r) => setTimeout(r, 5));
+  const file = JSON.parse(observer.exported.join(''));
+  const [at, text, why] = file.journal.findLast((j) => /^Commande : .+ éteint$/.test(j[1]));
+  assert.ok(at > 0 && text);
+  assert.match(why.why, /puissance dépassée/);
+  assert.ok(why.meter > why.max, `${why.meter} W pour ${why.max} W`);
+  assert.ok(why.limit <= why.max);
+  assert.ok(why.t < why.aim, 'la pièce avait encore besoin de chauffer');
+  const aims = file.year.flatMap((r) => Object.values(r.rooms).map((x) => x[2]));
+  assert.ok(
+    aims.some((x) => x > 10),
+    'température visée dans les relevés',
+  );
+  assert.ok(file.journal.some((j) => /^Thermopilote démarré, version 9.9.9/.test(j[1])));
+  assert.ok(file.journal.some((j) => /^Réglage : min_on : \d+ → 1$/.test(j[1])));
+  assert.equal(file.about.zone, 'Europe/Paris');
+});

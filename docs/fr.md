@@ -252,16 +252,18 @@ Il n'y a jamais « Cloud » : tout passe par ton réseau.
 
 Dans **Réglages**, partie « Sauvegarde et aide » :
 
-- **Exporter mes réglages** : un fichier avec le plan, les appareils choisis, les horaires, les réglages et tout ce qui
-  est appris.
+- **Exporter mes réglages** : un fichier avec le plan, les réglages, tout ce qui est appris, le journal et les relevés.
+  Coche ce que tu veux y mettre.
 - **Importer** : tu vois d'abord ce qui va changer. Un appareil que ta Gladys ne connaît pas est à choisir de nouveau. Un
-  fichier d'une autre installation décoche « Commander les appareils ». L'état d'avant est gardé : « Annuler
+  fichier d'une autre maison décoche « Commander les appareils ». Dans la même maison, tu peux la remettre : une seule
+  installation doit commander. Ce que le fichier ne contient pas reste comme avant. L'état d'avant est gardé : « Annuler
   l'import » le remet.
-- **Exporter pour un problème** : en plus, les décisions, le journal et jusqu'à un an de mesures. Les noms des personnes,
+- **Exporter pour un problème** : en plus, les décisions du moment, les versions et jusqu'à un an de mesures
+  de Gladys. Sa préparation prend une à quelques minutes. Les noms des personnes,
   des pièces et des appareils sont remplacés. L'écran montre la taille et le contenu avant d'enregistrer.
 
-Aucun de ces fichiers ne contient le mot de passe, la clé d'accès, une adresse ou ta position. **Ne publie pas un fichier
-pour un problème**, même sur GitHub : les heures de présence montrent quand la maison est vide. Ouvre un ticket sans le
+Aucun de ces fichiers ne contient le mot de passe, la clé d'accès, une adresse ou ta position. **Ne publie aucun de ces
+fichiers**, même sur GitHub : les heures de présence montrent quand la maison est vide. Ouvre un ticket sans le
 fichier, et demande comment l'envoyer en privé.
 
 Les relevés de Thermopilote commencent à la version 0.1.46, un tous les quarts d'heure, gardés un an. Pour la période

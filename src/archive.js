@@ -1,6 +1,6 @@
 // Un an de relevés et de décisions, un fichier par mois. Gladys garde les mesures des capteurs, mais pas ce
 // que Thermopilote a estimé, visé et décidé : c'est ce qui sert à comprendre un problème après coup.
-import { HOUR, localDay } from './temps.js';
+import { HOUR, MIN, localDay } from './temps.js';
 
 const KEPT = 12; // mois gardés, en plus de celui en cours
 const MOST = 20e3; // lignes de journal par mois
@@ -19,6 +19,7 @@ const empty = (month) => ({ month, rows: [], events: [] });
 /** Une ligne de relevé : ce qui est mesuré, estimé, visé et décidé à cet instant. */
 export function rowOf({ live, outside, now }) {
   const { decision, temps, people } = live;
+  const aims = new Map(decision.heaters.flatMap((h) => h.rooms.map((id) => [id, h.target])));
   return {
     t: now,
     mode: decision.mode,
@@ -29,7 +30,7 @@ export function rowOf({ live, outside, now }) {
     rooms: Object.fromEntries(
       Object.entries(temps).map(([id, { t, estimated }]) => [
         id,
-        [round(t), estimated ? 1 : 0, round(decision.rooms[id]?.t ?? null)],
+        [round(t), estimated ? 1 : 0, round(aims.get(id))],
       ]),
     ),
     ...(live.doors?.some((d) => d.open)
@@ -65,6 +66,68 @@ export function createArchive(store) {
       month.events = [...month.events, ...events].slice(-MOST);
       dirty = true;
       if (now - saved >= HOUR) await this.save(now);
+    },
+    /**
+     * Ajoute des relevés et des lignes de journal d'un autre fichier, sans doublon : ce qui est déjà ici reste.
+     * Chaque ajout porte le numéro `stamp`, pour pouvoir le retirer. Rend le nombre d'ajouts.
+     */
+    async merge(now, { rows, events }, stamp) {
+      const own = await open(now);
+      const slot = (t) => Math.floor(t / (15 * MIN));
+      const sets = new Map();
+      for (const [key, list, at] of [
+        ['rows', rows, (r) => r.t],
+        ['events', events, (e) => e[0]],
+      ])
+        for (const x of list) {
+          const month = monthOf(at(x));
+          if (!sets.has(month)) sets.set(month, { rows: [], events: [] });
+          sets.get(month)[key].push(x);
+        }
+      const count = { rows: 0, events: 0 };
+      for (const [name, more] of sets) {
+        const month =
+          name === own.month ? own : { ...empty(name), ...(await store.read(fileOf(name), null)) };
+        const slots = new Set(month.rows.map((r) => slot(r.t)));
+        const lines = new Set(month.events.map(([t, text]) => `${t} ${text}`));
+        for (const r of more.rows) {
+          if (slots.has(slot(r.t))) continue;
+          slots.add(slot(r.t));
+          month.rows.push({ ...r, i: stamp });
+          count.rows += 1;
+        }
+        for (const [t, text, detail] of more.events) {
+          if (lines.has(`${t} ${text}`)) continue;
+          lines.add(`${t} ${text}`);
+          month.events.push([t, text, { ...detail, i: stamp }]);
+          count.events += 1;
+        }
+        month.rows.sort((a, b) => a.t - b.t);
+        month.events = month.events.sort((a, b) => a[0] - b[0]).slice(-MOST);
+        await store.write(fileOf(name), month);
+      }
+      return count;
+    },
+    /** Retire ce qu'un import avait ajouté. */
+    async remove(now, stamp) {
+      const own = await open(now);
+      for (let back = KEPT; back >= 0; back -= 1) {
+        const name = before(own.month, back);
+        const month = back ? await store.read(fileOf(name), null) : own;
+        if (!month) continue;
+        const rows = (month.rows ?? []).filter((r) => r.i !== stamp);
+        const events = (month.events ?? []).filter((e) => e[2]?.i !== stamp);
+        if (rows.length === month.rows?.length && events.length === month.events?.length) continue;
+        Object.assign(month, { rows, events });
+        await store.write(fileOf(name), month);
+      }
+    },
+    /** À l'arrêt : les dernières lignes du journal, sans attendre le prochain relevé. */
+    async close(now, events) {
+      const month = await open(now);
+      month.events.push(...events);
+      dirty ||= events.length > 0;
+      await this.save(now);
     },
     async save(now) {
       if (!dirty) return;

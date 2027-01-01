@@ -39,7 +39,7 @@ export async function createApp({
   directory = '/data',
   port = 8080,
   fetcher,
-  log = console,
+  log: output = console,
   period = 30e3,
   pause = NUDGE,
 }) {
@@ -49,7 +49,7 @@ export async function createApp({
     store,
     base,
     fetcher,
-    log,
+    log: output,
     sendAlert: (data) => gladys.publishSceneEvent('alerte', data),
     saveConfig: async (change) => {
       await gladys.setConfig(change);
@@ -58,6 +58,8 @@ export async function createApp({
     },
   });
   await observer.load();
+  await observer.started(manifest.version);
+  const { log } = observer;
 
   // Partagé entre les deux conteneurs, gardé pour ne pas recréer le relais à chaque démarrage.
   let relaySecret = await store.read('relais', null);
@@ -230,7 +232,7 @@ export async function createApp({
       clearInterval(timer);
       clearTimeout(glance);
       glance = null;
-      await observer.persist();
+      await observer.close();
       web.server.closeAllConnections();
       await new Promise((resolve) => web.server.close(resolve));
     },

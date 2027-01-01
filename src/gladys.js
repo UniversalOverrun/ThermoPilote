@@ -92,15 +92,30 @@ export function reader(base, key, fetcher) {
         `/api/v1/device${selectors ? `?${new URLSearchParams({ device_feature_selectors: selectors.join(',') })}` : ''}`,
       ),
     /** Mesures gardées par Gladys pendant `minutes`, qui finissent il y a `offset` minutes. */
-    async states(selector, minutes, offset) {
+    async states(selector, minutes, offset, { most = 3000, group } = {}) {
       const query = new URLSearchParams({
         device_features: selector,
         interval: minutes,
         offset,
-        max_states: 3000,
+        max_states: most,
+        ...(group ? { group_by: group } : {}),
       });
       const [found] = await get(`/api/v1/device_feature/aggregated_states?${query}`);
       return found?.values ?? [];
+    },
+    /** Ce qui aide à comprendre un problème. Ni nom de la machine, ni réseau. */
+    async machine() {
+      const s = await get('/api/v1/system/info');
+      return {
+        gladys: s.gladys_version ?? null,
+        machine: [s.platform, s.arch].filter(Boolean).join(' '),
+        processor: s.cpus?.[0]?.model ?? null,
+        cores: s.cpus?.length ?? null,
+        load: s.loadavg ?? null,
+        memory: s.totalmem ? { total: s.totalmem, free: s.freemem } : null,
+        up: s.uptime ?? null,
+        docker: s.is_docker ?? null,
+      };
     },
     /** Adresse de Gladys sur le réseau de la maison. null si elle ne la connaît pas. */
     async address() {

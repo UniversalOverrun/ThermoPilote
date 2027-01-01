@@ -1,15 +1,20 @@
 // Boucle principale : lire Gladys, apprendre, décider, noter. Jamais de commande.
 import { randomUUID } from 'node:crypto';
+import { isOwn } from './appareil.js';
 import { createArchive, rowOf } from './archive.js';
+import { changesOf, pour, readGladys } from './dossier.js';
 import { DAY, makeCopy, readCopy } from './copie.js';
 import {
+  allMarks,
   learnedOf,
   makeExport,
-  mask,
+  masker,
   namesIn,
   readExport,
+  readLines,
   refsOf,
   sharedConfig,
+  unnamed,
 } from './partage.js';
 import { tripDone } from './absence.js';
 import { decide } from './decision.js';
@@ -48,6 +53,7 @@ import {
 } from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import {
+  agree,
   calmRate,
   keepRuns,
   learnCooling,
@@ -134,7 +140,7 @@ export function createObserver({
   base,
   fetcher,
   clock = Date.now,
-  log = console,
+  log: output = console,
   saveConfig = async () => {},
   sendAlert = async () => {},
 }) {
@@ -144,6 +150,8 @@ export function createObserver({
   const archive = createArchive(store);
   let events = []; // lignes du journal, pas encore gardées pour un an
   let before = null; // ce qui était en place avant le dernier import
+  let configured = false; // le premier réglage reçu n'est pas un changement
+  let job = null; // fichier d'aide en préparation ou prêt
   let failed = null; // erreur du dernier passage, hors panne de Gladys
   let memory = {
     home: null,
@@ -225,6 +233,26 @@ export function createObserver({
     journal.unshift({ at, text, ...alert });
     events.push([at, text]);
   };
+
+  /** Seulement dans le journal d'un an, pour le fichier d'aide : trop technique pour l'interface. */
+  const trace = (at, text, detail) => events.push([at, text, { ...detail, x: 1 }]);
+  const told = new Map();
+  /** Une erreur technique est gardée, une fois par heure au plus si c'est la même. */
+  const tell = (level) => (text) => {
+    output[level]?.(text);
+    if (clock() - (told.get(text) ?? -Infinity) < HOUR) return;
+    if (told.size > 200) told.clear();
+    told.set(text, clock());
+    trace(clock(), `Erreur : ${text}`);
+  };
+  const log = { info: (text) => output.info?.(text), warn: tell('warn'), error: tell('error') };
+
+  /** Les dernières lignes vont dans le journal d'un an sans attendre le prochain relevé. */
+  async function flush() {
+    const news = events;
+    events = [];
+    await archive.close(clock(), news).catch((e) => log.warn(`Journal non gardé : ${e.message}`));
+  }
 
   function measure(index, now) {
     const sensors = [];
@@ -520,7 +548,7 @@ export function createObserver({
         const own = sensors.filter((s) => s.room === room.name && s.days);
         const guess = estimate(real, room, {
           measured,
-          offsets: offsetsNow(memory.offsets.v, doors),
+          offsets: agree(offsetsNow(memory.offsets.v, doors), true),
           heats,
           powers,
           chills,
@@ -650,7 +678,7 @@ export function createObserver({
           : 'Aucun contrat d’électricité trouvé dans Gladys. Thermopilote compte avec les heures creuses saisies à la main',
       });
 
-    if (config.control) faults.push(...(await command({ decision, meter, now })));
+    if (config.control) faults.push(...(await command({ decision, meter, now, temps })));
     else memory.orders = {};
 
     if (config.alerts)
@@ -1053,13 +1081,14 @@ export function createObserver({
    * 'learned' (apprise), 'default' (pas encore apprise) ou 'man' (choisie à la main).
    */
   function lessons() {
+    const gaps = agree(memory.offsets.v ?? {});
     return house.rooms.map((room) => {
       const own = (live?.sensors ?? []).filter((s) => s.room === room.name);
       const heaters = itemsOf(house, room, 'heater');
       const rate = room.rm === 'man' ? room.rv : memory.rates[room.id];
       const measured = heaters.some((i) => i.pm !== 'man' && memory.power[i.id]);
       const origin = (man, known) => (man ? 'man' : known ? 'learned' : 'default');
-      const lesson = lessonOf(house, room, memory.offsets.v ?? {});
+      const lesson = lessonOf(house, room, gaps);
       return {
         id: room.id,
         sensor: own.some((s) => s.state === 'ok') ? 'ok' : own.length ? 'mute' : 'none',
@@ -1135,7 +1164,7 @@ export function createObserver({
     }
   }
 
-  async function command({ decision, meter, now }) {
+  async function command({ decision, meter, now, temps }) {
     const { send, waits, faults } = planOrders({
       house,
       config,
@@ -1162,6 +1191,18 @@ export function createObserver({
       if (!again) {
         previous[`o:${id}`] = null;
         note(now, `o:${id}`, `Commande : ${name} ${on ? 'allumé' : 'éteint'}`);
+        // Les chiffres de l'instant : avec eux, le fichier d'aide dit pourquoi.
+        const own = [...decision.heaters, ...decision.waters].find((x) => x.id === id);
+        const one = own?.rooms?.[0];
+        events.at(-1).push({
+          why: own?.state ?? own?.why ?? null,
+          t: temps[one]?.t != null ? Math.round(temps[one].t * 100) / 100 : null,
+          aim: own?.target ?? null,
+          meter: Number.isFinite(decision.power?.meter) ? Math.round(decision.power.meter) : null,
+          max: config.max_power,
+          limit: decision.power ? Math.round(decision.power.limit) : null,
+          free: Number.isFinite(decision.power?.guess) ? Math.round(decision.power.guess) : null,
+        });
       }
     }
     if (send.length && !recheck) {
@@ -1320,34 +1361,125 @@ export function createObserver({
     await Promise.all([store.write('maison', house), persist()]);
   }
 
-  /** Un an de mesures gardées par Gladys pour chaque appareil choisi. Ce qui manque est dit. */
-  async function gladysYear() {
-    const client = reader(base, access.key, fetcher);
-    const values = {};
-    const missing = [];
-    const until = Date.now() + 20e3; // la page n'attend pas plus de 40 secondes
-    const { features } = indexDevices(last.devices);
-    const keys = new Set();
-    for (const ref of refsOf(house)) {
-      if (!features[ref]) continue;
-      keys.add(ref);
-      if (features[ref].power) keys.add(features[ref].power);
+  /** Tout ce qui aide à comprendre un problème, lu puis écrit sans gêner les décisions. */
+  async function writeFileOf(own, version, { kind, names, parts }) {
+    const now = clock();
+    const want = (part) => !parts || parts.includes(part);
+    const {
+      home: id,
+      house: plan,
+      config: settings,
+      learned: taught,
+      ...top
+    } = observer.exportSettings(version);
+    const sheet = {
+      ...top,
+      home: id,
+      ...(want('house') ? { house: plan, config: settings } : {}),
+      ...(want('learned') ? { learned: taught } : {}),
+    };
+    const { rows, events: kept } =
+      want('journal') || want('year') ? await archive.year(now) : { rows: [], events: [] };
+    const lines = [...kept, ...events];
+    const past = {
+      // Les premières lignes viennent du journal court : il existait avant celui d'un an.
+      ...(want('journal')
+        ? {
+            journal: [
+              ...journal
+                .filter((j) => j.at < (lines[0]?.[0] ?? Infinity))
+                .reverse()
+                .map((j) => [j.at, j.text]),
+              ...lines,
+            ],
+          }
+        : {}),
+      ...(want('year') ? { year: rows } : {}),
+    };
+    if (kind !== 'probleme') {
+      own.what = 'write';
+      return pour({ ...sheet, ...past });
     }
-    for (const key of keys) {
-      if (Date.now() > until) {
-        missing.push(key);
-        continue;
-      }
-      try {
-        const states = await client.states(key, 365 * 1440, 0);
-        values[key] = states
-          .map((s) => [new Date(s.created_at).getTime(), Number(s.value)])
-          .filter((v) => v.every(Number.isFinite));
-      } catch {
-        missing.push(key);
-      }
-    }
-    return { values, missing };
+    const used = new Set(refsOf(house));
+    const { features } = indexDevices(last?.devices);
+    const all = (last?.devices ?? []).flatMap((d) => (d.features ?? []).map((f) => [d, f]));
+    const kinds = Object.fromEntries(all.map(([, f]) => [f.selector, f.category]));
+    const types = Object.fromEntries(all.map(([, f]) => [f.selector, f.type]));
+    const keys = [
+      ...new Set([...used].flatMap((r) => (features[r] ? [r, features[r].power] : []))),
+    ].filter(Boolean);
+    // Compteur et puissances d'abord : ce sont elles qui expliquent une coupure.
+    keys.sort((a, b) => (types[b] === 'power') - (types[a] === 'power'));
+    const client = access && last && want('gladys') ? reader(base, access.key, fetcher) : null;
+    const gladys = client
+      ? await readGladys({
+          client,
+          keys,
+          now,
+          binary: (key) => ['binary', 'push'].includes(types[key]),
+          steps: (done, total) => Object.assign(own, { done, total }),
+        })
+      : { values: {}, cut: {}, missing: [], seconds: 0 };
+    own.what = 'write';
+    const host =
+      access &&
+      (await reader(base, access.key, fetcher)
+        .machine()
+        .catch(() => null));
+    const learned = new Set(Object.keys(learnedOf(memory)));
+    const { names: old, lost: _lost, home: _home, ...rest } = memory;
+    const file = {
+      ...sheet,
+      use: 'probleme',
+      about: {
+        ...host,
+        thermopilote: version,
+        versions: memory.versions ?? [],
+        node: process.version,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        read: {
+          journal:
+            '[heure, texte, détail]. Détail d’un ordre : t température, aim visée, meter consommation de la maison en W, max puissance de la maison en W, limit la même moins la marge, free puissance encore libre en W',
+          year: 'Un relevé tous les quarts d’heure. rooms : [température, estimée 1 ou mesurée 0, visée]',
+          gladys:
+            'values : [heure, valeur] ou [heure, moyenne, minimum, maximum]. Deux jours complets, puis jusqu’à 7 jours en détail, 60 jours par heure et un an par jour. cut : ce qui a été réduit ou coupé. missing : appareils pas lus',
+        },
+        absent:
+          'Messages de Gladys et des autres intégrations, réseau, nom de la machine, mots de passe, clés, position',
+      },
+      linked: Boolean(access),
+      error,
+      live,
+      devices: all
+        .filter(([, f]) => used.has(f.selector))
+        .map(([, f]) => ({
+          selector: f.selector,
+          category: f.category,
+          type: f.type,
+          unit: f.unit ?? null,
+          value: f.last_value ?? null,
+          at: f.last_value_changed ?? null,
+        })),
+      state: Object.fromEntries(Object.entries(rest).filter(([k]) => !learned.has(k))),
+      ...past,
+      ...(want('gladys') ? { gladys } : {}),
+    };
+    if (names) return pour(file);
+    const refs = {};
+    for (const ref of [
+      ...used,
+      ...keys,
+      ...Object.keys(memory.use.past),
+      ...all.flatMap(([d, f]) => [f.selector, d.selector]),
+      ...users.map((u) => u.selector),
+      ...(memory.deal?.meters ?? []).map((m) => m.ref),
+    ])
+      if (typeof ref === 'string' && ref) refs[ref] ??= `appareil-${Object.keys(refs).length + 1}`;
+    // Le nom d'un appareil contient souvent celui d'une personne ou d'une pièce.
+    const words = {};
+    for (const [d, f] of all)
+      if (/[\s_\d-]/.test(d.name ?? '') && d.name.length > 4) words[d.name] = refs[f.selector];
+    return pour(unnamed(file), masker({ ...words, ...namesIn(house, users), ...old }, refs, kinds));
   }
 
   async function persist(now = clock()) {
@@ -1463,68 +1595,96 @@ export function createObserver({
     },
     /** Les réglages et tout ce qui est appris, à garder ou à remettre ici ou ailleurs. */
     exportSettings: (version) =>
-      makeExport({ at: clock(), version, home: memory.home, house, config, memory }),
+      makeExport({
+        at: clock(),
+        version,
+        home: memory.home,
+        house,
+        config,
+        memory,
+        devices: last?.devices,
+      }),
     /**
-     * Dossier complet pour un problème : en plus des réglages, les décisions, le journal et un an de mesures.
-     * Les noms sont remplacés, sauf si `names`.
+     * Prépare un fichier : les réglages, l'apprentissage, le journal et les relevés. `kind` « probleme » : en plus,
+     * les décisions du moment et un an de mesures de Gladys. Une seule préparation à la fois. Les noms sont remplacés, sauf si `names`.
      */
-    async exportProblem(version, names) {
-      const now = clock();
-      const kept = new Set(Object.keys(learnedOf(memory)));
-      const { names: old, lost: _lost, ...rest } = memory;
-      const { rows, events: lines } = await archive.year(now);
-      const past = access && last ? await gladysYear() : { values: {}, missing: [] };
-      const used = new Set(refsOf(house));
-      const file = {
-        ...observer.exportSettings(version),
-        use: 'probleme',
-        linked: Boolean(access),
-        error,
-        live,
-        devices: (last?.devices ?? []).flatMap((d) =>
-          (d.features ?? [])
-            .filter((f) => used.has(f.selector))
-            .map((f) => ({
-              selector: f.selector,
-              category: f.category,
-              type: f.type,
-              unit: f.unit ?? null,
-              value: f.last_value ?? null,
-              at: f.last_value_changed ?? null,
-            })),
-        ),
-        state: Object.fromEntries(Object.entries(rest).filter(([k]) => !kept.has(k))),
-        // Les premières lignes viennent du journal court : il existait avant celui d'un an.
-        journal: [
-          ...journal
-            .filter((j) => j.at < (lines[0]?.[0] ?? Infinity))
-            .reverse()
-            .map((j) => [j.at, j.text]),
-          ...lines,
-          ...events.filter(() => lines.length),
-        ],
-        year: rows,
-        gladys: past,
-      };
-      if (names) return file;
-      const words = { ...namesIn(house, users), ...old };
-      const refs = new Set([...used, ...Object.keys(past.values), ...past.missing]);
-      for (const key of Object.keys(memory.use.past)) refs.add(key);
-      [...refs].forEach((ref, i) => (words[ref] = `appareil-${i + 1}`));
-      return mask(file, words);
+    startExport(version, { kind, names, parts }) {
+      if (job?.state === 'busy') return observer.exportState;
+      clearTimeout(job?.timer);
+      const own = (job = { state: 'busy', kind, names, parts, what: 'gladys', done: 0, total: 0 });
+      writeFileOf(own, version, { kind, names, parts })
+        .then((chunks) => {
+          const size = chunks.reduce((sum, c) => sum + Buffer.byteLength(c), 0);
+          Object.assign(own, { state: 'ready', chunks, size });
+        })
+        .catch((e) => {
+          log.error(`Fichier d'aide non préparé : ${e.message}`);
+          Object.assign(own, {
+            state: 'failed',
+            error: 'Le fichier n’a pas pu être préparé. Réessaie',
+          });
+        })
+        .finally(() => {
+          // Plusieurs mégaoctets : pas gardés plus longtemps que nécessaire.
+          own.timer = setTimeout(() => job === own && (job = null), 10 * MIN);
+          own.timer.unref?.();
+        });
+      return observer.exportState;
+    },
+    get exportState() {
+      if (!job) return { state: 'none' };
+      const { state, kind, names, parts, what, done, total, size, error: why } = job;
+      return { state, kind, names, parts, what, done, total, size, error: why };
+    },
+    /** Le texte du fichier prêt, par morceaux, ou null. */
+    get exported() {
+      return job?.state === 'ready' ? job.chunks : null;
+    },
+    /** Une erreur technique, à retrouver plus tard dans le fichier d'aide. */
+    log,
+    /** Démarrage et mises à jour : la première question quand quelque chose a changé. */
+    async started(version) {
+      const old = memory.versions?.at(-1)?.[1];
+      trace(clock(), `Thermopilote démarré, version ${version}`);
+      if (old === version) return;
+      memory.versions = [...(memory.versions ?? []), [clock(), version]].slice(-50);
+      if (house.rooms.length)
+        note(
+          clock(),
+          'version',
+          `Thermopilote mis à jour${old ? ` de ${old}` : ''} vers ${version}`,
+        );
+    },
+    async close() {
+      trace(clock(), 'Thermopilote arrêté');
+      await persist();
+      await flush();
     },
     /** Ce qui était en place avant le dernier import, s'il peut encore revenir. */
     get undo() {
       return before && { at: before.at };
     },
     /** Lit un fichier exporté. Sans `apply`, dit seulement ce qui va changer. */
-    async importFile(raw, { apply = false, labels } = {}) {
+    async importFile(raw, { apply = false, control = false, labels } = {}) {
       if (!last) throw Object.assign(new Error('Relie d’abord Gladys'), { status: 409 });
       const known = new Set(last.devices.flatMap((d) => (d.features ?? []).map((f) => f.selector)));
       for (const u of users) known.add(u.selector);
-      const next = readExport(raw, { known, home: memory.home, house, config, labels });
+      const marks = allMarks(last.devices);
+      const next = readExport(raw, {
+        known,
+        home: memory.home,
+        house,
+        config,
+        marks,
+        labels,
+        control,
+      });
+      // Deux Thermopilote qui commandent les mêmes appareils se contrediraient.
+      next.shown.twin = new Set(last.devices.filter(isOwn).map((d) => d.external_id)).size > 1;
       if (!apply) return next.shown;
-      const own = { at: clock(), house, config: sharedConfig(config), learned: learnedOf(memory) };
+      const past = raw.masked ? { rows: [], events: [] } : readLines(raw, clock());
+      const stamp = clock();
+      const own = { at: stamp, house, config: sharedConfig(config), learned: learnedOf(memory) };
       await store.write('avant-import', own);
       try {
         await swap(next);
@@ -1535,14 +1695,38 @@ export function createObserver({
       }
       before = own;
       previous.import = null;
+      // Les lignes d'ici d'abord, pour ne pas les compter deux fois.
+      await flush();
+      // Après les réglages : un disque plein ne doit pas défaire un import réussi.
+      next.shown.added = await archive.merge(stamp, past, stamp).catch((e) => {
+        log.warn(`Journal et relevés non repris : ${e.message}`);
+        return { rows: 0, events: 0, failed: true };
+      });
+      const seen = new Set(journal.map((j) => `${j.at} ${j.text}`));
+      journal.push(
+        ...past.events
+          .filter(([t, words, more]) => !more.x && !seen.has(`${t} ${words}`))
+          .map(([at, words]) => ({
+            at,
+            text: words,
+            i: stamp,
+            ...(words.startsWith('À vérifier.') ? { alert: true } : {}),
+          })),
+      );
+      journal.sort((a, b) => b.at - a.at);
       note(clock(), 'import', 'Réglages et apprentissage importés d’un fichier');
       await persist();
       return next.shown;
     },
     async undoImport() {
       if (!before) throw Object.assign(new Error('Rien à annuler'), { status: 409 });
+      const { at: stamp } = before;
       await swap(before);
       before = null;
+      journal = journal.filter((j) => j.i !== stamp);
+      await archive
+        .remove(clock(), stamp)
+        .catch((e) => log.warn(`Relevés importés non retirés : ${e.message}`));
       await store.write('avant-import', null);
       previous.import = null;
       note(clock(), 'import', 'Import annulé : réglages et apprentissage d’avant remis');
@@ -1560,6 +1744,10 @@ export function createObserver({
     },
     onChange: (listener) => listeners.add(listener),
     async setConfig(raw) {
+      const { ui_password: _a, ...old } = config;
+      const { ui_password: _b, ...next } = normalizeConfig(raw);
+      if (configured) for (const line of changesOf(old, next)) trace(clock(), `Réglage : ${line}`);
+      configured = true;
       config = normalizeConfig(raw);
       applyDeal(clock());
       // Un passage déjà lancé a pu décider avec l'ancien réglage.
@@ -1621,6 +1809,7 @@ export function createObserver({
       }
       writer = by;
       // La place d'une pièce sur les cartes est tenue ici : une page ouverte avant ne la change pas.
+      const old = house;
       const places = new Map(house.rooms.map((r) => [r.id, r.place]));
       house = normalizeHouse({
         ...raw,
@@ -1632,6 +1821,7 @@ export function createObserver({
       });
       house.words = learnWords(house.rooms, house.words);
       rev = Math.max(rev + 1, Date.now());
+      for (const line of changesOf(old, house)) trace(clock(), `Réglage : ${line}`);
       forgetGone();
       fresh = false;
       await store.write('maison', house);

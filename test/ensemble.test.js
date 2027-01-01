@@ -1016,8 +1016,23 @@ test('sauvegarde de Gladys : sur une machine vide, le plan revient tout seul, sa
 
 test('exporter, importer, annuler : par l’interface, et jamais un secret dans le fichier', async () => {
   const secrets = ['CLE-SECRETE', 'a@b.c', '10.0.0.10', gladys.fake.config.ui_password];
-  const { body: mine } = await api('GET', '/api/export?kind=reglages');
-  const { body: help } = await api('GET', '/api/export?kind=probleme');
+  assert.equal((await api('GET', '/api/export')).status, 409, 'rien de prêt');
+  const prepare = async (wanted) => {
+    const first = await api('POST', '/api/export', wanted);
+    assert.equal(first.body.state, 'busy');
+    for (let i = 0; i < 400; i += 1) {
+      const { state } = (await api('GET', '/api/export/state')).body;
+      if (state === 'ready') return (await api('GET', '/api/export')).body;
+      assert.equal(state, 'busy');
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    throw new Error('trop long');
+  };
+  const mine = await prepare({ kind: 'reglages' });
+  const help = await prepare({ kind: 'probleme' });
+  assert.ok(mine.journal.length > 3 && Array.isArray(mine.year) && !mine.live);
+  const part = await prepare({ kind: 'reglages', parts: ['learned'] });
+  assert.ok(part.learned && !part.house && !part.config && !part.journal && !part.year);
   for (const file of [mine, help]) {
     const text = JSON.stringify(file);
     for (const secret of secrets) assert.ok(!text.includes(secret), secret);
@@ -1027,9 +1042,7 @@ test('exporter, importer, annuler : par l’interface, et jamais un secret dans 
   for (const name of ['Papa', 'papa', 'Salon', 'c-salon', 't-salon', 'compteur'])
     assert.ok(!JSON.stringify(help).includes(name), name);
   assert.ok(help.journal.length > 3 && help.live && help.devices.length);
-  assert.ok(
-    JSON.stringify((await api('GET', '/api/export?kind=probleme&names=1')).body).includes('Salon'),
-  );
+  assert.ok(JSON.stringify(await prepare({ kind: 'probleme', names: true })).includes('Salon'));
 
   const before = (await api('GET', '/api/state')).body;
   mine.house.rooms[0].t[0] = 21;
@@ -1066,7 +1079,8 @@ test('exporter, importer, annuler : par l’interface, et jamais un secret dans 
   assert.equal((await api('POST', '/api/import', { file: { kind: 'autre' } })).status, 400);
   const cookieBefore = cookie;
   cookie = '';
-  assert.equal((await api('GET', '/api/export?kind=reglages')).status, 401);
+  assert.equal((await api('GET', '/api/export')).status, 401);
+  assert.equal((await api('POST', '/api/export', { kind: 'reglages' })).status, 401);
   assert.equal((await api('POST', '/api/import', { file: mine })).status, 401);
   cookie = cookieBefore;
 });

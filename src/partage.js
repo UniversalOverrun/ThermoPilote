@@ -1,5 +1,6 @@
 // Exporter et importer : les réglages avec tout ce qui est appris, ou un dossier complet pour un problème.
 // Un fichier importé vient peut-être de n'importe qui : il est relu valeur par valeur, jamais exécuté.
+import { createHash } from 'node:crypto';
 import { KEPT } from './copie.js';
 import { FACTORS } from './montees.js';
 import { DEFAULT_CONFIG, configChange, normalizeHouse } from './reglages.js';
@@ -17,13 +18,39 @@ export const sharedConfig = (config) =>
   );
 export const learnedOf = (memory) => Object.fromEntries(KEPT.map((k) => [k, memory[k]]));
 
-export const makeExport = ({ at, version, home, house, config, memory }) => ({
+/** Empreintes des appareils choisis, d'après leur numéro dans Gladys : elles disent si c'est la même maison. */
+const markOf = (d) =>
+  createHash('sha256').update(`thermopilote ${d.id}`).digest('hex').slice(0, 12);
+export const allMarks = (devices) => new Set(devices.filter((d) => d.id).map(markOf));
+const marksOf = (house, devices = []) => {
+  const used = new Set(refsOf(house));
+  return devices
+    .filter((d) => d.id && d.features?.some((f) => used.has(f.selector)))
+    .map(markOf)
+    .slice(0, 200);
+};
+/** La même maison : même installation, ou les mêmes appareils de Gladys. Un fichier masqué ne le dit jamais. */
+function sameHome(raw, { home, known, marks }) {
+  if (raw.masked === true) return false;
+  if (typeof raw.home === 'string' && raw.home === home) return true;
+  if (Array.isArray(raw.marks))
+    return (
+      raw.marks.length > 1 && raw.marks.filter((m) => marks.has(m)).length * 2 > raw.marks.length
+    );
+  // Fichier de la 0.1.46, sans empreintes : tous ses appareils sont ici.
+  if (!plain(raw.house)) return false;
+  const refs = new Set(refsOf(normalizeHouse(raw.house)));
+  return refs.size >= 5 && [...refs].every((r) => known.has(r));
+}
+
+export const makeExport = ({ at, version, home, house, config, memory, devices }) => ({
   kind: KIND,
   v: 1,
   use: 'reglages',
   at,
   version,
   home,
+  marks: marksOf(house, devices),
   house,
   config: sharedConfig(config),
   learned: learnedOf(memory),
@@ -160,25 +187,71 @@ const sizeOf = (house) =>
     some(house.people.length, 'personne', 'personnes'),
   ].join(', ');
 
-/** Lit un fichier exporté. `now` : ce qui est en place ici. Rend ce qui sera mis, et ce que cela change. */
-export function readExport(raw, { known, home, house, config, labels = {} }) {
-  if (raw?.kind !== KIND || !plain(raw.house) || !plain(raw.config))
-    throw refuse('Ce fichier ne vient pas de Thermopilote');
+const YEAR = 366 * 24 * 3600e3;
+const text = (most) => (x) => (typeof x === 'string' ? x.slice(0, most) : undefined);
+const dated = (now) => (t) => Number.isFinite(t) && t > now - YEAR && t <= now;
+const row = shape(
+  {
+    t: num,
+    mode: text(40),
+    out: orNull(num),
+    home: num,
+    meter: orNull(num),
+    rooms: map(list(orNull(num), 3, true), 100),
+    doors: list(text(40), 100),
+    on: list(text(40), 200),
+  },
+  ['t', 'rooms'],
+);
+const detail = map((x) => (x === null || typeof x === 'number' ? x : text(200)(x)), 12);
+
+/** Journal et relevés d'un fichier, relus valeur par valeur : un an au plus, jamais dans le futur. */
+export function readLines(raw, now) {
+  const good = dated(now);
+  return {
+    rows: (Array.isArray(raw.year) ? raw.year.slice(-40e3) : [])
+      .map(row)
+      .filter((r) => r && good(r.t)),
+    events: (Array.isArray(raw.journal) ? raw.journal.slice(-100e3) : [])
+      .filter((e) => Array.isArray(e) && good(e[0]) && typeof e[1] === 'string')
+      .map(([t, words, more]) => [t, words.slice(0, 500), detail(more) ?? {}]),
+  };
+}
+
+/**
+ * Lit un fichier exporté. Une partie absente du fichier ne change rien ici. `control` : la personne a accepté que ce fichier
+ * rallume la commande, seulement dans la même maison. Rend ce qui sera mis, et ce que cela change.
+ */
+export function readExport(
+  raw,
+  { known, home, house, config, marks = new Set(), labels = {}, control = false },
+) {
+  if (raw?.kind !== KIND) throw refuse('Ce fichier ne vient pas de Thermopilote');
   if (raw.v !== 1) throw refuse('Ce fichier vient d’une version plus récente de Thermopilote');
-  let wanted;
-  try {
-    wanted = normalizeHouse(raw.house);
-  } catch {
-    throw refuse('Le plan de ce fichier est abîmé');
+  const has = { house: plain(raw.house), config: plain(raw.config), learned: plain(raw.learned) };
+  let wanted = house;
+  if (has.house) {
+    try {
+      wanted = normalizeHouse(raw.house);
+    } catch {
+      throw refuse('Le plan de ce fichier est abîmé');
+    }
+    if (!wanted.rooms.length) throw refuse('Ce fichier ne contient aucune pièce');
   }
-  if (!wanted.rooms.length) throw refuse('Ce fichier ne contient aucune pièce');
-  const same = typeof raw.home === 'string' && raw.home === home;
-  const { house: next, gone } = keepKnown(wanted, known);
+  const same = sameHome(raw, { home, known, marks });
+  if (!has.house && !same)
+    throw refuse('Ce fichier est sans le plan : il ne sert que dans la maison d’où il vient');
+  // Un journal masqué ne se mélange pas à un journal qui garde les vrais noms.
+  for (const key of ['journal', 'year'])
+    has[key] = Array.isArray(raw[key]) && raw[key].length > 0 && !raw.masked;
+  if (!Object.values(has).some(Boolean)) throw refuse('Ce fichier ne contient rien à importer');
+  const ask = same && raw.config?.control === true && !config.control;
+  const { house: next, gone } = has.house ? keepKnown(wanted, known) : { house, gone: [] };
   const change = {};
   let skipped = 0;
   for (const key of Object.keys(sharedConfig(config))) {
-    // « Commander les appareils » ne s'allume jamais par un fichier.
-    if (key === 'control' || !Object.hasOwn(raw.config, key)) continue;
+    // « Commander les appareils » ne s'allume jamais sans un accord.
+    if (key === 'control' || !has.config || !Object.hasOwn(raw.config, key)) continue;
     try {
       Object.assign(change, configChange({ [key]: raw.config[key] }));
     } catch {
@@ -187,9 +260,10 @@ export function readExport(raw, { known, home, house, config, labels = {} }) {
   }
   // Autre maison : deux appareils peuvent y porter le même nom. Rien n'est commandé avant vérification.
   if (!same) change.control = false;
-  const learned = readLearned(raw.learned);
+  else if (ask && control) change.control = true;
+  const learned = has.learned ? readLearned(raw.learned) : null;
   const settings = Object.keys(change)
-    .filter((k) => change[k] !== config[k])
+    .filter((k) => k !== 'control' && change[k] !== config[k])
     .map((k) => {
       const { label = k, options = {} } = labels[k] ?? {};
       const name = (v) => options[v] ?? say(v);
@@ -211,7 +285,10 @@ export function readExport(raw, { known, home, house, config, labels = {} }) {
       settings,
       skipped,
       control: config.control && change.control === false,
-      learned: {
+      // Le fichier vient d'une installation qui commandait : proposé, jamais fait seul.
+      ask,
+      parts: Object.keys(has).filter((k) => has[k]),
+      learned: learned && {
         climbs: Object.values(learned.climbs).reduce((s, l) => s + l.length, 0),
         rates: Object.keys(learned.rates).length,
         water: learned.water.full?.length ?? 0,
@@ -252,33 +329,75 @@ export function namesIn(house, users = []) {
 }
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const WORDS = new Set(['category', 'type', 'unit', 'kind', 'use', 'mode']); // mots de Gladys, jamais un nom
+const REFS = new Set(['ref', 'dev', 'selector', 'measure', 'meter']);
 
-/** Remplace partout les noms et les appareils, et enlève adresses, e-mails et heures du soleil (position). */
-export function mask(file, names) {
-  const words = Object.fromEntries(Object.entries(names).map(([k, v]) => [k.toLowerCase(), v]));
-  const found = Object.keys(words).sort((a, b) => b.length - a.length);
+/**
+ * Remplace les noms. `names` : mots → ce qui les remplace, aussi à l'intérieur d'un texte. `refs` : identifiants
+ * d'appareils, remplacés seulement quand la valeur entière est cet identifiant : « switch » est aussi un mot
+ * courant. Un identifiant long, lui, est cherché partout. Le libellé d'un appareil est remplacé en entier.
+ */
+export function masker(names, refs = {}, kinds = {}) {
+  const words = new Map();
+  const long = Object.entries(refs).filter(([k]) => k.length >= 12 && /[-_]/.test(k));
+  for (const [k, v] of [...long, ...Object.entries(names)]) words.set(k.toLowerCase(), v);
+  const exact = new Map(Object.entries(refs));
+  const found = [...words.keys()].sort((a, b) => b.length - a.length);
   const pattern =
     found.length &&
     new RegExp(`(?<![\\p{L}\\p{N}])(?:${found.map(escape).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
   const text = (s) =>
-    (pattern ? s.replace(pattern, (m) => words[m.toLowerCase()] ?? 'masqué') : s)
+    (pattern ? s.replace(pattern, (m) => words.get(m.toLowerCase()) ?? 'masqué') : s)
       .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, '[adresse]')
       .replace(/[^\s@<>"]+@[^\s@<>"]+\.\w+/g, '[e-mail]');
-  const deep = (x) => {
-    if (typeof x === 'string') return text(x);
-    if (Array.isArray(x)) return x.map(deep);
-    if (!plain(x)) return x;
-    return Object.fromEntries(
-      Object.entries(x)
-        .filter(([k]) => k !== 'rise' && k !== 'set')
-        .map(([k, v]) => [text(k), deep(v)]),
-    );
+  const word = (s, key) => {
+    if (WORDS.has(key)) return s;
+    if (exact.has(s) && (REFS.has(key) || !Object.hasOwn(names, s))) return exact.get(s);
+    return text(s);
   };
-  // Les mots appris viennent des noms des pièces ; leur type suffit pour comprendre.
-  const rooms = file.house.rooms.map((r) => ({
-    ...r,
-    types: r.types ?? guessTypes(r.name, file.house.words),
-  }));
-  const { config, ...rest } = { ...file, house: { ...file.house, rooms, words: {} } };
-  return { ...deep(rest), config, masked: true };
+  const deep = (x, key) => {
+    if (typeof x === 'string') return word(x, key);
+    if (Array.isArray(x)) return x.map((v) => deep(v, key));
+    if (!plain(x)) return x;
+    const out = Object.fromEntries(
+      Object.entries(x)
+        .filter(([k]) => !HIDDEN.has(k))
+        .map(([k, v]) => [word(k), deep(v, k)]),
+    );
+    const own = [x.dev, x.ref, x.measure].find((r) => exact.has(r));
+    if (typeof x.label === 'string' && own)
+      out.label = [exact.get(own), kinds[own]].filter(Boolean).join(', ');
+    return out;
+  };
+  return Object.assign(deep, { key: (k) => word(k), hidden: (k) => HIDDEN.has(k) });
+}
+const HIDDEN = new Set(['rise', 'set']); // le lever du soleil donne la position
+
+/**
+ * Ce qui change avant de masquer : les mots appris viennent des noms des pièces, leur type suffit pour
+ * comprendre. Le numéro de la maison permettrait de relier ce fichier à un autre qui garde les vrais noms.
+ */
+export const unnamed = (file) => ({
+  ...file,
+  home: null,
+  marks: [],
+  masked: true,
+  ...(file.house
+    ? {
+        house: {
+          ...file.house,
+          rooms: file.house.rooms.map((r) => ({
+            ...r,
+            types: r.types ?? guessTypes(r.name, file.house.words),
+          })),
+          words: {},
+        },
+      }
+    : {}),
+});
+
+/** Le fichier sans les noms, les appareils, les adresses, les e-mails ni la position. */
+export function mask(file, names, refs, kinds) {
+  const { config, ...rest } = unnamed(file);
+  return { ...masker(names, refs, kinds)(rest), config };
 }

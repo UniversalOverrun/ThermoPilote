@@ -6,10 +6,29 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Exports : cases à cocher pour choisir ce que contient le fichier. Le journal et les relevés sont maintenant aussi dans
+  l'export des réglages.
+- Import : le journal et les relevés sont repris sans doublon, aussi depuis un fichier « pour un problème » de la 0.1.46.
+  Une partie absente du fichier ne change rien. « Commander les appareils » est repris dans la même maison, avec une
+  confirmation.
+- Préparation d'un fichier : avancement visible, bouton grisé, puis « Fichier prêt » ou l'erreur. Elle continue si la page
+  est rechargée.
+- Fichier « pour un problème » : versions de Gladys et de Thermopilote, machine, démarrages, réglages changés, erreurs
+  passées, et les chiffres de chaque ordre (température, consigne, consommation, limite).
+
 ### Fixed
 
+- Fichier « pour un problème » : les mesures récentes manquaient pour certains appareils. Deux jours sont complets, sept
+  en détail, puis un résumé. Ce qui est réduit ou manquant est écrit dans le fichier. Gladys est lue plus doucement.
+- Noms remplacés : les personnes gardent « Personne 1 », les mots courants ne sont plus pris pour un appareil, et les noms
+  d'appareils sont remplacés en entier.
+- Relevés : la température visée y était toujours vide.
 - Eau utilisée depuis la dernière chauffe : le complément de l'après-midi passe de nouveau avant les chauffages, jusqu'à
   ce que le ballon soit chaud.
+- Écarts entre trois pièces ou plus : ils ne se contredisent plus dans l'onglet Apprentissage. Chaque pièce a un seul
+  niveau sans chauffer, et tous les écarts en découlent. Avec d'anciennes mesures, l'estimation suit aussi.
 - Le degré ajouté avant la fin des heures creuses est expliqué sur la carte de la pièce.
 
 ## [0.1.46] - 2027-01-01

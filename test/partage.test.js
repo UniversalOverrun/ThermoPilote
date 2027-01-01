@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import { tripDone } from '../src/absence.js';
-import { calmRate, learnOffsets, offsetOf, rateOf } from '../src/apprentissage.js';
+import { agree, calmRate, learnOffsets, offsetOf, rateOf } from '../src/apprentissage.js';
 import { createArchive } from '../src/archive.js';
 import { waterSlot } from '../src/ballon.js';
 import { planOrders, trustPower } from '../src/commande.js';
@@ -116,7 +116,8 @@ test('fichier pour un problème : noms, adresses, e-mails et position disparaiss
       journal: [[1, 'chambre léo en Confort : Zoé est là, 192.168.1.20, z@x.fr']],
       live: { outside: { t: 4, rise: 5, set: 6 } },
     },
-    { ...namesIn(house), 'Ancien Nom': 'Pièce', zoe: 'appareil-1' },
+    { ...namesIn(house), 'Ancien Nom': 'Pièce' },
+    { zoe: 'appareil-1' },
   );
   const text = JSON.stringify(sent);
   for (const name of ['Léo', 'léo', 'Zoé', 'zoe', '192.168', 'z@x', 'rise'])
@@ -424,4 +425,36 @@ test('porte vers dehors avec un capteur : comme une fenêtre', () => {
     now,
   });
   assert.equal(read.rooms.salon.why, 'Porte ouverte sur dehors');
+});
+
+test('écarts entre trois pièces : ils ne se contredisent jamais', () => {
+  const ids = ['a', 'b', 'c'];
+  const pairs = ids.flatMap((x) => ids.filter((y) => y !== x).map((y) => [x, y]));
+  const m = {};
+  for (let i = 0; i < 400; i += 1) {
+    const hour = (i / 6) % 24;
+    const heats = { a: hour > 16 ? 0.8 : 0.1, b: hour < 8 ? 0.6 : 0, c: i % 7 < 3 ? 0.5 : 0.1 };
+    // La chauffe de « a » passe surtout chez « b » : chaque paire lui trouve un effet différent.
+    const temps = { a: 17 + heats.a, b: 17.5 + heats.b + 0.7 * heats.a, c: 17.2 + heats.c };
+    learnOffsets(m, pairs, temps, i * 10 * MIN, heats);
+  }
+  const lack = (v) => {
+    const gap = (x, y) => offsetOf(v[`${x}>${y}`], null, v[`${y}>${x}`]).offset;
+    assert.ok(Math.abs(gap('a', 'b') + gap('b', 'a')) < 1e-4);
+    return Math.abs(gap('a', 'b') + gap('b', 'c') - gap('a', 'c'));
+  };
+  const old = Object.fromEntries(
+    Object.entries(m.v).map(([k, { b: _b, ...x }]) => [k, { ...x, k: 0 }]),
+  );
+  assert.ok(lack(m.v) > 0.1);
+  assert.ok(lack(agree(m.v)) < 1e-6);
+  assert.ok(lack(agree(old, true)) < 1e-6);
+
+  // Mesures complètes : l'estimation garde chaque paire. Une mesure porte ouverte ne change rien, ni deux pièces.
+  assert.deepEqual(agree(m.v, true), m.v);
+  const door = { ...m.v, 'a>b|open': m.v['b>c'] };
+  assert.deepEqual(agree(door)['a>c'], agree(m.v)['a>c']);
+  const two = { 'a>b': m.v['a>b'], 'b>a': m.v['b>a'] };
+  assert.equal(agree(two), two);
+  assert.deepEqual(agree(), {});
 });

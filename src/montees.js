@@ -104,7 +104,7 @@ function tidy(list, now) {
 }
 
 /** Résout un petit système (élimination de Gauss). Rend null s'il n'a pas de solution sûre. */
-function solve(A, y) {
+export function solve(A, y) {
   const n = y.length;
   const M = A.map((row, i) => [...row, y[i]]);
   for (let c = 0; c < n; c += 1) {

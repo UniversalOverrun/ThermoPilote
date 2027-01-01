@@ -143,7 +143,7 @@ It never shows "Cloud": everything stays on your network.
 
 In **Réglages**, under « Sauvegarde et aide »:
 
-- **Export**: one file with the plan, devices, schedules, settings and everything learned.
+- **Export**: one file with the plan, devices, schedules, settings and everything learned, the log and the records. Tick what you want in it.
 - **Import**: shows what will change first, and can be undone. Unknown devices have to be selected again. A file from
   another installation turns "Control the devices" off.
 - **Export for a problem**: also decisions, the log and up to a year of readings. Names are replaced by default.
