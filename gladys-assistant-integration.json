@@ -591,16 +591,16 @@
       "key": "window_drop_mode",
       "type": "select",
       "label": {
-        "en": "Window without a sensor: assume open when the room cools fast",
-        "fr": "Fenêtre sans capteur : la croire ouverte si la pièce se refroidit vite"
+        "en": "Window without a sensor: detect it from a fast temperature drop",
+        "fr": "Fenêtre sans capteur : détection par une baisse rapide de température"
       },
       "default": "auto",
       "options": [
         {
           "value": "auto",
           "label": {
-            "en": "Automatic: computed for each room",
-            "fr": "Automatique : seuil calculé pour chaque pièce"
+            "en": "Automatic: limit computed for each room",
+            "fr": "Automatique : limite calculée pour chaque pièce"
           }
         },
         {
@@ -616,8 +616,8 @@
       "key": "window_drop",
       "type": "number",
       "label": {
-        "en": "Drop over 15 minutes (°C, 0 = never), only used in manual mode",
-        "fr": "Baisse en 15 minutes (°C, 0 = jamais), utilisée seulement en manuel"
+        "en": "Limit: assume open at this drop over 15 minutes (°C, 0 = never), only used in manual mode",
+        "fr": "Limite : crue ouverte à partir de cette baisse en 15 minutes (°C, 0 = jamais), utilisée seulement en manuel"
       },
       "default": 1,
       "min": 0,
