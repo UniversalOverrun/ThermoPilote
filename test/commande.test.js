@@ -472,6 +472,31 @@ test('deux chauffe-eau : jamais ensemble si la puissance manque, chacun ses rég
   assert.equal(w.on['c-eau'], true);
 });
 
+test('deux chauffe-eau et des heures creuses trop courtes : les pièces restent chaudes', async () => {
+  const tanks = [{ id: 'wh2', name: 'Cumulus', dev: 'c-eau2' }];
+  const { w } = await vie({
+    house: { tanks },
+    more: { 'c-eau': 2200, 'c-eau2': 2200 },
+    start: '2026-12-30T20:00',
+    config: {
+      max_power: 6000,
+      off_peak: '01:00-05:00',
+      night: '00:00-00:01',
+      wh_mode: 'hc',
+      wh_time: 'man',
+      wh_power: 2200,
+    },
+  });
+  await w.run(5 * 60);
+  const used = { 'c-eau': 0, 'c-eau2': 0 };
+  await w.run(4 * 60, () => {
+    for (const dev of Object.keys(used)) used[dev] += w.on[dev] ? 1 / 120 : 0;
+    assert.ok(Math.min(...Object.values(w.t)) > 18.3, JSON.stringify(w.t));
+  });
+  assert.ok(used['c-eau'] > 2.5 && used['c-eau2'] > 2.3, JSON.stringify(used));
+  assert.ok(w.peak <= 6000, `pic ${w.peak}`);
+});
+
 test('mise à jour avec un seul chauffe-eau : fichiers d’avant repris à l’identique', async () => {
   const abs = {
     on: true,

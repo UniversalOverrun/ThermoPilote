@@ -162,8 +162,12 @@ const lasting = (hours) => {
   return h ? `${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}` : `${m} min`;
 };
 
-/** Pendant les heures creuses : est-ce le bon moment ? `run` : fin de la plage déjà commencée. */
-export function waterSlot({ config, house, water, now }) {
+/**
+ * Pendant les heures creuses : est-ce le bon moment ? `run` : fin de la plage déjà commencée. `after` :
+ * heures gardées à la fin de la plage pour les chauffe-eau suivants, `early` : jours d'avance pour la
+ * chauffe complète. `reserve` : heures que celui-ci doit encore chauffer dans cette plage.
+ */
+export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
   const range = currentRange(config.ranges, now);
   if (config.wh_time === 'free' || !range) return { on: true };
   const plan = waterPlan({ config, house });
@@ -176,7 +180,7 @@ export function waterSlot({ config, house, water, now }) {
     };
   const main = range.start === key;
   // Une fois par semaine, le ballon chauffe jusqu'à la coupure de son thermostat, par hygiène.
-  if (main && water.fullAt && now - water.fullAt > WEEK)
+  if (main && water.fullAt && now - water.fullAt > WEEK - early * 24 * HOUR)
     return { on: true, why: 'Chauffe complète de la semaine', run: range.end, full: true };
   const hours = waterHours(config, water);
   const left = (plan.split && main ? hours / 2 : hours) - day.used;
@@ -188,11 +192,18 @@ export function waterSlot({ config, house, water, now }) {
           ? `Moitié du temps du jour atteinte : ${lasting(hours / 2)}`
           : `Temps du jour atteint : ${lasting(hours)}`,
     };
-  const start = range.end - left * HOUR;
+  const end = range.end - after * HOUR;
+  const start = end - left * HOUR;
   if (water.run === range.end || now >= start)
-    return { on: true, why: `Heures creuses, ${lasting(hours)} par jour au plus`, run: range.end };
+    return {
+      on: true,
+      why: `Heures creuses, ${lasting(hours)} par jour au plus`,
+      run: range.end,
+      reserve: left,
+    };
   return {
     on: false,
-    why: `Chauffera de ${clock(start)} à ${clock(range.end)}, à la fin des heures creuses`,
+    why: `Chauffera de ${clock(start)} à ${clock(end)}, ${after ? 'avant le chauffe-eau suivant' : 'à la fin des heures creuses'}`,
+    reserve: left,
   };
 }

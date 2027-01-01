@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Plusieurs chauffe-eau : ils chauffent ensemble si la puissance maximale suffit pour eux et pour tous les chauffages.
+  Sinon ils passent l'un après l'autre, pour que la maison ne se refroidisse pas. Si les heures creuses sont trop courtes,
+  un seul passe avant les chauffages. Rien ne change avec un seul chauffe-eau.
+
 ## [0.1.32] - 2027-01-01
 
 ### Added

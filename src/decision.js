@@ -14,6 +14,9 @@ import { houseRest } from './puissance.js';
 // Un chauffage en marche garde sa place, sauf si une autre pièce est bien plus froide (1,5 °C de plus) :
 // sinon deux pièces proches se passeraient la main toutes les 5 minutes.
 const KEEP = 3; // demi-degrés
+const REST = 500; // W gardés pour le reste de la maison
+const COLD = 1.5; // °C sous la consigne : les chauffages passent avant un second chauffe-eau
+const LEAVES = 'Attend : la puissance va aux chauffages';
 const OCCUPIED = 3; // demi-degrés
 // Aucune température, même estimée : une chauffe courte chaque heure protège du gel, sans jamais
 // laisser le radiateur allumé sans fin.
@@ -70,6 +73,32 @@ export const heatPower = (house, items, learned = {}) =>
     return sum + circuitPower(group.length ? group : [item], learned) / (group.length || 1);
   }, 0);
 
+/**
+ * Plusieurs chauffe-eau : ils chauffent ensemble si la puissance maximale suffit pour eux et pour tous
+ * les chauffages, allumés ou non ; sinon l'un après l'autre. Rend le rang de passage de chacun, 0 pour
+ * celui qui garde la fin des heures creuses. Ne dépend pas du moment : le choix ne change pas sans arrêt.
+ */
+export function waterTurns({ house, config, learned = {} }, tanks) {
+  const free = (dev) => dev && !house.stops?.[dev];
+  const heaters = house.items.filter((i) => i.k === 'heater' && free(i.dev));
+  const room = config.max_power - config.margin - REST - heatPower(house, heaters, learned.power);
+  let turn = 0;
+  let sum = 0;
+  return tanks.map((tank) => {
+    if (!free(tank.dev)) return turn;
+    const power = tankPowerOf(tank, learned);
+    if (sum && sum + power > room) {
+      turn += 1;
+      sum = 0;
+    }
+    sum += power;
+    return turn;
+  });
+}
+
+const tankPowerOf = ({ id, config }, learned) =>
+  (config.wh_power_mode === 'auto' && learned.power?.[id]) || config.wh_power;
+
 /** Ce que l'on sait de la maison pour prévoir une absence : consignes, puissances, vitesses apprises. */
 function thermalHome({ house, config, temps, learned, outside }) {
   const rooms = house.rooms
@@ -88,7 +117,7 @@ function thermalHome({ house, config, temps, learned, outside }) {
     })
     .filter((r) => r.heated);
   // Le reste de la maison garde un peu de place.
-  return { rooms, outside, limit: Math.max(1, (config.max_power - config.margin - 500) / 1000) };
+  return { rooms, outside, limit: Math.max(1, (config.max_power - config.margin - REST) / 1000) };
 }
 
 /**
@@ -251,7 +280,15 @@ export function decide(given) {
     people.some((p) => p.in),
   );
   const { mode, why } = chooseMode({ ...input, trip, phase, rates: learned.rates });
-  const tanks = tanksOf(house, config).map((tank, i) => {
+  // Le premier chauffe-eau garde la fin des heures creuses ; ceux qui ne peuvent pas chauffer avec lui
+  // se placent avant.
+  const list = tanksOf(house, config);
+  const turns = waterTurns(input, list);
+  const slots = []; // heures prises par chaque rang, dans la plage en cours et avant un retour
+  const before = (key, turn) =>
+    slots.slice(0, turn).reduce((sum, slot) => sum + (slot?.[key] ?? 0), 0);
+  const tanks = list.map((tank, i) => {
+    const turn = turns[i];
     const memory = (i ? learned.waters?.[tank.id] : learned.water) ?? {};
     const reading = (i ? input.tankReadings?.[tank.id] : whReading) ?? null;
     const own = tank.config;
@@ -259,7 +296,10 @@ export function decide(given) {
     const hours = waterHours(own, memory);
     const ownTrip =
       trip && i
-        ? { ...trip, water: startForHours(config.ranges, trip.back, hours, trip.from) }
+        ? {
+            ...trip,
+            water: startForHours(config.ranges, trip.back, hours + before('trip', turn), trip.from),
+          }
         : trip;
     const water = forced
       ? { on: false, why: 'Arrêt forcé (maintenance)' }
@@ -272,7 +312,14 @@ export function decide(given) {
           phase,
           water: memory,
           now,
+          after: before('range', turn),
+          early: turn,
         });
+    if (tank.dev && !forced) {
+      slots[turn] ??= { range: 0, trip: 0 };
+      slots[turn].range = Math.max(slots[turn].range, water.reserve ?? 0);
+      if (own.wh_mode === 'smart') slots[turn].trip = Math.max(slots[turn].trip, hours);
+    }
     // Ballon chaud : il reste alimenté mais ne consomme plus, sa puissance n'est pas réservée.
     // Juste après l'allumage, 0 W veut seulement dire que la mesure n'est pas encore arrivée.
     const resting =
@@ -292,7 +339,7 @@ export function decide(given) {
       name: tank.name,
       dev: tank.dev,
       forced,
-      power: (own.wh_power_mode === 'auto' && learned.power?.[tank.id]) || own.wh_power,
+      power: tankPowerOf(tank, learned),
       needs: Boolean(tank.dev && water.on && !(water.why.includes('déjà chaud') && resting)),
       reading,
       real: reading?.on ?? null,
@@ -331,17 +378,20 @@ export function decide(given) {
   // ne démarrent que s'il en reste assez.
   if (water.needs && resting(water))
     Object.assign(water, { on: false, needs: false, why: resting(water), waiting: true });
-  for (const tank of tanks.slice(1)) {
-    if (!tank.needs) continue;
-    const wait =
-      resting(tank) ??
-      (tank.power > left - (tank.real ? 0 : doubt)
-        ? 'Attend son tour : pas assez de puissance'
-        : null);
+  const serve = (tank, lacks) => {
+    const wait = resting(tank) ?? (tank.power > left - (tank.real ? 0 : doubt) ? lacks : null);
     if (wait) Object.assign(tank, { on: false, needs: false, why: wait, waiting: true });
     else left -= tank.power;
-  }
-  const tankPower = tanks.reduce((sum, t) => sum + (t.needs ? t.power : 0), 0);
+  };
+  // Un seul passe avant les chauffages : le premier, sinon celui qui chauffe déjà, sinon celui qui
+  // devait partir le plus tôt. Une marche forcée, choisie à la main, passe aussi.
+  const asking = tanks.filter((t) => t.needs || t.waiting);
+  const leader =
+    asking.find((t) => t === water) ?? asking.find((t) => t.real) ?? asking.at(-1) ?? null;
+  const chosen = (t) => t === leader || t.why === 'Marche forcée';
+  const extra = asking.filter((t) => t !== water && !chosen(t));
+  for (const tank of tanks.slice(1))
+    if (tank.needs && chosen(tank)) serve(tank, 'Attend son tour : pas assez de puissance');
 
   const boost =
     config.off_peak_boost && home && phase.phase === 'none'
@@ -461,6 +511,15 @@ export function decide(given) {
       a.before.since - b.before.since,
   );
 
+  // Les autres chauffe-eau prennent ce que les chauffages laissent. S'il n'en reste jamais assez, c'est
+  // chacun son tour, sauf si une pièce est vraiment froide.
+  const freezing = heaters.some((h) => h.wants && h.gap >= COLD);
+  const firsts = extra.filter((t) => {
+    const minutes = (now - (t.changedAt ?? 0)) / MIN;
+    return !freezing && (t.real ? minutes < config.max_on : minutes >= config.max_on);
+  });
+  for (const tank of firsts) serve(tank, LEAVES);
+
   const next = {};
   const result = [];
   let used = 0;
@@ -521,6 +580,9 @@ export function decide(given) {
       changedAt: reading?.changedAt ?? null,
     });
   }
+
+  for (const tank of extra) if (!firsts.includes(tank)) serve(tank, LEAVES);
+  const tankPower = tanks.reduce((sum, t) => sum + (t.needs ? t.power : 0), 0);
 
   return {
     at: now,

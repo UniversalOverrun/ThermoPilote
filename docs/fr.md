@@ -238,6 +238,8 @@ enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les r
 - **Chauffe-eau** : ajoute une carte « Une pièce ou le chauffe-eau » et garde « Chauffe-eau »
   dans ses réglages. Le graphique s'y choisit aussi.
 - **Plusieurs chauffe-eau** : onglet **Appareils**, « Ajouter un chauffe-eau », jusqu'à quatre. Chacun a son nom,
-  son contacteur, ses réglages et ses mesures. Le premier passe en priorité ; les suivants démarrent
-  s'il reste assez de puissance. Sur une carte, choisis « Chauffe-eau 2 », « 3 » ou « 4 ».
+  son contacteur, ses réglages et ses mesures. Ils chauffent ensemble si la
+  puissance maximale suffit pour eux et pour tous les chauffages ; sinon l'un après l'autre, le premier en
+  dernier, à la fin des heures creuses. Si elles sont trop courtes, un seul passe avant les chauffages, et
+  les autres prennent la puissance qui reste. Sur une carte, choisis « Chauffe-eau 2 », « 3 » ou « 4 ».
 - **Style** : dans **Réglages**, avec un aperçu de ta maison.

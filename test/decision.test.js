@@ -849,3 +849,60 @@ test('chauffe-eau : la prochaine chauffe suit la date de retour, en mode automat
   assert.equal(next('2027-01-02', '15:00'), at('2027-01-02T04:00'));
   assert.equal(next('2027-01-01', '12:00', 'hc'), undefined);
 });
+
+const two = (over = {}, more = {}) => ({
+  house: maison({ tanks: [{ id: 'wh2', name: 'Cumulus', dev: 'c-eau2' }], ...more }),
+  config: config({
+    off_peak: '22:00-06:00',
+    wh_mode: 'hc',
+    wh_time: 'man',
+    wh_power: 2200,
+    ...over,
+  }),
+});
+const waters = (time, given, more = {}) =>
+  decide(entree({ now: at(`2026-12-30T${time}`), ...given, ...more })).waters;
+
+test('deux chauffe-eau : l’un après l’autre si les chauffages manqueraient de puissance', () => {
+  const low = two({ max_power: 6000 });
+  const night = (time) => waters(time, low).map((w) => w.on);
+  assert.deepEqual(night('23:30'), [false, false]);
+  assert.deepEqual(night('00:30'), [false, true]); // de minuit à 3 h, puis l'autre de 3 h à 6 h
+  assert.match(waters('23:30', low)[1].why, /de 00h00 à 03h00, avant le chauffe-eau suivant/);
+  assert.match(waters('00:30', low)[0].why, /de 03h00 à 06h00, à la fin des heures creuses/);
+  // Compteur de 13 kW : assez pour eux et pour tous les chauffages, allumés ou non.
+  const high = two({ max_power: 13000 });
+  assert.deepEqual(
+    waters('00:30', high).map((w) => w.on),
+    [false, false],
+  );
+  assert.deepEqual(
+    waters('03:30', high).map((w) => w.on),
+    [true, true],
+  );
+  // Premier en arrêt forcé : le second reprend la fin des heures creuses.
+  const alone = two({ max_power: 6000 }, { stops: { 'c-eau': at('2026-12-29T12:00') } });
+  assert.deepEqual(
+    waters('00:30', alone).map((w) => w.on),
+    [false, false],
+  );
+  assert.deepEqual(
+    waters('03:30', alone).map((w) => w.on),
+    [false, true],
+  );
+});
+
+test('deux chauffe-eau : l’un après l’autre aussi avant un retour d’absence', () => {
+  const next = (max_power) =>
+    waters(
+      '12:00',
+      two({ off_peak: '01:00-06:00, 14:00-17:00', wh_mode: 'smart', max_power }, { abs }),
+      {
+        now: at('2027-01-01T12:00'),
+        people: absent,
+      },
+    ).map((w) => w.nextAt);
+  const four = at('2027-01-02T04:00');
+  assert.deepEqual(next(6000), [four, at('2027-01-02T01:00')]);
+  assert.deepEqual(next(13000), [four, four]);
+});

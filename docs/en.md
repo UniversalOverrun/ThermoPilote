@@ -151,6 +151,8 @@ happens, the interface offers to put them back.
   update. It comes before everything else. It is not an electrical safety device: always switch off the
   circuit breaker before working on an appliance.
 - Up to four water heaters, each with its own settings: **Appareils** tab, "Ajouter un chauffe-eau".
+  They heat together when the maximum power covers them and all the heaters. Otherwise they take turns, so
+  that the heaters keep some power.
 - A room can keep the same mode while someone is home. It switches to away when everyone leaves. An
   open window and the power limit still come first.
 - The estimated hours of an activity can be replaced by your own, up to 6 time slots.
