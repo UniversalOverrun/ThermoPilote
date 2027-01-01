@@ -10,6 +10,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Export : prévient quand les historiques sont encore en lecture dans Gladys.
 
+### Fixed
+
+- Écran de connexion : plus de « Observation : aucune commande » quand les appareils sont commandés.
+
 ## [0.1.48] - 2027-01-01
 
 ### Added

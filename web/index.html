@@ -570,8 +570,7 @@
           <small id="state"></small>
         </div>
         <div class="row">
-          <small id="save" role="status"></small
-          ><span class="obs" id="obs">Observation : aucune commande</span>
+          <small id="save" role="status"></small><span class="obs" id="obs" hidden></span>
         </div>
       </div>
       <nav id="nav" aria-label="Écrans"></nav>
@@ -2463,6 +2462,7 @@
               ? 'Première lecture en cours'
               : 'Pas encore relié à Gladys');
         $('#save').textContent = status;
+        $('#obs').hidden = false;
         $('#obs').textContent = conf('control')
           ? 'Commande active'
           : 'Observation : aucune commande';
@@ -2508,6 +2508,8 @@
         D = null;
         clearInterval(poll);
         $('#nav').innerHTML = '';
+        // Pas encore connecté : on ne sait pas si les appareils sont commandés.
+        $('#obs').hidden = true;
         $('#state').textContent = '';
         $('#save').textContent = '';
         $('#app').innerHTML =
