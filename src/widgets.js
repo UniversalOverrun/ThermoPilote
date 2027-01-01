@@ -1255,7 +1255,7 @@ function nextHeat(s, { water }) {
   // Une lecture ancienne : plutôt rien qu'une heure passée.
   return water.next > s.now ? ['Prochaine chauffe', whenText(water.next, s.now)] : null;
 }
-/** « à 13h52 » aujourd'hui, « samedi à 00h52 » dans la semaine, sinon la date entière. */
+/** « à 13h30 » aujourd'hui, « samedi à 00h30 » dans la semaine, sinon la date entière. */
 const whenText = (time, now) => {
   if (localDay(new Date(time)) === localDay(new Date(now))) return `à ${clock(time)}`;
   if (time - now > 6 * 24 * 60 * MIN) return dayClock(time);

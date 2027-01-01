@@ -138,7 +138,7 @@ const FRESH = MIN; // une lecture de Gladys plus récente peut resservir
 const AGAIN = 6e3; // un ordre envoyé est vérifié peu après
 const HISTORY = 288; // 24 heures, un point toutes les 5 minutes
 
-/** « muet 25 j » ; sans durée le premier jour, ou si Gladys n'a jamais reçu de valeur. */
+/** « muet 9 j » ; sans durée le premier jour, ou si Gladys n'a jamais reçu de valeur. */
 const silence = (days) => (days >= 1 && days < 1000 ? `muet ${days} j` : 'muet');
 
 export function createObserver({

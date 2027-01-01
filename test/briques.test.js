@@ -207,7 +207,7 @@ test('lecture des appareils Gladys', () => {
   assert.equal(h.on, true);
   assert.equal(h.power, 1400);
   assert.equal(readTemperature(index, 't', now, 12).value, 19.5);
-  assert.equal(readTemperature(index, 't', now + 25 * 24 * HOUR, 12).days, 25);
+  assert.equal(readTemperature(index, 't', now + 9 * 24 * HOUR, 12).days, 9);
   assert.equal(readMeter(index, 'm', now), 2500);
   assert.equal(readMeter(index, 'm', now + 11 * MIN), null);
   assert.equal(readHeater(index, 'inconnu').known, false);
@@ -799,15 +799,15 @@ test('périodes de chauffe : pauses courtes réunies, historique relu une fois',
 });
 
 test('heures creuses ou pleines : état et prochain changement, minuit compris', () => {
-  const ranges = parseRanges('22:52-06:52, 13:52-16:52');
+  const ranges = parseRanges('22:30-06:30, 13:30-16:30');
   const see = (hour) => {
     const p = peakNow(ranges, at(`2026-12-30T${hour}`));
     return [p.off, new Date(p.until).toTimeString().slice(0, 5)];
   };
-  assert.deepEqual(see('13:51'), [false, '13:52']);
-  assert.deepEqual(see('13:52'), [true, '16:52']);
-  assert.deepEqual(see('16:52'), [false, '22:52']);
-  assert.deepEqual(see('23:30'), [true, '06:52']);
+  assert.deepEqual(see('13:29'), [false, '13:30']);
+  assert.deepEqual(see('13:30'), [true, '16:30']);
+  assert.deepEqual(see('16:30'), [false, '22:30']);
+  assert.deepEqual(see('23:30'), [true, '06:30']);
   assert.equal(peakNow([], 0), null);
 });
 
@@ -1034,8 +1034,8 @@ test('pile et signal du capteur : lus sur le même appareil, rouges si faibles, 
   assert.match(drawThermostat({ ...base, health: features.ta.health }), /83 %/);
   assert.ok(red(features.ta.health) > 0);
   assert.equal(red({ battery: 83, low: false, signal: 4 }), 0);
-  const lost = { battery: 0, low: true, signal: null, lost: 'muet 25 j' };
-  assert.match(drawThermostat({ ...base, health: lost }), /muet 25 j.*0 %/);
+  const lost = { battery: 0, low: true, signal: null, lost: 'muet 9 j' };
+  assert.match(drawThermostat({ ...base, health: lost }), /muet 9 j.*0 %/);
   assert.equal(
     drawThermostat({ ...base, health: features.tc.health }),
     drawThermostat({ ...base, health: null }),

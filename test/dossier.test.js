@@ -128,8 +128,8 @@ test('fichier masqué : personnes, mots courants, libellés et numéro de la mai
     ...make({ house }),
     live: {
       people: [{ name: 'Zoé', ref: 'zoé' }],
-      sensors: [{ dev: long, label: 'Temperature_Camille', room: 'Salon' }],
-      water: { dev: 'switch-2', reading: { label: 'Chauf Eau (Switch)', measure: 'power-2' } },
+      sensors: [{ dev: long, label: 'Sonde de Camille', room: 'Salon' }],
+      water: { dev: 'switch-2', reading: { label: 'Ballon (Switch)', measure: 'power-2' } },
     },
     devices: [{ selector: 'switch', category: 'switch', type: 'binary' }],
     journal: [[1, `Salon : Travailler : Zoé, Switch vu, ${long}`]],

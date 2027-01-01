@@ -35,19 +35,20 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 - Suit les activités de chaque pièce : dormir, se laver, travailler, cuisiner… Les horaires sont
   estimés, ou choisis par toi.
 - Une pièce peut rester toujours dans le même mode tant que quelqu'un est là.
-- Apprend la vitesse de chauffe et démarre en avance pour être prête à l'heure.
+- Apprend la vitesse de chauffe, sur un an de chauffes, et démarre en avance pour être prête à l'heure.
 - Change une température pour de bon, pour quelques heures ou jusqu'au prochain changement.
 - « Été » coupe tous les chauffages d'un coup. Le chauffe-eau continue.
 - « Arrêt forcé » bloque un chauffage ou un chauffe-eau pendant une maintenance. Le disjoncteur reste
   obligatoire avant toute intervention.
-- Jusqu'à quatre chauffe-eau, chacun avec ses réglages.
 
 ### Chauffe-eau
 
 - Chauffe à la fin des heures creuses, pour une eau chaude au bon moment.
-- Limite le temps de chauffe par jour. En automatique, ce temps suit les dernières chauffes et le
-  froid dehors. Une fois par semaine, le ballon chauffe complètement.
+- Part 3 h avant la fin des heures creuses pour commencer, puis apprend le temps dont tu as besoin, sur un an.
+  Une fois par semaine, le ballon chauffe complètement.
 - Choisit la plage d'heures creuses selon l'eau utilisée le matin, le soir ou les deux.
+- Un bouton « Signaler un imprévu » : plus d'eau chaude, beaucoup d'eau utilisée, du monde ce soir.
+- Jusqu'à quatre chauffe-eau, chacun avec ses réglages.
 - Cinq fonctionnements : automatique, heures creuses si quelqu'un est là, heures creuses même absent,
   marche forcée et arrêt.
 
@@ -55,12 +56,19 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 
 - Suit plusieurs personnes, avec la présence de Gladys ou des horaires.
 - Apprend les heures de retour après quelques semaines.
-- Une absence se saisit avec ses dates et ses heures. La maison est chaude au retour.
+- Une absence se saisit avec ses dates et ses heures. La maison est en Éco au retour, puis en Confort quand
+  quelqu'un rentre. Ou déjà en Confort, au choix.
+- Relance le chauffage à l'heure la moins chère, et dit pourquoi.
+
+### Contrat et coûts
+
+- Suit les heures creuses, le week-end, les heures super creuses, Tempo et EJP, ou le contrat déjà créé dans Gladys.
+- Montre les coûts en euros ou en centimes, si tu donnes tes prix.
 
 ### Maison dessinée
 
 - Tu dessines tes étages, pièces, portes, fenêtres, escaliers, capteurs et radiateurs.
-- La maison s'affiche en 3D avec la température de chaque pièce, sur la page web et sur le tableau de
+- La maison s'affiche en 3D avec la température de chaque pièce et celle demandée, sur la page web et sur le tableau de
   bord, dans quatre styles.
 - Une pièce sans capteur a une température estimée d'après les pièces voisines, marquée « ≈ ».
 
@@ -81,9 +89,16 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 - Signale un radiateur à 0 W, un contacteur qui ne répond pas ou reste collé.
 - Met une pièce en pause quand sa fenêtre est ouverte, avec un capteur ou sur une chute rapide de
   température.
+- Chauffe moins une pièce dont la porte reste ouverte vers une pièce plus fraîche, avec un capteur facultatif.
+- Réarme un radiateur qui se met en défaut, si tu le demandes.
 - Renvoie un ordre resté sans effet et ne compte la place comme libre qu'une fois l'arrêt confirmé.
 - Prévient sur ton téléphone, avec une scène Gladys et le déclencheur « Alerte Thermopilote ».
 - Garde un journal de ses décisions, avec leur raison.
+
+### Sauvegarde
+
+- Exporte et importe tout : plan, réglages, apprentissage, journal, consommations et courbes. Une réinstallation ne
+  perd rien.
 
 ## En images
 
@@ -105,9 +120,10 @@ _Images d'une maison d'essai._
 
 Cinq cartes, avec leurs boutons : **Maison**, **Énergie et chauffe-eau**, **Absence**, **Une pièce ou
 le chauffe-eau** et **Réglages rapides**. La carte Énergie
-peut montrer toute la maison, avec une couleur par pièce. La carte d'une pièce propose une courbe, un cadran de 24 h, un
-anneau, trois anneaux ou des barres. Elle peut aussi montrer l'état du chauffage : allumé ou éteint, température,
-consigne, fenêtre, et les moments où il a chauffé depuis 24 h.
+peut montrer toute la maison, avec une couleur par pièce. La carte d'une pièce montre l'état du chauffage, avec un cadran de
+thermostat et des boutons, ou sa consommation, avec le graphique de ton choix.
+
+![Trois cartes : Maison, une pièce et chauffe-eau](docs/images/guide/cartes.png)
 
 ## Installer
 
@@ -115,13 +131,16 @@ Il faut Gladys 5.3 ou plus récent.
 
 1. Dans Gladys, page Intégrations, cherche « Thermopilote » et installe-le.
 2. Ouvre l'interface depuis le réseau de la maison. Son adresse est dans l'onglet Configuration.
-3. Connecte-toi avec ton compte administrateur Gladys, dessine ta maison et choisis l'appareil de chaque radiateur et de chaque capteur.
-4. Laisse-la observer quelques jours.
-5. Désactive tes anciennes scènes de chauffage, puis coche « Commander les appareils ».
+3. Connecte-toi avec ton compte administrateur Gladys. Il n'y a pas d'autre mot de passe.
+4. Dessine ta maison et choisis l'appareil de chaque radiateur et de chaque capteur.
+5. Laisse-la observer quelques jours.
+6. Désactive tes anciennes scènes de chauffage, puis coche « Commander les appareils ».
+
+Une mise à jour garde tout. **Une désinstallation efface les données** : exporte d'abord tes réglages.
 
 Le mode d’emploi en images, avec des flèches, est dans [docs/fr.md](docs/fr.md) ([English](docs/en.md)).
 
-> **Thermopilote est en essai.** Il commande de vrais chauffages depuis le 31 décembre 2026, dans une seule maison.
+> **Thermopilote est en essai.** Il est récent et encore peu utilisé.
 > Laisse-le observer plusieurs jours avant de le laisser commander, et signale tout problème dans les
 > [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
@@ -135,7 +154,7 @@ Le mode d’emploi en images, avec des flèches, est dans [docs/fr.md](docs/fr.m
 - L'interface marche sur le réseau de la maison, pas à travers Gladys Plus. Les cartes, si.
 - L'interface est en français.
 - Le plan, les appareils et les horaires sont copiés dans la sauvegarde de Gladys. Après une restauration sur
-  une autre machine, il faut relier Gladys de nouveau.
+  une autre machine, il suffit de te reconnecter.
 
 ## Accès à Gladys
 

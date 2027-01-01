@@ -3,6 +3,10 @@
 > **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
 > signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
+Ce mode d'emploi décrit la version 0.1.50. Sur chaque image, suis les numéros. La maison montrée est un exemple.
+
+## 1. En bref
+
 Thermopilote répartit la puissance entre tes chauffages et ton chauffe-eau. **Au départ, il observe
 et explique, sans rien allumer ni éteindre.** Il ne commande que si tu coches « Commander les
 appareils ».
@@ -11,17 +15,32 @@ appareils ».
 - **Pièces** : Confort, Nuit, Éco, Absence ou Hors-gel, selon les personnes et les activités. La chauffe
   démarre en avance pour être prête à l'heure.
 - **Chauffe-eau** : à la fin des heures creuses, avec un temps par jour automatique ou choisi.
-- **Absences** : dates et heures de départ et de retour, maison chaude au retour.
-- **Maison en 3D** : tu la dessines, et chaque pièce montre sa température.
-- **Capteur en panne** : signalé, puis remplacé par une estimation (« ≈ ») d'après les pièces voisines. La
-  pièce reste chauffée. Sans aucune mesure voisine, elle chauffe 15 min par heure, avec une alerte.
-- **Alertes** : radiateur à 0 W, contacteur collé, fenêtre ouverte.
+- **Absences** : dates et heures de départ et de retour.
+- **Maison en 3D** : tu la dessines, et chaque pièce montre sa température et celle demandée.
+- **Coûts** : en euros ou en centimes, si tu donnes tes prix.
+- **Pannes** : un capteur muet est signalé, puis remplacé par une estimation (« ≈ »).
+- **Alertes** : sur ton téléphone, avec une scène Gladys.
 
-## Mise en route
+## 2. Avant de commencer
 
-Sur chaque image, suis les numéros. La maison montrée est un exemple.
+Il te faut :
 
-### 1. Ouvrir l'interface
+- Gladys 5.3 ou plus récent, et un **compte administrateur** de Gladys ;
+- des chauffages et un chauffe-eau que Gladys sait déjà allumer et éteindre : contacteurs, prises ou disjoncteurs ;
+- si possible, un capteur de température par pièce, et des contacteurs qui mesurent la puissance.
+
+**Si Thermopilote ou Gladys s'arrête, chaque appareil reste dans son dernier état.** Un radiateur allumé reste allumé.
+Garde donc le thermostat de chaque radiateur réglé à une température raisonnable. Thermopilote ne remplace pas la
+protection de ton tableau électrique.
+
+## 3. Mise en route
+
+### Installer
+
+Dans Gladys, page **Intégrations**, cherche « Thermopilote » et installe-le. La version proposée peut avoir quelques heures
+de retard : l'onglet **Supervision**, bouton **Forcer la mise à jour**, prend la dernière.
+
+### Ouvrir l'interface
 
 ![Page Gladys : onglet Configuration, adresse de l'interface](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
 
@@ -31,7 +50,7 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 Si l'adresse complète n'y est pas, tape l'adresse IP de ta Gladys suivie du numéro indiqué. Tu la trouves dans Gladys :
 **Paramètres**, **Système**, « IP Hôte ».
 
-### 2. Se connecter avec ton compte Gladys
+### Se connecter avec ton compte Gladys
 
 ![Connexion : e-mail, mot de passe, bouton Se connecter](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
 
@@ -53,7 +72,7 @@ L'interface est en `http`, comme Gladys ouverte par son adresse locale : sur le 
 pas chiffré pendant la connexion. Connecte-toi seulement depuis un réseau de confiance, jamais en ouvrant ce port sur
 internet.
 
-### 3. Dessiner la maison
+### Dessiner la maison
 
 ![Onglet Plan : outils Pièce, Capteur et Chauffage, et panneau de réglages](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
@@ -63,7 +82,10 @@ internet.
 3. Fais pareil avec **Chauffage**, et avec les portes, fenêtres et escaliers.
 4. Touche un élément du plan : ses réglages s'affichent ici.
 
-### 4. Choisir les appareils
+Coche « Bouche de VMC » pour les pièces qui en ont une : la température estimée sera plus juste. « Annuler » revient en
+arrière.
+
+### Choisir les appareils
 
 ![Onglet Appareils : capteur et contacteur de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
 
@@ -71,20 +93,17 @@ internet.
 2. Choisis le capteur de température de chaque pièce. Tape quelques lettres pour chercher.
 3. Choisis le contacteur de chaque chauffage. Sa mesure de puissance est trouvée toute seule.
 
-### 5. Ajouter les cartes au tableau de bord
+Un appareil sans mesure de puissance marche aussi : donne sa puissance dans l'onglet **Énergie**. Pour un autre
+chauffe-eau, clique sur **Ajouter un chauffe-eau**, jusqu'à quatre.
 
-![Trois cartes : Maison, une pièce, chauffe-eau, avec leurs boutons](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/cartes.png)
+### Dire qui est là
 
-Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes de Gladys.
+![Onglet Personnes : présence, habitudes et avance](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
 
-1. **Ouvrir l'interface** mène à l'interface, même depuis Gladys Plus, si tu as accès au réseau de la maison.
-2. **+ 0,5 °C** et **− 0,5 °C** changent la température de la pièce.
-3. **Changer de mode** choisit un mode et sa durée, ou l'arrêt forcé.
-4. **Signaler un imprévu**, sur le chauffe-eau : « Plus d'eau chaude » chauffe tout de suite. « Beaucoup d'eau utilisée »
-   recharge tout aux prochaines heures creuses. « Du monde ce soir » remplit le ballon avant 19 h, puis le recharge la
-   nuit. L'imprévu finit seul quand l'eau est chaude, s'annule avec le même bouton, et ne change pas l'apprentissage.
+Onglet **Personnes** : ajoute chaque personne, puis choisis comment sa présence est connue. Le plus simple est la présence
+de Gladys. Tu peux aussi donner des horaires, ou un bouton. Sans personne, la maison est considérée comme occupée.
 
-## Passer à la commande
+## 4. Passer à la commande
 
 1. Laisse-le observer quelques jours et vérifie que ses choix te conviennent.
 2. Désactive les scènes et les automatismes qui commandent déjà les chauffages ou le chauffe-eau.
@@ -98,93 +117,61 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   commande est signalé aussi.
 - Une pièce sans aucune température, même estimée, chauffe 15 min par heure, avec une alerte : assez
   contre le gel, sans jamais rester allumée sans fin.
-- Si Thermopilote ou Gladys s'arrête, ou si tu décoches, chaque appareil reste dans son dernier état.
-  Garde donc le thermostat de chaque radiateur réglé à une température raisonnable.
+- Si tu décoches, chaque appareil reste dans son dernier état.
 
-## Les réglages
+## 5. L'interface, onglet par onglet
 
-- **Retard du compteur** : une mesure peut arriver plusieurs minutes après l'allumage. Un
-  nouveau chauffage attend que la place soit sûre. Un four allumé entre deux mesures reste
-  invisible jusqu'à la suivante : garde une marge.
-- **Fenêtre ouverte** : choisis le capteur en touchant la fenêtre sur le plan. Le chauffage est coupé après
-  le délai choisi, 5 secondes au départ, et reprend après la fermeture, une fois passée sa durée minimale d'arrêt. Sans capteur,
-  une chute rapide de température met la pièce en pause. Le seuil est calculé pour chaque pièce, ou choisi à la main. Coche « Cette fenêtre ne s'ouvre jamais » pour
-  l'éviter.
-- **Porte ouverte** : un capteur d'ouverture est facultatif, à choisir en touchant la porte sur le plan. Ouverte plus de
-  5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous son Éco. Tu peux
-  aussi choisir d'être seulement prévenu. Une porte vers dehors compte comme une fenêtre.
-- **Radiateur qui se met en défaut** : certains radiateurs ne chauffent plus tant qu'on n'a pas coupé puis remis le
-  courant. Coche la case de ce chauffage, onglet **Énergie** : allumé à 0 W depuis 30 min dans une pièce trop froide,
-  il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un contacteur qui mesure la puissance.
-  « Réarmer maintenant » le fait tout de suite. Un radiateur souvent en défaut doit être vérifié ou remplacé.
-- **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
-- **Contrat d'électricité** : heures creuses, prix unique, week-end moins cher (avec un jour choisi et des heures
-  creuses si ton contrat en a), heures super creuses, Tempo ou EJP. L'écran ne montre que les champs de ton
-  contrat.
-  - **Celui de Gladys** : si tu as créé ton contrat dans Gladys, page Suivi de l'énergie, Thermopilote suit ses prix,
-    ses heures et ses jours spéciaux. Cela marche avec toute intégration qui fournit un contrat ou un calendrier à
-    Gladys, comme EDF Zen Flex ou EDF Zen Week-End. Prix du marché : les huit heures les moins chères du jour comptent
-    comme des heures creuses. Un contrat calculé par l'intégration elle-même ne peut pas être suivi : Thermopilote le
-    signale et compte avec les heures creuses saisies.
-  - **Prix donnés par un appareil** : choisis **Appareil** sous « Prix », par exemple avec EDF Energy UK. Les heures
-    creuses restent à saisir. Au Royaume-Uni, certains vieux compteurs Economy 7 gardent l'heure d'hiver : décale
-    alors tes heures en été.
-  - **Prix** : facultatifs. Ils servent à choisir l'heure de relance la moins chère avant un retour. « Prévoir un
-    changement de prix » garde les nouveaux prix et les applique seul à leur date.
-  - **Tempo et EJP** : en **Automatique**, la couleur du jour est lue sur internet (selectra.info, sans rien envoyer sur ta maison). Si Gladys tient déjà ce calendrier, il est lu d'abord. En **Appareil**, choisis ceux d'une intégration déjà installée, comme Jour Tempo ou Calendrier Tempo EDF : un pour aujourd'hui, un pour demain. Si Thermopilote ne connaît pas le mot donné, il demande quel jour c'est. Les
-    jours rouges et les pointes EJP, le chauffage baisse un peu, de 1 °C au départ. Si la lecture échoue,
-    Thermopilote le signale et suit le reste du contrat.
-- **Heures creuses** : par exemple `22:00-06:00`.
-- **L'eau chaude sert plutôt** le matin, le soir ou les deux : avec plusieurs plages d'heures creuses,
-  le ballon chauffe dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En
-  automatique, ce sont les horaires « Se laver » choisis dans **Activités**, sinon la plus longue plage.
-- **Temps de chauffe de l'eau** : en automatique, la chauffe part 3 h avant la fin des heures creuses pour commencer.
-  Après 7 jours de chauffes complètes, elle suit tes besoins : la plus longue chauffe de 7 jours, avec un peu de marge.
-  Les jours sont gardés un an. Dès que 7 jours ont eu autant de personnes que la veille, ce sont eux qui comptent,
-  avec le froid dehors le plus proche. Le thermostat du ballon coupe quand l'eau est chaude.
-  S'il y a d'autres heures creuses dans la journée, le ballon complète l'eau utilisée. Choisi à la main, c'est un
-  maximum par jour, à la fin des heures creuses. Une chauffe interrompue est rattrapée dans la plage suivante. Une
-  fois par semaine, le ballon chauffe jusqu'à la coupure de son thermostat.
-- **Chauffe-eau** : automatique (l'intégration décide selon la présence et les
-  absences prévues), heures creuses si présence, heures creuses même absent,
-  marche forcée ou arrêt. En automatique, juste avant un départ prévu, il ne chauffe pas si une autre
-  chauffe complète est prévue avant le retour, sauf s'il n'a pas chauffé depuis plus de 24 h.
-- **Vitesse de chauffe** (onglet Températures) : mesurée toute seule quand la pièce a un capteur, ou
-  choisie à la main. Sans mesure, 1 °C par heure. Elle sert avant une arrivée et un retour d'absence.
-- **Roulement** : durée minimale de marche et d'arrêt, durée maximale avant de
-  laisser son tour.
+### Maison
 
-## Les cartes
+![Onglet Maison : la maison en 3D et la pièce choisie](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/maison.png)
 
-- **Maison** : heures creuses ou pleines, mode et températures. Dans les réglages de la carte, choisis comment
-  nommer les pièces sur le dessin : sur les côtés, avec des numéros, températures seules, ou en bulles. Les boutons de mode apparaissent en gestion
-  manuelle.
-- **Énergie et chauffe-eau** : consommation prévue avec les ordres du moment, puissance encore
-  disponible sous ta limite, total lu au compteur, et l'état de chaque pièce. Dans les
-  réglages de la carte, remplace la liste par un graphique avec une couleur par pièce : **Total de la maison** (tout ce que voit le compteur général, en
-  heures creuses et pleines, avec le coût si tes prix sont saisis), **En direct** (watts
-  de chaque pièce et du chauffe-eau en ce moment, « ≈ » quand c'est estimé), cadran 24 h,
-  parts sur 7 jours, anneaux, barres sur 14 jours ou températures. Au-delà de huit, les dernières pièces
-  sont réunies. La carte dit aussi si tu es en heures creuses ou pleines, et jusqu'à quelle heure.
-- **Absence** : jour et heure de départ et de retour, choix du hors-gel.
-- **Une pièce ou le chauffe-eau** : choisis la pièce dans les réglages de la carte. S'il y a
-  plusieurs chambres ou toilettes, l'onglet **Réglages** de l'interface dit laquelle est
-  « Chambre 1 », « Chambre 2 »… Ce nom ne change pas quand tu ajoutes ou renommes une pièce.
-  Deux types de carte : **Consommation** (puissance en ce moment, aujourd'hui, hier, et un graphique au choix) et **État du chauffage** : un cadran de
-  thermostat avec la consigne, la température mesurée, l'humidité (« ≈ » si elle est estimée d'après une pièce voisine), chauffe ou éteint,
-  et le mode. La pile et le signal du capteur sont en haut à gauche, en rouge s'ils sont faibles ; « muet 25 j » signale un capteur qui ne répond plus. Une image ne réagit pas au toucher : utilise les boutons **− 0,5 °C**, **+ 0,5 °C** et
-  **Changer de mode**. Un changement tient jusqu'au prochain changement de mode, ou le temps que tu
-  choisis ; un arrêt a toujours une fin. Les autres graphiques restent au choix. Ajoute la carte deux fois
-  pour avoir les deux.
-- **Réglages rapides** : gestion automatique ou manuelle, puissance maximale,
-  avance, défauts.
+Touche une pièce : tu vois sa température, son mode, la raison et sa consommation. « Cible » est la température
+demandée. Une flamme pleine veut dire que le radiateur chauffe vraiment.
 
-## Voir ce qui est appris
+Tu peux changer la température **jusqu'au prochain changement de mode**, **pendant** quelques heures, ou pour de bon avec
+**Définitif**. Une fenêtre ouverte ou le départ de tout le monde passe avant.
 
-Chaque chauffe de 20 minutes ou plus est gardée un an, avec ce qui l'influence : froid dehors, soleil, vent, humidité,
-puissance, pièces proches, personnes, heure et saison. Le vent, l'humidité et le soleil viennent de la météo de Gladys,
-si elle les donne. Après 20 chauffes sur 10 jours, Thermopilote essaie ces informations et ne garde que celles qui
-prévoient mieux l'heure où la pièce sera chaude. Sinon, il continue avec la moyenne des dernières chauffes.
+### Plan et Appareils
+
+Ils servent à la mise en route, et à chaque changement dans la maison : voir plus haut.
+
+### Énergie
+
+![Onglet Énergie : puissance prévue et part de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
+
+En haut, la puissance prévue face à ta limite. Puis un graphique au choix pour toute la maison, et un autre pour chaque
+pièce : watts en direct, cadran de 24 h, heures creuses et pleines, anneaux, 14 jours, températures. Le coût s'affiche si
+tes prix sont saisis.
+
+Plus bas, les réglages de chaque appareil : puissance mesurée ou donnée, priorité, arrêt forcé, radiateur à réarmer.
+
+La consommation est calculée avec la puissance mesurée par chaque contacteur. L'historique gardé par Gladys est relu une
+fois, sur 30 jours au plus.
+
+### Personnes
+
+Qui est là, tes habitudes de présence et l'avance de chauffe. Les habitudes s'apprennent en quatre semaines, ou se
+remplacent par des horaires fixes.
+
+### Activités
+
+![Onglet Activités : ce qu’on fait dans chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/activites.png)
+
+Dis à quoi sert chaque pièce : dormir, se laver, cuisiner, travailler…
+
+- Les **horaires** sont estimés. « Horaires choisis » part de ces heures, que tu peux changer, avec jusqu'à 6 plages.
+- Une activité peut avoir **sa propre température**. Vide, celle du mode s'applique.
+- **Mode fixe** : la pièce reste en Confort, Nuit, Éco ou Hors-gel tant que quelqu'un est là. Sinon elle passe en
+  Absence.
+
+### Températures
+
+Un tableau : une ligne par pièce, une colonne par mode. En dessous, la **vitesse de chauffe**, mesurée toute seule quand
+la pièce a un capteur, ou choisie à la main. Sans mesure, 1 °C par heure.
+
+### Apprentissage
+
+![Onglet Apprentissage : ce que chaque pièce a appris](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/apprentissage.png)
 
 L'onglet **Apprentissage** montre, pièce par pièce, ce que les capteurs ont appris. Ces habitudes servent à estimer la
 température quand un capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.
@@ -193,13 +180,144 @@ On y voit aussi la vitesse de chauffe, la puissance, la baisse rapide qui fait c
 chauffe-eau, les habitudes de présence et le retard du compteur. Chaque valeur dit si elle est apprise, par défaut ou
 choisie à la main. Les réglages restent à leur place habituelle.
 
-## Prévoir une absence
+Chaque chauffe de 20 minutes ou plus est gardée un an, avec ce qui l'influence : froid dehors, soleil, vent, humidité,
+puissance, pièces proches, personnes, heure et saison. Le vent, l'humidité et le soleil viennent de la météo de Gladys,
+si elle les donne. Après 20 chauffes sur 10 jours, Thermopilote essaie ces informations et ne garde que celles qui
+prévoient mieux l'heure où la pièce sera chaude. Sinon, il continue avec la moyenne des dernières chauffes.
+
+### Absences
+
+Voir la partie « Absences et retours ».
+
+### Journal
+
+![Onglet Journal : points à vérifier et décisions](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/journal.png)
+
+En haut, **À vérifier** : ce qui demande ton attention, pièce par pièce. En dessous, chaque décision avec sa raison. Une
+semaine est gardée, un mois pour les défauts.
+
+### Réglages
+
+![Onglet Réglages : les parties à ouvrir](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/reglages.png)
+
+Appuie sur une partie pour l'ouvrir. Chaque réglage est expliqué à la fin de ce mode d'emploi.
+
+## 6. Les cartes du tableau de bord
+
+![Trois cartes : Maison, une pièce, chauffe-eau, avec leurs boutons](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/cartes.png)
+
+Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes de Gladys.
+
+1. **Ouvrir l'interface** mène à l'interface, même depuis Gladys Plus, si tu as accès au réseau de la maison.
+2. **+ 0,5 °C** et **− 0,5 °C** changent la température de la pièce.
+3. **Changer de mode** choisit un mode et sa durée, ou l'arrêt forcé.
+4. **Signaler un imprévu**, sur le chauffe-eau : voir la partie 7.
+
+Il y a cinq cartes :
+
+- **Maison** : heures creuses ou pleines, mode, température de chaque pièce et température demandée (« Cible »). Dans les
+  réglages de la carte, choisis comment nommer les pièces sur le dessin : sur les côtés, avec des numéros, températures
+  seules, ou en bulles. Les boutons de mode apparaissent en gestion manuelle.
+- **Énergie et chauffe-eau** : heures creuses ou pleines et jusqu'à quelle heure, puissance prévue, puissance encore
+  disponible, total lu au compteur, et l'état de chaque pièce.
+- **Absence** : départ, retour, heure de relance et choix du hors-gel.
+- **Une pièce ou le chauffe-eau** : choisis la pièce dans les réglages de la carte.
+- **Réglages rapides** : gestion automatique ou manuelle, été, puissance maximale, avance, défauts.
+
+### La carte d'une pièce
+
+Elle existe en deux types. Ajoute-la deux fois pour avoir les deux.
+
+- **État du chauffage** : un cadran de thermostat avec la température demandée, la température mesurée, l'humidité,
+  chauffe ou éteint, et le mode. La pile et le signal du capteur sont en haut à gauche, en rouge s'ils sont faibles.
+  « muet 3 j » signale un capteur qui ne répond plus. Une image ne réagit pas au toucher : utilise les boutons.
+- **Consommation** : puissance en ce moment, aujourd'hui, hier, coût si tes prix sont saisis, et un graphique au choix.
+
+Un changement de température ou de mode tient jusqu'au prochain changement de mode, ou le temps que tu choisis. L'arrêt
+forcé dure jusqu'à « Réactiver ».
+
+Si tu as plusieurs chambres ou toilettes, l'onglet **Réglages** de l'interface dit laquelle est « Chambre 1 »,
+« Chambre 2 »… Ce nom ne change pas quand tu ajoutes ou renommes une pièce.
+
+### Les graphiques de toute la maison
+
+Dans les réglages de la carte **Énergie et chauffe-eau**, remplace la liste des pièces par un graphique :
+
+- **Total de la maison** : tout ce que voit le compteur général, en heures creuses et pleines, avec le coût ;
+- **En direct** : watts de chaque pièce et du chauffe-eau en ce moment, « ≈ » quand c'est estimé ;
+- cadran 24 h, parts sur 7 jours, anneaux, 14 jours ou températures. Au-delà de huit pièces, les dernières sont réunies.
+
+## 7. Le chauffe-eau
+
+Tu n'as rien à faire : en automatique, Thermopilote choisit quand et combien de temps.
+
+- **Le premier jour**, il part 3 h avant la fin des heures creuses.
+- **Après 7 jours de chauffes complètes**, le temps suit tes besoins : la plus longue chauffe de 7 jours, avec un peu de
+  marge.
+- **Ensuite**, il garde un an de jours. Dès que 7 jours ont eu autant de personnes que la veille, ce sont eux qui
+  comptent, avec le froid dehors le plus proche.
+- Le thermostat du ballon coupe quand l'eau est chaude. Une fois par semaine, le ballon chauffe jusqu'à cette coupure.
+- S'il y a d'autres heures creuses dans la journée, le ballon complète l'eau utilisée.
+- Une chauffe interrompue est rattrapée dans la plage suivante.
+
+**Prochaine chauffe**, sur la carte, est l'heure où le ballon s'allumera vraiment.
+
+### Les cinq fonctionnements
+
+- **Automatique** : selon la présence et les absences prévues. Juste avant un départ, il ne chauffe pas si une autre chauffe
+  complète est prévue avant le retour, sauf s'il n'a pas chauffé depuis plus de 24 h.
+- **Heures creuses, si quelqu'un est là**.
+- **Heures creuses, même en absence**.
+- **Marche forcée**.
+- **Arrêt**.
+
+### Un imprévu
+
+Le bouton **Signaler un imprévu** de la carte propose :
+
+- **Plus d'eau chaude** : chauffe tout de suite ;
+- **Beaucoup d'eau utilisée** : recharge tout aux prochaines heures creuses ;
+- **Du monde ce soir** : remplit le ballon avant 19 h, puis le recharge la nuit.
+
+L'imprévu finit seul quand l'eau est chaude. Il s'annule avec le même bouton et ne change pas l'apprentissage.
+
+### Plusieurs chauffe-eau
+
+Onglet **Appareils**, « Ajouter un chauffe-eau », jusqu'à quatre. Chacun a son nom,
+son contacteur, ses réglages et ses mesures. Ils chauffent ensemble si la
+puissance maximale suffit pour eux et pour tous les chauffages ; sinon l'un après l'autre, le premier en
+dernier, à la fin des heures creuses. Si elles sont trop courtes, un seul passe avant les chauffages, et
+les autres prennent la puissance qui reste. Sur une carte, choisis « Chauffe-eau 2 », « 3 » ou « 4 ».
+
+## 8. Ton contrat et tes prix
+
+Onglet **Réglages**, partie **Contrat d'électricité**. L'écran ne montre que les champs de ton contrat : prix unique,
+heures creuses, week-end moins cher, heures super creuses, Tempo ou EJP.
+
+- **Celui de Gladys** : si tu as créé ton contrat dans Gladys, page Suivi de l'énergie, Thermopilote suit ses prix,
+  ses heures et ses jours spéciaux. Cela marche avec toute intégration qui fournit un contrat ou un calendrier à
+  Gladys, comme EDF Zen Flex ou EDF Zen Week-End. Prix du marché : les huit heures les moins chères du jour comptent
+  comme des heures creuses. Un contrat calculé par l'intégration elle-même ne peut pas être suivi : Thermopilote le
+  signale et compte avec les heures creuses saisies.
+- **Prix donnés par un appareil** : choisis **Appareil** sous « Prix », par exemple avec EDF Energy UK. Les heures
+  creuses restent à saisir. Au Royaume-Uni, certains vieux compteurs Economy 7 gardent l'heure d'hiver : décale
+  alors tes heures en été.
+- **Prix** : facultatifs. Ils servent à choisir l'heure de relance la moins chère avant un retour. « Prévoir un
+  changement de prix » garde les nouveaux prix et les applique seul à leur date.
+- **Tempo et EJP** : en **Automatique**, la couleur du jour vient du calendrier de Gladys s'il existe, sinon d'internet
+  (selectra.info, sans rien envoyer sur ta maison). En **Appareil**, choisis ceux d'une intégration déjà installée,
+  comme Jour Tempo ou Calendrier Tempo EDF : un pour aujourd'hui, un pour demain. Si Thermopilote ne connaît pas le mot
+  donné, il demande quel jour c'est.
+- **Jours rouges et pointes EJP** : le chauffage baisse un peu, de 1 °C au départ. Si la couleur ne peut pas être lue,
+  Thermopilote le signale et suit le reste du contrat.
+
+## 9. Absences et retours
 
 ![Onglet Absences : case à cocher et dates](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/absence.png)
 
 1. Ouvre l'onglet **Absences**, ou utilise la carte **Absence** du tableau de bord.
 2. Coche **Une absence est prévue**.
-3. Choisis le jour et l'heure du départ, puis du retour. La maison sera chaude au retour.
+3. Choisis le jour et l'heure du départ, puis du retour. La maison sera prête à l'heure du retour.
 
 Une fois parti, **Changer le retour** sur la carte ne touche pas au départ. Pour un nouveau départ, annule l'absence et
 prévois-en une autre.
@@ -214,21 +332,58 @@ Ce choix sert aussi pour les retours habituels. Une pièce en mode fixe garde le
 
 Ce n'est pas une erreur. Thermopilote compare toutes les heures de départ possibles et garde la moins chère qui
 arrive à l'heure. Chauffer pendant les heures creuses et garder la chaleur coûte souvent moins cher que tout
-chauffer juste avant ton retour, au prix fort. La
-carte et l'onglet Absences donnent la raison du moment : un prix plus bas, ou le temps qu'il faut pour réchauffer.
+chauffer juste avant ton retour, au prix fort. La carte et l'onglet Absences donnent la raison du moment : un prix plus bas, ou le temps qu'il faut pour réchauffer.
 
 Pour une arrivée habituelle, le soir après le travail par exemple, le départ se fait juste à temps, 4 heures avant
 au plus. Si une autre heure coûte au moins 5 % de moins et que la maison est chaude à l'arrivée, Thermopilote la
 prend. Avec une avance choisie à la main, il garde la tienne. Il faut 28 jours d'observation pour connaître tes habitudes.
 
-## Arrêter un appareil pour une maintenance
+## 10. Pannes et imprévus
+
+### Un capteur ne répond plus
+
+Il est signalé, puis remplacé par une estimation, marquée « ≈ ». La pièce reste chauffée. Une pièce ouverte compte plus
+qu'un escalier, une porte ou un mur ; une pièce au-dessus ou en dessous compte un peu. L'interface montre la part de
+chacune et la confiance. Quand le capteur revient, sa vraie mesure reprend sa place.
+
+Sans aucune mesure voisine, la pièce chauffe 15 min par heure, avec une alerte : assez contre le gel, sans jamais rester
+allumée sans fin.
+
+### Une fenêtre ou une porte reste ouverte
+
+- **Fenêtre avec capteur** : choisis-le en touchant la fenêtre sur le plan. Le chauffage est coupé après 5 secondes au
+  départ, et reprend après la fermeture, une fois passée sa durée minimale d'arrêt.
+- **Fenêtre sans capteur** : une chute rapide de température met la pièce en pause. Coche « Cette fenêtre ne s'ouvre
+  jamais » pour l'éviter.
+- **Porte** : un capteur d'ouverture est facultatif, à choisir en touchant la porte sur le plan. Ouverte plus de
+  5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous son Éco. Tu peux
+  choisir d'être seulement prévenu. Une porte vers dehors compte comme une fenêtre.
+
+### Un radiateur se met en défaut
+
+Certains radiateurs ne chauffent plus tant qu'on n'a pas coupé puis remis le
+courant. Coche la case de ce chauffage, onglet **Énergie** : allumé à 0 W depuis 30 min dans une pièce trop froide,
+il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un contacteur qui mesure la puissance.
+« Réarmer maintenant » le fait tout de suite. Un radiateur souvent en défaut doit être vérifié ou remplacé.
+
+### Arrêter un appareil pour une maintenance
 
 ![Bouton Arrêt forcé dans l'onglet Énergie](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/arret-force.png)
 
 Dans l'onglet **Énergie**, clique sur **Arrêt forcé (maintenance)** (1) sous l'appareil. **Ce n'est pas une sécurité
 électrique : coupe toujours le disjoncteur avant d'intervenir.**
 
-## Recevoir les alertes sur ton téléphone
+Le même arrêt existe sur les cartes : **Changer de mode** pour une pièce, **Réglages** pour le chauffe-eau. Il passe avant
+tout, hors-gel et marche forcée compris, et dure jusqu'à « Réactiver », même après une mise à jour. Si l'appareil est
+rallumé autrement, Thermopilote renvoie l'arrêt et te prévient. Des chauffages sur le même contacteur s'arrêtent ensemble.
+
+### Couper tous les chauffages l'été
+
+Coche **Été : couper tous les chauffages** dans les réglages, ou utilise la carte **Réglages rapides**. Cela passe avant tout
+le reste, hors-gel compris. Le chauffe-eau continue. Sans « Commander les appareils », coupe aussi les chauffages dans
+Gladys.
+
+### Recevoir les alertes sur ton téléphone
 
 ![Scène Gladys : déclencheur Alerte Thermopilote, action Envoyer un message](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/alerte.png)
 
@@ -242,7 +397,7 @@ Une panne est envoyée après 5 minutes, une seule fois. Si elle est urgente et 
 toutes les 24 h. Urgent : arrêt ou marche refusés, contacteur collé ou introuvable, puissance dépassée,
 pièce sans aucune température.
 
-## Le badge de connexion
+### Le badge de connexion
 
 Dans l'onglet **Découverte** de l'intégration, ajoute l'appareil **Thermopilote**.
 Il donne la puissance prévue et la puissance restante, et un badge :
@@ -255,83 +410,137 @@ Il donne la puissance prévue et la puissance restante, et un badge :
 
 Il n'y a jamais « Cloud » : tout passe par ton réseau.
 
-## Adresse et port de l'interface
+## 11. Sauvegarder, importer, réinstaller
 
-Gladys choisit elle-même le port de l'interface, parmi ceux qui sont libres. Une intégration ne peut pas le choisir ni
-en demander un. Il ne change pas avec les mises à jour ni les redémarrages, seulement si tu désinstalles Thermopilote.
-Le bouton « Ouvrir l'interface » des cartes et la page Configuration donnent toujours la bonne adresse.
+Tout se passe dans **Réglages**, partie **Sauvegarde et aide**.
 
-## Exporter, importer, demander de l'aide
+### Exporter
 
-Dans **Réglages**, partie « Sauvegarde et aide » :
+![Exporter : bouton Exporter mes réglages, puis Enregistrer le fichier](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/exporter.png)
 
-- **Exporter mes réglages** : un fichier avec le plan, les réglages, tout ce qui est appris, le journal, les relevés,
-  les consommations, les coûts et les courbes. Coche ce que tu veux y mettre.
-- **Importer** : tu vois d'abord ce qui va changer. Un appareil que ta Gladys ne connaît pas est à choisir de nouveau. Un
-  fichier d'une autre maison décoche « Commander les appareils ». Dans la même maison, tu peux la remettre : une seule
-  installation doit commander. Ce que le fichier ne contient pas reste comme avant. L'état d'avant est gardé : « Annuler
-  l'import » le remet, sauf les consommations et les courbes, qui restent.
-  Un pourcentage montre où en est l'import, puis la lecture des historiques dans Gladys. Tu peux quitter la page. Les
-  consommations ne sont reprises que dans la même maison, et jamais depuis un fichier aux noms masqués.
-- **Exporter pour un problème** : en plus, les décisions du moment, les versions et jusqu'à un an de mesures
-  de Gladys. Sa préparation prend une à quelques minutes. Les noms des personnes,
-  des pièces et des appareils sont remplacés. L'écran montre la taille et le contenu avant d'enregistrer.
+Laisse tout coché pour garder une copie complète. Si « Historiques encore en lecture » est affiché, attends la fin : sinon
+une partie des courbes manque dans le fichier.
 
-Aucun de ces fichiers ne contient le mot de passe, la clé d'accès, une adresse ou ta position. **Ne publie aucun de ces
-fichiers**, même sur GitHub : les heures de présence montrent quand la maison est vide. Ouvre un ticket sans le
-fichier, et demande comment l'envoyer en privé.
+1. Clique sur **Exporter mes réglages** et attends **Fichier prêt**.
+2. Clique sur **Enregistrer le fichier**.
+
+### Importer
+
+![Importer : choisir le fichier, cocher Commander, bouton Importer](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/importer.png)
+
+1. Choisis le fichier. Tu vois d'abord ce qui va changer.
+2. Coche **Commander les appareils ici après l'import** si Thermopilote doit reprendre la main. Une seule installation doit
+   commander.
+3. Clique sur **Importer**.
+
+Un pourcentage montre ensuite la lecture des historiques dans Gladys. Tu peux quitter la page, la lecture continue.
+
+![Lecture des historiques de Gladys, avec son pourcentage](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/import-lecture.png)
+
+- Ce que le fichier ne contient pas reste comme avant.
+- « Annuler l'import » remet l'état d'avant, sauf les consommations et les courbes, qui restent.
+- Un appareil que ta Gladys ne connaît pas est à choisir de nouveau.
+- Un fichier d'une autre maison décoche « Commander les appareils », et ses consommations ne sont pas reprises.
+
+### Réinstaller sans rien perdre
+
+Une mise à jour garde tout : il n'y a rien à faire. Une **désinstallation** efface les données de Thermopilote. Si tu dois
+réinstaller :
+
+1. Exporte avec tout coché, attends **Fichier prêt**, puis enregistre le fichier.
+2. Désinstalle Thermopilote. Les appareils gardent leur dernier état : vérifie qu'aucun radiateur ne reste allumé pour
+   rien.
+3. Réinstalle-le depuis la page Intégrations. Si la version est plus ancienne que la tienne, clique sur **Forcer la mise
+   à jour** dans l'onglet **Supervision**.
+4. Ouvre l'onglet **Configuration** : l'adresse de l'interface peut avoir changé.
+5. Connecte-toi, puis importe ton fichier, en cochant « Commander les appareils ici après l'import ».
+6. Attends que les historiques arrivent à 100 %.
+
+Tes cartes restent sur le tableau de bord et remarchent toutes seules.
+
+### Demander de l'aide
+
+**Exporter pour un problème** ajoute les décisions du moment, les versions et jusqu'à un an de mesures. Sa préparation prend
+une à quelques minutes. Les noms des personnes, des pièces et des appareils sont remplacés.
+
+Aucun fichier ne contient le mot de passe, la clé d'accès, une adresse ou ta position. **Ne publie aucun de ces fichiers**,
+même sur GitHub : les heures de présence montrent quand la maison est vide. Ouvre un ticket sans le fichier, et demande
+comment l'envoyer en privé.
 
 Les relevés de Thermopilote commencent à la version 0.1.46, un tous les quarts d'heure, gardés un an. Pour la période
 d'avant, le fichier contient les mesures que Gladys a gardées.
 
-## Bon à savoir
+### La copie dans Gladys
 
-- « ≈ » veut dire que la température est estimée à partir des pièces voisines : une pièce ouverte compte plus qu'un
-  escalier, une porte ou un mur. Une pièce au-dessus ou en dessous compte un peu.
-  L'interface montre la part de chacune et la confiance. Si son capteur de fenêtre signale une ouverture,
-  l'estimation baisse, puis remonte après la fermeture. Coche « Bouche de VMC » pour les pièces qui en ont une :
-  onglet **Plan**, puis touche la pièce.
+Une copie du plan, des appareils, des horaires et de ce qui est appris est gardée dans Gladys, donc dans ses
+sauvegardes. Après une restauration sur une autre machine, il reste à te connecter. Le journal et les températures
+changées pour quelques heures n'y sont pas.
+
+## 12. Problèmes fréquents
+
+- **L'interface ne s'ouvre pas.** Elle marche sur le réseau de la maison, pas à travers Gladys Plus. Reprends l'adresse de
+  l'onglet **Configuration**.
+- **L'adresse a changé.** Gladys choisit elle-même le port, parmi ceux qui sont libres. Il reste le même après une mise à
+  jour ou un redémarrage, et peut changer après une désinstallation. Le bouton **Ouvrir l'interface** de la carte Maison
+  donne toujours la bonne adresse.
+- **Mon compte est refusé.** Il faut un compte administrateur de Gladys. Après 8 essais ratés, attends 5 minutes.
+- **La page Configuration de Gladys montre d'anciennes valeurs, ou celles par défaut.** Quitte-la, puis rouvre-la depuis la
+  liste des intégrations avant d'enregistrer. Ne l'actualise pas : Gladys 5.3.8 affiche alors des valeurs par défaut, et les
+  enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les remettre.
+- **Le chauffage est parti alors que personne n'est là.** Regarde la raison dans le **Journal** : souvent une relance au
+  prix bas avant un retour.
+- **Les courbes sont vides.** Après une installation ou un import, la lecture des historiques prend du temps. Le
+  pourcentage est dans **Réglages**, « Exporter ou importer les réglages ».
+
+## 13. Tous les réglages
+
+Les réglages généraux sont à deux endroits : l'onglet **Configuration** dans Gladys et l'onglet **Réglages** de l'interface.
+Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appareil sont seulement dans l'interface.
+
+**En haut**
+
+- **Commander les appareils** : décoché au départ. Thermopilote observe seulement.
+- **Gestion automatique** : décochée, tu choisis toi-même le mode de la maison.
+- **Été : couper tous les chauffages**.
+
+**Chauffage**
+
+- **Marche minimale** et **arrêt minimal** : 5 min. Ils évitent les allumages trop courts.
+- **Marche maximale** : 30 min avant de laisser son tour, quand la puissance manque.
+- **Hystérésis** : 0,2 °C. Pour 17 °C demandés, le chauffage repart à 16,8 °C et s'arrête à 17,2 °C.
+- **Avant un retour** : maison en Éco (automatique) ou en Confort.
+- **Nuit** : `22:30-06:30` au départ. Plusieurs plages possibles.
+- **Fenêtres** : délai avant de couper, 5 secondes. Sans capteur, baisse de température calculée pour chaque pièce ou
+  choisie, et pause de 30 min au plus.
+- **Porte intérieure restée ouverte** : chauffer moins, ou prévenir seulement.
+- **Présence et capteurs** : un départ est cru après 10 min. Un capteur est muet après 12 h.
+
+**Électricité et eau chaude**
+
+- **Puissance maximale** : 6 000 W au départ, à mettre selon ton abonnement. **Marge de sécurité** : 200 W.
+- **Retard du compteur** : automatique, 5 min au moins. Un nouveau chauffage attend que la place soit sûre. Un four allumé
+  entre deux mesures reste invisible jusqu'à la suivante : garde une marge.
+- **Contrat d'électricité** : voir la partie 8. Heures creuses, par exemple `22:00-06:00`.
+- **Chauffer 1 °C de plus avant la fin des heures creuses** : coché au départ.
+- **Chauffe-eau** : fonctionnement, temps par jour (automatique, choisi, ou sans limite), puissance mesurée ou donnée,
+  arrêt quand la maison est vide depuis 24 h.
+- **L'eau chaude sert plutôt** : le matin, le soir ou les deux. Avec plusieurs plages d'heures creuses, le ballon chauffe
+  dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En automatique, ce sont les horaires « Se
+  laver » choisis dans **Activités**, sinon la plus longue plage.
+
+**Affichage et alertes**
+
+- **Style** : Maquette, Épuré, Néon ou Plan d'architecte, avec un aperçu. Étages superposés ou décalés.
+- **Noms des pièces sur les cartes** : dit laquelle est « Chambre 1 », « Chambre 2 »…
+- **Alertes sur ton téléphone** : envoyées ou non, avec un essai.
+
+**Accès**
+
+- **Connexion** : « Déconnecter tous les appareils ».
+
+## 14. Bon à savoir
+
 - Les habitudes demandent quelques semaines avant de servir.
 - L'interface ne s'ouvre pas à travers Gladys Plus. Les cartes, si.
-- Une copie du plan, des appareils, des horaires et de ce qui est appris est gardée dans Gladys, donc dans ses
-  sauvegardes. Après une restauration sur une autre machine, il reste à relier Gladys. Le journal et les
-  températures changées pour quelques heures ne sont pas copiés.
-
-## Réglages
-
-Tous les réglages de la **Configuration** Gladys sont aussi dans l'onglet **Réglages** de l'interface, rangés par sujet : appuie sur une partie pour l'ouvrir.
-Un changement d'un côté se retrouve de l'autre. Avant
-d'enregistrer dans Gladys, quitte sa page Configuration puis rouvre-la depuis la liste des
-intégrations. Ne l'actualise pas : Gladys 5.3.8 affiche alors des valeurs par défaut, et les
-enregistrer remplace tes réglages. Si cela arrive, l'interface propose de les remettre.
-
-## Températures, consommation et graphiques
-
-- **Changer la température** : sur la carte « État du chauffage » d'une pièce ou dans l'onglet **Maison**, pour de bon,
-  pendant quelques heures, ou jusqu'au prochain changement de mode. Une fenêtre ouverte ou le départ
-  de tout le monde passe avant.
-- **Été** : « Couper tous les chauffages » dans les réglages, ou « Été : tout couper » sur la carte **Réglages rapides**, passe
-  avant tout le reste, hors-gel compris. Le chauffe-eau continue. Sans « Commander les
-  appareils », coupe aussi les chauffages dans Gladys.
-- **Arrêt forcé (maintenance)** : pour un chauffage ou un chauffe-eau, dans l'interface (**Énergie**, **Plan**
-  ou **Réglages**) ou avec « Changer de mode » sur la carte d'une pièce et « Réglages » sur celle du
-  chauffe-eau. Il passe avant tout, hors-gel et marche forcée compris, et dure jusqu'à « Réactiver »,
-  même après une mise à jour. Si l'appareil est rallumé autrement, Thermopilote renvoie l'arrêt et te
-  prévient. Des chauffages sur le même contacteur s'arrêtent ensemble. **Ce n'est pas une sécurité
-  électrique : coupe toujours le disjoncteur avant d'intervenir.**
-- **Mode fixe** : dans **Activités** ou sur le plan, une pièce peut rester en Confort, Nuit, Éco ou
-  Hors-gel tant que quelqu'un est là. Sinon elle passe en Absence. Une fenêtre ouverte et la limite de
-  puissance passent avant.
-- **Horaires d'une activité** : estimés par défaut. « Horaires choisis » part de ces heures, que tu
-  peux changer, avec jusqu'à 6 plages. Tu peux revenir à l'estimation quand tu veux.
-- **Température d'un horaire** : dans **Activités**. Vide, celle du mode s'applique.
-- **Consommation** : calculée avec la puissance mesurée par chaque contacteur. L'historique gardé par
-  Gladys est relu une fois, sur 30 jours au plus.
-- **Chauffe-eau** : ajoute une carte « Une pièce ou le chauffe-eau » et garde « Chauffe-eau »
-  dans ses réglages. Le graphique s'y choisit aussi.
-- **Plusieurs chauffe-eau** : onglet **Appareils**, « Ajouter un chauffe-eau », jusqu'à quatre. Chacun a son nom,
-  son contacteur, ses réglages et ses mesures. Ils chauffent ensemble si la
-  puissance maximale suffit pour eux et pour tous les chauffages ; sinon l'un après l'autre, le premier en
-  dernier, à la fin des heures creuses. Si elles sont trop courtes, un seul passe avant les chauffages, et
-  les autres prennent la puissance qui reste. Sur une carte, choisis « Chauffe-eau 2 », « 3 » ou « 4 ».
-- **Style** : dans **Réglages**, avec un aperçu de ta maison.
+- Thermopilote allume et éteint. Il ne règle ni le fil pilote, ni la température d'un thermostat connecté.
+- L'interface est en français.

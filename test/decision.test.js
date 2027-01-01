@@ -247,7 +247,7 @@ test('chauffe-eau : rien juste avant un départ d’un jour ou plus', () => {
 });
 
 test('chauffe-eau : une seule chauffe quand une autre est prévue avant le retour', () => {
-  const ranges = '01:52-06:52, 13:52-15:52';
+  const ranges = '01:30-06:30, 13:30-15:30';
   const now = at('2026-12-31T14:37');
   const night = at('2026-12-31T05:00');
   const short = { ...abs, h1: '16:00', d2: '2027-01-01', h2: '12:00' }; // 20 h d'absence
@@ -303,7 +303,7 @@ test('absence prévue : relance avant le retour, puis fin', () => {
 });
 
 test('absence prévue : consignes, vitesse et prix changent la relance', () => {
-  const ranges = parseRanges('01:52-06:52, 14:22-16:52');
+  const ranges = parseRanges('01:30-06:30, 14:22-16:30');
   const dates = { ...abs, h1: '16:00', h2: '12:00' };
   const plan = (room = {}, how = 'auto', outside = 5) =>
     planTrip({ ...dates, how }, ranges, {
@@ -902,44 +902,44 @@ test('avant un retour : Éco au choix, puis Confort quand quelqu’un rentre', (
 });
 
 test('absence prévue : retour repoussé, l’heure de l’eau affichée n’est jamais passée', () => {
-  const ranges = parseRanges('00:52-05:52, 13:52-16:52');
-  const dates = { d1: '2027-01-01', h1: '00:00', d2: '2027-01-01', how: 'auto' };
+  const ranges = parseRanges('00:30-05:30, 13:30-16:30');
+  const dates = { d1: '2026-11-18', h1: '00:00', d2: '2026-11-18', how: 'auto' };
   const plan = (h2, time) =>
-    planTrip({ ...dates, h2 }, ranges, { now: at(`2027-01-01T${time}`) }, 1);
-  assert.equal(plan('14:00', '10:28').water, at('2027-01-01T05:00'));
-  assert.equal(plan('14:00', '10:28').waterAt, at('2027-01-01T13:52'));
-  assert.equal(plan('14:00', '03:00').waterAt, at('2027-01-01T05:00'));
-  assert.equal(plan('14:00', '05:30').waterAt, at('2027-01-01T05:00')); // en cours
-  assert.equal(plan('12:00', '10:28').waterAt, null); // après le retour
-  assert.match(plan('14:00', '10:28').why, /^Hors-gel inutile : il n’économiserait /);
+    planTrip({ ...dates, h2 }, ranges, { now: at(`2026-11-18T${time}`) }, 1);
+  assert.equal(plan('14:00', '10:00').water, at('2026-11-18T05:00'));
+  assert.equal(plan('14:00', '10:00').waterAt, at('2026-11-18T13:30'));
+  assert.equal(plan('14:00', '03:00').waterAt, at('2026-11-18T05:00'));
+  assert.equal(plan('14:00', '05:10').waterAt, at('2026-11-18T05:00')); // en cours
+  assert.equal(plan('12:00', '10:00').waterAt, null); // après le retour
+  assert.match(plan('14:00', '10:00').why, /^Hors-gel inutile : il n’économiserait /);
 });
 
 test('chauffe-eau : la prochaine chauffe suit la date de retour, en mode automatique seulement', () => {
   const next = (d2, h2, mode = 'smart') => {
-    const abs = { on: true, d1: '2026-12-31', h1: '16:00', d2, h2, how: 'abs' };
-    const hours = { off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'man', wh_max_hours: 3 };
+    const abs = { on: true, d1: '2026-11-17', h1: '16:00', d2, h2, how: 'abs' };
+    const hours = { off_peak: '00:30-05:30, 13:30-16:30', wh_time: 'man', wh_max_hours: 3 };
     const { water } = decide(
       entree({
         house: maison({ abs }),
         people: absent,
         config: config({ ...hours, wh_mode: mode }),
-        now: at('2027-01-01T00:55'),
+        now: at('2026-11-18T00:55'),
       }),
     );
     if (mode === 'smart') assert.equal(water.on, false);
     return water.nextAt;
   };
-  assert.equal(next('2027-01-01', '12:00'), at('2027-01-01T02:55'));
-  assert.equal(next('2027-01-02', '15:00'), at('2027-01-02T04:00'));
-  assert.equal(next('2027-01-01', '12:00', 'hc'), undefined);
+  assert.equal(next('2026-11-18', '12:00'), at('2026-11-18T02:30'));
+  assert.equal(next('2026-11-19', '15:00'), at('2026-11-19T04:00'));
+  assert.equal(next('2026-11-18', '12:00', 'hc'), undefined);
 });
 
 test('absence : un temps appris plus court ne coupe pas une chauffe commencée', () => {
   const dates = {
     on: true,
-    d1: '2027-01-01',
+    d1: '2026-11-18',
     h1: '00:00',
-    d2: '2027-01-01',
+    d2: '2026-11-18',
     h2: '12:00',
     how: 'abs',
   };
@@ -948,15 +948,15 @@ test('absence : un temps appris plus court ne coupe pas une chauffe commencée',
       entree({
         house: maison({ abs: dates }),
         people: absent,
-        config: config({ off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto' }),
+        config: config({ off_peak: '00:30-05:30, 13:30-16:30', wh_time: 'auto' }),
         learned: { water: memory },
-        now: at(`2027-01-01T${time}`),
+        now: at(`2026-11-18T${time}`),
       }),
     ).water;
   // Dernière chauffe trop courte : elle part une heure plus tôt, soit 4 h avant la fin.
   const begun = water('02:00', { short: 1 });
   assert.equal(begun.on, true);
-  // L'eau est chaude : 3 h suffisent, et la chauffe calculée ne partirait qu'à 2h55.
+  // L'eau est chaude : 3 h suffisent, et la chauffe calculée ne partirait qu'à 2h30.
   assert.equal(water('02:20', { short: 0 }).on, false);
   assert.equal(water('02:20', { short: 0, run: begun.run }).on, true);
 });
@@ -1022,9 +1022,9 @@ test('deux chauffe-eau : l’un après l’autre aussi avant un retour d’absen
 });
 
 test('chauffe-eau : arrêt prévu à la fin des heures creuses ou au temps du jour', () => {
-  const config = normalizeConfig({ off_peak: '00:52-05:52', wh_mode: 'smart', wh_time: 'man' });
+  const config = normalizeConfig({ off_peak: '00:30-05:30', wh_mode: 'smart', wh_time: 'man' });
   const now = at('2027-01-01T03:30');
-  const end = at('2027-01-01T05:52');
+  const end = at('2027-01-01T05:30');
   const of = (water, more) => stopOf(water, { ...config, ...more }, now);
   assert.equal(of({ on: true }), end);
   assert.equal(of({ on: true, reserve: 4 }), end);
