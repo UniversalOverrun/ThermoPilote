@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.52] - 2027-01-01
+
 ### Fixed
 
 - Fenêtre sans capteur : elle n'est annoncée que si la température chute vite et passe sous la température demandée. Un
@@ -763,7 +765,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.51...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.52...HEAD
+[0.1.52]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.51...v0.1.52
 [0.1.51]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.50...v0.1.51
 [0.1.50]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.49...v0.1.50
 [0.1.49]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.48...v0.1.49
