@@ -73,7 +73,9 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 1. **Ouvrir l'interface** mène à l'interface, même depuis Gladys Plus, si tu as accès au réseau de la maison.
 2. **+ 0,5 °C** et **− 0,5 °C** changent la température de la pièce.
 3. **Changer de mode** choisit un mode et sa durée, ou l'arrêt forcé.
-4. **Chauffer l'eau** lance le chauffe-eau.
+4. **Signaler un imprévu**, sur le chauffe-eau : « Plus d'eau chaude » chauffe tout de suite. « Beaucoup d'eau utilisée »
+   recharge tout aux prochaines heures creuses. « Du monde ce soir » remplit le ballon avant 19 h, puis le recharge la
+   nuit. L'imprévu finit seul quand l'eau est chaude, s'annule avec le même bouton, et ne change pas l'apprentissage.
 
 ## Passer à la commande
 
@@ -127,8 +129,9 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   le ballon chauffe dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En
   automatique, ce sont les horaires « Se laver » choisis dans **Activités**, sinon la plus longue plage.
 - **Temps de chauffe de l'eau** : en automatique, la chauffe part 3 h avant la fin des heures creuses pour commencer.
-  Après 7 jours de chauffes complètes, elle suit tes besoins : la plus longue chauffe de ces 7 jours, avec un peu de
-  marge. Ce temps monte ou descend, par exemple moins en été. Le thermostat du ballon coupe quand l'eau est chaude.
+  Après 7 jours de chauffes complètes, elle suit tes besoins : la plus longue chauffe de 7 jours, avec un peu de marge.
+  Les jours sont gardés un an. Dès que 7 jours ont eu autant de personnes que la veille, ce sont eux qui comptent,
+  avec le froid dehors le plus proche. Le thermostat du ballon coupe quand l'eau est chaude.
   S'il y a d'autres heures creuses dans la journée, le ballon complète l'eau utilisée. Choisi à la main, c'est un
   maximum par jour, à la fin des heures creuses. Une chauffe interrompue est rattrapée dans la plage suivante. Une
   fois par semaine, le ballon chauffe jusqu'à la coupure de son thermostat.

@@ -1794,7 +1794,7 @@
                       '',
                       origin(time !== 'auto' ? 'man' : L.waterFull >= 7 ? 'learned' : ''),
                     ],
-                  )}</ul></div>`;
+                  )}${time === 'auto' ? row(['Jours appris', L.waterFull >= 7 ? `${L.waterFull}, gardés un an` : `${L.waterFull ?? 0} sur 7`]) : ''}${time === 'auto' && L.waterLong ? row(['Plus longue chauffe retenue', lasts(L.waterLong * 60)]) : ''}${time === 'auto' ? row(['Marge ajoutée', '10 %']) + row(['Comparé aux jours', L.waterPeople == null ? 'les plus récents' : L.waterPeople === 0 ? 'sans personne' : `à ${L.waterPeople} personne${L.waterPeople > 1 ? 's' : ''}`]) : ''}${L.waterHot ? row(['Dernière fois que l’eau était chaude', hh(L.waterHot)]) : ''}</ul></div>`;
                 }),
               days = G.habitsSince ? (Date.now() - G.habitsSince) / 864e5 : 0,
               habit =

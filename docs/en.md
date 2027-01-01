@@ -84,7 +84,8 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 1. **Open the interface**, even through Gladys Plus, if you can reach your home network.
 2. **+ 0.5 °C** and **− 0.5 °C** change the room temperature.
 3. **Change mode** picks a mode and how long it lasts, or a forced stop.
-4. **Heat water** starts the water heater.
+4. **Something unusual**, on the water heater: no hot water left, a lot of water used, or guests tonight. It ends by
+   itself once the water is hot, and does not change what has been learned.
 
 ### 7. Let it control the devices
 

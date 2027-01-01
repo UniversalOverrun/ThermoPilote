@@ -6,11 +6,20 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Cartes du chauffe-eau : « Signaler un imprévu » remplace « Chauffer l'eau ». Plus d'eau chaude, beaucoup d'eau
+  utilisée, ou du monde ce soir. Il finit seul quand l'eau est chaude et ne change pas l'apprentissage.
+- Onglet « Apprentissage », chauffe-eau : jours appris, plus longue chauffe retenue, marge, et dernière fois que l'eau
+  était chaude.
+
 ### Changed
 
 - Chauffe-eau, temps automatique : 3 h pour commencer, puis appris d'après une semaine de chauffes complètes, en plus ou
   en moins. Une seule chauffe ne suffit plus à le faire baisser. La chauffe va jusqu'à ce que le thermostat du ballon
   coupe.
+- Chauffe-eau, temps automatique : les jours appris sont gardés un an. Il compare avec les jours où il y avait autant de
+  personnes à la maison et où il faisait aussi froid dehors.
 - Chauffe-eau, temps automatique : les autres heures creuses de la journée complètent l'eau utilisée, sans rien faire.
 
 ## [0.1.42] - 2027-01-01

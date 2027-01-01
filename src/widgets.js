@@ -765,7 +765,9 @@ const energy = withLive((s, { settings }) => {
   const waiting = power.late && !power.over;
   // Sous un graphique : l'heure creuse, le chauffe-eau et ce qui cloche. Le détail est sur les autres cartes.
   const tankText = (tanks.length ? tanks : [water])
-    .map((w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.`)
+    .map(
+      (w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.${waitingText(w)}`,
+    )
     .join('\n');
   const held = tanks.filter((w) => w.wait).map((w) => `${w.name} : ${w.wait}.`);
   const brief = [
@@ -1557,14 +1559,36 @@ const tankOf = (s, id) => ({
 const WATER_FORM = [...WATER, STOP];
 const waterKeys = (tank) =>
   Object.fromEntries(Object.entries(tank ?? {}).filter(([key]) => key.startsWith('wh_')));
+const UNUSUAL = [
+  ['empty', T('Plus d’eau chaude : chauffer maintenant', 'No hot water left: heat now')],
+  ['used', T('Beaucoup d’eau utilisée : tout recharger', 'A lot of water used: full recharge')],
+  ['guests', T('Du monde ce soir : plein avant 19 h', 'Guests tonight: full by 7 pm')],
+];
+/** Un imprévu qui attend son heure. Pendant la chauffe, la phrase du chauffe-eau le dit déjà. */
+const waitingText = (water) =>
+  water.surprise && !water.asked ? `\nImprévu : ${water.surprise}.` : '';
 const waterButtons = (s, id = 'wh') => {
   const { water, config } = tankOf(s, id);
+  const { surprise } = water;
   if (water.forced) return [resume(id)];
   const params = { tank: id };
   return [
     config.wh_mode === 'force'
       ? button(T('Chauffe-eau en auto', 'Water heater auto'), 'eau_auto', { params })
-      : button(T('Chauffer l’eau', 'Heat water now'), 'eau_force', { params }),
+      : surprise
+        ? button(T('Annuler l’imprévu', 'Cancel request'), 'eau_fini', { params })
+        : button(T('Signaler un imprévu', 'Something unusual'), 'eau_imprevu', {
+            params,
+            fields: [
+              {
+                key: 'kind',
+                type: 'select',
+                required: true,
+                label: T('Que se passe-t-il ?', 'What is happening?'),
+                options: options(UNUSUAL),
+              },
+            ],
+          }),
     button(T('Autres réglages', 'More settings'), 'eau_plus', {
       params,
       fields: [
@@ -1633,6 +1657,10 @@ const waterAction = async (observer, key, params, values) => {
   const id = params?.tank ?? 'wh';
   if (key === 'eau' && values?.wh_mode === 'stop')
     return T(cut(await observer.setStop(id, true), 200), 'Forced off');
+  if (key === 'eau_imprevu' || key === 'eau_fini') {
+    const kind = key === 'eau_fini' ? null : String(values?.kind);
+    return T(cut(await observer.setSurprise(id, kind), 200), kind ? 'Noted' : 'Cancelled');
+  }
   const change = {};
   if (key === 'eau_plus' && values) {
     const { wh_power, wh_empty_hours } = values;
@@ -1715,7 +1743,7 @@ const waterCard = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}`}.${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined && !inImage ? ` Prochaines heures creuses à ${clock(next)}.` : ''} ${use ? sinceText(use, s.now) : ''}`,
+          `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}`}.${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${next && water.nextAt === undefined && !inImage ? ` Prochaines heures creuses à ${clock(next)}.` : ''} ${use ? sinceText(use, s.now) : ''}`,
           300,
         ),
       },
@@ -1764,7 +1792,7 @@ const waterState = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${next && !inImage && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
+          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${next && !inImage && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
           300,
         ),
       },

@@ -186,6 +186,39 @@ test('temps appris : il descend et il remonte, après une semaine', () => {
   assert.ok(autoHours(winter.memory) >= 2.75, String(autoHours(winter.memory)));
 });
 
+test('un an de jours : autant de personnes, et aussi froid dehors', () => {
+  const row = (h, p, t) => ({ h, p, need: 60 - (4 + 0.7 * t) });
+  const times = (n, ...args) => Array.from({ length: n }, () => row(...args));
+  const full = [...times(20, 3.5, 4, 4), ...times(20, 1.2, 1, 4), ...times(20, 2.4, 4, 22)];
+  const plan = (before, outside) => autoHours({ full, outside, day: { before } });
+  assert.equal(plan(4, 4), 4); // hiver à 4, même si les derniers jours sont d'été
+  assert.equal(plan(4, 22), 2.75);
+  assert.equal(plan(1, 4), 1.5);
+  // Jamais vu 3 personnes, ou présence inconnue : les 7 derniers jours, corrigés par le froid.
+  assert.ok(plan(3, 4) > 3 && plan(3, 4) === plan(null, 4));
+});
+
+test('un an de jours : chaque journée retient les personnes qui ont utilisé l’eau', () => {
+  const c = config({ off_peak: RANGES, wh_time: 'auto' });
+  const plan = waterPlan({ config: c, house: maison() });
+  const memory = {};
+  const start = at('2026-12-10T12:00');
+  for (let now = start; now < start + 3.2 * 24 * HOUR; now += 5 * MIN) {
+    const night = new Date(now).getHours() === 4;
+    const reading = { on: true, power: night ? 2300 : 0, powerAt: now, changedAt: start };
+    // Deux personnes le premier jour, une seule ensuite.
+    const people = now < at('2026-12-11T00:00') ? 2 : 1;
+    trackWater(memory, { ranges: c.ranges, plan, reading, people, now });
+  }
+  assert.deepEqual(
+    memory.full.map((f) => [f.h, f.p]),
+    [
+      [1, 2],
+      [1, 1],
+    ],
+  );
+});
+
 test('puiser après la chauffe : complété tout de suite l’après-midi', () => {
   const calm = vie({ days: 5, need: () => 1 }).memory;
   // 1 h d'eau utilisée à minuit, puis encore à 15 h, pendant la plage de l'après-midi.

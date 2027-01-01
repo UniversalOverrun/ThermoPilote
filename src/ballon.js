@@ -6,7 +6,7 @@ const HOT = 60; // °C dans le ballon
 const DEFAULT = 3; // heures, tant que rien n'est appris
 
 const size = ({ from, to }) => (to - from + 1440) % 1440;
-const longest = (ranges) => ranges.reduce((a, b) => (size(b) > size(a) ? b : a), ranges[0]);
+const largest = (ranges) => ranges.reduce((a, b) => (size(b) > size(a) ? b : a), ranges[0]);
 
 const MORNING = 7 * 60;
 const EVENING = 19 * 60;
@@ -42,7 +42,7 @@ export function waterPlan({ config, house }) {
   const { ranges } = config;
   if (!ranges.length) return { first: null, split: false };
   const use = config.wh_use === 'auto' ? washing(house) : config.wh_use;
-  if (!use) return { use: null, first: longest(ranges), split: false };
+  if (!use) return { use: null, first: largest(ranges), split: false };
   const [morning, evening] = [before(ranges, MORNING), before(ranges, EVENING)];
   if (use === 'both') return { use, first: morning, split: morning !== evening };
   return { use, first: use === 'evening' ? evening : morning, split: false };
@@ -101,7 +101,7 @@ const cold = (outside) => Math.min(22, Math.max(5, 4 + 0.7 * outside));
 const need = (outside) => (outside == null ? null : HOT - cold(outside));
 
 /** Suit la chauffe du jour, et retient ce qu'il a fallu à chaque journée finie avec l'eau chaude. */
-export function trackWater(memory, { ranges, plan, reading, outside = null, now }) {
+export function trackWater(memory, { ranges, plan, reading, outside = null, people = null, now }) {
   const step = Math.min(10 * MIN, now - (memory.seen ?? now));
   memory.seen = now;
   if (outside !== null) {
@@ -112,16 +112,25 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, now 
   const key = dayStart(plan.first, now);
   if (memory.day?.key !== key) {
     const done = memory.day;
-    if (done?.hot && done.used >= 0.25)
+    // Un imprévu n'est pas un jour ordinaire : il n'apprend rien.
+    if (done?.odd) memory.short = 0;
+    else if (done?.hot && done.used >= 0.25)
       memory.full = [
         ...(memory.full ?? []),
-        { h: done.big ?? done.used, need: need(memory.outside) },
-      ].slice(-LEARNT);
+        {
+          h: Math.round((done.big ?? done.used) * 100) / 100,
+          need: need(memory.outside),
+          p: done.before ?? null,
+        },
+      ].slice(-YEAR);
     // Chauffe arrêtée avant la fin : un peu plus de temps la prochaine fois.
     else if (done?.used > 0 && !done.hot) memory.short = Math.min(4, (memory.short ?? 0) + 0.5);
-    memory.day = { key, used: 0, hot: false };
+    // Cette journée commence par réchauffer l'eau de la précédente : ce sont ses personnes qui comptent.
+    memory.day = { key, used: 0, hot: false, before: done?.people ?? null };
   }
   const { day } = memory;
+  if (memory.surprise) day.odd = true;
+  if (people !== null) day.people = Math.max(day.people ?? 0, people);
   const range = currentRange(ranges, now);
   // Temps partagé : l'eau a servi entre les deux plages, la seconde chauffe de nouveau.
   if (plan.split && range && day.range !== range.end)
@@ -152,19 +161,43 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, now 
 
 /** Jours avec une chauffe complète avant de descendre sous le temps de départ : une semaine habituelle. */
 export const LEARNT = 7;
+const YEAR = 366; // journées gardées
 
 /**
- * Temps prévu : la plus longue chauffe de la dernière semaine de chauffes complètes, avec un peu de marge,
- * corrigée par le froid dehors. Il monte et il descend ; avant cette semaine, jamais moins que le départ.
+ * Les 7 journées qui ressemblent le plus à celle qui vient de finir : autant de personnes à la maison, puis le
+ * froid dehors le plus proche, puis les plus récentes. Sans 7 journées pareilles, les 7 dernières.
+ */
+export function daysLike(memory) {
+  const all = memory?.full ?? [];
+  const people = memory?.day?.before ?? null;
+  const now = need(memory?.outside);
+  const same = people === null ? [] : all.filter((f) => f.p === people);
+  if (same.length < LEARNT) return { days: all.slice(-LEARNT), people: null };
+  const far = (f) => (now && f.need ? Math.round(Math.abs(f.need - now) / 2) : 0); // par 3 °C dehors
+  const days = same
+    .map((f, i) => ({ f, i }))
+    .sort((x, y) => far(x.f) - far(y.f) || y.i - x.i)
+    .slice(0, LEARNT)
+    .map(({ f }) => f);
+  return { days, people };
+}
+
+/**
+ * Temps prévu : la plus longue chauffe de ces 7 journées, avec un peu de marge, corrigée par le froid dehors.
+ * Il monte et il descend ; avant une semaine de chauffes complètes, jamais moins que le départ.
  */
 export function autoHours(memory = {}) {
   const now = need(memory.outside);
-  const past = (memory.full ?? [])
-    .slice(-LEARNT)
-    .map((f) => f.h * 1.1 * (f.need && now ? now / f.need : 1));
+  const past = daysLike(memory).days.map((f) => f.h * 1.1 * (f.need && now ? now / f.need : 1));
   const base = Math.max(past.length < LEARNT ? DEFAULT : 0, ...past);
   return Math.min(12, Math.max(1, Math.ceil((base + (memory.short ?? 0)) * 4 - 0.01) / 4));
 }
+
+/** La plus longue chauffe retenue, telle que mesurée, ou null. */
+export const longest = (memory) => {
+  const { days } = daysLike(memory);
+  return days.length ? Math.max(...days.map((f) => f.h)) : null;
+};
 
 export const waterHours = (config, memory) =>
   config.wh_time === 'man' ? config.wh_max_hours : autoHours(memory);

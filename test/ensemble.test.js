@@ -645,6 +645,18 @@ test('carte du chauffe-eau et graphiques au choix', async () => {
   }
   assert.equal(seen.size, 12); // chaque choix change vraiment le dessin
   assert.match((await api('GET', '/api/graph?of=wh&kind=etat')).body.svg, /Heures creuses/);
+  // Un imprévu signalé, écrit sur la carte, puis annulé avec le même bouton.
+  const unusual = (key, values = {}) =>
+    gladys.fake.widgetAction('piece', key, { tank: 'wh' }, { values });
+  const face = async () =>
+    JSON.stringify((await gladys.fake.widgetGet('piece', { settings: { card: 'wh' } })).data);
+  await unusual('eau_auto');
+  assert.match(await face(), /Signaler un imprévu/);
+  assert.equal((await unusual('eau_imprevu', { kind: 'pirate' })).success, false);
+  assert.equal((await unusual('eau_imprevu', { kind: 'empty' })).success, true);
+  assert.match(await face(), /Plus d’eau chaude : chauffe.*Annuler l’imprévu/);
+  assert.equal((await unusual('eau_fini')).success, true);
+  assert.match(await face(), /Signaler un imprévu/);
   assert.equal((await gladys.fake.widgetAction('piece', 'eau_force', {}, {})).success, true);
   assert.equal(app.observer.config.wh_mode, 'force');
   await api('PUT', '/api/config', { wh_mode: 'smart', look: 'neon' });

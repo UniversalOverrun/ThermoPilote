@@ -53,7 +53,17 @@ import {
   readSpans,
   useOf,
 } from './consommation.js';
-import { autoHours, currentRange, lastHeat, trackWater, waterPlan } from './ballon.js';
+import { followSurprise, newSurprise, surpriseText } from './imprevu.js';
+import {
+  autoHours,
+  currentRange,
+  daysLike,
+  lastHeat,
+  longest,
+  trackWater,
+  waterHours,
+  waterPlan,
+} from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
@@ -141,6 +151,7 @@ export function createObserver({
   let choices = { sensor: [], heater: [], meter: [], presence: [], window: [], day: [], price: [] };
   let users = [];
   let error = null;
+  let counted = null; // personnes présentes à la dernière lecture
   let running = null;
   let circuits = {};
   let reread = null;
@@ -348,11 +359,20 @@ export function createObserver({
         );
       learnPower(memory.power, id, reading, memory.powerSeen);
       learnWater(water, reading, now);
+      const before = water.surprise;
+      water.surprise = followSurprise(before, { ranges: own.ranges, reading, water, now });
+      if (before && !water.surprise)
+        note(
+          now,
+          `i:${id}`,
+          `${tanks.find((t) => t.id === id).name} : imprévu terminé, fonctionnement normal`,
+        );
       trackWater(water, {
         ranges: own.ranges,
         plan: waterPlan({ config: own, house }),
         reading,
         outside: air,
+        people: counted,
         now,
       });
     }
@@ -443,6 +463,7 @@ export function createObserver({
     if (present.length) learnPresence(memory.habits, home, now);
     const known = new Set(present.map((p) => p.id));
     for (const id of Object.keys(memory.people)) if (!known.has(id)) delete memory.people[id];
+    counted = present.length ? present.filter((p) => p.in).length : null;
     for (const p of present) learnPresence((memory.people[p.id] ??= {}), p.in, now);
     memory.emptySince = home || !present.length ? null : (memory.emptySince ?? now);
 
@@ -1324,6 +1345,35 @@ export function createObserver({
           : 'La commande des appareils est décochée : éteins-le aussi toi-même'
       }. Coupe le disjoncteur avant toute intervention.`;
     },
+    /** Signaler un imprévu pour un chauffe-eau, ou l'annuler sans `kind`. */
+    async setSurprise(id, kind = null) {
+      const refuse = (text) => Object.assign(new Error(text), { status: 400 });
+      const tank = tanksOf(house, config).find((t) => t.id === id);
+      if (!tank?.dev) throw refuse('Aucun contacteur choisi pour ce chauffe-eau');
+      if (house.stops?.[tank.dev]) throw refuse('Ce chauffe-eau est en arrêt forcé');
+      const now = clock();
+      const water = id === 'wh' ? memory.water : (memory.waters[id] ??= {});
+      const { ranges } = tank.config;
+      let text = 'imprévu annulé, fonctionnement normal';
+      if (!kind) water.surprise = null;
+      else {
+        try {
+          water.surprise = newSurprise(kind, {
+            ranges,
+            hours: waterHours(tank.config, water),
+            now,
+          });
+        } catch (e) {
+          throw refuse(e.message);
+        }
+        text = surpriseText(water.surprise, ranges, now);
+      }
+      note(now, `i:${id}`, `${tank.name} : ${text}`);
+      await persist(now);
+      if (running) await running;
+      await refresh(true);
+      return text;
+    },
     /** Réarmer tout de suite : coupe puis remet le courant du contacteur de ce chauffage. */
     async rearm(id) {
       const refuse = (text) => Object.assign(new Error(text), { status: 400 });
@@ -1550,6 +1600,9 @@ export function createObserver({
           waterDay: autoHours(memory.water),
           waterUse: waterPlan({ config: tanksOf(house, config)[0].config, house }).use,
           waterFull: memory.water.full?.length ?? 0,
+          waterLong: longest(memory.water),
+          waterPeople: daysLike(memory.water).people,
+          waterHot: memory.water.hotAt ?? null,
           tanks: Object.fromEntries(
             tanksOf(house, config)
               .slice(1)
@@ -1560,6 +1613,9 @@ export function createObserver({
                   waterDay: autoHours(memory.waters[t.id]),
                   waterUse: waterPlan({ config: t.config, house }).use,
                   waterFull: memory.waters[t.id]?.full?.length ?? 0,
+                  waterLong: longest(memory.waters[t.id]),
+                  waterPeople: daysLike(memory.waters[t.id]).people,
+                  waterHot: memory.waters[t.id]?.hotAt ?? null,
                 },
               ]),
           ),

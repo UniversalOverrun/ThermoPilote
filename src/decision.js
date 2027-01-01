@@ -2,6 +2,7 @@
 import { rateAt } from './tarif.js';
 import { tanksOf } from './reglages.js';
 import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ballon.js';
+import { surpriseHeats, surpriseText } from './imprevu.js';
 import { MIN, HOUR, inRanges, startForHours, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
@@ -263,8 +264,7 @@ export function chooseMode({
 export function decideWater(input) {
   const base = wantWater(input);
   // Le temps du jour ne limite que la chauffe ordinaire, en heures creuses.
-  if (!base.on || !base.daily)
-    return { on: base.on, why: base.why, ...(base.run ? { run: base.run } : {}) };
+  if (!base.on || !base.daily) return base;
   const slot = waterSlot(input);
   return { ...slot, why: slot.why ?? base.why };
 }
@@ -274,6 +274,7 @@ export function decideWater(input) {
  * thermostat du ballon peut couper plus tôt. null en marche forcée, qui n'a pas de fin.
  */
 export function stopOf(water, config, now) {
+  if (water.asked) return null; // un imprévu finit quand l'eau est chaude
   const range = water.on && config.wh_mode !== 'force' && currentRange(config.ranges, now);
   if (!range) return null;
   const open = water.full || config.wh_time === 'auto'; // seul le thermostat du ballon arrête avant
@@ -289,6 +290,14 @@ const LEAVING = 2 * HOUR;
 function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
   const cheap = inRanges(config.ranges, now);
   const wait = 'Attend les prochaines heures creuses';
+  // Un imprévu signalé sur une carte passe avant le fonctionnement choisi, le temps de chauffer l'eau.
+  if (config.wh_mode !== 'force' && surpriseHeats(water.surprise, config.ranges, now))
+    return {
+      on: true,
+      asked: true,
+      refill: true,
+      why: surpriseText(water.surprise, config.ranges, now),
+    };
   if (config.wh_mode === 'off') return { on: false, why: 'Arrêt choisi à la main' };
   if (config.wh_mode === 'force') return { on: true, why: 'Marche forcée' };
   if (config.wh_mode === 'hc')
@@ -456,6 +465,7 @@ export function decide(given) {
       ...water,
       ...(planned ? { nextAt: ownTrip.water } : {}),
       stopAt: resting ? null : stopOf(water, own, now),
+      surprise: memory.surprise && !forced ? surpriseText(memory.surprise, own.ranges, now) : null,
       hours,
       id: tank.id,
       name: tank.name,
@@ -512,7 +522,7 @@ export function decide(given) {
   const asking = tanks.filter((t) => t.needs || t.waiting);
   const leader =
     asking.find((t) => t === water) ?? asking.find((t) => t.real) ?? asking.at(-1) ?? null;
-  const chosen = (t) => t === leader || t.why === 'Marche forcée';
+  const chosen = (t) => t === leader || t.asked || t.why === 'Marche forcée';
   const extra = asking.filter((t) => t !== water && !chosen(t));
   for (const tank of tanks.slice(1))
     if (tank.needs && chosen(tank)) serve(tank, 'Attend son tour : pas assez de puissance');
