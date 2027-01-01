@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.40] - 2027-01-01
+
 ### Changed
 
 - Carte « En direct » : « Reste maison » devient « Autres usages ».
@@ -557,7 +559,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.39...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.40...HEAD
+[0.1.40]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.39...v0.1.40
 [0.1.39]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.38...v0.1.39
 [0.1.38]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.37...v0.1.38
 [0.1.37]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.36...v0.1.37
