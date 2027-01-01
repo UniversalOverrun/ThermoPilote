@@ -3,7 +3,7 @@
 > **On trial.** Thermopilote is recent: let it watch for several days before it controls anything, and report
 > problems in the [GitHub issues](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-This guide describes version 0.1.54. Follow the numbers on each picture. The home shown is an example. The interface is in
+This guide describes version 0.1.55. Follow the numbers on each picture. The home shown is an example. The interface is in
 French; the configuration form and the dashboard cards are partly translated.
 
 ## 1. In short
@@ -381,7 +381,8 @@ General settings are in two places: the Gladys **Configuration** tab and the **R
 one side shows on the other. Those of a room or a device are only in the interface.
 
 - **Maximum power**: 6,000 W by default; set it to match your contract. **Safety margin**: 200 W.
-- **Meter delay**: automatic, 5 min at least. An oven switched on between two readings stays invisible until the next one:
+- **Meter delay**: automatic: 5 min at least, or 1 to 2 min when the meter sends a real reading every few seconds. If it slows down,
+  the delay goes back up by itself. An oven switched on between two readings stays invisible until the next one:
   keep a margin.
 - **Heater turns**: 5 min on and 5 min off at least, 30 min before leaving its turn.
 - **Hysteresis**: 0.2 °C on each side of the target.

@@ -101,7 +101,7 @@ import {
   keepDay,
 } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
-import { learnDelay, meterDelay } from './puissance.js';
+import { learnDelay, meterDelay, watchPace } from './puissance.js';
 import { otherHeat } from './appoint.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
@@ -375,9 +375,12 @@ export function createObserver({
     const tankReadings = Object.fromEntries(
       tanks.filter((t) => t.reading).map((t) => [t.id, t.reading]),
     );
+    const meterAt = index.features[house.meter]?.at ?? now;
+    // Une lecture resservie vieillit toute seule : elle ne dit rien du compteur.
+    if (house.meter && last.at === now)
+      watchPace(memory.delay, { meter: index.features[house.meter]?.value ?? null, meterAt, now });
     const delay = meterDelay(config, memory.delay);
     const meter = house.meter ? readMeter(index, house.meter, now, delay) : null;
-    const meterAt = index.features[house.meter]?.at ?? now;
     const heatingNow = Object.fromEntries(
       house.rooms.map((room) => [
         room.id,
@@ -2382,7 +2385,8 @@ export function createObserver({
           rates: memory.rates,
           lessons: lessons(),
           delay: meterDelay(config, memory.delay),
-          delayCount: memory.delay?.samples?.length ?? 0,
+          delayCount:
+            (memory.delay?.pace?.fast ? memory.delay.quick : memory.delay?.samples)?.length ?? 0,
           drops,
           water: memory.water.hours ?? null,
           waterDay: autoHours(memory.water),

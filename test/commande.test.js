@@ -115,6 +115,7 @@ async function vie({
       clock: () => w.now,
       log: silent,
     });
+  const past = [];
   let observer = create();
   await observer.load();
   const settings = {
@@ -138,7 +139,10 @@ async function vie({
         seen.at = w.now;
         for (const d of Object.keys(WATTS)) seen.power[d] = w.on[d] && !w.dead[d] ? WATTS[d] : 0;
       }
-      if (i % 4 === 0) Object.assign(seen, { meter: total(), meterAt: w.now });
+      past.push(total() + (w.noise ? (i * 7) % 23 : 0));
+      // `w.lag` : âge de la valeur, en demi-minutes ; `w.every` : une valeur toutes les… demi-minutes.
+      if (i % (w.every ?? 4) === 0)
+        Object.assign(seen, { meter: past.at(-1 - (w.lag ?? 0)) ?? past[0], meterAt: w.now });
       each(i);
       await observer.refresh();
       w.peak = Math.max(w.peak, total());
@@ -769,4 +773,31 @@ test('chauffage d’appoint : rien n’est appris, et l’éteindre n’ouvre pa
   assert.equal(extra.said, true);
   assert.equal(extra.airing, false);
   assert.ok(Math.abs((extra.during.rates.chambre ?? 0) - (extra.before.rates.chambre ?? 0)) < 0.3);
+});
+
+test('compteur rapide, lent, puis rapide : le retard suit, et la puissance n’est jamais dépassée', async () => {
+  const { w, observer } = await vie({ house: {} });
+  const delay = () => observer.snapshot().learned.delay;
+  w.noise = true;
+  // Par internet : une valeur par minute, vieille de 5 minutes.
+  const slow = () => Object.assign(w, { every: 2, lag: 10 });
+  const fast = () => Object.assign(w, { every: 1, lag: 0 });
+  slow();
+  await w.run(24 * 60);
+  const old = delay();
+  assert.ok(old >= 7, `lent : ${old}`);
+  fast();
+  await w.run(12);
+  assert.equal(delay(), 5);
+  await w.run(6 * 60);
+  assert.ok(delay() <= 2, `rapide : ${delay()}`);
+  // Il ralentit : l'attente remonte en deux minutes, sans attendre un nouvel essai.
+  slow();
+  await w.run(3);
+  assert.ok(delay() >= 7, `redevenu lent : ${delay()}`);
+  await w.run(12 * 60);
+  fast();
+  await w.run(6 * 60);
+  assert.ok(delay() <= 2);
+  assert.ok(w.peak <= 3500, `pic ${w.peak}`);
 });

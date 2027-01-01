@@ -5,6 +5,11 @@ import { MIN } from './temps.js';
 
 export const DEFAULT_DELAY = 5; // minutes
 const LONGEST = 15;
+const POLL = 20e3; // ms entre deux lectures qui comptent
+const YOUNG = 20e3; // ms : valeur toute fraîche
+const OLD = 60e3; // ms : le compteur ne suit plus
+const WATCH = 20; // lectures, 10 minutes environ, avant de croire un compteur rapide
+const TRIES = 3; // essais avant de croire son retard
 const UNSURE = 100; // W
 
 const upTo = (max) => ({ lo: 0, hi: Math.max(0, max) });
@@ -51,7 +56,8 @@ export function houseRest({ circuits, meter, meterAt, delay, balance = {}, now }
   let keep = start - low > UNSURE ? Math.min(start, Math.max(low, balance.rest ?? low)) : start;
   // Un écart qui dure n'est plus un retard : c'est bien le reste de la maison qui consomme.
   let since = start - keep > UNSURE ? (balance.since ?? now) : null;
-  if (since !== null && now - since > 2 * wait) {
+  // Les mesures des radiateurs, elles, restent lentes : patienter au moins comme avec un compteur ordinaire.
+  if (since !== null && now - since > 2 * Math.max(delay, DEFAULT_DELAY) * MIN) {
     keep = start;
     since = null;
   }
@@ -64,8 +70,33 @@ export function houseRest({ circuits, meter, meterAt, delay, balance = {}, now }
 }
 
 /**
+ * Rythme du compteur : rapide quand ses valeurs sont toutes fraîches à chaque lecture pendant 10 minutes, et
+ * changent vraiment. Deux lectures en retard sur quatre, ou une valeur d'une minute, et il redevient ordinaire.
+ */
+export function watchPace(memory, { meter, meterAt, now }) {
+  const pace = (memory.pace ??= { list: [], fast: false });
+  if (now - (pace.at ?? 0) < POLL) return;
+  const age = now - meterAt;
+  const gap = now - (pace.at ?? now) > 5 * MIN; // Thermopilote arrêté : tout est à revoir
+  const seen = { late: age > YOUNG, same: meter === pace.v };
+  Object.assign(pace, { at: now, v: meter });
+  if (meter === null || age > OLD || gap) {
+    Object.assign(pace, { list: [], fast: false });
+    return;
+  }
+  pace.list = [...pace.list, seen].slice(-WATCH);
+  const late = (list) => list.filter((p) => p.late).length;
+  // Une valeur répétée n'est pas une mesure : un relais peut renvoyer la même sans rien lire.
+  const stuck = pace.list.filter((p) => p.same).length > WATCH / 2;
+  if (late(pace.list.slice(-4)) >= 2 || stuck) {
+    if (pace.fast) pace.list = [];
+    pace.fast = false;
+  } else if (pace.list.length === WATCH && late(pace.list) <= 2) pace.fast = true;
+}
+
+/**
  * Retard du compteur, appris : temps entre un contacteur qui change et le compteur qui bouge
- * d'autant. On garde le plus long des derniers essais, avec de la marge.
+ * d'autant. On garde les derniers essais, à part pour un compteur rapide (`quick`).
  */
 export function learnDelay(memory, { circuits, meter, meterAt, now }) {
   if (meter === null) return;
@@ -89,7 +120,8 @@ export function learnDelay(memory, { circuits, meter, meterAt, now }) {
   const p = memory.pending;
   if (p) {
     const seen = p.power && meterAt > p.at && (meter - p.base) * p.sign >= p.power * 0.6;
-    if (seen) memory.samples = [...(memory.samples ?? []), (meterAt - p.at) / MIN].slice(-10);
+    const list = memory.pace?.fast ? 'quick' : 'samples';
+    if (seen) memory[list] = [...(memory[list] ?? []), (meterAt - p.at) / MIN].slice(-10);
     if (seen || now - p.at > LONGEST * MIN) memory.pending = null;
   }
   memory.meter = meter;
@@ -97,10 +129,17 @@ export function learnDelay(memory, { circuits, meter, meterAt, now }) {
 
 /**
  * Retard utilisé, en minutes : celui choisi à la main, ou l'automatique. L'automatique s'allonge
- * si le compteur est plus lent, mais ne descend jamais sous 5 min : un retard peut être rare.
+ * si le compteur est plus lent, et ne descend sous 5 min que pour un compteur rapide, après quelques essais.
+ * Là, un seul essai long est oublié : un radiateur qui tarde à chauffer, ou un autre appareil. S'il dit vrai, le
+ * suivant le sera aussi, et un compteur qui prend du retard se voit tout de suite (`watchPace`).
  */
 export function meterDelay(config, memory = {}) {
   if (config.meter_delay_mode === 'man') return config.meter_delay;
   const longest = Math.max(0, ...(memory.samples ?? []));
-  return Math.min(LONGEST, Math.max(DEFAULT_DELAY, Math.ceil(longest * 1.25)));
+  const usual = Math.min(LONGEST, Math.max(DEFAULT_DELAY, Math.ceil(longest * 1.25)));
+  if (!memory.pace?.fast) return usual;
+  const quick = (memory.quick ?? []).slice(-5).sort((a, b) => b - a);
+  if (quick.length < TRIES) return Math.min(usual, DEFAULT_DELAY);
+  const worst = quick[quick.length > TRIES ? 1 : 0];
+  return Math.min(LONGEST, Math.max(1, Math.ceil(worst * 1.25)));
 }

@@ -3,7 +3,7 @@
 > **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
 > signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-Ce mode d'emploi décrit la version 0.1.54. Sur chaque image, suis les numéros. La maison montrée est un exemple.
+Ce mode d'emploi décrit la version 0.1.55. Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ## 1. En bref
 
@@ -574,7 +574,8 @@ Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appa
 **Électricité et eau chaude**
 
 - **Puissance maximale** : 6 000 W au départ, à mettre selon ton abonnement. **Marge de sécurité** : 200 W.
-- **Retard du compteur** : automatique, 5 min au moins. Un nouveau chauffage attend que la place soit sûre. Un four allumé
+- **Retard du compteur** : automatique. Un nouveau chauffage attend que la place soit sûre : 5 min au moins, ou 1 à 2 min
+  si ton compteur envoie une vraie mesure toutes les quelques secondes. S'il ralentit, l'attente remonte toute seule. Un four allumé
   entre deux mesures reste invisible jusqu'à la suivante : garde une marge.
 - **Contrat d'électricité** : voir la partie 8. Heures creuses, par exemple `22:00-06:00`.
 - **Chauffer 1 °C de plus avant la fin des heures creuses** : coché au départ.

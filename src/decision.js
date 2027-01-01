@@ -20,7 +20,7 @@ import { cheapStart, storeHeat } from './avance.js';
 import { nextArrival, presenceAt } from './presence.js';
 import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
-import { houseRest } from './puissance.js';
+import { DEFAULT_DELAY, houseRest } from './puissance.js';
 
 // Quand la puissance manque, une pièce occupée passe devant une pièce vide, sauf si celle-ci est
 // plus loin de sa consigne d'au moins 1,5 °C.
@@ -526,7 +526,7 @@ export function decide(given) {
       reading.power !== null &&
       reading.power < 50 &&
       (reading.powerAt ?? 0) >= (reading.changedAt ?? 0) &&
-      now - (reading.changedAt ?? 0) >= delay * MIN;
+      now - (reading.changedAt ?? 0) >= Math.max(delay, DEFAULT_DELAY) * MIN;
     // Eau déjà chaude : il reste prêt à compléter, mais seulement avec la puissance que les chauffages laissent.
     const spare = Boolean(
       water.on &&

@@ -225,8 +225,8 @@
         {
           "value": "auto",
           "label": {
-            "en": "Automatic: at least 5 min",
-            "fr": "Automatique : 5 min au moins"
+            "en": "Automatic: follows your meter",
+            "fr": "Automatique : suit ton compteur"
           }
         },
         {

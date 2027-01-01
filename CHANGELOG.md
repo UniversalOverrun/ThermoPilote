@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Retard du compteur, en automatique : il descend à 1 ou 2 minutes quand le compteur envoie une vraie mesure toutes les
+  quelques secondes, et remonte en deux minutes environ s'il ralentit. Avant, jamais moins de 5 minutes.
+
 ## [0.1.54] - 2027-01-01
 
 ### Fixed

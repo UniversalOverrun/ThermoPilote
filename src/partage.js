@@ -120,7 +120,7 @@ const LEARNED = {
   waters: map(water, 5),
   habits,
   people: map(habits, 20),
-  delay: shape({ samples: list(num, 10) }),
+  delay: shape({ samples: list(num, 10), quick: list(num, 10) }),
 };
 const NONE = { air: null };
 
