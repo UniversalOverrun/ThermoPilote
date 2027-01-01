@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.37] - 2027-01-01
+
 ### Added
 
 - Radiateur qui se met en défaut : si c'est coché pour ce chauffage, Thermopilote coupe puis remet le courant quand il
@@ -514,7 +516,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.36...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.37...HEAD
+[0.1.37]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.36...v0.1.37
 [0.1.36]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.35...v0.1.36
 [0.1.35]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.34...v0.1.35
 [0.1.34]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.33...v0.1.34
