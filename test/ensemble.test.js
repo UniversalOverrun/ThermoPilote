@@ -1355,6 +1355,9 @@ test('entre deux lectures complètes, seuls les appareils utilisés sont relus',
   // Appareil supprimé de Gladys : vu tout de suite.
   delete temperature.used;
   assert.deepEqual(await next(30e3), ['used', null]);
+  // Sa dernière température sert encore un peu, marquée comme estimée, puis plus rien n'est inventé.
+  assert.equal(observer.snapshot().live.temps.r.estimated, true);
+  await next(16 * 60e3);
   assert.equal(observer.snapshot().live.temps.r.t, null);
 });
 

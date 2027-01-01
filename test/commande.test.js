@@ -4,6 +4,7 @@ import { createObserver } from '../src/observateur.js';
 import { planOrders, realStates } from '../src/commande.js';
 import { needsReset } from '../src/rearmement.js';
 import { MIN } from '../src/temps.js';
+import { drawHouse } from '../src/vue.js';
 import { maison } from './aide.js';
 
 const silent = { info() {}, warn() {}, error() {}, debug() {} };
@@ -778,18 +779,30 @@ test('chauffage d’appoint : rien n’est appris, et l’éteindre n’ouvre pa
     const before = structuredClone(learned());
     await w.run(150, () => (w.t.chambre += gain / 120));
     const during = structuredClone(learned());
+    const shown = observer.snapshot();
     let airing = false;
     await w.run(20, () => {
       w.t.chambre -= gain ? 4 / 120 : 0;
       airing ||= Boolean(observer.snapshot().live.windows.chambre);
     });
-    return { said: said(), before, during, airing, t: w.t.chambre };
+    return { said: said(), shown, before, during, airing, t: w.t.chambre };
   };
   const plain = await run(0);
   assert.equal(plain.said, false);
+  assert.deepEqual(plain.shown.live.others, {});
+  assert.doesNotMatch(drawHouse(plain.shown), /data-sign="other"/);
   const extra = await run(3.5);
+  assert.deepEqual(Object.keys(extra.shown.live.others), ['chambre']);
+  assert.equal(drawHouse(extra.shown, { names: 'cotes' }).match(/data-sign="other"/g).length, 1);
   assert.equal(extra.said, true);
   assert.equal(extra.airing, false);
+  const pause = (run, when) => run[when].lessons.find((r) => r.id === 'chambre').pause;
+  assert.equal(pause(plain, 'during'), null);
+  assert.equal(pause(extra, 'during').why, 'chaleur');
+  assert.equal(pause(extra, 'during').to, null);
+  const watch = extra.during.lessons.find((r) => r.id === 'chambre').extra;
+  assert.equal(watch.rise, 1);
+  assert.ok(watch.now === null || watch.now >= 0);
   assert.ok(Math.abs((extra.during.rates.chambre ?? 0) - (extra.before.rates.chambre ?? 0)) < 0.3);
 });
 

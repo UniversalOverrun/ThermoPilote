@@ -149,6 +149,7 @@ export function roomFacts({ house, live }, room) {
     heated: heaters.length > 0,
     heating: heaters.some((h) => isRunning(live, h)),
     window: Boolean(live?.windows?.[room.id]),
+    other: Boolean(live?.others?.[room.id]),
     alert: (live?.faults ?? []).some((f) => items.has(f.key.split(':')[1])),
   };
 }
@@ -161,6 +162,12 @@ const flame = (on, x, y, size) =>
 const SIGNS = {
   alert: ['#e5394a', 'M12 5v9M12 18.4v.2', 3.6],
   window: ['#1e9bd7', 'M6 5h12v14H6zM12 5v14M6 12h12', 2],
+  // Trois vagues d'air chaud : un appoint, un sèche-linge, le soleil. Pas une flamme : ce n'est pas le radiateur.
+  other: [
+    '#8b5cd6',
+    'M6 5c3 2.5-3 4.5 0 7s-3 4.5 0 7M12 5c3 2.5-3 4.5 0 7s-3 4.5 0 7M18 5c3 2.5-3 4.5 0 7s-3 4.5 0 7',
+    2.2,
+  ],
 };
 /** Pastilles à cheval sur le coin en haut à droite d'une bulle : elles ne cachent ni nom ni valeur. */
 const signs = (facts, x, y, r) =>

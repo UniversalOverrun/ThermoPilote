@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Pièce chauffée par autre chose que son radiateur (appoint, sèche-linge, soleil) : un rond violet à trois vagues sur sa
+  vignette, dans l'interface et sur la carte Maison, et une phrase dans la fiche de la pièce et dans l'apprentissage.
+
 ### Changed
 
 - Onglet Maison de l'interface : même image que sur la carte Maison du tableau de bord, avec les noms et les températures

@@ -1487,6 +1487,21 @@
         if (m.mode === 'Arrêt') return '';
         return `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Changer la température</b>${m.hold ? `<p class="note">${m.hold.mode ? 'Mode ' + m.hold.mode : deg(m.hold.t)} ${m.hold.until ? 'jusqu’à ' + hh(m.hold.until) : 'jusqu’au prochain changement de mode'}, puis ${deg(m.usual)}.</p><div>${btn('warm:normal', 'Revenir au réglage normal')}</div>` : ''}<label class="row"><input type="number" id="heat" aria-label="Température voulue" style="width:90px" min="5" max="25" step="0.5" value="${V.heat ?? m.hold?.t ?? m.usual}">°C</label>${away ? '<small>Personne n’est là : seul un changement définitif est possible.</small>' : `<div class="row">${btn('warm:change', 'Jusqu’au prochain changement de mode')}</div><div class="row">${btn('warm:hours', 'Pendant')}<input type="number" id="hours" aria-label="Durée en heures" style="width:80px" min="0.5" max="72" step="0.5" value="${V.hours ?? 2}">h</div>`}<div>${btn('warm:always', 'Définitif')}</div><small>Définitif change ${m.t != null ? `la température de l’horaire « ${ACTS[m.act][0]} »` : `le mode ${m.mode}`} de cette pièce.${away ? '' : ' Si tout le monde part, la pièce passe quand même en Absence.'}</small><p class="err" id="heaterr" role="alert"></p></div>`;
       };
+      const otherHeat = (id) => {
+        const at = D.live?.others?.[id];
+        return at
+          ? `<p class="note">Chauffée par autre chose depuis ${hh(at)} : appoint, sèche-linge ou soleil.</p>`
+          : '';
+      };
+      const BREAKS = {
+        chaleur: 'Autre chose chauffe la pièce (appoint, sèche-linge ou soleil)',
+        fenetre: 'Fenêtre ouverte',
+        chute: 'La pièce refroidit trop vite',
+      };
+      const paused = ({ pause: b, extra: x, heated }) => {
+        const open = b && !b.to;
+        return `<ul class="calc"><li><span>Apprentissage en ce moment${open ? `<br><small>${BREAKS[b.why]}, depuis ${hh(b.from)}</small>` : ''}</span><b>${open ? 'en pause' : 'en cours'}</b></li>${open ? '' : `<li><span>Dernière pause${b ? `<br><small>${BREAKS[b.why]}, jusqu'à ${hh(b.to)}</small>` : ''}</span><b>${b ? hh(b.from) : 'aucune'}</b></li>`}<li><span>Autre chaleur détectée à partir de<br><small>Valeur fixe${heated ? `, radiateur éteint depuis ${x.minutes} min` : ''}</small></span><b>+${n1(x.rise)} °C en 1 h</b></li><li><span>Montée en ce moment${x.now == null ? '<br><small>Surveillée seulement radiateur éteint</small>' : ''}</span><b>${x.now == null ? '–' : `+${n1(x.now)} °C en 1 h`}</b></li></ul>`;
+      };
       const sheet = (r) => {
         const e = temp(r),
           m = D.live?.decision?.rooms?.[r.id],
@@ -1494,7 +1509,7 @@
           ids = S.items.filter((i) => roomOf(i) === r).map((i) => i.id),
           F = (D.live?.faults ?? []).filter((f) => ids.includes(f.key.split(':')[1])),
           w = D.live?.windows?.[r.id];
-        return `<h3>${esc(r.name)}</h3><p><b>${e.t == null ? 'Température inconnue' : `${e.estimated ? '≈ ' : ''}${n1(e.t)} °C`}</b>${H.length && H[0].target != null ? `, cible ${String(H[0].target).replace('.', ',')} °C` : ''}</p>${m ? `<p>${m.mode} : ${esc(m.why)}</p>` : ''}${H.map((h) => `<p>Chauffage : ${real(h)}<br><small>Thermopilote : ${esc(h.state)}</small></p>`).join('') || '<p class="mut">Pas de chauffage dans cette pièce</p>'}${w ? `<p class="note">${esc(w.why)}</p>` : ''}${F.map((f) => `<p class="err">${esc(f.text)}</p>`).join('')}${hereNow(r)}${H.length && m ? warm(r, m) : ''}<div>${btn('edit:' + r.id, 'Modifier sur le plan')}</div>${H.length ? `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Consommation</b>${useOf(r.id)}</div>` : ''}`;
+        return `<h3>${esc(r.name)}</h3><p><b>${e.t == null ? 'Température inconnue' : `${e.estimated ? '≈ ' : ''}${n1(e.t)} °C`}</b>${H.length && H[0].target != null ? `, cible ${String(H[0].target).replace('.', ',')} °C` : ''}</p>${m ? `<p>${m.mode} : ${esc(m.why)}</p>` : ''}${H.map((h) => `<p>Chauffage : ${real(h)}<br><small>Thermopilote : ${esc(h.state)}</small></p>`).join('') || '<p class="mut">Pas de chauffage dans cette pièce</p>'}${w ? `<p class="note">${esc(w.why)}</p>` : ''}${otherHeat(r.id)}${F.map((f) => `<p class="err">${esc(f.text)}</p>`).join('')}${hereNow(r)}${H.length && m ? warm(r, m) : ''}<div>${btn('edit:' + r.id, 'Modifier sur le plan')}</div>${H.length ? `<div class="st t" style="border-top:1px solid var(--line);padding-top:12px"><b>Consommation</b>${useOf(r.id)}</div>` : ''}`;
       };
       /** Réglages d'un chauffe-eau : le premier dans la configuration de Gladys, les autres ici. */
       const tank = (t, k) => {
@@ -1885,7 +1900,7 @@
         vue: () => {
           const r = S.rooms.find((q) => q.id === V.room);
           setTimeout(loadView);
-          return `<div class="st"><h2>Ma maison</h2><div class="sub">${S.levels.length > 1 ? btn('floor:', 'Tous les étages', V.floor == null) + S.levels.map((l, i) => btn('floor:' + i, esc(l), V.floor === i)).join('') : ''}${btn('spin:3', 'Tourner à gauche')}${btn('spin:1', 'Tourner à droite')}</div></div><div class="two"><div class="st t"><div id="view">${S.rooms.length ? V.svg || LOADING : noRoom()}</div><small>Bleu : frais, orange : chaud. ≈ : température estimée. Flamme : le radiateur chauffe en vrai.</small></div><div class="side st" id="sheet">${r ? sheet(r) : '<h3>Touche une pièce</h3><p>Tu verras sa température, son mode et son chauffage.</p>'}</div></div>`;
+          return `<div class="st"><h2>Ma maison</h2><div class="sub">${S.levels.length > 1 ? btn('floor:', 'Tous les étages', V.floor == null) + S.levels.map((l, i) => btn('floor:' + i, esc(l), V.floor === i)).join('') : ''}${btn('spin:3', 'Tourner à gauche')}${btn('spin:1', 'Tourner à droite')}</div></div><div class="two"><div class="st t"><div id="view">${S.rooms.length ? V.svg || LOADING : noRoom()}</div><small>Bleu : frais, orange : chaud. ≈ : température estimée. Flamme : le radiateur chauffe en vrai. Rond violet : autre chaleur (appoint, sèche-linge, soleil).</small></div><div class="side st" id="sheet">${r ? sheet(r) : '<h3>Touche une pièce</h3><p>Tu verras sa température, son mode et son chauffage.</p>'}</div></div>`;
         },
         maison:
           () => `${D.linked ? '' : link()}<div class="st"><h2>Dessine ta maison</h2><div class="sub">${S.levels.map((l, i) => btn('lv:' + i, esc(l), V.level === i)).join('')}${btn('addlv', 'Ajouter un niveau')}</div><div class="row"><label class="f">Nom du niveau<input id="levels.${V.level}" data-s="levels.${V.level}" value="${esc(S.levels[V.level])}" maxlength="40"></label>${S.levels.length > 1 && !S.rooms.some((r) => r.l === V.level) ? btn('dellv', 'Supprimer ce niveau') : ''}</div><div class="sub" role="group" aria-label="Outils">${TOOLS.map((t) => btn('tool:' + t[0], t[1], V.tool === t[0])).join('')}${btn('undo', 'Annuler')}${V.level ? btn('ghost', `Voir en dessous : ${esc(S.levels[V.level - 1])}`, V.ghost !== false) : ''}</div></div>
@@ -2176,7 +2191,7 @@
               L.count
                 ? `<div class="track"><i style="width:${Math.min(100, (L.days / 7) * 100)}%"></i></div><small>${L.days >= 7 ? '7 jours de mesures ou plus' : `${n1(L.days)} jour${L.days >= 2 ? 's' : ''} de mesures sur 7`}</small>`
                 : ''
-            }<p>${text}</p>${
+            }<p>${text}</p>${L.sensor === 'ok' ? paused(L) : ''}${
               L.links.length
                 ? `<div><b>Écart habituel, chauffages éteints</b><ul class="calc">${L.links.map((k) => row([`Face à ${esc(k.name)}`, gap(k.gap)])).join('')}</ul></div>`
                 : ''

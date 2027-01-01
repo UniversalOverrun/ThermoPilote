@@ -411,8 +411,11 @@ allumée sans fin.
 ### Autre chose chauffe la pièce
 
 Un chauffage d'appoint, un sèche-linge, un four ou le grand soleil : quand une pièce monte nettement alors que son
-radiateur est éteint, Thermopilote n'apprend rien pendant ce temps, pour ne pas croire que la pièce chauffe plus vite. Le
-journal le dit. Quand cette chaleur s'arrête, la pièce redescend vite : ce n'est pas pris pour une fenêtre ouverte.
+radiateur est éteint, Thermopilote n'apprend rien pendant ce temps, pour ne pas croire que la pièce chauffe plus vite. Un
+**rond violet à trois vagues** apparaît alors sur sa vignette, dans l'onglet Maison et sur la carte Maison. Touche la
+pièce pour savoir depuis quand. L'onglet Apprentissage dit, pour chaque pièce, si l'apprentissage est en pause,
+pourquoi, et la montée à partir de laquelle une autre chaleur est détectée : 1 °C en 1 h, radiateur éteint depuis
+30 min. Quand cette chaleur s'arrête, la pièce redescend vite : ce n'est pas pris pour une fenêtre ouverte.
 
 Un appoint électrique compte dans la puissance de la maison, si Gladys connaît ton compteur.
 

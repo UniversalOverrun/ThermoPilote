@@ -102,7 +102,7 @@ import {
 } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay, quickLag, watchPace } from './puissance.js';
-import { otherHeat } from './appoint.js';
+import { otherHeat, trackBreak, watchOf } from './appoint.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
 import { dropLimit, openings, readWindows } from './fenetres.js';
@@ -167,6 +167,7 @@ export function createObserver({
     rates: {},
     cooling: {},
     runs: {}, // mesures en cours, gardées pendant un redémarrage
+    breaks: {}, // dernière pause de l'apprentissage, par pièce
     others: {}, // chaleur qui ne vient pas du radiateur, pièce par pièce
     coolings: {},
     climbs: {}, // un an de montées en température, par pièce
@@ -551,6 +552,16 @@ export function createObserver({
     // autre chose la chauffe.
     const unusual = (room) => airing(room) || windows.quick[room.id] || others[room.id];
     for (const room of house.rooms) {
+      const why = airing(room)
+        ? 'fenetre'
+        : others[room.id]
+          ? 'chaleur'
+          : windows.quick[room.id]
+            ? 'chute'
+            : null;
+      trackBreak(memory.breaks, room.id, why, now, memory.others[room.id]?.since);
+    }
+    for (const room of house.rooms) {
       const heaters = itemsOf(house, room, 'heater');
       if (heaters.length)
         trackClimb(
@@ -843,6 +854,10 @@ export function createObserver({
       warming,
       sensors,
       windows: windows.rooms,
+      // Pièces chauffées par autre chose que leur radiateur, avec l'heure où cela s'est vu.
+      others: Object.fromEntries(
+        house.rooms.filter((r) => others[r.id]).map((r) => [r.id, memory.others[r.id].since]),
+      ),
       openings: [...windows.sensors, ...doorSensors],
       doors,
       people: present,
@@ -1171,6 +1186,9 @@ export function createObserver({
         heated: heaters.length > 0,
         ...lesson,
         days: lesson.count / 144,
+        pause: memory.breaks[room.id] ?? null,
+        // Sans radiateur, tout ce qui chauffe la pièce est surveillé aussi.
+        extra: watchOf(memory.others[room.id], clock()),
         trust: trustOf(lesson.count),
         rate: rate ?? 1,
         cools: memory.cooling[room.id] ? 10 / memory.cooling[room.id] : null,

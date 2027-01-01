@@ -31,6 +31,7 @@ export const FATE = {
     climbing: 'montée en cours de mesure : même raison',
     windows: 'détection de fenêtre sans capteur : compare les dernières minutes, sans trou',
     others: 'chaleur d’appoint en cours : observée de nouveau',
+    breaks: 'dernière pause de l’apprentissage : affichage seulement',
     pauses: 'pause du thermostat d’un radiateur : observée de nouveau en quelques minutes',
     orders: 'ordres déjà envoyés : l’état réel des contacteurs est relu',
     started: 'chauffe lancée en avance : relancée au premier passage si elle sert encore',

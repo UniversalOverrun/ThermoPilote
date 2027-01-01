@@ -52,3 +52,27 @@ export function otherHeat(memory, id, { t, heating, helped = false, airing = fal
     Object.assign(m, { since: null, base: null, points: [[now, t]], old: { at: now, t } });
   return Boolean(m.since);
 }
+
+/** Le seuil et où en est la pièce : { rise, minutes, now }. `now` : °C gagnés en une heure, null si rien n'est surveillé. */
+export function watchOf(m, now) {
+  const recent = (m?.points ?? []).filter((p) => p[0] >= now - LOOK).map((p) => p[1]);
+  const watched = m && !m.heating && (m.since || now >= m.quiet) && recent.length > 0;
+  return {
+    rise: RISE,
+    minutes: REST / MIN,
+    now: watched ? Math.max(0, recent.at(-1) - Math.min(...recent)) : null,
+  };
+}
+
+/**
+ * Dernière pause de l'apprentissage d'une pièce : { why, from, to }, `to` null tant qu'elle dure. `why` : 'fenetre',
+ * 'chaleur', 'chute' ou null. `since` : début connu de l'autre chaleur.
+ */
+export function trackBreak(memory, id, why, now, since = null) {
+  const last = memory[id];
+  if (last && last.to === null) {
+    if (last.why === why) return;
+    last.to = now;
+  }
+  if (why) memory[id] = { why, from: (why === 'chaleur' && since) || now, to: null };
+}

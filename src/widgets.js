@@ -453,7 +453,8 @@ const house = withLive((s, { settings }) => {
           const temp = degrees(s.live.temps[id]).replace(' °C', '°');
           // Sur les côtés, l'image écrit aussi la température visée.
           const short =
-            names === 'cotes' ? text.replace(/,? (jusqu’à|repart à) [\d,]+°$/, '') : text;
+            (names === 'cotes' ? text.replace(/,? (jusqu’à|repart à) [\d,]+°$/, '') : text) +
+            (s.live.others?.[id] ? ', autre chaleur' : '');
           const value = cut(names === 'numeros' ? `${temp} · ${text}` : short, 40);
           const label = names === 'numeros' ? `${n + 1} · ${name}` : name;
           // Sur un téléphone, une ligne trop longue perd sa fin : mieux vaut raccourcir le nom.
@@ -475,7 +476,7 @@ const house = withLive((s, { settings }) => {
       s.config.summer,
       s.config.look,
       s.config.floors,
-      facts.map((f) => f.window),
+      facts.map((f) => [f.window, f.other]),
       s.live.openings?.filter((o) => o.ok && o.open).map((o) => o.id),
       ['bulles', 'cotes'].includes(names) && facts.map((f) => f.target), // « Cible 17° » y est écrit
     ],
