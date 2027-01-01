@@ -860,7 +860,7 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   );
   Object.assign(power, before);
   const text = (await said('energie', { graph: 'cadran' })).find((c) => c.type === 'text').text;
-  assert.match(text, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\. Chauffe-eau/);
+  assert.match(text, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\.$/);
   const live = (await said('energie', { graph: 'direct' })).find((c) => c.type === 'image');
   assert.match(live.alt.fr ?? live.alt, /^En ce moment : Chauffe-eau .*Salon/);
   assert.match((await api('GET', '/api/graph?of=all&kind=direct')).body.svg, /En ce moment/);

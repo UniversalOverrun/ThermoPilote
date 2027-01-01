@@ -628,18 +628,16 @@ const energy = withLive((s, { settings }) => {
   const peak = peakOf(s);
   // La réserve prise en attendant le compteur n'est pas un vrai manque de puissance : on montre une estimation.
   const waiting = power.late && !power.over;
-  const hot = heaters.filter((h) => h.on);
-  const heating = hot.length
-    ? ` Chauffe : ${hot
-        .map((h) => {
-          // Tant que le disjoncteur n'a rien mesuré, c'est une puissance habituelle : « ≈ ».
-          const { value, estimated } = h.real
-            ? powerNow([h], s.now)
-            : { value: h.power, estimated: true };
-          return `${name(h)} ${value === null ? '' : `${estimated ? '≈ ' : ''}${watts(value)}`}`.trim();
-        })
-        .join(', ')}.`
-    : ' Aucun chauffage en marche.';
+  // Sous un graphique : l'heure creuse et ce qui cloche, rien d'autre. Le détail est sur les autres cartes.
+  const held = tanks.filter((w) => w.wait).map((w) => `${w.name} : ${w.wait}.`);
+  const brief = [
+    stopsText(s).trim(),
+    peak ? `${peak.long}.` : '',
+    power.over ? 'La maison dépasse sa puissance maximale.' : '',
+    ...held,
+  ]
+    .filter(Boolean)
+    .join(' ');
   return {
     components: [
       {
@@ -666,14 +664,20 @@ const energy = withLive((s, { settings }) => {
               unit: 'W',
             },
           ]),
-      {
-        type: 'text',
-        variant: 'body',
-        text: cut(
-          `${stopsText(s)}${image && peak ? `${peak.long}. ` : ''}${(tanks.length ? tanks : [water]).map((w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.`).join(' ')}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}${image ? heating : ''}`,
-          300,
-        ),
-      },
+      ...(image
+        ? brief
+          ? [{ type: 'text', variant: 'body', text: cut(brief, 300) }]
+          : []
+        : [
+            {
+              type: 'text',
+              variant: 'body',
+              text: cut(
+                `${stopsText(s)}${(tanks.length ? tanks : [water]).map((w) => `${w.name} ${w.on ? 'à chauffer' : 'à laisser éteint'} : ${w.why}.`).join(' ')}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}`,
+                300,
+              ),
+            },
+          ]),
       ...(image
         ? [image]
         : heaters.length || peak
