@@ -446,7 +446,10 @@ const house = withLive((s, { settings }) => {
       : listed.slice(0, 10).map(({ id, name, text, color }, n) => {
           // La température est déjà écrite dans l'image, sauf quand elle montre des numéros.
           const temp = degrees(s.live.temps[id]).replace(' °C', '°');
-          const value = cut(names === 'numeros' ? `${temp} · ${text}` : text, 40);
+          // Sur les côtés, l'image écrit aussi la température visée.
+          const short =
+            names === 'cotes' ? text.replace(/,? (jusqu’à|repart à) [\d,]+°$/, '') : text;
+          const value = cut(names === 'numeros' ? `${temp} · ${text}` : short, 40);
           const label = names === 'numeros' ? `${n + 1} · ${name}` : name;
           // Sur un téléphone, une ligne trop longue perd sa fin : mieux vaut raccourcir le nom.
           return { label: cut(label, Math.max(10, 44 - value.length)), value, color };
