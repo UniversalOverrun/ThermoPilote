@@ -492,7 +492,9 @@ test('température changée depuis la carte et depuis l’interface', async () =
   // La carte « Consommation » ne parle que de consommation.
   const plain = (await gladys.fake.widgetGet('piece', { settings: { card: '1', room: 'salon' } }))
     .data;
-  assert.match(JSON.stringify(plain), /En ce moment.*Aujourd’hui.*Hier/);
+  // Ce que le cadran écrit déjà n'est pas répété.
+  assert.match(JSON.stringify(plain), /En ce moment.*Hier.*7 jours.*30 jours/);
+  assert.doesNotMatch(JSON.stringify(plain), /Aujourd’hui/);
   assert.ok(!/°C|Consigne|Mesurée|"temperature"/.test(JSON.stringify(plain)));
   assert.equal((await act('normal')).success, true);
   assert.equal(room().hold, null);
@@ -693,7 +695,7 @@ test('chauffe-eau : chaque choix de graphique donne un dessin différent', async
   }
 });
 
-test('chauffe-eau : la date d’une absence change l’image et la phrase ensemble', async () => {
+test('chauffe-eau : la date d’une absence est dans la phrase, pas dans l’image', async () => {
   const s = app.observer.snapshot();
   const card = async (nextAt, view, later = 0) => {
     const why = `Absence prévue : prochaine chauffe ${dayClock(nextAt)}`;
@@ -713,8 +715,9 @@ test('chauffe-eau : la date d’une absence change l’image et la phrase ensemb
   for (const view of ['etat', 'conso']) {
     const before = await card(first, view, 1000);
     const after = await card(second, view, 2000);
-    assert.notEqual(after.key, before.key, view);
-    assert.equal((await card(second, view, 3000)).key, after.key, view);
+    // La date n'est que dans la phrase : elle ne peut plus contredire l'image.
+    assert.equal(after.key, before.key, view);
+    assert.notEqual(after.text, before.text, view);
     assert.match(after.text, /2 janv\. à 04h00/);
     assert.doesNotMatch(after.text, /Prochaines heures creuses/);
   }
@@ -811,7 +814,7 @@ test('carte Maison : quatre façons de nommer les pièces', async () => {
     ...over,
     faults: [{ key: `capteur:${sensor.id}`, text: 'x' }],
   });
-  assert.match(broken, /· chauffe(,| jusqu’à)/);
+  assert.match(broken, /"chauffe(,| jusqu’à)/);
   assert.match(broken, / : capteur en panne/);
 });
 

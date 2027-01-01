@@ -68,7 +68,7 @@ export function drawTank({
       return `${write(530, y, label, 34, soft)}${write(530, y + 54, cut(value, 18), 42, strong, { weight: 700 })}`;
     })
     .join('');
-  return `${open(`Chauffe du jour : ${name}`, g.panel)}${arc(1, g.track)}${arc(Math.min(1, plan > 0 ? hours / plan : 0), g.hp)}${middle(cy - 62, state.label, 44, state.on ? g.hp : plain, 700)}${middle(cy + 32, lasting(hours), 78, strong, 700)}${middle(cy + 84, 'chauffé ce jour', 34, soft)}${facts}</svg>`;
+  return `${open(`Chauffe du jour : ${name}`, g.panel)}${arc(1, g.track)}${arc(Math.min(1, plan > 0 ? hours / plan : 0), g.hp)}${state.label ? middle(cy - 62, state.label, 44, state.on ? g.hp : plain, 700) : ''}${middle(cy + 32, lasting(hours), 78, strong, 700)}${middle(cy + 84, 'chauffé ce jour', 34, soft)}${facts}</svg>`;
 }
 
 /** Les dernières 24 h : une barre par chauffe avec ses heures, et les heures creuses en fond. */

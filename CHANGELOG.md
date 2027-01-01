@@ -13,6 +13,12 @@ Les changements visibles de Thermopilote. Le format suit
   gardent l'ancien prix.
 - Carte « Énergie et chauffe-eau », graphique « Total de la maison » : aujourd'hui, hier et 7 derniers jours d'après le
   compteur général, heures creuses et pleines à part, en kWh et en coût.
+- Chauffe-eau : pendant une chauffe, « En cours depuis » et « Arrêt prévu ».
+
+### Changed
+
+- Cartes : ce que l'image montre déjà n'est plus répété à côté.
+- Une même consommation a la même valeur dans l'image, les cases et le texte, et d'une carte à l'autre.
 
 ## [0.1.38] - 2027-01-01
 

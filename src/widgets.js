@@ -439,7 +439,9 @@ const house = withLive((s, { settings }) => {
     names === 'chiffres'
       ? byState(listed)
       : listed.slice(0, 10).map(({ id, name, text, color }, n) => {
-          const value = cut(`${degrees(s.live.temps[id]).replace(' °C', '°')} · ${text}`, 40);
+          // La température est déjà écrite dans l'image, sauf quand elle montre des numéros.
+          const temp = degrees(s.live.temps[id]).replace(' °C', '°');
+          const value = cut(names === 'numeros' ? `${temp} · ${text}` : text, 40);
           const label = names === 'numeros' ? `${n + 1} · ${name}` : name;
           // Sur un téléphone, une ligne trop longue perd sa fin : mieux vaut raccourcir le nom.
           return { label: cut(label, Math.max(10, 44 - value.length)), value, color };
@@ -649,20 +651,14 @@ const direct = (s) => {
     stopsText(s).trim(),
     idle.length ? `${idle.join(', ')} : allumé, mais ne consomme rien en ce moment.` : '',
     lost.length ? `${lost.join(', ')} : puissance inconnue.` : '',
-    hourly(s, total) ? `Coût en ce moment : ${hourly(s, total, { long: true })} par heure.` : '',
     rough ? '≈ : estimé, en attendant la mesure.' : '',
   ]
     .filter(Boolean)
     .join('\n');
   return {
     components: [
-      {
-        type: 'value',
-        label: T('Chauffage + eau', 'Heating + water'),
-        value: rough ? `≈ ${watts(total).slice(0, -2)}` : Math.round(total),
-        unit: 'W',
-        color: 'primary',
-      },
+      // Le total est écrit dans l'image, refaite à chaque nouvelle mesure.
+      ...hourTile(s, total),
       ...(power.meter == null
         ? []
         : [
@@ -715,12 +711,10 @@ const total = (s) => {
     };
   const { meter } = s.live.decision.power;
   const peak = peakOf(s);
-  const perHour = hourly(s, meter, { long: true });
   const svg = drawTotal({ use, look: s.config.look, sign: s.tariff.money });
   const said = [
     peak ? `${peak.long}.` : '',
-    meter === null ? 'Compteur général muet en ce moment.' : `En ce moment : ${watts(meter)}.`,
-    perHour ? `Coût en ce moment : ${perHour} par heure.` : '',
+    meter === null ? 'Compteur général muet en ce moment.' : '',
     use.reading
       ? 'Historique de Gladys en cours de lecture.'
       : use.since > s.now - 6 * 24 * HOUR
@@ -729,6 +723,7 @@ const total = (s) => {
   ];
   return {
     components: [
+      ...(meter === null ? [] : [nowTile({ value: Math.round(meter) }), ...hourTile(s, meter)]),
       {
         type: 'image',
         key: picture(
@@ -743,7 +738,9 @@ const total = (s) => {
           200,
         ),
       },
-      { type: 'text', variant: 'body', text: cut(said.filter(Boolean).join('\n'), 300) },
+      ...(said.some(Boolean)
+        ? [{ type: 'text', variant: 'body', text: cut(said.filter(Boolean).join('\n'), 300) }]
+        : []),
     ],
   };
 };
@@ -910,7 +907,7 @@ const absence = withLive((s) => {
           trip
             ? phase.phase === 'restart'
               ? `${phase.text}. ${early(trip)} ${trip.why}`
-              : `${phase.text}. ${trip.why} ${trip.basis}`
+              : `${phase.phase === 'before' ? 'Absence prévue' : phase.text}. ${trip.why} ${trip.basis}`
             : 'Les dates ne vont pas : le retour doit être après le départ.',
           300,
         ),
@@ -1069,39 +1066,48 @@ export const powerNow = (list, now) => {
   };
 };
 /** Les trois cases d'une carte « Consommation » : en ce moment, aujourd'hui, hier. */
-const useTiles = (use, power) => [
-  {
-    type: 'value',
-    label: T('En ce moment', 'Right now'),
-    ...(power.value === null
-      ? { value: T('Inconnue', 'Unknown') }
-      : {
-          value: power.estimated ? `≈ ${watts(power.value).slice(0, -2)}` : power.value,
-          unit: 'W',
-          ...(power.value >= 50 ? { color: 'warning' } : {}),
-        }),
-  },
-  ...(use
-    ? [
-        { type: 'value', label: T('Aujourd’hui', 'Today'), value: kwh(use.today.kwh), unit: 'kWh' },
-        {
-          type: 'value',
-          label: T('Hier', 'Yesterday'),
-          value: kwh(use.days.at(-2).kwh),
-          unit: 'kWh',
-        },
-      ]
-    : []),
-];
-const useText = (s, use, { power, tiles = false } = {}) => {
-  if (!use) return '';
-  const { now } = s;
-  const cost = (value) => money(value, s.tariff.money, { long: true });
-  const and = (value) => (cost(value) ? `, ${cost(value)}` : '');
-  const line = (label, value) => (value ? `${label} : ${value}.\n` : '');
-  const perHour = tiles && hourly(s, power, { long: true });
-  const counted = Math.min(30, Math.max(1, (now - use.since) / (24 * HOUR)));
-  return `\n${use.today.hours >= 1 / 60 ? `Chauffé ${lasting(use.today.hours)} aujourd’hui.\n` : ''}${perHour ? line('En ce moment', `${perHour} par heure`) : ''}${tiles ? line('Aujourd’hui', cost(use.today.cost)) + line('Hier', cost(use.days.at(-2).cost)) : ''}7 jours : ${kwh(use.week.kwh)} kWh${and(use.week.cost)}.\n30 jours : ${kwh(use.month.kwh)} kWh${and(use.month.cost)}.\nMoyenne : ${kwh(use.month.kwh / counted)} kWh par jour${and(use.month.cost == null ? null : use.month.cost / counted)}.\n${sinceText(use, now)}`;
+const nowTile = (power) => ({
+  type: 'value',
+  label: T('En ce moment', 'Right now'),
+  ...(power.value === null
+    ? { value: T('Inconnue', 'Unknown') }
+    : {
+        value: power.estimated ? `≈ ${watts(power.value).slice(0, -2)}` : power.value,
+        unit: 'W',
+        ...(power.value >= 50 ? { color: 'warning' } : {}),
+      }),
+});
+/** Case « Coût par heure », seulement si quelque chose consomme et que le prix est connu. */
+const hourTile = (s, power) =>
+  hourly(s, power)
+    ? [{ type: 'value', label: T('Coût par heure', 'Cost per hour'), value: hourly(s, power) }]
+    : [];
+/** Ce que chaque dessin écrit déjà : la carte ne le répète pas. */
+const WRITTEN = {
+  cadran: ['today', 'hours'],
+  anneau: ['week', 'month'],
+  anneaux: ['today', 'hours'],
+  thermo: ['hours'],
+};
+const writtenIn = ([image]) => WRITTEN[image?.key?.split('-')[0]] ?? [];
+/** Consommation et coût, une ligne par période, sans ce que le dessin montre. */
+const useRows = (s, use, written) => {
+  if (!use) return [];
+  const counted = Math.min(30, Math.max(1, (s.now - use.since) / (24 * HOUR)));
+  const { kwh: month, cost } = use.month;
+  const mean = { kwh: month / counted, cost: cost == null ? null : cost / counted };
+  const say = (part) =>
+    [`${kwh(part.kwh)} kWh`, money(part.cost, s.tariff.money)].filter(Boolean).join(' · ');
+  return [
+    ['hours', T('Chauffé aujourd’hui', 'Heated today'), lasting(use.today.hours)],
+    ['today', T('Aujourd’hui', 'Today'), say(use.today)],
+    ['yesterday', T('Hier', 'Yesterday'), say(use.days.at(-2))],
+    ['week', T('7 jours', '7 days'), say(use.week)],
+    ['month', T('30 jours', '30 days'), say(use.month)],
+    ['mean', T('Moyenne par jour', 'Daily average'), say(mean)],
+  ]
+    .filter(([key]) => !written.includes(key))
+    .map(([, label, value]) => ({ label, value }));
 };
 /**
  * Le graphique de consommation choisi sur la carte. « Courbe » : la consommation de chaque jour. La
@@ -1113,7 +1119,7 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
     const room = s.house.rooms.find((r) => r.id === id);
     const heated = s.live.decision.heaters.some((h) => h.rooms.includes(id));
     if (isWater({ id }) || heated) {
-      const svg = room ? thermostatSvg(s, room) : tankSvg(s, { id, name });
+      const svg = room ? thermostatSvg(s, room) : tankSvg(s, { id, name }, { bare: true });
       const now = [
         name,
         s.config.look,
@@ -1214,16 +1220,17 @@ function nextHeat(s, { water, config }) {
   return off && ['Heures creuses à', clock(off)];
 }
 /** Le cadran du chauffe-eau : allumé ou non, chauffe du jour face au temps prévu, et la prochaine. */
-export const tankSvg = (s, { id, name }) => {
+export const tankSvg = (s, { id, name }, { bare = false } = {}) => {
   const tank = tankOf(s, id);
   const { water } = tank;
-  const next = nextHeat(s, tank);
+  // `bare` : sur une carte, l'état et la date de la prochaine chauffe sont déjà écrits à côté.
+  const next = bare && water.nextAt && !heatsNow(water) ? null : nextHeat(s, tank);
   const real = realState([water]);
   return drawTank({
     name,
     state: {
       on: Boolean(water.real),
-      label: water.forced ? 'Arrêt forcé' : real.value.fr,
+      label: bare ? '' : water.forced ? 'Arrêt forcé' : real.value.fr,
     },
     hours: s.use[id]?.today.hours ?? 0,
     plan: water.hours ?? 0,
@@ -1247,7 +1254,7 @@ const stateImage = (s, found, soon, wanted) => {
         look: s.config.look,
       })
     : isWater(found) && wanted !== 'courbe'
-      ? tankSvg(s, found)
+      ? tankSvg(s, found, { bare: true })
       : stateSvg(s, found);
   const day = kind ? localDay(new Date(s.now)) : null;
   // La phrase sous l'image donne aussi la prochaine chauffe : les deux changent ensemble.
@@ -1657,45 +1664,49 @@ const waterCard = (s, found, graph) => {
   const { water, config } = tankOf(s, found.id);
   const use = s.use[found.id];
   const power = powerNow([{ ...water, changedAt: water.reading?.changedAt }], s.now);
+  // « En ce moment » dit déjà s'il chauffe : le texte ne garde que ce qui surprend.
   const state =
     water.real == null
-      ? 'État réel inconnu'
-      : !water.real
-        ? 'Éteint en vrai'
-        : (water.realPower ?? 0) >= 50
-          ? 'Chauffe en vrai'
-          : 'Alimenté, mais ne chauffe pas';
+      ? 'État réel inconnu. '
+      : water.real && water.realPower !== null && water.realPower < 50
+        ? 'Alimenté, mais ne chauffe pas. '
+        : '';
   const next =
     config.wh_mode === 'force' || config.wh_mode === 'off' || water.forced || water.on
       ? null
       : nextStart(parseRanges(s.cheap.water), s.now);
   const perHour = hourly(s, power.value);
-  const prices = [
-    perHour && `${perHour}/h`,
-    money(use?.today.cost, s.tariff.money),
-    money(use?.days.at(-2).cost, s.tariff.money),
-  ];
+  const now = nowTile(power);
+  const image = graphOf(s, found, graph);
+  const written = writtenIn(image);
+  const inImage = image[0]?.key?.startsWith('thermo-');
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
       {
         type: 'status',
-        items: useTiles(use, power).map(({ label, value, unit, color }, i) => ({
-          label,
-          value: unit
-            ? [`${value.toLocaleString('fr-FR').replace(/\s/g, ' ')} ${unit}`, prices[i]]
-                .filter(Boolean)
-                .join(' · ')
-            : value,
-          ...(color ? { color } : {}),
-        })),
+        items: [
+          {
+            label: now.label,
+            value: now.unit
+              ? [
+                  `${now.value.toLocaleString('fr-FR').replace(/\s/g, ' ')} W`,
+                  perHour && `${perHour}/h`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : now.value,
+            ...(now.color ? { color: now.color } : {}),
+          },
+          ...useRows(s, use, written),
+        ],
       },
-      ...graphOf(s, found, graph),
+      ...image,
       {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${state}. ${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}`}.${stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(s, use)}`,
+          `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}`}.${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined && !inImage ? ` Prochaines heures creuses à ${clock(next)}.` : ''} ${use ? sinceText(use, s.now) : ''}`,
           300,
         ),
       },
@@ -1709,6 +1720,8 @@ const waterState = (s, found, graph) => {
   const real = realState([water]);
   const wrong = s.live.faults.find((f) => f.key.split(':')[1] === found.id);
   const next = water.on || water.forced ? null : nextStart(parseRanges(s.cheap.water), s.now);
+  // Le cadran écrit déjà la chauffe du jour, l'arrêt prévu et la prochaine chauffe.
+  const inImage = !Object.hasOwn(STATE_GRAPHS, graph ?? '') && graph !== 'courbe';
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
@@ -1728,7 +1741,7 @@ const waterState = (s, found, graph) => {
               unit: 'W',
             },
           ]),
-      ...(s.use[found.id]
+      ...(s.use[found.id] && !inImage
         ? [
             {
               type: 'value',
@@ -1742,7 +1755,7 @@ const waterState = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
+          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${next && !inImage && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
           300,
         ),
       },
@@ -1891,22 +1904,19 @@ const room = withLive((s, { settings }) => {
     })),
     s.now,
   );
+  const image = graphOf(s, found, settings?.graph);
+  const rows = useRows(s, use, writtenIn(image));
+  const said = `${stop.text}${power.note}${use ? sinceText(use, s.now) : 'Pas encore de mesure de consommation.'}`;
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
-      ...useTiles(use, power),
-      ...graphOf(s, found, settings?.graph),
-      {
-        type: 'text',
-        variant: 'body',
-        text: cut(
-          `${stop.text}${power.note}${useText(s, use, { power: power.value, tiles: true })}`.trim() ||
-            'Pas encore de mesure de consommation.',
-          300,
-        ),
-      },
+      nowTile(power),
+      ...hourTile(s, power.value),
+      ...image,
+      ...(rows.length ? [{ type: 'status', items: rows }] : []),
+      ...(said ? [{ type: 'text', variant: 'body', text: cut(said, 300) }] : []),
       ...(stop.all ? [resume(found.id)] : []),
-    ],
+    ].slice(0, stale(s) ? 7 : 8),
   };
 });
 

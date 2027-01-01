@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, config, entree, maison } from './aide.js';
 import { forGood, holdOver, newHold } from '../src/consigne.js';
-import { decide } from '../src/decision.js';
+import { decide, stopOf } from '../src/decision.js';
 import { roomState } from '../src/widgets.js';
 import {
   closestType,
@@ -16,7 +16,7 @@ import {
   unknownRooms,
 } from '../src/usages.js';
 import { HOUR, MIN, parseRanges } from '../src/temps.js';
-import { normalizeHouse } from '../src/reglages.js';
+import { normalizeConfig, normalizeHouse } from '../src/reglages.js';
 
 const on = (d) =>
   d.heaters
@@ -908,4 +908,17 @@ test('deux chauffe-eau : l’un après l’autre aussi avant un retour d’absen
   const four = at('2027-01-02T04:00');
   assert.deepEqual(next(6000), [four, at('2027-01-02T01:00')]);
   assert.deepEqual(next(13000), [four, four]);
+});
+
+test('chauffe-eau : arrêt prévu à la fin des heures creuses ou au temps du jour', () => {
+  const config = normalizeConfig({ off_peak: '00:52-05:52', wh_mode: 'smart' });
+  const now = at('2027-01-01T03:30');
+  const end = at('2027-01-01T05:52');
+  const of = (water, more) => stopOf(water, { ...config, ...more }, now);
+  assert.equal(of({ on: true }), end);
+  assert.equal(of({ on: true, reserve: 4 }), end);
+  assert.equal(of({ on: true, reserve: 1.02 }), at('2027-01-01T04:30'));
+  assert.equal(of({ on: true, reserve: 1, full: true }), end);
+  assert.equal(of({ on: false }), null);
+  assert.equal(of({ on: true }, { wh_mode: 'force' }), null);
 });
