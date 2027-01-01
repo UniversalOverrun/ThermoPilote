@@ -28,8 +28,18 @@ export function heatings(spans, now) {
   return found.filter(([from, to]) => to - from >= 2 * MIN);
 }
 
-/** `state` : { on, label }. `hours` : chauffe du jour. `plan` : heures prévues. `next` : [titre, texte]. */
-export function drawTank({ name, state, hours, plan, spans, next, now, look: lookName }) {
+/** `since` : début de la chauffe en cours. `state` : { on, label }. `hours` : chauffe du jour. `plan` : heures prévues. `next` : [titre, texte]. */
+export function drawTank({
+  name,
+  state,
+  hours,
+  plan,
+  spans,
+  since = null,
+  next,
+  now,
+  look: lookName,
+}) {
   const look = lookOf(lookName);
   const g = look.graph;
   const [strong, plain, soft] = look.ink;
@@ -48,7 +58,9 @@ export function drawTank({ name, state, hours, plan, spans, next, now, look: loo
   const last = heatings(spans, now).at(-1);
   const facts = [
     ['Prévu par jour', lasting(plan)],
-    ['Dernière chauffe', last ? `${clock(last[0])} à ${clock(last[1])}` : 'aucune en 24 h'],
+    since
+      ? ['En cours depuis', clock(since)]
+      : ['Dernière chauffe', last ? `${clock(last[0])} à ${clock(last[1])}` : 'aucune en 24 h'],
     ...(next ? [next] : []),
   ]
     .map(([label, value], i) => {

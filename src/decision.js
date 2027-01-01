@@ -261,6 +261,19 @@ export function decideWater(input) {
   return { ...slot, why: slot.why ?? base.why };
 }
 
+/**
+ * Arrêt prévu pendant une chauffe : fin des heures creuses, ou temps du jour atteint s'il l'est avant. Le
+ * thermostat du ballon peut couper plus tôt. null en marche forcée, qui n'a pas de fin.
+ */
+export function stopOf(water, config, now) {
+  const range = water.on && config.wh_mode !== 'force' && currentRange(config.ranges, now);
+  if (!range) return null;
+  const left = water.full || water.reserve === undefined ? Infinity : water.reserve * HOUR;
+  if (now + left >= range.end) return range.end;
+  // Par pas de 5 minutes : l'heure affichée ne bouge pas sans arrêt.
+  return Math.min(range.end, Math.round((now + left) / (5 * MIN)) * 5 * MIN);
+}
+
 /** Un départ dans les deux heures qui suivent la plage en cours : l'eau chauffée ne servirait presque pas. */
 const LEAVING = 2 * HOUR;
 
@@ -427,6 +440,7 @@ export function decide(given) {
     return {
       ...water,
       ...(planned ? { nextAt: ownTrip.water } : {}),
+      stopAt: resting ? null : stopOf(water, own, now),
       hours,
       id: tank.id,
       name: tank.name,

@@ -6,7 +6,7 @@ import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { drawHouse, roomFacts } from './vue.js';
-import { drawDay, drawTank } from './eau.js';
+import { drawDay, drawTank, heatings } from './eau.js';
 import { drawThermostat } from './thermostat.js';
 import { toPng } from './image.js';
 import {
@@ -149,9 +149,37 @@ const inLines = (content, house) => {
   }
   return content;
 };
+const steadies = new WeakMap();
+const STEADY = 5 * MIN;
+/**
+ * Consommations montrées par les cartes, rafraîchies ensemble toutes les 5 minutes : l'image, la case et la
+ * phrase donnent ainsi la même valeur, d'une carte à l'autre. Un allumage ou un réglage les rafraîchit aussi.
+ */
+function steady(observer, s) {
+  const { heaters, waters } = s.live.decision;
+  const mark = JSON.stringify([
+    localDay(new Date(s.now)),
+    s.rev,
+    s.price,
+    s.tariff?.money,
+    s.cheap.hours,
+    [...heaters, ...waters].map((h) => h.real),
+    Object.values(s.use).map((u) => u && [u.reading, u.week.cost === null]),
+    Boolean(s.whole),
+  ]);
+  const last = steadies.get(observer);
+  if (last?.mark === mark && s.now >= last.at && s.now - last.at < STEADY)
+    return { ...s, use: last.use, whole: last.whole };
+  steadies.set(observer, { mark, at: s.now, use: s.use, whole: s.whole });
+  return s;
+}
+/** Chiffres écrits dans une image et répétés dans une phrase : ils changent ensemble. */
+const figures = (use) =>
+  use && [kwh(use.today.kwh), lasting(use.today.hours), kwh(use.week.kwh), kwh(use.month.kwh)];
 const withLive = (get) => async (observer, request) => {
-  const s = observer.snapshot();
-  if (!s.live) return inLines(pending(s));
+  const fresh = observer.snapshot();
+  if (!fresh.live) return inLines(pending(fresh));
+  const s = steady(observer, fresh);
   const content = inLines(get(s, request), s.house);
   if (stale(s))
     content.components.unshift({
@@ -507,7 +535,16 @@ const houseGraph = (s, kind) => {
     key: picture(
       `maison-${kind}`,
       svg,
-      { now: [names, s.config.look, s.cheap.hours, localDay(new Date(s.now)), priceKey(s)] },
+      {
+        now: [
+          names,
+          s.config.look,
+          s.cheap.hours,
+          localDay(new Date(s.now)),
+          priceKey(s),
+          rows.map((r) => r.use && figures(r.use)),
+        ],
+      },
       s.now,
     ),
     fit: 'contain',
@@ -697,7 +734,7 @@ const total = (s) => {
         key: picture(
           'maison-total',
           svg,
-          { now: [s.config.look, localDay(new Date(s.now)), use.reading, priceKey(s)] },
+          { now: [s.config.look, localDay(new Date(s.now)), figures(use), priceKey(s)] },
           s.now,
         ),
         fit: 'contain',
@@ -1080,7 +1117,7 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
       const now = [
         name,
         s.config.look,
-        room ? thermostatOf(s, room).target : nextHeat(s, tankOf(s, id)),
+        room ? thermostatOf(s, room).target : [nextHeat(s, tankOf(s, id)), figures(use)],
       ];
       return [
         {
@@ -1109,7 +1146,16 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
         key: picture(
           `${kind}-${id}`,
           svg,
-          { now: [name, s.config.look, s.cheap.hours, localDay(new Date(s.now)), priceKey(s)] },
+          {
+            now: [
+              name,
+              s.config.look,
+              s.cheap.hours,
+              localDay(new Date(s.now)),
+              priceKey(s),
+              figures(use),
+            ],
+          },
           s.now,
         ),
         fit: 'contain',
@@ -1145,8 +1191,22 @@ export const stateSvg = (s, { id, name }) => {
   if (isWater({ id })) return drawDay(shared);
   return drawState({ ...shared, points: s.history[id] ?? [], marks: s.marks[id] ?? [] });
 };
-/** Prochaine chauffe d'un chauffe-eau, comme dans sa phrase : [titre, moment], ou null. */
+const heatsNow = (water) =>
+  Boolean(water.real) && !water.forced && (water.realPower == null || water.realPower >= 50);
+/** Début de la chauffe en cours, sans compter les courtes pauses de son thermostat. */
+const heatingSince = (s, { water }) => {
+  if (!heatsNow(water)) return null;
+  const last = heatings(s.use[water.id]?.spans ?? [], s.now).at(-1);
+  return last && s.now - last[1] < 10 * MIN ? last[0] : (water.reading?.changedAt ?? null);
+};
+/** « Arrêt prévu », pendant une chauffe seulement : la même heure que dans l'image. */
+const stopText = (water) =>
+  heatsNow(water) && water.stopAt
+    ? `\nArrêt prévu : ${clock(water.stopAt)}, ou avant si l’eau est chaude.`
+    : '';
+/** Arrêt prévu ou prochaine chauffe d'un chauffe-eau, comme dans sa phrase : [titre, moment], ou null. */
 function nextHeat(s, { water, config }) {
+  if (heatsNow(water) && water.stopAt) return ['Arrêt prévu', clock(water.stopAt)];
   if (water.forced || water.on || ['force', 'off'].includes(config.wh_mode)) return null;
   if (water.nextAt === null) return ['Prochaine chauffe', 'au retour'];
   if (water.nextAt) return ['Prochaine chauffe', dayClock(water.nextAt).replace(/ \S+ à/, '')];
@@ -1168,6 +1228,7 @@ export const tankSvg = (s, { id, name }) => {
     hours: s.use[id]?.today.hours ?? 0,
     plan: water.hours ?? 0,
     spans: s.use[id]?.spans ?? [],
+    since: heatingSince(s, tank),
     next,
     now: s.now,
     look: s.config.look,
@@ -1196,7 +1257,7 @@ const stateImage = (s, found, soon, wanted) => {
     key: picture(
       `etat-${kind ? `${kind}-` : wanted === 'courbe' ? 'courbe-' : ''}${found.id}`,
       svg,
-      { now: [found.name, s.config.look, s.cheap.hours, day, next], soon },
+      { now: [found.name, s.config.look, s.cheap.hours, day, next, figures(use)], soon },
       s.now,
     ),
     fit: 'contain',
@@ -1634,7 +1695,7 @@ const waterCard = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${state}. ${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}`}.${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(s, use)}`,
+          `${state}. ${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}`}.${stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(s, use)}`,
           300,
         ),
       },
@@ -1681,7 +1742,7 @@ const waterState = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
+          `${wrongText(wrong)}${water.on ? 'À chauffer' : 'À laisser éteint'} : ${water.why}.${water.forced ? ' Coupe le disjoncteur avant toute intervention.' : ''}${stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined && !['force', 'off'].includes(config.wh_mode) ? ` Prochaines heures creuses à ${clock(next)}.` : ''}`,
           300,
         ),
       },
