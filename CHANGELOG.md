@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.43] - 2027-01-01
+
 ### Added
 
 - Cartes du chauffe-eau : « Signaler un imprévu » remplace « Chauffer l'eau ». Plus d'eau chaude, beaucoup d'eau
@@ -612,7 +614,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.42...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.43...HEAD
+[0.1.43]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.40...v0.1.41
 [0.1.40]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.39...v0.1.40
