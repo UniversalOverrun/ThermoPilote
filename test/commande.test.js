@@ -800,6 +800,11 @@ test('chauffage d’appoint : rien n’est appris, et l’éteindre n’ouvre pa
   assert.equal(pause(plain, 'during'), null);
   assert.equal(pause(extra, 'during').why, 'chaleur');
   assert.equal(pause(extra, 'during').to, null);
+  // Derrière la porte, une pièce moins chaude n'apprend rien non plus.
+  console.log(
+    extra.during.lessons.map((r) => [r.id, r.pause]),
+    extra.shown.live.temps,
+  );
   const watch = extra.during.lessons.find((r) => r.id === 'chambre').extra;
   assert.equal(watch.rise, 1);
   assert.ok(watch.now === null || watch.now >= 0);
