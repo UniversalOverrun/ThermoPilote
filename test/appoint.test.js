@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fastest, otherHeat } from '../src/appoint.js';
+import { otherHeat } from '../src/appoint.js';
 import { detectDrop } from '../src/fenetres.js';
 
 const MIN = 60e3;
 /** Joue des mesures toutes les 5 minutes. `steps` : [minutes, °C/h, options]. Rend { seen, end, t }. */
-function play(steps, { t = 18, limit = null, step = 5, now = 1e12 } = {}) {
+function play(steps, { t = 18, step = 5, now = 1e12 } = {}) {
   const memory = {};
   const states = [];
   for (const [minutes, speed, more = {}] of steps)
@@ -13,7 +13,7 @@ function play(steps, { t = 18, limit = null, step = 5, now = 1e12 } = {}) {
       now += step * MIN;
       t += (speed * step) / 60;
       const shown = Math.round(t * 10) / 10;
-      states.push(otherHeat(memory, 'a', { t: shown, heating: false, limit, ...more }, now));
+      states.push(otherHeat(memory, 'a', { t: shown, heating: false, ...more }, now));
     }
   return { seen: states.some(Boolean), end: states.at(-1), t, states };
 }
@@ -76,24 +76,22 @@ test('appoint : ce qui est normal n’est pas un appoint', () => {
   assert.ok(!play([[600, 0.3]]).seen);
 });
 
-test('appoint en plus du radiateur : bien plus vite que d’habitude', () => {
-  const climbs = Array.from({ length: 6 }, () => [0, 2, 1, 1, 5, 18, 1000]);
-  assert.equal(fastest(climbs.slice(0, 4)), null);
-  const limit = fastest(climbs, 1000);
-  assert.equal(limit, 5);
-  assert.equal(fastest(climbs, 2000), 10, 'radiateur changé pour un plus puissant');
+test('appoint allumé en plus du radiateur : vu dès que le radiateur se repose', () => {
   const on = { heating: true };
-  assert.ok(!play([[60, 3, on]], { limit }).seen);
-  assert.ok(play([[40, 7, on]], { limit }).seen);
-  assert.ok(!play([[40, 7, on]], { limit: null }).seen, 'vitesse habituelle pas encore connue');
+  const { states } = play([
+    [60, 0, on],
+    [30, 4, on],
+    [120, 1.5],
+  ]);
+  assert.ok(!states.slice(0, 18).some(Boolean));
+  assert.ok(states.at(-1));
+  // Radiateur qui repart et chauffe encore une heure après : l'appoint est éteint.
   assert.equal(
-    play(
-      [
-        [30, 7, on],
-        [90, 0, on],
-      ],
-      { limit },
-    ).end,
+    play([
+      [180, 0],
+      [60, 2],
+      [90, 0, on],
+    ]).end,
     false,
   );
 });

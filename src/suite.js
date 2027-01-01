@@ -141,6 +141,8 @@ export function mergeSuite(memory, found, { at, now }) {
     const own = memory.alerts[key];
     own.since = Math.min(own.since, alert.since);
     own.sent = Math.max(own.sent, alert.sent);
+    // Vue maintenant : sinon, avec un fichier de plus d'une heure, elle repartirait sur le téléphone.
+    own.seen = now;
   }
   // Au-delà d'un jour, ce qui se passait alors ne dit plus rien de maintenant.
   if (now - at > DAY) return true;

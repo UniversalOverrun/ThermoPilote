@@ -8,9 +8,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Fixed
 
-- Chauffage d'appoint, poêle ou grand soleil : une pièce qui monte sans son radiateur, ou bien plus vite que d'habitude,
-  n'apprend plus rien de faux. Le journal le dit. Une pièce sans capteur ne se croit plus chaude à cause de lui, et
+- Chauffage d'appoint, poêle ou grand soleil : une pièce qui monte sans son radiateur n'apprend plus rien de faux. Le journal le dit. Une pièce sans capteur ne se croit plus chaude à cause de lui, et
   l'éteindre ne passe plus pour une fenêtre ouverte.
+- Import : pendant qu'il travaille, l'onglet Maison dit « Import en cours » au lieu de « Dessine d'abord tes pièces ». Un
+  graphique pas encore prêt dit « Chargement… » au lieu de rester vide.
+- Import d'un fichier de plus d'une heure : une alerte déjà envoyée ne repart plus sur le téléphone, et n'est plus écrite
+  deux fois dans le journal. Un redémarrage ne la réécrit plus non plus.
 
 ## [0.1.50] - 2027-01-01
 

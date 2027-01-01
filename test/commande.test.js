@@ -719,3 +719,28 @@ test('relevés : un par quart d’heure, même si un réglage change souvent, et
   for (let slot = last - 6; slot <= last; slot += 1)
     assert.equal(slots.filter((x) => x === slot).length, 1, `relevé ${last - slot} avant la fin`);
 });
+
+test('chauffage d’appoint : rien n’est appris, et l’éteindre n’ouvre pas de fenêtre', async () => {
+  const run = async (gain) => {
+    const { w, observer } = await vie({ config: { window_drop_mode: 'auto' } });
+    const learned = () => observer.snapshot().learned;
+    const said = () => observer.journal.some((j) => /autre chose que son radiateur/.test(j.text));
+    await w.run(6 * 60);
+    assert.equal(said(), false, 'une journée normale n’est pas un appoint');
+    const before = structuredClone(learned());
+    await w.run(150, () => (w.t.chambre += gain / 120));
+    const during = structuredClone(learned());
+    let airing = false;
+    await w.run(20, () => {
+      w.t.chambre -= gain ? 4 / 120 : 0;
+      airing ||= Boolean(observer.snapshot().live.windows.chambre);
+    });
+    return { said: said(), before, during, airing, t: w.t.chambre };
+  };
+  const plain = await run(0);
+  assert.equal(plain.said, false);
+  const extra = await run(3.5);
+  assert.equal(extra.said, true);
+  assert.equal(extra.airing, false);
+  assert.ok(Math.abs((extra.during.rates.chambre ?? 0) - (extra.before.rates.chambre ?? 0)) < 0.3);
+});

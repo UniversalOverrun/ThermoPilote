@@ -190,6 +190,7 @@ test('ce qui était en cours : repris dans une nouvelle installation, jamais dan
   // Jamais un radiateur laissé coupé.
   assert.deepEqual([memory.resets.r.cut, memory.resets.r.wins], [null, [saved]]);
   assert.deepEqual([memory.emptySince, memory.alerts.x.sent], [saved, saved]);
+  assert.equal(memory.alerts.x.seen, now, 'pas oubliée, donc pas renvoyée');
   // Alerte revue ici entre-temps, et personne absente : les heures d'origine restent.
   const busy = empty(back);
   busy.alerts.x = { since: now, seen: now, sent: 0 };

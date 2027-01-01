@@ -1373,6 +1373,19 @@
         });
       // Vue de biais, dessinée par Thermopilote. Elle est la même que sur le tableau de bord.
       let viewAt = 0;
+      const LOADING = '<p class="mut" role="status">Chargement…</p>';
+      const noRoom = () =>
+        V.importing != null
+          ? `<p class="note" role="status">Import en cours : ${V.importing} %. Ta maison arrive.</p>`
+          : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`;
+      /** Après un import, les dessins d'avant ne valent plus rien. */
+      const forgetDrawings = () => {
+        viewAt += 1;
+        V.svg = '';
+        V.graphs = {};
+        V.looks = {};
+        looksFor = '';
+      };
       const loadView = async () => {
         const at = ++viewAt;
         try {
@@ -1382,7 +1395,7 @@
           );
           if (at !== viewAt || svg === V.svg) return;
           V.svg = svg;
-          if ($('#view')) $('#view').innerHTML = svg;
+          if ($('#view') && S.rooms.length) $('#view').innerHTML = svg;
         } catch (e) {
           if (e.status === 401) enter();
         }
@@ -1474,13 +1487,13 @@
       const everyRoom = () => {
         if (!D.whole && !Object.values(D.use ?? {}).some(Boolean)) return '';
         setTimeout(() => loadGraph('all', V.all));
-        return `<div class="st"><h3>Toute la maison, pièce par pièce</h3><div class="row">${ALL.map(([g, l]) => btn('all:' + g, l, V.all === g)).join('')}</div><div class="graph" data-graph="all" style="max-width:760px">${V.graphs?.all || ''}</div></div>`;
+        return `<div class="st"><h3>Toute la maison, pièce par pièce</h3><div class="row">${ALL.map(([g, l]) => btn('all:' + g, l, V.all === g)).join('')}</div><div class="graph" data-graph="all" style="max-width:760px">${V.graphs?.all ?? LOADING}</div></div>`;
       };
       V.graph = GRAPHS.some(([k]) => k === kept()) ? kept() : 'cadran';
       const loadGraph = async (of, kind = V.graph) => {
         try {
           const { svg } = await api('GET', `/api/graph?of=${of}&kind=${kind}`);
-          if (V.graphs?.[of] === svg) return;
+          if (V.graphs?.[of] === svg && svg) return;
           V.graphs = { ...V.graphs, [of]: svg };
           const box = document.querySelector(`[data-graph="${of}"]`);
           if (box) box.innerHTML = svg || '<p>Pas encore assez de mesures.</p>';
@@ -1504,7 +1517,7 @@
           `<li><span>${label}</span><b>${p.reading ? 'Lecture en cours…' : [k(p.kwh), p.cost == null ? '' : price(p.cost), lasts(p.hours * 60)].filter(Boolean).join(', ')}</b></li>`;
         return `<div class="row">${GRAPHS.map(([g, l]) => btn('graph:' + g, l, V.graph === g)).join(
           '',
-        )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc">${line("Aujourd'hui", u.today)}${line('Hier', u.days.at(-2))}${line('7 jours', u.week)}${line('30 jours', u.month)}</ul><small>${u.month.cost == null ? '' : 'Coûts hors abonnement. '}${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
+        )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] ?? LOADING}</div><ul class="calc">${line("Aujourd'hui", u.today)}${line('Hier', u.days.at(-2))}${line('7 jours', u.week)}${line('30 jours', u.month)}</ul><small>${u.month.cost == null ? '' : 'Coûts hors abonnement. '}${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
       };
       // Contrats d'électricité : nom, explication, prix à remplir.
       const CONTRACTS = {
@@ -1791,7 +1804,7 @@
         vue: () => {
           const r = S.rooms.find((q) => q.id === V.room);
           setTimeout(loadView);
-          return `<div class="st"><h2>Ma maison</h2><div class="sub">${S.levels.length > 1 ? btn('floor:', 'Tous les étages', V.floor == null) + S.levels.map((l, i) => btn('floor:' + i, esc(l), V.floor === i)).join('') : ''}${btn('spin:3', 'Tourner à gauche')}${btn('spin:1', 'Tourner à droite')}</div></div><div class="two"><div class="st t"><div id="view">${V.svg || ''}</div><small>Bleu : frais, orange : chaud. ≈ : température estimée. Flamme : le radiateur chauffe en vrai.</small></div><div class="side st" id="sheet">${r ? sheet(r) : '<h3>Touche une pièce</h3><p>Tu verras sa température, son mode et son chauffage.</p>'}</div></div>`;
+          return `<div class="st"><h2>Ma maison</h2><div class="sub">${S.levels.length > 1 ? btn('floor:', 'Tous les étages', V.floor == null) + S.levels.map((l, i) => btn('floor:' + i, esc(l), V.floor === i)).join('') : ''}${btn('spin:3', 'Tourner à gauche')}${btn('spin:1', 'Tourner à droite')}</div></div><div class="two"><div class="st t"><div id="view">${S.rooms.length ? V.svg || LOADING : noRoom()}</div><small>Bleu : frais, orange : chaud. ≈ : température estimée. Flamme : le radiateur chauffe en vrai.</small></div><div class="side st" id="sheet">${r ? sheet(r) : '<h3>Touche une pièce</h3><p>Tu verras sa température, son mode et son chauffage.</p>'}</div></div>`;
         },
         maison:
           () => `${D.linked ? '' : link()}<div class="st"><h2>Dessine ta maison</h2><div class="sub">${S.levels.map((l, i) => btn('lv:' + i, esc(l), V.level === i)).join('')}${btn('addlv', 'Ajouter un niveau')}</div><div class="row"><label class="f">Nom du niveau<input id="levels.${V.level}" data-s="levels.${V.level}" value="${esc(S.levels[V.level])}" maxlength="40"></label>${S.levels.length > 1 && !S.rooms.some((r) => r.l === V.level) ? btn('dellv', 'Supprimer ce niveau') : ''}</div><div class="sub" role="group" aria-label="Outils">${TOOLS.map((t) => btn('tool:' + t[0], t[1], V.tool === t[0])).join('')}${btn('undo', 'Annuler')}${V.level ? btn('ghost', `Voir en dessous : ${esc(S.levels[V.level - 1])}`, V.ghost !== false) : ''}</div></div>
@@ -1823,7 +1836,7 @@
                         .join('')}</li>`,
                   )
                   .join('')}</ul>`
-              : '<p class="note">Dessine d\'abord tes pièces dans l\'onglet Plan.</p>'
+              : noRoom()
           }
  <div class="half"><div class="st"><label class="f">Chauffe-eau${pick('wh.dev', 'heater', 'Chauffe-eau')}</label>${S.tanks.length ? nameOf('wh.name') : ''}${S.tanks.map((t, k) => `<label class="f">${esc(t.name)}${pick(`tanks.${k}.dev`, 'heater', esc(t.name))}</label>${nameOf(`tanks.${k}.name`)}<div>${btn('rmtank:' + k, 'Retirer ce chauffe-eau')}</div>`).join('')}${S.wh.dev && S.tanks.length < 3 ? `<div>${btn('addtank', 'Ajouter un chauffe-eau')}</div>` : ''}${S.tanks.length ? "<small>Chacun a ses réglages dans l'onglet Réglages. Le premier passe avant les autres quand la puissance manque.</small>" : ''}</div><label class="f">Compteur général de la maison (facultatif)${pick('meter', 'meter', 'Compteur général')}</label></div>${D.linked ? `<div class="st"><h3>Accès à Gladys</h3><p>Relié${D.account?.name ? ' avec le compte de ' + esc(D.account.name) : ''}${D.account?.admin ? '. Ce compte est administrateur : un compte simple suffit' : ''}.</p><div>${btn('unlink', "Couper l'accès")}</div></div>` : link()}`,
         energie: () => {
@@ -1928,9 +1941,7 @@
                   .join(' et ') || 'Type à choisir'
               }</small><br><small>${m ? `${m.mode} : ${esc(m.why)}` : esc(S.levels[r.l])}</small>${hereNow(r)}</div><div class="st t" style="flex:4 1 290px">${activities(r, k)}</div></li>`;
             })
-            .join(
-              '',
-            )}</ul>${S.rooms.length ? '' : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`}`,
+            .join('')}</ul>${S.rooms.length ? '' : noRoom()}`,
         temp: () =>
           `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}<br><small>°C</small></th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div><div class="st"><h2>Vitesse de chauffe</h2><p>Elle sert à démarrer à la bonne heure avant une arrivée ou un retour d'absence. Elle s'affine toute seule à chaque chauffe.</p><div class="half">${S.rooms.map((r, i) => (its(r, 'heater').length ? `<div class="side st"><b>${esc(r.name)}</b>${speed(r, i)}</div>` : '')).join('')}</div></div>`,
         appris: () => {
@@ -2096,7 +2107,7 @@
                       }</div>`
                     : ''
                 }</div>`
-              : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`
+              : noRoom()
           }${common()}`;
         },
         absences: () => {
@@ -2956,6 +2967,7 @@
               dirty = 0;
               rev = 0;
               take(d);
+              forgetDrawings();
               status = 'Import terminé';
               V.imported = added?.failed
                 ? "Import terminé, mais le journal et les relevés n'ont pas pu être repris."
@@ -2978,6 +2990,7 @@
               dirty = 0;
               rev = 0;
               take(d);
+              forgetDrawings();
               status = 'Import annulé';
               render();
             },

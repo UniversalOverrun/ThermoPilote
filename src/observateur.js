@@ -102,7 +102,7 @@ import {
 } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
-import { fastest, otherHeat } from './appoint.js';
+import { otherHeat } from './appoint.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
 import { dropLimit, openings, readWindows } from './fenetres.js';
@@ -235,6 +235,7 @@ export function createObserver({
   let rev = Date.now();
   let writer = null;
   let previous = {};
+  let passed = false; // un passage complet depuis le démarrage
   const listeners = new Set();
 
   const note = (at, key, text) => {
@@ -522,14 +523,6 @@ export function createObserver({
             ({ room: r }) => (heats[r.id] ?? 0) > 0.2 && !others[r.id] && measured[r.id] > t,
           ),
           airing: airing(room),
-          limit: fastest(
-            memory.climbs[room.id],
-            heatPower(
-              house,
-              itemsOf(house, room, 'heater').filter((i) => warming[i.id]),
-              memory.power,
-            ),
-          ),
         },
         now,
       );
@@ -769,7 +762,14 @@ export function createObserver({
       note(now, `h:${h.id}`, `${names.join(' et ')} : ${calm(h.state)}`);
     }
     const open = Object.fromEntries(faults.map((f) => [f.key, f.text]));
-    for (const f of faults) note(now, `d:${f.key}`, `À vérifier. ${f.text}`);
+    for (const f of faults) {
+      const text = `À vérifier. ${f.text}`;
+      // Premier passage après un redémarrage : un défaut déjà écrit n'est pas nouveau.
+      if (!passed && journal.some((j) => j.alert && j.text === text && now - j.at < 24 * HOUR))
+        previous[`d:${f.key}`] = text;
+      else note(now, `d:${f.key}`, text);
+    }
+    passed = true;
     for (const key of Object.keys(previous))
       if (key.startsWith('d:') && !(key.slice(2) in open)) delete previous[key];
 
@@ -1906,6 +1906,9 @@ export function createObserver({
           log.warn(`Journal et relevés non repris : ${e.message}`);
           return { rows: 0, events: 0, failed: true };
         });
+      // Un défaut déjà écrit dans le fichier, et toujours là, n'est pas écrit une deuxième fois.
+      const told = new Set(past.events.map(([, words]) => words));
+      journal = journal.filter((j) => !(j.alert && j.at >= stamp && told.has(j.text)));
       const seen = new Set(journal.map((j) => `${j.at} ${j.text}`));
       journal.push(
         ...past.events

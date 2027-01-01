@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { Script } from 'node:vm';
 import { DEFAULT_CONFIG } from '../src/reglages.js';
 import { WIDGETS } from '../src/widgets.js';
 
@@ -62,4 +63,11 @@ test('port de l’interface : affiché par Gladys, sans son bouton « Ouvrir » 
   assert.equal(port.browsable, false);
   assert.equal(port.name, 'interface');
   assert.ok(text.includes('{{port:interface}}'));
+});
+
+test('page : ses scripts se lisent sans erreur', async () => {
+  const page = await read('web/index.html');
+  const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length);
+  for (const [, code] of scripts) new Script(code);
 });
