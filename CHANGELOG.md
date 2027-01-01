@@ -6,6 +6,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- « Attend que le compteur soit à jour » devient « Attend quelques minutes, le temps de mesurer la puissance libre ».
+
 ## [0.1.37] - 2027-01-01
 
 ### Added
