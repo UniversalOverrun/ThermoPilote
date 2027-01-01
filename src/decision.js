@@ -820,7 +820,7 @@ export function decide(given) {
     else
       state =
         h.power <= left
-          ? 'Attend quelques minutes, le temps de mesurer la puissance libre'
+          ? 'Attend la mesure du compteur'
           : 'Attend son tour : pas assez de puissance';
     const after = on === h.before.on ? h.before : { on, since: now };
     for (const item of h.items) next[item.id] = after;

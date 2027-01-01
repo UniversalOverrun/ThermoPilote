@@ -480,10 +480,7 @@ test('compteur en retard : aucun nouveau chauffage ne part, aucun n’est coupé
     }),
   );
   assert.deepEqual(on(late), ['h1']);
-  assert.equal(
-    late.heaters.find((h) => h.id === 'h2').state,
-    'Attend quelques minutes, le temps de mesurer la puissance libre',
-  );
+  assert.equal(late.heaters.find((h) => h.id === 'h2').state, 'Attend la mesure du compteur');
   assert.equal(late.power.over, false);
   // Dix minutes plus tard, tout concorde : la cuisine part.
   const fresh = decide(

@@ -357,15 +357,72 @@
         background: var(--soft);
         border: 1px solid var(--line);
       }
+      /* Un nom trop long pour son morceau passe à la ligne, hors de vue : jamais coupé au milieu. */
       .bar i {
-        display: grid;
-        place-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        line-height: 50px;
         font-style: normal;
         font-size: 13px;
-        color: #fff;
+        color: #08161a;
+        font-weight: 600;
         overflow: hidden;
         white-space: nowrap;
-        border-right: 2px solid var(--bg);
+        box-shadow: inset -2px 0 var(--bg);
+      }
+      .bar i::before {
+        content: '';
+        height: 50px;
+      }
+      .bar span {
+        flex: none;
+        padding: 0 8px;
+      }
+      /* Ces textes changent sans cesse : leur place est réservée, pour que la suite ne bouge pas. */
+      #state {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .now li > small {
+        flex: 0 0 34%;
+        text-align: right;
+      }
+      .now li > span > small {
+        display: block;
+        min-height: 3em;
+      }
+      @media (max-width: 700px) {
+        #state {
+          display: -webkit-box;
+          -webkit-box-orient: vertical;
+          -webkit-line-clamp: 2;
+          white-space: normal;
+          min-height: 2lh;
+        }
+        .now li > span > small {
+          min-height: 6em;
+        }
+      }
+      .key {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+        gap: 4px 28px;
+      }
+      .key li {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+      .key i {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+      }
+      .key span {
+        flex: 1;
       }
       ul {
         list-style: none;
@@ -1373,6 +1430,25 @@
         });
       // Vue de biais, dessinée par Thermopilote. Elle est la même que sur le tableau de bord.
       let viewAt = 0;
+      // Une couleur par pièce, les mêmes que dans les graphiques : voir src/styles.js et `houseRows`.
+      const SHADES = [
+        '#338ced',
+        '#e76624',
+        '#00a888',
+        '#d28e05',
+        '#e24d8b',
+        '#0aac23',
+        '#9887ef',
+        '#eb6263',
+      ];
+      const shade = (id) => {
+        const used = (r) => Boolean(D.use?.[r.id]);
+        const list = [...S.rooms].sort((a, b) => used(b) - used(a));
+        const k = list.findIndex((r) => r.id === id);
+        return SHADES[
+          (k >= 0 ? k + 1 : id === 'wh' ? 0 : list.length + Number(id.slice(2)) - 1) % SHADES.length
+        ];
+      };
       const LOADING = '<p class="mut" role="status">Chargement…</p>';
       const noRoom = () =>
         V.importing != null
@@ -1843,7 +1919,10 @@
           const d = D.live?.decision;
           if (!d) return wait;
           const P = d.power,
-            H = [...d.heaters].sort((a, b) => b.on - a.on),
+            // Toujours le même ordre : trier par état ferait changer les lignes de place.
+            rank = (h) =>
+              Math.min(...S.rooms.filter((r) => h.rooms.includes(r.id)).map((r) => r.rk)),
+            H = [...d.heaters].sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1)),
             nm = (h) =>
               esc(
                 S.rooms
@@ -1851,13 +1930,28 @@
                   .map((r) => r.name)
                   .join(' + '),
               ) + (h.ids.length > 1 ? ` (${h.ids.length} chauffages)` : ''),
-            seg = [
-              ['Reste de la maison', P.other, '#5b6f75'],
-              ['Chauffe-eau', P.water, '#12616f'],
-              ...H.filter((h) => h.on).map((h) => [nm(h), h.power, '#c63d0a']),
-            ].filter((s) => s[1]);
-          return `<div class="st"><h2>${W(P.total)} prévus sur ${W(P.max)}</h2><div class="bar">${seg.map((s) => `<i style="width:${(s[1] / Math.max(P.max, P.total)) * 100}%;background:${s[2]}" title="${s[0]} ${W(s[1])}">${s[1] / P.max > 0.12 ? s[0] : ''}</i>`).join('')}</div><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : `En vrai, la maison consomme ${W(P.meter)} en ce moment.`}</p>${P.late ? `<p class="note">Le compteur a jusqu'à ${P.delay} min de retard : aucun nouveau chauffage ne part avant que la place soit sûre.</p>` : ''}${P.over ? '<p class="err">Trop de puissance : aucun chauffage ne devrait démarrer.</p>' : ''}${S.meter ? `<small>Retard du compteur pris en compte : ${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ', automatique'}.</small>` : ''}</div>
- ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>${esc(D.peak.name)}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul>${d.waters.map((w) => `<li class="l"><span><span class="dot ${w.on ? 'on' : ''}"></span><b>${esc(w.name)}</b><br><small>${esc(w.why)}</small></span><small>${w.dev ? real(w) : 'Aucun appareil choisi'}</small></li>`).join('')}${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}${h.usedBy.length && !h.forced ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small>
+            // Ce que chaque appareil prend en vrai. Mesure pas encore arrivée : sa puissance habituelle, avec « ≈ ».
+            drawn = (x) =>
+              x.real === false
+                ? { w: 0, idle: 'éteint' }
+                : x.real == null || x.realPower == null || (x.readAt ?? 0) < (x.changedAt ?? 0)
+                  ? { w: x.real || x.on ? x.power : 0, about: true, idle: 'éteint' }
+                  : { w: x.realPower < 50 ? 0 : x.realPower, idle: 'allumé, en pause' },
+            own = [
+              ...d.waters
+                .filter((w) => w.dev)
+                .map((w) => ({ name: esc(w.name), color: shade(w.id), ...drawn(w) })),
+              ...H.map((h) => ({ name: nm(h), color: shade(h.room), ...drawn(h) })),
+            ],
+            sum = own.reduce((t, s) => t + s.w, 0),
+            now = P.meter ?? P.other + sum,
+            rest = { name: 'Reste de la maison', color: '#8f9a9d', w: Math.max(0, now - sum) },
+            // Compteur en retard sur les appareils : la barre garde la longueur de la grande valeur.
+            fit = sum > now ? now / sum : 1,
+            wide = Math.max(P.max, now),
+            extra = P.total - now;
+          return `<div class="st"><h2>${P.meter == null ? '≈ ' : ''}${W(now)} sur ${W(P.max)}</h2><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : 'Ce que la maison consomme en ce moment, lu au compteur.'}</p><div class="bar" aria-hidden="true">${[rest, ...own].map((s) => `<i style="width:${((s.w * (s === rest ? 1 : fit)) / wide) * 100}%;background:${s.color}" title="${s.name} ${W(s.w)}"><span>${s.name}</span></i>`).join('')}</div><ul class="key">${[rest, ...own].map((s) => `<li><i style="background:${s.color}"></i><span>${s.name}</span><b>${s.w ? `${s.about ? '≈ ' : ''}${W(s.w)}` : (s.idle ?? W(0))}</b></li>`).join('')}</ul><ul class="calc"><li><span>Encore libre</span><b${P.over ? ' class="err"' : ''}>${P.over ? (now > P.max ? `dépassé de ${W(now - P.max)}` : 'rien') : P.late ? `≈ ${W(P.guess)}, à confirmer` : W(P.left)}</b></li><li><span>Réservé en plus<br><small>Démarrage ou pause d'un chauffage</small></span><b>${P.meter != null && extra >= 200 ? W(extra) : 'rien'}</b></li>${S.meter ? `<li><span>Retard du compteur<br><small>Attente avant d'allumer autre chose</small></span><b>${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ''}</b></li>` : ''}</ul></div>
+ ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>${esc(D.peak.name)}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul class="now">${d.waters.map((w) => `<li class="l"><span><span class="dot ${w.on ? 'on' : ''}"></span><b>${esc(w.name)}</b><small>${esc(w.why)}</small></span><small>${w.dev ? real(w) : 'Aucun appareil choisi'}</small></li>`).join('')}${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<small>${esc(h.state)}${h.usedBy.length && !h.forced ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small>
  <h3>En cas d'égalité</h3><p class="mut">Une pièce sans doute occupée passe d'abord, puis la plus loin de sa consigne. Une pièce vide mais bien plus froide (1,5 °C de plus) passe quand même devant. À égalité, cet ordre décide.</p><ul>${S.rooms
    .filter((r) => its(r, 'heater').length)
    .sort((a, b) => a.rk - b.rk)
@@ -2472,6 +2566,7 @@
             : D.linked
               ? 'Première lecture en cours'
               : 'Pas encore relié à Gladys');
+        $('#state').title = $('#state').textContent;
         $('#save').textContent = status;
         $('#obs').hidden = false;
         $('#obs').textContent = conf('control')
@@ -2483,18 +2578,64 @@
         ).join('');
       };
       let drawing = false;
-      const render = () => {
+      /**
+       * Met `old` à l'image de `next` en gardant les éléments déjà là : défilement, volets et sélection ne bougent pas
+       * quand seules des valeurs changent.
+       */
+      const patch = (old, next) => {
+        const key = (n) =>
+          n.nodeType === 1
+            ? [n.nodeName, n.id, n.dataset.a, n.dataset.graph, n.type].join()
+            : n.nodeType;
+        [...next.childNodes].forEach((n, k) => {
+          const o = old.childNodes[k];
+          if (!o) return old.append(n);
+          if (key(o) !== key(n)) return o.replaceWith(n);
+          if (
+            o.isEqualNode(n) &&
+            !o.querySelector?.('input,select') &&
+            !/INPUT|SELECT/.test(o.nodeName)
+          )
+            return;
+          if (n.nodeType !== 1) return void (o.data = n.data);
+          for (const { name } of [...o.attributes])
+            if (!n.hasAttribute(name)) o.removeAttribute(name);
+          for (const { name, value } of n.attributes)
+            if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+          patch(o, n);
+          if (o.nodeName === 'INPUT' && o.type !== 'file') {
+            if (o.value !== n.value) o.value = n.value;
+            o.checked = n.checked;
+          } else if (o.nodeName === 'SELECT') o.value = n.value;
+        });
+        while (old.childNodes.length > next.childNodes.length) old.lastChild.remove();
+      };
+      const render = (keep = false) => {
         if (V.level >= S.levels.length) V.level = 0;
         const f = document.activeElement?.id;
         document.body.dataset.in = '1';
         head();
         drawing = true;
-        $('#app').innerHTML =
+        const html =
           lost() +
           summer() +
           haltList() +
           (['maison', 'usages'].includes(V.tab) ? ask() : '') +
           T[V.tab]();
+        if (keep === true) {
+          const next = document.createElement('template');
+          next.innerHTML = html;
+          // Ce qu'on est en train de lire reste à la même hauteur, même si le texte au-dessus s'allonge.
+          const spot = scrollY
+            ? [...$('#app').querySelectorAll('h2,h3,li,p')].find(
+                (e) => e.getBoundingClientRect().top >= 0,
+              )
+            : null;
+          const top = spot?.getBoundingClientRect().top;
+          patch($('#app'), next.content);
+          const moved = spot?.isConnected ? spot.getBoundingClientRect().top - top : 0;
+          if (moved) scrollBy(0, moved);
+        } else $('#app').innerHTML = html;
         drawing = false;
         if (f) document.getElementById(f)?.focus({ preventScroll: true });
       };
@@ -2513,7 +2654,7 @@
         if (!D) return;
         // Redessiner entre l'appui et le relâchement ferait perdre le clic.
         if (press) stale = true;
-        else busy() ? head() : render();
+        else busy() ? head() : render(true);
       };
       const login = (msg = '', first = false) => {
         D = null;

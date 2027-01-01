@@ -137,9 +137,10 @@ Ils servent à la mise en route, et à chaque changement dans la maison : voir p
 
 ### Énergie
 
-![Onglet Énergie : puissance prévue et part de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
+![Onglet Énergie : puissance en ce moment et part de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
 
-En haut, la puissance prévue face à ta limite. Puis un graphique au choix pour toute la maison, et un autre pour chaque
+En haut, ce que la maison consomme en ce moment, face à ta limite, avec une couleur par appareil. « Réservé en plus » :
+la puissance gardée pour un chauffage qui démarre, ou qui fait une courte pause. Puis un graphique au choix pour toute la maison, et un autre pour chaque
 pièce : watts en direct, cadran de 24 h, heures creuses et pleines, anneaux, 14 jours, températures. Le coût s'affiche si
 tes prix sont saisis.
 
@@ -212,7 +213,7 @@ Thermopilote ajoute cinq cartes à Gladys :
 
 - **Maison** : le dessin de ta maison, la température de chaque pièce et la température demandée (« Cible »), heures
   creuses ou pleines, et le mode. Les boutons de mode apparaissent en gestion manuelle.
-- **Énergie et chauffe-eau** : puissance prévue, puissance encore disponible, total lu au compteur, et l'état de chaque
+- **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque
   pièce ou un graphique.
 - **Absence** : départ, retour, heure de relance et choix du hors-gel.
 - **Une pièce ou le chauffe-eau** : tu choisis laquelle dans les réglages de la carte.

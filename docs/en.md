@@ -119,7 +119,7 @@ heater really is heating. You can change the temperature until the next mode cha
 
 ### Énergie (energy)
 
-![Energy tab: planned power and share of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
+![Energy tab: power right now and share of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
 
 Planned power against your limit, then a chart of your choice for the whole home and for each room. Costs are shown when your
 prices are known. Below: the power, priority and forced stop of each device. Energy use comes from the power measured by each
@@ -168,7 +168,7 @@ The pictures in this part come from a real Gladys dashboard, in French, filled w
 Thermopilote adds five cards to Gladys:
 
 - **Home**: the drawing of your home, each room's temperature and target, off-peak or peak hours, and the mode.
-- **Energy and water heater**: planned power, power still available, total read on the meter, and the state of each room
+- **Energy and water heater**: power right now, power still available, and the state of each room
   or a chart.
 - **Absence**: departure, return, restart time and frost protection.
 - **One room or the water heater**: pick which one in the card settings.

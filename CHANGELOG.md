@@ -12,6 +12,13 @@ Les changements visibles de Thermopilote. Le format suit
   quelques secondes, et remonte en deux minutes environ s'il ralentit. Avant, jamais moins de 5 minutes.
 - Le compteur est lu aussi souvent que les fenêtres, toutes les 5 secondes au départ. Si un four fait dépasser la
   puissance, un chauffage est coupé sans attendre la lecture suivante, même si un autre vient de changer.
+- Onglet Énergie : la grande valeur est la vraie consommation de la maison. La puissance réservée est écrite à part.
+  Pareil sur la carte Énergie du tableau de bord.
+
+### Fixed
+
+- Barre de puissance : chaque appareil a sa couleur et son nom, même quand son morceau est étroit.
+- L'interface ne monte et ne descend plus quand les valeurs changent, et les lignes gardent leur ordre.
 
 ## [0.1.54] - 2027-01-01
 

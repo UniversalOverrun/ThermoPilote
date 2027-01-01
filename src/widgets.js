@@ -785,13 +785,22 @@ const energy = withLive((s, { settings }) => {
     .join('\n');
   return {
     components: [
-      {
-        type: 'value',
-        label: T('Conso prévue', 'Expected use'),
-        value: Math.round(power.total),
-        unit: 'W',
-        color: power.over ? 'danger' : 'primary',
-      },
+      // Une seule consommation : celle du compteur. Sans lui, ce qui est prévu.
+      power.meter == null
+        ? {
+            type: 'value',
+            label: T('Conso prévue', 'Expected use'),
+            value: Math.round(power.total),
+            unit: 'W',
+            color: power.over ? 'danger' : 'primary',
+          }
+        : {
+            type: 'value',
+            label: T('En ce moment', 'Right now'),
+            value: Math.round(power.meter),
+            unit: 'W',
+            color: power.over ? 'danger' : 'primary',
+          },
       {
         type: 'value',
         // 15 caractères au plus : au-delà, un téléphone coupe le libellé.
@@ -799,16 +808,6 @@ const energy = withLive((s, { settings }) => {
         value: waiting ? `≈ ${watts(power.guess).slice(0, -2)}` : Math.round(power.left),
         unit: 'W',
       },
-      ...(power.meter == null
-        ? []
-        : [
-            {
-              type: 'value',
-              label: T('Lu au compteur', 'On the meter'),
-              value: Math.round(power.meter),
-              unit: 'W',
-            },
-          ]),
       ...(image
         ? brief
           ? [{ type: 'text', variant: 'body', text: cut(brief, 300) }]

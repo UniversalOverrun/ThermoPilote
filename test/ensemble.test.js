@@ -729,6 +729,10 @@ test('compteur en retard : puissance disponible estimée ; libellés des cases j
   const late = await WIDGETS.energie.get({ snapshot: () => s }, { settings: {} });
   const tile = late.components.find((c) => c.label?.fr === 'Dispo estimé');
   assert.match(tile.value, /^≈ 2.600$/);
+  // Une seule consommation, celle du compteur.
+  const now = late.components.filter((c) => c.type === 'value').map((c) => c.label.fr);
+  assert.deepEqual(now, ['En ce moment', 'Dispo estimé']);
+  assert.equal(late.components[0].value, Math.round(s.live.decision.power.meter));
   assert.match(JSON.stringify(late), /Compteur en retard : j’attends/);
   for (const [model, settings] of [
     ['energie', {}],
