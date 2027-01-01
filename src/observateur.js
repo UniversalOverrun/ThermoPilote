@@ -406,6 +406,10 @@ export function createObserver({
       config,
       heating: heatingNow,
       others: memory.others,
+      // Température demandée au passage d'avant : celle de maintenant dépend des fenêtres.
+      targets: Object.fromEntries(
+        (live?.decision.heaters ?? []).flatMap((h) => h.rooms.map((id) => [id, h.target])),
+      ),
       now,
     });
     const { doors, sensors: doorSensors } = readDoors({ house, index, now });
@@ -522,7 +526,8 @@ export function createObserver({
           helped: neighbours(house, room).some(
             ({ room: r }) => (heats[r.id] ?? 0) > 0.2 && !others[r.id] && measured[r.id] > t,
           ),
-          airing: airing(room),
+          // Refermée, une pièce qui a chuté vite remonte seule : ce n'est pas un appoint.
+          airing: airing(room) || (Boolean(windows.quick[room.id]) && !before),
         },
         now,
       );
@@ -535,8 +540,9 @@ export function createObserver({
             : `${room.name} : plus d’autre chaleur, l’apprentissage reprend`,
         );
     }
-    // Ce que la pièce vaut pour apprendre : rien si la fenêtre est ouverte ou si autre chose la chauffe.
-    const unusual = (room) => airing(room) || others[room.id];
+    // Ce que la pièce vaut pour apprendre : rien si la fenêtre est ouverte, si la pièce vient de chuter vite, ou si
+    // autre chose la chauffe.
+    const unusual = (room) => airing(room) || windows.quick[room.id] || others[room.id];
     for (const room of house.rooms) {
       const heaters = itemsOf(house, room, 'heater');
       if (heaters.length)
@@ -1983,7 +1989,12 @@ export function createObserver({
       const plain = normalizeConfig();
       const own = Object.keys(labels).filter((k) => before[k] !== plain[k]);
       const lost = own.filter((k) => config[k] === plain[k]);
-      if (!lost.length || own.some((k) => config[k] === before[k])) return null;
+      // Tout effacé, ou presque : un réglage gardé ou recoché à la main n'empêche pas de proposer les autres.
+      if (
+        !lost.length ||
+        (lost.length < own.length && (lost.length < 3 || lost.length * 2 <= own.length))
+      )
+        return null;
       // Effacés avec d'autres réglages, ces deux-là reviennent tout de suite : sans eux, le chauffage
       // resterait figé, ou repartirait en été.
       const vital = lost.filter((k) => ['control', 'summer'].includes(k));

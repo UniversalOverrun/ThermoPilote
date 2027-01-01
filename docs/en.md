@@ -285,7 +285,7 @@ Heating may restart hours earlier on purpose, when electricity is cheaper; the c
 - **Silent sensor**: replaced by an estimate from the neighbouring rooms ("≈"). An open room counts more than stairs, a door
   or a wall. With no reading nearby, the room heats 15 min per hour, with an alert.
 - **Window**: pick its sensor by touching the window on the plan. Heating stops after 5 seconds by default. Without a sensor,
-  a fast temperature drop pauses the room.
+  a fast temperature drop, down below the requested temperature, pauses the room.
 - **Inside door**: a sensor is optional. Left open for 5 minutes towards a cooler room, the room is not heated above its
   neighbour, and never below its own Eco. You can also choose to be told only.
 - **Something else heats the room** (extra heater, tumble dryer, oven, strong sun): when a room clearly warms up with its

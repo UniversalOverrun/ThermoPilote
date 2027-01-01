@@ -65,10 +65,16 @@ function climbedFrom(list) {
  * Chute rapide : `heating` dit si la pièce chauffe en ce moment. Dans l'heure qui suit l'arrêt du
  * radiateur, ou quand la pièce revient d'un pic de chaleur (soleil, porte ouverte sur une pièce plus
  * chaude), il faut une chute deux fois plus forte pour croire à une fenêtre. Montée sans son radiateur
- * (sèche-linge, douche, four), elle doit en plus passer sous sa température d'avant. `memory` garde
- * les dernières mesures et la pause en cours de la pièce.
+ * (sèche-linge, douche, four), elle doit en plus passer sous sa température d'avant. Au-dessus de `target`, la
+ * température demandée, le radiateur est éteint de toute façon : rien n'est annoncé, `memory.fastAt` garde seulement
+ * l'heure de la chute, pour ne rien en apprendre. `memory` garde les dernières mesures et la pause en cours.
  */
-export function detectDrop(memory, t, { drop, pause, heating = false, other = false }, now) {
+export function detectDrop(
+  memory,
+  t,
+  { drop, pause, heating = false, other = false, target = null },
+  now,
+) {
   if (heating || other) memory.hotAt = now;
   if (heating) memory.ranAt = now;
   if (memory.since) {
@@ -97,6 +103,8 @@ export function detectDrop(memory, t, { drop, pause, heating = false, other = fa
   const rose = memory.rose && now - memory.rose.at < USUAL ? memory.rose : null;
   if (rose && t >= rose.from - BACK) return false; // elle ne fait que revenir où elle était
   if (top - t < drop * (cooling || peak || rose ? 2 : 1) - 1e-6) return false;
+  memory.fastAt = now;
+  if (target !== null && t >= target) return false;
   Object.assign(memory, { since: now, from: top, low: t, points: [] });
   return true;
 }
@@ -109,7 +117,8 @@ export const openings = (house, room) =>
 
 /**
  * { [pièce]: { open, by, since, why } } et la liste des capteurs d'ouverture à vérifier. `next` : instant où
- * une fenêtre qui vient de s'ouvrir coupera le chauffage, null s'il n'y en a pas.
+ * une fenêtre qui vient de s'ouvrir coupera le chauffage, null s'il n'y en a pas. `quick` : pièces qui viennent de
+ * chuter vite, fenêtre annoncée ou non. `targets` : température demandée de chaque pièce.
  */
 export function readWindows({
   house,
@@ -120,9 +129,11 @@ export function readWindows({
   heating = {},
   others = {},
   drops = {},
+  targets = {},
   now,
 }) {
   const rooms = {};
+  const quick = {};
   const sensors = [];
   let next = null;
   for (const room of house.rooms) {
@@ -170,6 +181,7 @@ export function readWindows({
           heating: Boolean(heating[room.id]),
           // Un chauffage d'appoint qu'on éteint fait le même effet qu'un radiateur.
           other: Boolean(others[room.id]?.since),
+          target: targets[room.id] ?? null,
         },
         now,
       )
@@ -180,6 +192,7 @@ export function readWindows({
         since: state.since,
         why: 'Chute rapide de température, fenêtre sans doute ouverte',
       };
+    if (now - (state.fastAt ?? -Infinity) < config.window_pause * MIN) quick[room.id] = true;
   }
-  return { rooms, sensors, next };
+  return { rooms, quick, sensors, next };
 }

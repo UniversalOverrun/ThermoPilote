@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { otherHeat } from '../src/appoint.js';
-import { detectDrop } from '../src/fenetres.js';
+import { detectDrop, readWindows } from '../src/fenetres.js';
+import { normalizeConfig } from '../src/reglages.js';
 
 const MIN = 60e3;
 /** Joue des mesures toutes les 5 minutes. `steps` : [minutes, °C/h, options]. Rend { seen, end, t }. */
@@ -157,4 +158,38 @@ test('sèche-linge ou douche : la fin de la chaleur n’est pas une fenêtre ouv
       [15, -6],
     ]) > 180,
   );
+});
+
+test('fenêtre sans capteur : au-dessus de la température demandée, rien n’est annoncé ni appris', () => {
+  const room = { id: 'p', name: 'Palier', l: 0, x: 0, y: 0, w: 4, h: 4 };
+  const house = {
+    rooms: [room],
+    items: [{ id: 'f', k: 'window', l: 0, x: 2, y: 0, v: 0, dev: '' }],
+  };
+  const fall = (from, to, target) => {
+    const memory = {};
+    const seen = { open: null, quick: false };
+    for (let m = 0; m < 120; m++) {
+      const t = m < 60 ? from : Math.max(to, from - (m - 60) * 0.1);
+      const { rooms, quick } = readWindows({
+        house,
+        index: { features: {} },
+        measured: { p: Math.round(t * 10) / 10 },
+        memory,
+        config: normalizeConfig(),
+        targets: { p: target },
+        now: m * MIN,
+      });
+      if (rooms.p) seen.open ??= t;
+      seen.quick ||= Boolean(quick.p);
+    }
+    return seen;
+  };
+  // Appoint éteint : la pièce redescend vite, mais reste au-dessus de sa cible.
+  assert.deepEqual(fall(23, 20.5, 20), { open: null, quick: true });
+  // Vraie fenêtre : elle passe sous la cible, même partie de plus haut.
+  assert.ok(fall(20, 15, 20).open > 18.8);
+  assert.ok(fall(21.5, 15, 20).open > 19.7);
+  // Température demandée inconnue : comme avant.
+  assert.ok(fall(23, 20.5, null).open > 21);
 });

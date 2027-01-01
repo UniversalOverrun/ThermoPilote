@@ -292,6 +292,32 @@ test('réglages effacés par la page de Gladys : la commande et l’été revien
   assert.equal(saved.length, 1);
 });
 
+test('page de Gladys aux valeurs par défaut, commande recochée à la main : les autres réglages sont proposés', async () => {
+  const observer = createObserver({
+    store: { read: async (k, d) => d, write: async () => {} },
+    base: '',
+    log: silent,
+  });
+  await observer.load();
+  const labels = Object.fromEntries(
+    ['control', 'look', 'max_power', 'margin', 'min_on', 'min_off'].map((k) => [k, { label: k }]),
+  );
+  const mine = { control: true, look: 'epure', max_power: 9000, min_on: 11, min_off: 12 };
+  const pass = async (change) => {
+    await observer.setConfig(mine);
+    const before = observer.config;
+    await observer.setConfig(change);
+    await observer.noteConfig(before, labels);
+    const { lost } = observer.snapshot();
+    await observer.settleLost(false);
+    return lost?.lines.length ?? 0;
+  };
+  assert.equal(await pass({ control: true }), 4);
+  // Un ou deux réglages remis par défaut exprès : rien à proposer.
+  assert.equal(await pass({ ...mine, look: undefined }), 0);
+  assert.equal(await pass({ ...mine, min_on: undefined, min_off: undefined }), 0);
+});
+
 test('ordre en cours : il compte comme l’état réel, le temps d’être confirmé', () => {
   const now = Date.now();
   const house = maison();

@@ -399,8 +399,8 @@ allumée sans fin.
 
 - **Fenêtre avec capteur** : choisis-le en touchant la fenêtre sur le plan. Le chauffage est coupé après 5 secondes au
   départ, et reprend après la fermeture, une fois passée sa durée minimale d'arrêt.
-- **Fenêtre sans capteur** : une chute rapide de température met la pièce en pause. Coche « Cette fenêtre ne s'ouvre
-  jamais » pour l'éviter.
+- **Fenêtre sans capteur** : une chute rapide de température, jusque sous la température demandée, met la pièce en pause.
+  Au-dessus, le chauffage est déjà éteint : rien n'est annoncé. Coche « Cette fenêtre ne s'ouvre jamais » pour l'éviter.
 - **Porte** : un capteur d'ouverture est facultatif, à choisir en touchant la porte sur le plan. Ouverte plus de
   5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous son Éco. Tu peux
   choisir d'être seulement prévenu. Une porte vers dehors compte comme une fenêtre.
