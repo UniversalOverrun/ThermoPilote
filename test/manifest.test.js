@@ -52,3 +52,14 @@ test("le bouton d'ouverture vise le dépôt avec les mêmes majuscules que le ma
   const source = await read('src/widgets.js');
   assert.equal(source.match(/github\.io\/([^/]+)\/ouvrir\.html/)[1], repo);
 });
+
+test('port de l’interface : affiché par Gladys, sans son bouton « Ouvrir » faux depuis Gladys Plus', async () => {
+  const text = await readFile(
+    new URL('../gladys-assistant-integration.json', import.meta.url),
+    'utf8',
+  );
+  const [port] = JSON.parse(text).containers.find((c) => c.name === 'interface').ports;
+  assert.equal(port.browsable, false);
+  assert.equal(port.name, 'interface');
+  assert.ok(text.includes('{{port:interface}}'));
+});

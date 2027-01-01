@@ -45,9 +45,6 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 If the full address is missing, type the IP address of your Gladys followed by the number shown. It is in Gladys:
 **Settings**, **System**.
 
-The **Open** button of the Supervision tab only works if you opened Gladys through its local address. Through Gladys Plus,
-it leads to a wrong address.
-
 ### 2. Sign in with a Gladys account
 
 ![First opening: email, password, button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)

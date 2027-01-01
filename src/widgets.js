@@ -55,7 +55,7 @@ const button = (label, key, extra = {}) => ({
 
 // Gladys n'accepte que des liens https : cette page renvoie vers l'adresse écrite après le « # »,
 // que le navigateur n'envoie pas. GitHub Pages distingue les majuscules : garder « ThermoPilote ».
-// Le bouton « Ouvrir » de Gladys, lui, se trompe depuis Gladys Plus.
+// Le bouton « Ouvrir » de Gladys, lui, se trompe depuis Gladys Plus : `browsable: false` le retire.
 const DOOR = 'https://universaloverrun.github.io/ThermoPilote/ouvrir.html#';
 const openButton = (site) => ({
   type: 'button',

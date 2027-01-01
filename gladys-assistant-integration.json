@@ -66,8 +66,8 @@
         "fr": "Pour commencer"
       },
       "description": {
-        "en": "By default it reads and explains, and controls nothing until you tick \"Control the devices\".\nOpen the interface on your home network. Its address is shown at the top of this page right after the installation. Otherwise, type the IP address of your Gladys (Settings, System) followed by :{{port:interface}}. Through Gladys Plus, the Open button of the Supervision tab leads to a wrong address: use the one shown here, or the button of the Home card.\nThese settings are also in the interface, Settings tab. If you changed them there, leave this page and open it again from the integration list before saving. Do not refresh it with F5: Gladys would show default values.",
-        "fr": "Au départ elle lit et explique, sans rien commander tant que « Commander les appareils » n'est pas coché.\nOuvre l'interface sur le réseau de la maison. Son adresse est écrite en haut de cette page, dès l'installation. Sinon, tape l'adresse IP de ta Gladys (Paramètres, Système, « IP Hôte ») suivie de :{{port:interface}}. Depuis Gladys Plus, le bouton « Ouvrir » de l'onglet Supervision mène à une mauvaise adresse : utilise celle d'ici, ou le bouton de la carte Maison.\nCes réglages sont aussi dans l'interface, onglet Réglages. Si tu les as changés là-bas, quitte cette page puis rouvre-la depuis la liste des intégrations avant d'enregistrer. Ne l'actualise pas avec F5 : Gladys afficherait des valeurs par défaut."
+        "en": "By default it reads and explains, and controls nothing until you tick \"Control the devices\".\nOpen the interface on your home network. Its address is shown at the top of this page right after the installation. Otherwise, type the IP address of your Gladys (Settings, System) followed by :{{port:interface}}. The button of the Home card leads there too.\nThese settings are also in the interface, Settings tab. If you changed them there, leave this page and open it again from the integration list before saving. Do not refresh it with F5: Gladys would show default values.",
+        "fr": "Au départ elle lit et explique, sans rien commander tant que « Commander les appareils » n'est pas coché.\nOuvre l'interface sur le réseau de la maison. Son adresse est écrite en haut de cette page, dès l'installation. Sinon, tape l'adresse IP de ta Gladys (Paramètres, Système, « IP Hôte ») suivie de :{{port:interface}}. Le bouton de la carte Maison y mène aussi.\nCes réglages sont aussi dans l'interface, onglet Réglages. Si tu les as changés là-bas, quitte cette page puis rouvre-la depuis la liste des intégrations avant d'enregistrer. Ne l'actualise pas avec F5 : Gladys afficherait des valeurs par défaut."
       }
     },
     {
@@ -1096,9 +1096,10 @@
           "container_port": 8080,
           "name": "interface",
           "label": {
-            "en": "Thermopilote interface",
-            "fr": "Interface Thermopilote"
-          }
+            "en": "Interface port",
+            "fr": "Port de l'interface"
+          },
+          "browsable": false
         }
       ]
     }

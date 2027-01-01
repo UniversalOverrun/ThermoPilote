@@ -31,9 +31,6 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 Si l'adresse complète n'y est pas, tape l'adresse IP de ta Gladys suivie du numéro indiqué. Tu la trouves dans Gladys :
 **Paramètres**, **Système**, « IP Hôte ».
 
-Le bouton **Ouvrir** de l'onglet Supervision marche seulement si tu as ouvert Gladys par son adresse locale. Depuis Gladys
-Plus, il mène à une mauvaise adresse.
-
 ### 2. Se connecter avec un compte Gladys
 
 ![Première ouverture : e-mail, mot de passe, bouton Se connecter](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)

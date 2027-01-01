@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Removed
+
+- Onglet Supervision : plus de bouton « Ouvrir Interface Thermopilote ». Gladys le construit avec l'adresse de la page
+  ouverte, fausse depuis Gladys Plus. Le port reste affiché, et la bonne adresse est dans l'onglet Configuration.
+
 ## [0.1.49] - 2027-01-01
 
 ### Added

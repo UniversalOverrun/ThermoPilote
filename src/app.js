@@ -155,7 +155,7 @@ export async function createApp({
             fr: 'À faire : ouvrir l’interface et t’y connecter avec un compte Gladys',
             en: 'To do: open the interface and sign in with a Gladys account',
           };
-    // Écrite ici parce que le bouton « Ouvrir » de Gladys se trompe depuis Gladys Plus.
+    // Écrite ici parce que le bouton « Ouvrir » de Gladys, retiré, se trompait depuis Gladys Plus.
     // Avant la liaison aussi : c'est là qu'on en a le plus besoin.
     const message = s.site
       ? {
