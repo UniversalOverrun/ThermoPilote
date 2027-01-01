@@ -383,6 +383,7 @@ export function chillShare(memory = { v: 0, at: null }, open, now) {
   return { v: memory.v * stays + (open ? HOLDS * (1 - stays) : 0), at: now };
 }
 
+const SURE = 30; // confiance en dessous de laquelle une estimation ne vaut rien
 const AGREE = 0.5; // °C d'écart entre voisines : elles se confirment
 const DISAGREE = 3; // °C : elles se contredisent
 
@@ -411,7 +412,8 @@ export function estimate(
   let known = (r) => has(r) && !airing(r);
   let open = (r) => !airing(r);
   let near = reach(house, room, known, open);
-  if (!near.length) {
+  // Rien d'assez proche sans elles : une pièce aérée ou chauffée par autre chose vaut mieux que rien.
+  if (!near.some((n) => n.doubt <= 100 - SURE)) {
     [known, open] = [has, () => true];
     near = reach(house, room, known);
   }
@@ -420,7 +422,7 @@ export function estimate(
     offsets[`${room.id}>${n.room.id}`] ? { ...n, doubt: Math.max(10, n.doubt - 10) } : n,
   );
   const best = 100 - Math.min(...near.map((n) => n.doubt));
-  if (!near.length || best < 30) return null;
+  if (!near.length || best < SURE) return null;
   const links = network(house, room, known, open, { measured, offsets, heats, powers, outside });
   const { offset, vmc, heat, shares } = settle(links, room, known);
   const parts = [...shares].map(([r, share]) => ({ room: r, share }));

@@ -371,6 +371,13 @@ test('palier et salle de bain sans capteur : chambre, puis salon par l’escalie
     offsets: { 'bain>salon': { v: 1, n: 1e4 } },
   });
   assert.equal(known.t, 20);
+  // La seule pièce proche est chauffée par autre chose : elle sert quand même, plutôt que rien.
+  const trio = { rooms: [0, 1, 2].map((i) => room('r' + i, 0, i * 3, 0, 3, 3)), items: [] };
+  const spoiled = estimate(trio, trio.rooms[0], {
+    measured: { r1: 21, r2: 18 },
+    airing: (r) => r.id === 'r1',
+  });
+  assert.equal(spoiled?.from.startsWith('r1'), true);
   // Deux murs à traverser : trop loin, mieux vaut la chauffe courte et l'alerte.
   const row = { rooms: [0, 1, 2].map((i) => room('r' + i, 0, i * 3, 0, 3, 3)), items: [] };
   assert.equal(estimate(row, row.rooms[0], { measured: { r2: 20 } }), null);

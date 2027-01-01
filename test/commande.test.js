@@ -212,6 +212,23 @@ test('Gladys coupée : aucun ordre, puis la commande reprend seule', async () =>
   assert.ok(w.peak <= 3500);
 });
 
+test('capteurs absents un instant : ni alerte, ni chauffe courte, la dernière température sert encore', async () => {
+  const { w, observer, faults } = await vie({});
+  await w.run(20);
+  const before = observer.snapshot().live.temps.salon.t;
+  const orders = w.orders.length;
+  w.mute = ['salon', 'cuisine', 'chambre'];
+  await w.run(2, () => {
+    const { salon } = observer.snapshot().live.temps;
+    assert.ok(Math.abs(salon.t - before) < 1);
+    assert.ok(!faults().some((t) => /aucune température/.test(t)));
+  });
+  w.mute = [];
+  await w.run(1);
+  assert.equal(observer.snapshot().live.temps.salon.estimated, undefined);
+  assert.ok(w.orders.length - orders <= 2);
+});
+
 test('aucune température : jamais allumé sans fin, chauffe courte chaque heure et alerte', async () => {
   const { w, faults } = await vie({});
   w.mute = ['salon', 'cuisine', 'chambre'];

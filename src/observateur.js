@@ -134,6 +134,7 @@ const JOURNAL = { days: WEEK, alerts: 30 * 24 * HOUR, most: 4000 };
 const calm = (text) =>
   text.replace(/minimale encore \d+ min/, 'minimale').replace(/encore \d+ min/, 'minimal');
 const FULL = 10 * MIN; // entre deux lectures de tous les appareils de Gladys
+const STILL = 15 * MIN; // température gardée quand plus rien ne répond : elle change peu en si peu de temps
 const FRESH = MIN; // une lecture de Gladys plus récente peut resservir
 const AGAIN = 6e3; // un ordre envoyé est vérifié peu après
 const HISTORY = 288; // 24 heures, un point toutes les 5 minutes
@@ -232,6 +233,7 @@ export function createObserver({
   let resume = null; // fin d'une coupure qui réarme un radiateur
   let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
   let peeking = false;
+  const lastTemps = {}; // dernière température trouvée, pièce par pièce
   let overAt = 0; // dernière valeur du compteur au-dessus de la limite, déjà traitée
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
@@ -609,8 +611,16 @@ export function createObserver({
           outside: air,
           silentDays: own.length ? Math.min(...own.map((s) => s.days)) : 0,
         });
-        temps[room.id] = guess ? { ...guess, estimated: true } : { t: null };
+        // Un capteur peut manquer le temps d'une lecture : la dernière température connue sert encore un peu.
+        const kept = lastTemps[room.id];
+        temps[room.id] = guess
+          ? { ...guess, estimated: true }
+          : kept && now - kept.at < STILL
+            ? { ...kept.temp, estimated: true, confidence: kept.temp.confidence ?? 30 }
+            : { t: null };
+        if (!guess) continue;
       }
+      lastTemps[room.id] = { at: now, temp: temps[room.id] };
     }
     learnOffsets(memory.offsets, pairs, measured, now, heats);
 

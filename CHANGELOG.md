@@ -10,6 +10,14 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Onglet Maison de l'interface : même image que sur la carte Maison du tableau de bord, avec les noms et les températures
   sur les côtés, reliés à leur pièce. Sur un téléphone, ils sont au-dessus et au-dessous de la maison.
+- Onglet Énergie : la marge de sécurité déjà retirée est écrite sous « Encore libre ».
+
+### Fixed
+
+- Capteurs sans réponse un instant : la dernière température connue sert encore 15 minutes, au lieu d'annoncer tout de
+  suite une pièce sans température.
+- Pièce sans capteur : si sa voisine est aérée ou chauffée par un appoint et qu'aucune autre n'est assez proche, cette
+  voisine sert quand même à l'estimation.
 
 ## [0.1.55] - 2027-01-01
 
