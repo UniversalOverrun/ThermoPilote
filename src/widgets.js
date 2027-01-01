@@ -641,7 +641,7 @@ const energy = withLive((s, { settings }) => {
     ...held,
   ]
     .filter(Boolean)
-    .join(' ');
+    .join('\n');
   return {
     components: [
       {
