@@ -371,6 +371,7 @@ export function drawStateGraph(kind, { name, use, ranges, now, look: lookName })
 
 /** Les mêmes graphiques pour toute la maison, avec une couleur par pièce. */
 export const HOUSE_GRAPHS = {
+  total: 'Consommation totale de la maison',
   direct: 'Consommation en ce moment, par pièce',
   cadran: 'Cadran 24 h par pièce',
   anneau: 'Part de chaque pièce sur 7 jours',
@@ -644,6 +645,38 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     630,
     (r) => cost(costOf(r.use.days.slice(-count))),
   )}</svg>`;
+}
+
+/**
+ * Tout ce que voit le compteur général : aujourd'hui, hier et 7 derniers jours, heures creuses et pleines
+ * à part. `use` : bilan de useOf.
+ */
+export function drawTotal({ use, look: lookName, sign }) {
+  const look = lookOf(lookName);
+  const g = look.graph;
+  const [strong, plain, soft] = look.ink;
+  const text = (x, y, value, size, color, more = '') =>
+    `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" fill="${color}" ${more}>${esc(value)}</text>`;
+  const bold = 'font-weight="700"';
+  const end = 'text-anchor="end"';
+  const block = ([title, part], i) => {
+    const y = 24 + i * 174;
+    const line = (n, label, value, cost, color) =>
+      `<rect x="392" y="${y + 44 + n * 48}" width="10" height="32" rx="5" fill="${color}"/>${text(414, y + 70 + n * 48, label, 28, plain)}${text(790, y + 70 + n * 48, `${kwh(value)} kWh`, 30, strong, `${bold} ${end}`)}${text(W - 30, y + 70 + n * 48, money(cost, sign), 30, plain, end)}`;
+    const share = part.kwh > 0 ? part.hc / part.kwh : 0;
+    const wide = W - 30 - 392;
+    const bar =
+      part.kwh > 0
+        ? `<rect x="392" y="${y + 20}" width="${wide}" height="12" rx="6" fill="${g.hp}"/>${share > 0 ? `<rect x="392" y="${y + 20}" width="${r1(Math.max(12, share * wide))}" height="12" rx="6" fill="${g.hc}"/>` : ''}`
+        : `<rect x="392" y="${y + 20}" width="${wide}" height="12" rx="6" fill="${g.track}"/>`;
+    return `${i ? `<path d="M30 ${y - 8}H${W - 30}" stroke="${g.track}" stroke-width="2"/>` : ''}${text(30, y + 34, title, 28, soft)}${text(30, y + 88, `${kwh(part.kwh)} kWh`, 50, strong, bold)}${text(30, y + 130, money(part.cost, sign), 36, plain, bold)}${bar}${line(0, 'Heures creuses', part.hc, part.costHc, g.hc)}${line(1, 'Heures pleines', part.hp, part.costHp, g.hp)}`;
+  };
+  const list = [
+    ['Aujourd’hui', use.today],
+    ['Hier', use.days.at(-2)],
+    ['7 derniers jours', use.week],
+  ];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(HOUSE_GRAPHS.total)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${list.map(block).join('')}</svg>`;
 }
 
 /**

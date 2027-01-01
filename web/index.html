@@ -1427,6 +1427,7 @@
         }
       };
       const ALL = [
+        ['total', 'Total de la maison'],
         ['direct', 'En direct'],
         ['cadran', 'Cadran 24 h'],
         ['anneau', 'Part de chaque pièce'],
@@ -1436,7 +1437,7 @@
       ];
       V.all = 'cadran';
       const everyRoom = () => {
-        if (!Object.values(D.use ?? {}).some(Boolean)) return '';
+        if (!D.whole && !Object.values(D.use ?? {}).some(Boolean)) return '';
         setTimeout(() => loadGraph('all', V.all));
         return `<div class="st"><h3>Toute la maison, pièce par pièce</h3><div class="row">${ALL.map(([g, l]) => btn('all:' + g, l, V.all === g)).join('')}</div><div class="graph" data-graph="all" style="max-width:760px">${V.graphs?.all || ''}</div></div>`;
       };

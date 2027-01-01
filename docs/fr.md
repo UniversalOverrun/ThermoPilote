@@ -146,7 +146,8 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   manuelle.
 - **Énergie et chauffe-eau** : consommation prévue avec les ordres du moment, puissance encore
   disponible sous ta limite, total lu au compteur, et l'état de chaque pièce. Dans les
-  réglages de la carte, remplace la liste par un graphique avec une couleur par pièce : **En direct** (watts
+  réglages de la carte, remplace la liste par un graphique avec une couleur par pièce : **Total de la maison** (tout ce que voit le compteur général, en
+  heures creuses et pleines, avec le coût si tes prix sont saisis), **En direct** (watts
   de chaque pièce et du chauffe-eau en ce moment, « ≈ » quand c'est estimé), cadran 24 h,
   parts sur 7 jours, anneaux, barres sur 14 jours ou températures. Au-delà de huit, les dernières pièces
   sont réunies. La carte dit aussi si tu es en heures creuses ou pleines, et jusqu'à quelle heure.

@@ -6,6 +6,14 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Coût de l'électricité à côté des kWh, en euros ou en centimes, sur les cartes et dans l'interface : chaque heure à son
+  prix, hors abonnement. Rien n'est affiché sans prix saisis. Après un changement de prix prévu, les jours passés
+  gardent l'ancien prix.
+- Carte « Énergie et chauffe-eau », graphique « Total de la maison » : aujourd'hui, hier et 7 derniers jours d'après le
+  compteur général, heures creuses et pleines à part, en kWh et en coût.
+
 ## [0.1.38] - 2027-01-01
 
 ### Added

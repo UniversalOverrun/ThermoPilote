@@ -1,3 +1,4 @@
+import { costAt, money, pricesSigned } from '../src/argent.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, maison } from './aide.js';
@@ -30,6 +31,7 @@ import {
   circuitsUsed,
   countUse,
   emptyUse,
+  priceUse,
   joinSpans,
   readPast,
   readSpans,
@@ -57,6 +59,7 @@ import {
 import { houseRest, learnDelay, meterDelay } from '../src/puissance.js';
 import { dropLimit, readWindows } from '../src/fenetres.js';
 import { normalizeConfig, normalizeHouse } from '../src/reglages.js';
+import { CONTRACTS } from '../src/tarif.js';
 
 const now = at('2026-12-30T12:00');
 
@@ -1076,4 +1079,61 @@ test('onglet Apprentissage : écarts, effet du chauffage et nombre de mesures', 
   const flat = { ...pair, s: [0.5, -0.5, 0.25, -0.25] };
   assert.equal(lessonOf(house, cuisine, { 'cuisine>salon': flat }).warms, null);
   assert.ok(trustOf(1008) === 1 && trustOf(0) === 0 && Math.abs(trustOf(72) - 0.54) < 1e-9);
+});
+
+test('coût : prix de chaque heure, historique sans prix, prix corrigé ou changé à une date', () => {
+  const config = normalizeConfig({
+    contract: 'hc',
+    off_peak: '01:00-06:00',
+    price_hc: 0.1,
+    price_hp: 0.2,
+  });
+  const ranges = config.ranges;
+  const start = at('2026-12-30T05:00');
+  const circuits = { p: { on: true, power: 1000, items: ['a'] } };
+  const use = emptyUse();
+  const run = (cost) => {
+    for (let m = 0; m <= 120; m += 5)
+      countUse(use, circuits, { ranges, cost, now: start + m * MIN, watts: () => 0 });
+  };
+  const end = start + 2 * HOUR;
+  const today = () => {
+    const { cost, costHc, costHp } = useOf(use, circuits, ['a'], end).today;
+    return [cost, costHc, costHp].map((v) => v && Math.round(v * 1000) / 1000);
+  };
+  // Sans prix saisi : pas de coût, même à zéro.
+  const none = normalizeConfig({ contract: 'hc', off_peak: '01:00-06:00' });
+  run((t) => costAt(none, {}, t));
+  assert.deepEqual(today(), [null, null, null]);
+  // Prix saisis après coup, puis corrigés.
+  priceUse(use, { ranges, cost: (t) => costAt(config, {}, t) });
+  assert.deepEqual(today(), [0.3, 0.1, 0.2]);
+  const fixed = { ...config, price_hp: 0.4 };
+  priceUse(use, { ranges, cost: (t) => costAt(fixed, {}, t) });
+  assert.deepEqual(today(), [0.3, 0.1, 0.2]);
+  assert.notEqual(pricesSigned(fixed), pricesSigned(config));
+  priceUse(use, { ranges, cost: (t) => costAt(fixed, {}, t), again: true });
+  assert.deepEqual(today(), [0.5, 0.1, 0.4]);
+  // Changement prévu le 31 : le 30 garde l'ancien prix, même recompté.
+  const former = { until: '2026-12-31', contract: 'hc', prices: { price_hc: 0.1, price_hp: 0.2 } };
+  priceUse(use, { ranges, cost: (t) => costAt(fixed, {}, t, former), again: true });
+  assert.deepEqual(today(), [0.3, 0.1, 0.2]);
+  assert.equal(costAt(fixed, {}, at('2026-12-31T12:00'), former), 0.4);
+  // Tempo : une couleur inconnue n'a pas de prix, et l'ancien coût reste.
+  const tempo = normalizeConfig({
+    contract: 'tempo',
+    ...Object.fromEntries(Object.keys(CONTRACTS.tempo.prices).map((k) => [k, 0.3])),
+  });
+  assert.equal(costAt(tempo, {}, end), null);
+  assert.equal(costAt(tempo, { '2026-12-30': 'red' }, end), 0.3);
+  priceUse(use, { ranges, cost: (t) => costAt(tempo, {}, t), again: true });
+  assert.deepEqual(today(), [0.3, 0.1, 0.2]);
+  assert.deepEqual(
+    [money(0.214), money(0.214, '€', { long: true }), money(0.01, '€', { long: true })],
+    ['21 ct', '21 centimes', '1 centime'],
+  );
+  assert.deepEqual(
+    [money(1.5), money(0.999), money(123.4), money(0.2, '£'), money(null)],
+    ['1,50 €', '1,00 €', '123 €', '20 p', ''],
+  );
 });

@@ -14,6 +14,7 @@ import {
   HOUSE_GRAPHS,
   drawGraph,
   drawHouseGraph,
+  drawTotal,
   drawLive,
   STATE_GRAPHS,
   drawState,
@@ -488,7 +489,7 @@ const hourly = (s, power, options) =>
     : money((power / 1000) * s.price, s.tariff.money, options);
 /** Le graphique de toute la maison choisi dans les réglages de la carte, sinon la liste des pièces. */
 const houseGraph = (s, kind) => {
-  if (kind === 'direct' || !Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
+  if (['direct', 'total'].includes(kind) || !Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
   const { rows, temps } = houseRows(s);
   if (!(kind === 'courbe' ? temps : rows).length) return null;
   const ranges = parseRanges(s.cheap.hours);
@@ -659,8 +660,59 @@ const direct = (s) => {
     ],
   };
 };
+/** Carte Énergie, présentation « Total de la maison » : tout ce que voit le compteur général. */
+const total = (s) => {
+  const use = s.whole;
+  if (!use)
+    return {
+      components: [
+        {
+          type: 'text',
+          variant: 'body',
+          text: T(
+            'Choisis d’abord le compteur général dans l’interface, onglet Appareils.',
+            'First pick the main meter in the interface, Devices tab.',
+          ),
+        },
+      ],
+    };
+  const { meter } = s.live.decision.power;
+  const peak = peakOf(s);
+  const perHour = hourly(s, meter, { long: true });
+  const svg = drawTotal({ use, look: s.config.look, sign: s.tariff.money });
+  const said = [
+    peak ? `${peak.long}.` : '',
+    meter === null ? 'Compteur général muet en ce moment.' : `En ce moment : ${watts(meter)}.`,
+    perHour ? `Coût en ce moment : ${perHour} par heure.` : '',
+    use.reading
+      ? 'Historique de Gladys en cours de lecture.'
+      : use.since > s.now - 6 * 24 * HOUR
+        ? `Compté depuis le ${dayClock(use.since)}.`
+        : '',
+  ];
+  return {
+    components: [
+      {
+        type: 'image',
+        key: picture(
+          'maison-total',
+          svg,
+          { now: [s.config.look, localDay(new Date(s.now)), use.reading, priceKey(s)] },
+          s.now,
+        ),
+        fit: 'contain',
+        alt: cut(
+          `Toute la maison. Aujourd’hui : ${kwh(use.today.kwh)} kWh. Hier : ${kwh(use.days.at(-2).kwh)} kWh. 7 derniers jours : ${kwh(use.week.kwh)} kWh.`,
+          200,
+        ),
+      },
+      { type: 'text', variant: 'body', text: cut(said.filter(Boolean).join('\n'), 300) },
+    ],
+  };
+};
 const energy = withLive((s, { settings }) => {
   if (settings?.graph === 'direct') return direct(s);
+  if (settings?.graph === 'total') return total(s);
   const { power, water, waters, heaters } = s.live.decision;
   const tanks = waters.filter((w) => w.dev);
   const name = (h) =>

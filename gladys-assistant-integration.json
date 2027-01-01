@@ -1135,6 +1135,13 @@
               }
             },
             {
+              "value": "total",
+              "label": {
+                "en": "Whole home: today, yesterday, 7 days",
+                "fr": "Total de la maison : jour, hier, 7 jours"
+              }
+            },
+            {
               "value": "direct",
               "label": {
                 "en": "Live: watts of each room",

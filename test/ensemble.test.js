@@ -831,6 +831,7 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   for (const graph of [
     undefined,
     'liste',
+    'total',
     'direct',
     'cadran',
     'anneau',
@@ -842,7 +843,7 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
     const content = data.content ?? data;
     assert.deepEqual(validateWidgetContent(content), [], graph);
     assert.ok(content.components.length <= 8, graph);
-    const wanted = ['direct', 'cadran', 'anneau', 'anneaux', 'barres'].includes(graph);
+    const wanted = ['total', 'direct', 'cadran', 'anneau', 'anneaux', 'barres'].includes(graph);
     assert.equal(
       content.components.some((c) => c.type === 'image'),
       wanted,
@@ -879,6 +880,10 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   assert.match(live.alt.fr ?? live.alt, /^En ce moment : Chauffe-eau .*Salon/);
   assert.match((await api('GET', '/api/graph?of=all&kind=direct')).body.svg, /En ce moment/);
   assert.match((await api('GET', '/api/graph?of=all&kind=barres')).body.svg, /^<svg/);
+  assert.match(
+    (await api('GET', '/api/graph?of=all&kind=total')).body.svg,
+    /Hier.*7 derniers jours/,
+  );
   const count = gladys.fake.sceneEvents.length;
   assert.equal((await api('POST', '/api/alert', {})).status, 200);
   const { key, data } = gladys.fake.sceneEvents.at(-1);

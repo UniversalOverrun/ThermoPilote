@@ -134,6 +134,7 @@ export function createObserver({
     changes: {},
     alerts: {},
     use: emptyUse(),
+    whole: emptyUse(), // toute la maison, d'après le compteur général
   };
   let journal = [];
   let live = null;
@@ -316,6 +317,12 @@ export function createObserver({
         tanks.find((t) => t.id === id)?.config.wh_power ??
         powerOf(house.items.find((i) => i.id === id) ?? {}, memory.power),
     });
+    // Compteur muet : rien n'est compté, et rien n'est inventé.
+    countUse(
+      memory.whole,
+      meter === null ? {} : { [house.meter]: { on: true, power: meter, items: ['meter'] } },
+      { ranges: cheapTime(), cost: costTime(), now },
+    );
     fetchPast(client, index);
 
     // Apprentissage
@@ -667,11 +674,12 @@ export function createObserver({
     const again = memory.priced !== signed;
     if (!again && now - priced < 10 * MIN) return;
     priced = now;
-    priceUse(memory.use, {
-      ranges: cheapTime(),
-      cost: costTime(),
-      again: again && memory.priced !== undefined,
-    });
+    for (const use of [memory.use, memory.whole])
+      priceUse(use, {
+        ranges: cheapTime(),
+        cost: costTime(),
+        again: again && memory.priced !== undefined,
+      });
     memory.priced = signed;
   }
 
@@ -990,6 +998,13 @@ export function createObserver({
           count += 1;
           await readPast(memory.use, key, { ranges: cheapTime(), ...source(key) });
         }
+      while (memory.whole.past[house.meter]?.left && count < 5) {
+        count += 1;
+        await readPast(memory.whole, house.meter, {
+          ranges: cheapTime(),
+          ...source(house.meter),
+        });
+      }
       for (const room of house.rooms) {
         const sensor = itemsOf(house, room, 'sensor').find((i) => i.dev && index.features[i.dev]);
         const ids = itemsOf(house, room, 'heater').map((i) => i.id);
@@ -1566,6 +1581,15 @@ export function createObserver({
             ['wh', ...TANKS].map((id) => [id, useOf(memory.use, circuits, [id], clock())]),
           ),
         },
+        // Toute la maison, null sans compteur général.
+        whole: house.meter
+          ? useOf(
+              memory.whole,
+              { [house.meter]: { power: 0, items: ['meter'] } },
+              ['meter'],
+              clock(),
+            )
+          : null,
         journal: journal.slice(0, 100),
       };
     },
