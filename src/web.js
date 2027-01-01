@@ -68,6 +68,14 @@ export async function createWeb({
   };
   const sessions = new Map();
   let tries = [];
+  let linking = false;
+  // Routes servies sans connexion. Toutes les autres exigent le mot de passe de l'interface.
+  const FREE = ['GET /api/hello', 'POST /api/login', 'POST /api/first'];
+  const TOO_MANY = { status: 429, body: { error: 'Trop d’essais. Réessaie dans 5 minutes.' } };
+  const blocked = (now) => {
+    tries = tries.filter((t) => now - t < TRY_WINDOW);
+    return tries.length >= MAX_TRIES;
+  };
 
   const cookieOf = (req) => /(?:^|;\s*)tp=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1];
   const logged = (req) => {
@@ -88,12 +96,35 @@ export async function createWeb({
     });
 
   const routes = {
+    'GET /api/hello': async () => ({ body: { first: !observer.linked } }),
+    // Première ouverture : un compte Gladys ouvre l'interface et la relie en une fois. Fermée dès que
+    // Gladys est reliée, pour que le mot de passe de l'interface reste la seule entrée.
+    'POST /api/first': async (req) => {
+      const { email, password } = await readJson(req);
+      if (typeof email !== 'string' || typeof password !== 'string' || !email || !password)
+        return { status: 400, body: { error: 'E-mail et mot de passe nécessaires' } };
+      const now = clock();
+      if (blocked(now)) return TOO_MANY;
+      if (observer.linked || linking)
+        return {
+          status: 409,
+          body: { error: 'Gladys est déjà reliée. Utilise le mot de passe de l’interface.' },
+        };
+      linking = true;
+      try {
+        await observer.link(email, password);
+      } catch (e) {
+        if (e.status === 401) tries.push(now);
+        throw Object.assign(e, { status: 400 });
+      } finally {
+        linking = false;
+      }
+      return { body: { ok: true }, cookie: open() };
+    },
     'POST /api/login': async (req) => {
       const { password } = await readJson(req);
       const now = clock();
-      tries = tries.filter((t) => now - t < TRY_WINDOW);
-      if (tries.length >= MAX_TRIES)
-        return { status: 429, body: { error: 'Trop d’essais. Réessaie dans 5 minutes.' } };
+      if (blocked(now)) return TOO_MANY;
       const expected = observer.config.ui_password;
       if (!expected || typeof password !== 'string' || !same(password, expected)) {
         tries.push(now);
@@ -302,7 +333,7 @@ export async function createWeb({
       const route = `${req.method} ${path}`;
       const handler = Object.hasOwn(routes, route) ? routes[route] : null;
       if (!handler) return send(404, { error: 'Page inconnue' });
-      if (route !== 'POST /api/login' && !logged(req))
+      if (!FREE.includes(route) && !logged(req))
         return send(401, { error: 'Connexion nécessaire' });
       const { status = 200, body, cookie, chunks } = await handler(req);
       if (chunks) {

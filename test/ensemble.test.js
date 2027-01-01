@@ -222,6 +222,31 @@ test('cartes avant la liaison : elles expliquent quoi faire', async () => {
   }
 });
 
+test('première ouverture : un compte Gladys ouvre l’interface, tant que Gladys n’est pas reliée', async () => {
+  const mine = cookie;
+  cookie = '';
+  assert.deepEqual((await api('GET', '/api/hello')).body, { first: true });
+  assert.equal((await api('POST', '/api/first', { email: 'a@b.c' })).status, 400);
+  const faux = await api('POST', '/api/first', { email: 'a@b.c', password: 'faux' });
+  assert.equal(faux.status, 400);
+  assert.match(faux.body.error, /refusé/);
+  assert.equal((await api('GET', '/api/state')).status, 401);
+  // Deux envois en même temps : une seule clé est créée.
+  const both = await Promise.all(
+    [1, 2].map(() => api('POST', '/api/first', { email: 'a@b.c', password: 'bon' })),
+  );
+  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
+  assert.equal((await api('GET', '/api/state')).body.linked, true);
+  // Reliée : la porte est fermée, même avec un bon compte.
+  cookie = '';
+  assert.deepEqual((await api('GET', '/api/hello')).body, { first: false });
+  assert.equal((await api('POST', '/api/first', { email: 'a@b.c', password: 'bon' })).status, 409);
+  assert.equal((await api('GET', '/api/state')).status, 401);
+  cookie = mine;
+  assert.equal((await api('POST', '/api/unlink', {})).status, 200);
+  state.revoked.length = 0;
+});
+
 test('liaison : la clé est gardée, pas le mot de passe', async () => {
   const faux = await api('POST', '/api/link', { email: 'a@b.c', password: 'faux' });
   assert.equal(faux.status, 400);

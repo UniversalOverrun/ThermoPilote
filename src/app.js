@@ -152,8 +152,8 @@ export async function createApp({
       : s.linked
         ? { fr: s.error, en: 'Gladys cannot be read' }
         : {
-            fr: 'À faire : relier Gladys, dans l’interface',
-            en: 'To do: link Gladys, in the interface',
+            fr: 'À faire : ouvrir l’interface et t’y connecter avec un compte Gladys',
+            en: 'To do: open the interface and sign in with a Gladys account',
           };
     // Écrite ici parce que le bouton « Ouvrir » de Gladys se trompe depuis Gladys Plus.
     // Avant la liaison aussi : c'est là qu'on en a le plus besoin.

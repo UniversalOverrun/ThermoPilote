@@ -2201,6 +2201,9 @@ export function createObserver({
     get journal() {
       return journal;
     },
+    get linked() {
+      return Boolean(access);
+    },
     get house() {
       return house;
     },

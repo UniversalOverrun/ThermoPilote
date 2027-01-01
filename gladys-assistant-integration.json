@@ -78,8 +78,8 @@
         "fr": "Mot de passe de l'interface"
       },
       "description": {
-        "en": "Created on first start. You can change it.",
-        "fr": "Créé tout seul au premier démarrage. Tu peux le changer."
+        "en": "Needed from the second sign-in. The very first one uses a Gladys account.\nEmpty box? It was created after this page was opened: leave the page, then open it again from the integration list. Do not refresh it with F5. You can also type your own here and save.",
+        "fr": "Il sert à partir de la deuxième connexion. La toute première se fait avec un compte Gladys.\nCase vide ? Il a été créé après l'ouverture de cette page : quitte-la, puis rouvre-la depuis la liste des intégrations. Ne l'actualise pas avec F5. Tu peux aussi écrire le tien ici et enregistrer."
       }
     },
     {

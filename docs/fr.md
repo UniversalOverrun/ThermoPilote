@@ -21,35 +21,33 @@ appareils ».
 
 Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
-### 1. Trouver le mot de passe et ouvrir l'interface
+### 1. Ouvrir l'interface
 
-![Pages Gladys : onglet Configuration, mot de passe, adresse de l'interface](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
+![Page Gladys : onglet Configuration, adresse de l'interface](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
 
 1. Ouvre l'onglet **Configuration** de l'intégration.
-2. Un mot de passe d'interface a été créé : note-le ou change-le.
-3. L'adresse de l'interface est écrite en haut de cette page, dès l'installation. Ouvre-la depuis le réseau de la maison.
-4. Si l'adresse complète n'y est pas, tape l'adresse IP de ta Gladys suivie du numéro indiqué. Tu la trouves dans Gladys :
-   **Paramètres**, **Système**, « IP Hôte ».
+2. L'adresse de l'interface est écrite en haut de cette page, dès l'installation. Ouvre-la depuis le réseau de la maison.
+
+Si l'adresse complète n'y est pas, tape l'adresse IP de ta Gladys suivie du numéro indiqué. Tu la trouves dans Gladys :
+**Paramètres**, **Système**, « IP Hôte ».
 
 Le bouton **Ouvrir** de l'onglet Supervision marche seulement si tu as ouvert Gladys par son adresse locale. Depuis Gladys
 Plus, il mène à une mauvaise adresse.
 
-### 2. Se connecter
+### 2. Se connecter avec un compte Gladys
 
-![Page de connexion : mot de passe, bouton Entrer](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
-
-1. Tape le mot de passe trouvé dans la Configuration.
-2. Clique sur **Entrer**.
-
-### 3. Relier Gladys
-
-![Relier Gladys : e-mail, mot de passe, bouton Relier](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/relier.png)
+![Première ouverture : e-mail, mot de passe, bouton Se connecter](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
 
 1. Tape l'e-mail d'un compte Gladys.
 2. Tape son mot de passe. Il sert une fois, pour créer une clé d'accès, et n'est pas gardé.
-3. Clique sur **Relier**.
+3. Clique sur **Se connecter**. L'interface s'ouvre et Gladys est reliée.
 
-### 4. Dessiner la maison
+Cette connexion marche une seule fois. Ensuite, ce navigateur reste connecté 30 jours. Après, ou sur un autre appareil,
+tape le mot de passe de l'interface. Il est dans l'onglet **Configuration**, et tu peux le changer.
+
+Case du mot de passe vide ? Quitte la page Configuration, puis rouvre-la depuis la liste des intégrations.
+
+### 3. Dessiner la maison
 
 ![Onglet Plan : outils Pièce, Capteur et Chauffage, et panneau de réglages](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
@@ -59,7 +57,7 @@ Plus, il mène à une mauvaise adresse.
 3. Fais pareil avec **Chauffage**, et avec les portes, fenêtres et escaliers.
 4. Touche un élément du plan : ses réglages s'affichent ici.
 
-### 5. Choisir les appareils
+### 4. Choisir les appareils
 
 ![Onglet Appareils : capteur et contacteur de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
 
@@ -67,7 +65,7 @@ Plus, il mène à une mauvaise adresse.
 2. Choisis le capteur de température de chaque pièce. Tape quelques lettres pour chercher.
 3. Choisis le contacteur de chaque chauffage. Sa mesure de puissance est trouvée toute seule.
 
-### 6. Ajouter les cartes au tableau de bord
+### 5. Ajouter les cartes au tableau de bord
 
 ![Trois cartes : Maison, une pièce, chauffe-eau, avec leurs boutons](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/cartes.png)
 

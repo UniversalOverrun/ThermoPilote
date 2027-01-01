@@ -34,36 +34,34 @@ cards are partly translated.
 
 Follow the numbers on each picture. The home shown is an example. The interface is in French.
 
-### 1. Find the password and open the interface
+### 1. Open the interface
 
-![Gladys pages: Configuration tab, password, address](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
+![Gladys page: Configuration tab, address of the interface](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
 
 1. Open the **Configuration** tab of the integration.
-2. An interface password has been created: write it down or change it.
-3. The address of the interface is shown at the top of this page, right after the installation. Open it from your home
+2. The address of the interface is shown at the top of this page, right after the installation. Open it from your home
    network.
-4. If the full address is missing, type the IP address of your Gladys followed by the number shown. It is in Gladys:
-   **Settings**, **System**.
+
+If the full address is missing, type the IP address of your Gladys followed by the number shown. It is in Gladys:
+**Settings**, **System**.
 
 The **Open** button of the Supervision tab only works if you opened Gladys through its local address. Through Gladys Plus,
 it leads to a wrong address.
 
-### 2. Sign in
+### 2. Sign in with a Gladys account
 
-![Sign-in page](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
-
-1. Type the password found in the Configuration tab.
-2. Click **Entrer**.
-
-### 3. Link Gladys
-
-![Link Gladys: email, password, button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/relier.png)
+![First opening: email, password, button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
 
 1. Type the email of a Gladys account.
 2. Type its password. It is used once to create an access key and is not kept.
-3. Click **Relier**.
+3. Click **Se connecter**. The interface opens and Gladys is linked.
 
-### 4. Draw your home
+This works only once. This browser then stays signed in for 30 days. After that, or on another device, type the interface
+password. It is in the **Configuration** tab, and you can change it.
+
+Empty password box? Leave the Configuration page, then open it again from the integration list.
+
+### 3. Draw your home
 
 ![Plan tab: room, sensor and heater tools, settings panel](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
@@ -73,7 +71,7 @@ it leads to a wrong address.
 3. Do the same with **Chauffage** (heater), doors, windows and stairs.
 4. Touch anything on the plan to see its settings here.
 
-### 5. Pick the devices
+### 4. Pick the devices
 
 ![Devices tab: sensor and switch of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
 
@@ -81,7 +79,7 @@ it leads to a wrong address.
 2. Pick the temperature sensor of each room. Type a few letters to search.
 3. Pick the switch of each heater. Its power measurement is found automatically.
 
-### 6. Add the cards to your dashboard
+### 5. Add the cards to your dashboard
 
 ![Three cards with their buttons](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/cartes.png)
 
@@ -91,7 +89,7 @@ it leads to a wrong address.
 4. **Something unusual**, on the water heater: no hot water left, a lot of water used, or guests tonight. It ends by
    itself once the water is hot, and does not change what has been learned.
 
-### 7. Let it control the devices
+### 6. Let it control the devices
 
 ![Settings tab (1), control checkbox (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/commander.png)
 

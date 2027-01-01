@@ -8,6 +8,9 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Première ouverture de l'interface : une seule connexion, avec un compte Gladys. Elle ouvre l'interface et relie Gladys.
+  Le mot de passe de l'interface sert ensuite, par exemple sur un autre téléphone.
+- Case « Mot de passe de l'interface » : dit quoi faire quand elle est vide.
 - Export : prévient quand les historiques sont encore en lecture dans Gladys.
 
 ### Fixed

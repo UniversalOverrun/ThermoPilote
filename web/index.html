@@ -645,7 +645,7 @@
           take(d);
           if (!Object.keys(cfg).length) status = 'Enregistré, aussi dans Gladys';
         } catch (e) {
-          if (e.status === 401) return login();
+          if (e.status === 401) return enter();
           if (e.status === 400) {
             for (const k in sent) delete cfg[k];
             status = e.message;
@@ -694,7 +694,7 @@
           take(d, count);
           if (!dirty) status = 'Enregistré';
         } catch (e) {
-          if (e.status === 401) return login();
+          if (e.status === 401) return enter();
           if (e.status === 409) {
             dirty = 0;
             undo.length = 0;
@@ -1330,7 +1330,7 @@
         }</div>`;
       };
       const link = () =>
-        `<form class="st note" id="link"><h3>${D.linked ? 'Relier de nouveau Gladys' : 'Relier Gladys'}</h3><p>Thermopilote a besoin d'une clé pour lire tes appareils. Un compte Gladys à part, non administrateur, est conseillé. Le mot de passe sert une seule fois et n'est pas gardé.</p><div class="half"><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label></div><p>La clé donne techniquement accès à tous les appareils de Gladys. Thermopilote ne commande rien tant que « Commander les appareils » n'est pas coché.</p><div>${btn('link', 'Relier', null, 'hot')}</div><p class="err" id="lkerr" role="alert"></p></form>`;
+        `<form class="st note" id="link"><h3>${D.linked ? 'Relier de nouveau Gladys' : 'Relier Gladys'}</h3><p>Thermopilote a besoin d'une clé pour lire tes appareils. Un compte Gladys à part, non administrateur, est conseillé. Le mot de passe sert une seule fois et n'est pas gardé.</p><div class="half"><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label></div><p>La clé donne techniquement accès à tous les appareils de Gladys. Thermopilote ne commande rien tant que « Commander les appareils » n'est pas coché.</p><div>${btn('link', 'Relier', null, 'hot')}<input type="submit" hidden></div><p class="err" id="lkerr" role="alert"></p></form>`;
       const heat = (h) =>
         h.on
           ? 'on'
@@ -1384,7 +1384,7 @@
           V.svg = svg;
           if ($('#view')) $('#view').innerHTML = svg;
         } catch (e) {
-          if (e.status === 401) login();
+          if (e.status === 401) enter();
         }
       };
       const deg = (v) => String(v).replace('.', ',') + ' °C';
@@ -1485,7 +1485,7 @@
           const box = document.querySelector(`[data-graph="${of}"]`);
           if (box) box.innerHTML = svg || '<p>Pas encore assez de mesures.</p>';
         } catch (e) {
-          if (e.status === 401) login();
+          if (e.status === 401) enter();
         }
       };
       // Comme `money` dans src/argent.js.
@@ -2504,7 +2504,7 @@
         if (press) stale = true;
         else busy() ? head() : render();
       };
-      const login = (msg = '') => {
+      const login = (msg = '', first = false) => {
         D = null;
         clearInterval(poll);
         $('#nav').innerHTML = '';
@@ -2512,8 +2512,15 @@
         $('#obs').hidden = true;
         $('#state').textContent = '';
         $('#save').textContent = '';
-        $('#app').innerHTML =
-          `<form class="login st" id="login"><h2>Connexion</h2><label class="f">Mot de passe<input type="password" id="pw" autocomplete="current-password" required autofocus></label><small>Il est affiché dans Gladys, page Configuration de Thermopilote.</small><div>${btn('login', 'Entrer', null, 'hot')}</div><p class="err" role="alert">${esc(msg)}</p></form>`;
+        const err = `<p class="err" role="alert">${esc(msg)}</p>`;
+        $('#app').innerHTML = first
+          ? `<form class="login st" id="login"><h2>Première ouverture</h2><p>Connecte-toi avec un compte Gladys. Thermopilote pourra alors lire tes appareils. Il ne commande rien tant que tu ne l'as pas demandé.</p><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required autofocus></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label><small>Il sert une seule fois et n'est pas gardé. Un compte à part, non administrateur, est conseillé : la clé créée donne techniquement accès à tous les appareils de Gladys.</small><div>${btn('first', 'Se connecter', null, 'hot')}<input type="submit" hidden></div>${err}</form>`
+          : `<form class="login st" id="login"><h2>Connexion</h2><label class="f">Mot de passe de l'interface<input type="password" id="pw" autocomplete="current-password" required autofocus></label><small>Il est affiché dans Gladys, page Configuration de Thermopilote. Case vide ? Quitte la page Configuration, puis rouvre-la depuis la liste des intégrations.</small><div>${btn('login', 'Entrer', null, 'hot')}</div>${err}</form>`;
+      };
+      // Gladys pas encore reliée : la connexion demande un compte Gladys, et relie en même temps.
+      const enter = async (msg = '') => {
+        const hello = await api('GET', '/api/hello').catch(() => null);
+        login(msg, Boolean(hello?.first));
       };
       let poll;
       const start = async () => {
@@ -2527,7 +2534,7 @@
           poll = setInterval(tick, 1e4);
           resumeExport();
         } catch (e) {
-          login(e.status === 401 ? '' : e.message);
+          await enter(e.status === 401 ? '' : e.message);
         }
       };
       // Page rechargée pendant une préparation : elle continue, et le fichier reste à prendre dix minutes.
@@ -2554,7 +2561,7 @@
         try {
           take(await api('GET', '/api/state'), count);
         } catch (e) {
-          if (e.status === 401) return login('Reconnecte-toi.');
+          if (e.status === 401) return enter('Reconnecte-toi.');
           offline = 'Thermopilote ne répond pas. Les valeurs affichées sont peut-être anciennes.';
         }
         refreshView();
@@ -3011,6 +3018,20 @@
             (m) => {
               status = m;
               refreshView();
+            },
+          ),
+        first: (b) =>
+          send(
+            b,
+            async () => {
+              await api('POST', '/api/first', {
+                email: $('#lk1').value,
+                password: $('#lk2').value,
+              });
+              await start();
+            },
+            (m) => {
+              $('#login .err').textContent = m;
             },
           ),
         login: (b) =>
