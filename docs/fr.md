@@ -3,7 +3,7 @@
 > **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
 > signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-Ce mode d'emploi décrit la version 0.1.57. Sur chaque image, suis les numéros. La maison montrée est un exemple.
+Ce mode d'emploi décrit la version 0.1.58. Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ## 1. En bref
 
@@ -443,12 +443,13 @@ allumée sans fin.
 
 Un chauffage d'appoint, un sèche-linge, un four ou le grand soleil : quand une pièce monte nettement alors que son
 radiateur est éteint, Thermopilote n'apprend rien pendant ce temps, pour ne pas croire que la pièce chauffe plus vite.
-Une pièce voisine moins chaude, derrière une porte ou en haut d'un escalier, n'apprend rien non plus, sauf si l'appoint
-est là depuis deux semaines. Un **rond violet à trois vagues** apparaît alors sur sa vignette, dans l'onglet Maison et
+Une pièce voisine moins chaude, derrière une porte ou en haut d'un escalier, n'apprend rien non plus. Si l'appoint
+sert ainsi depuis deux semaines sans une seule chauffe ordinaire, ses chauffes comptent de nouveau. Un **rond violet à trois vagues** apparaît alors sur sa vignette, dans l'onglet Maison et
 sur la carte Maison. Touche la pièce pour savoir depuis quand. L'onglet Apprentissage dit, pour chaque pièce, si
 l'apprentissage est en pause, pourquoi, et la montée à partir de laquelle une autre chaleur est détectée : 1 °C en 1 h,
 radiateur éteint depuis 30 min. Quand cette chaleur s'arrête, la pièce redescend vite : ce n'est pas pris pour une
-fenêtre ouverte. Une douche met aussi l'apprentissage en pause, si le capteur donne l'humidité.
+fenêtre ouverte. Une douche met aussi l'apprentissage en pause, si le capteur donne l'humidité, et un capteur qui
+revient après un long silence aussi, 1 à 3 h, le temps que sa température se stabilise.
 
 Un appoint électrique compte dans la puissance de la maison, si Gladys connaît ton compteur.
 

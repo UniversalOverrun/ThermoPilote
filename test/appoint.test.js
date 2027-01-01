@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at } from './aide.js';
-import { otherHeat, steamy } from '../src/appoint.js';
+import { ignoreNear, otherHeat, settling, steamy } from '../src/appoint.js';
 import { forgetStart } from '../src/apprentissage.js';
 import { detectDrop, readWindows } from '../src/fenetres.js';
 import { normalizeConfig } from '../src/reglages.js';
@@ -276,4 +276,45 @@ test('douche : pause jusqu’à ce que l’air redevienne sec, deux heures au pl
   assert.equal(wet.at(12), true);
   assert.equal(wet.at(-1), false);
   assert.equal(run([null, null]).some(Boolean), false);
+});
+
+test('à côté d’un appoint : ignorée deux semaines, même sans aucune chauffe apprise', () => {
+  const evenings = (days, gap = 0) => {
+    const memory = {};
+    let last;
+    for (let day = 0; day < days; day += 1)
+      last = ignoreNear(memory, 'a', true, 1e12 + (day + (day > 5 ? gap : 0)) * 24 * HOUR);
+    return last;
+  };
+  assert.equal(evenings(1), true, 'dès le premier soir');
+  assert.equal(evenings(14), true);
+  assert.equal(evenings(15), false, 'tous les soirs depuis deux semaines : c’est l’ordinaire');
+  assert.equal(evenings(15, 10), true, 'dix jours sans appoint : le compte repart');
+  assert.equal(ignoreNear({}, 'a', false, 1e12), false);
+});
+
+test('capteur de retour après un long silence : rien n’est appris tant qu’il bouge', () => {
+  /** Joue une mesure par minute et rend les minutes d’attente. */
+  const wait = (first, values, memory = {}) => {
+    let now = 1e12;
+    settling(memory, 's', first, now);
+    now += first.after ?? MIN;
+    let n = 0;
+    for (const value of values) {
+      if (settling(memory, 's', { state: 'ok', value }, now)) n += 1;
+      now += MIN;
+    }
+    return n;
+  };
+  const still = Array(300).fill(18);
+  const hand = still.map((t, i) => t + 3 * Math.exp(-i / 20));
+  const wild = still.map((t, i) => t + (i % 20 < 10 ? 1 : 0));
+  assert.equal(wait({ state: 'ok', value: 18 }, still), 0, 'capteur normal');
+  assert.equal(wait({ state: 'absent' }, still), 0, 'un trou d’une minute');
+  assert.equal(wait({ state: 'absent', after: 4 * HOUR }, still), 60);
+  assert.equal(wait({ state: 'muet' }, still), 60);
+  const warm = wait({ state: 'muet' }, hand);
+  assert.ok(warm >= 60 && warm <= 100, `${warm} min`);
+  assert.ok(hand[warm] < 18.3);
+  assert.equal(wait({ state: 'muet' }, wild), 180, 'jamais plus de trois heures');
 });

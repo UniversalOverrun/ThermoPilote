@@ -108,7 +108,7 @@ import {
 } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay, quickLag, watchPace } from './puissance.js';
-import { otherHeat, steamy, trackBreak, watchOf } from './appoint.js';
+import { ignoreNear, otherHeat, settling, steamy, trackBreak, watchOf } from './appoint.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
 import { dropLimit, openings, readWindows } from './fenetres.js';
@@ -175,6 +175,8 @@ export function createObserver({
     runs: {}, // mesures en cours, gardées pendant un redémarrage
     months: {}, // totaux par mois, pendant un an
     breaks: {}, // dernière pause de l'apprentissage, par pièce
+    nearby: {}, // pièces à côté d'un appoint : depuis quand leurs chauffes sont ignorées
+    settling: {}, // capteurs de retour après un long silence
     others: {}, // chaleur qui ne vient pas du radiateur, pièce par pièce
     coolings: {},
     climbs: {}, // un an de montées en température, par pièce
@@ -385,6 +387,13 @@ export function createObserver({
       memory.changes,
     );
     const { sensors, measured } = measure(index, now);
+    const unsure = new Set(); // pièces dont le capteur vient de revenir : rien n'y est appris
+    for (const s of sensors)
+      if (settling(memory.settling, s.id, s, now))
+        unsure.add(
+          house.rooms.find((r) => itemsOf(house, r, 'sensor').some((i) => i.id === s.id)).id,
+        );
+    const steady = Object.fromEntries(Object.entries(measured).filter(([id]) => !unsure.has(id)));
     const readings = {};
     for (const item of house.items) {
       if (item.k === 'heater' && item.dev && roomOf(house, item))
@@ -431,7 +440,7 @@ export function createObserver({
       drops,
       house,
       index,
-      measured,
+      measured: steady,
       memory: memory.windows,
       config,
       heating: heatingNow,
@@ -551,7 +560,7 @@ export function createObserver({
     keepRuns(memory.runs, now);
     const others = {};
     for (const room of house.rooms) {
-      const t = measured[room.id] ?? null;
+      const t = steady[room.id] ?? null;
       const before = Boolean(memory.others[room.id]?.since);
       others[room.id] = otherHeat(
         memory.others,
@@ -589,21 +598,26 @@ export function createObserver({
       }),
     );
     const unusual = (room) =>
-      airing(room) || windows.quick[room.id] || others[room.id] || shower[room.id];
+      airing(room) ||
+      windows.quick[room.id] ||
+      others[room.id] ||
+      shower[room.id] ||
+      unsure.has(room.id);
     // Un appoint dans une pièce voisine plus chaude passe par la porte : la chauffe d'ici paraîtrait trop rapide.
-    // Sans aucune chauffe ordinaire depuis deux semaines, l'appoint est l'ordinaire : une chauffe compte quand même.
-    const spoiled = (room) =>
-      unusual(room) ||
-      (now - (memory.climbs[room.id]?.at(-1)?.[0] ?? 0) < 14 * 24 * HOUR &&
-        neighbours(real, room).some(
-          (n) =>
-            (['open', 'passage', 'door'].includes(n.link) ||
-              // La chaleur monte : le haut d'un escalier ne réchauffe pas le bas.
-              (n.link === 'stairs' && room.l > n.room.l)) &&
-            others[n.room.id] &&
-            // Presque aussi chaude suffit : la pièce ne perd plus sa chaleur comme d'habitude.
-            measured[n.room.id] > (measured[room.id] ?? Infinity) - 0.5,
-        ));
+    const near = (room) =>
+      neighbours(real, room).some(
+        (n) =>
+          (['open', 'passage', 'door'].includes(n.link) ||
+            // La chaleur monte : le haut d'un escalier ne réchauffe pas le bas.
+            (n.link === 'stairs' && room.l > n.room.l)) &&
+          others[n.room.id] &&
+          // Presque aussi chaude suffit : la pièce ne perd plus sa chaleur comme d'habitude.
+          measured[n.room.id] > (measured[room.id] ?? Infinity) - 0.5,
+      );
+    const ignored = Object.fromEntries(
+      house.rooms.map((r) => [r.id, ignoreNear(memory.nearby, r.id, near(r), now)]),
+    );
+    const spoiled = (room) => unusual(room) || ignored[room.id];
     for (const room of house.rooms) {
       const why = airing(room)
         ? 'fenetre'
@@ -613,16 +627,18 @@ export function createObserver({
             ? 'douche'
             : windows.quick[room.id]
               ? 'chute'
-              : spoiled(room)
-                ? 'voisine'
-                : null;
+              : unsure.has(room.id)
+                ? 'capteur'
+                : spoiled(room)
+                  ? 'voisine'
+                  : null;
       trackBreak(memory.breaks, room.id, why, now, memory.others[room.id]?.since);
     }
     for (const room of house.rooms) {
       const heaters = itemsOf(house, room, 'heater');
       forgetStart(rateLog, memory, room.id, { spoiled: spoiled(room) && !unusual(room), now });
-      if (heaters.length)
-        trackClimb(
+      if (heaters.length) {
+        const climbed = trackClimb(
           memory.climbs,
           memory.climbing,
           room.id,
@@ -640,6 +656,9 @@ export function createObserver({
           },
           now,
         );
+        // Une chauffe ordinaire : les suivantes, près de l'appoint, peuvent attendre de nouveau.
+        if (climbed && !near(room)) delete memory.nearby[room.id];
+      }
       learnRate(
         memory.rates,
         memory.runs,
@@ -656,7 +675,10 @@ export function createObserver({
         room.id,
         {
           // Une pièce ouverte sur celle-ci la réchauffe ou la refroidit : elle doit être au repos aussi.
-          resting: [room, ...openTo(room)].every((r) => !heating[r.id] && !spoiled(r)),
+          resting: [room, ...openTo(room)].every(
+            // Même près d'un appoint habituel : il ralentit la baisse.
+            (r) => !heating[r.id] && !unusual(r) && !near(r),
+          ),
           temperature: measured[room.id] ?? null,
           outside: air,
         },
@@ -664,7 +686,7 @@ export function createObserver({
       );
       // Toutes les pièces, pas seulement les voisines : elles servent quand plusieurs capteurs se taisent.
       for (const other of house.rooms)
-        if (other !== room && !unusual(room) && !unusual(other))
+        if (other !== room && !spoiled(room) && !spoiled(other))
           pairs.push([room.id, other.id, doorBetween(doors, room.id, other.id)]);
       if (measured[room.id] !== undefined) temps[room.id] = { t: measured[room.id] };
       else {
@@ -1594,6 +1616,8 @@ export function createObserver({
       'cooling',
       'runs',
       'others',
+      'nearby',
+      'settling',
       'coolings',
       'climbs',
       'climbing',

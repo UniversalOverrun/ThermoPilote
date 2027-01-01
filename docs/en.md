@@ -3,7 +3,7 @@
 > **On trial.** Thermopilote is recent: let it watch for several days before it controls anything, and report
 > problems in the [GitHub issues](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-This guide describes version 0.1.57. Follow the numbers on each picture. The home shown is an example. The interface is in
+This guide describes version 0.1.58. Follow the numbers on each picture. The home shown is an example. The interface is in
 French; the configuration form and the dashboard cards are partly translated.
 
 ## 1. In short
@@ -309,7 +309,7 @@ Heating may restart hours earlier on purpose, when electricity is cheaper; the c
 - **Something else heats the room** (extra heater, tumble dryer, oven, strong sun): when a room clearly warms up with
   its heater off, nothing is learned meanwhile. A purple badge with three waves shows on that room, and the learning
   tab and the log say so. Its end is not taken for an open window. A shower also pauses learning, if the sensor
-  reports humidity.
+  reports humidity. So does a sensor back after a long silence, for 1 to 3 h, while its temperature settles.
 - **Heater that trips**: if ticked for that heater, when it is on but draws nothing for 30 min in a cold room, its power is
   cut for 1 min then restored, up to 3 times, then an alert is sent.
 - **Summer: all heaters off** comes before everything else, frost protection included. The water heater

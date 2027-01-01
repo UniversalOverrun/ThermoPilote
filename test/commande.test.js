@@ -828,6 +828,40 @@ test('chauffage d’appoint : rien n’est appris, et l’éteindre n’ouvre pa
   assert.ok(Math.abs((extra.during.rates.chambre ?? 0) - (extra.before.rates.chambre ?? 0)) < 0.3);
 });
 
+test('appoint à côté d’une pièce qui n’a encore jamais appris de chauffe : elle est en pause aussi', async () => {
+  const { w, observer } = await vie({
+    house: {
+      items: [
+        ...maison().items.filter((i) => i.dev !== 'c-salon'),
+        { id: 'passage', k: 'door', l: 0, x: 3, y: 5, v: 0 },
+      ],
+    },
+  });
+  await w.run(6 * 60);
+  await w.run(150, () => (w.t.chambre += 3.5 / 120));
+  const salon = observer.snapshot().learned.lessons.find((r) => r.id === 'salon');
+  assert.equal(salon.pause?.why, 'voisine');
+  assert.equal(salon.pause.to, null);
+});
+
+test('capteur de retour, réchauffé par la main : ni écart faussé, ni fenêtre, et la pause est expliquée', async () => {
+  const { w, observer } = await vie({ mute: ['cuisine'], config: { window_drop_mode: 'auto' } });
+  await w.run(6 * 60);
+  const lesson = () => observer.snapshot().learned.lessons.find((r) => r.id === 'cuisine');
+  const real = w.t.cuisine;
+  w.mute.length = 0;
+  w.t.cuisine = real + 3;
+  await w.run(1);
+  assert.equal(lesson().pause?.why, 'capteur');
+  await w.run(30, () => (w.t.cuisine -= 0.04));
+  assert.equal(lesson().pause.to, null);
+  assert.equal(observer.snapshot().live.windows.cuisine, undefined);
+  assert.equal(lesson().count, 0, 'aucun écart appris');
+  await w.run(180);
+  assert.notEqual(lesson().pause.to, null);
+  assert.ok(lesson().count > 0);
+});
+
 test('compteur rapide, lent, puis rapide : le retard suit, et la puissance n’est jamais dépassée', async () => {
   const { w, observer } = await vie({ house: {} });
   const delay = () => observer.snapshot().learned.delay;

@@ -104,7 +104,7 @@ export function watchOf(m, now) {
 
 /**
  * Dernière pause de l'apprentissage d'une pièce : { why, from, to }, `to` null tant qu'elle dure. `why` : 'fenetre',
- * 'chaleur', 'douche', 'chute', 'voisine' ou null. `since` : début connu de l'autre chaleur.
+ * 'chaleur', 'douche', 'chute', 'capteur', 'voisine' ou null. `since` : début connu de l'autre chaleur.
  */
 export function trackBreak(memory, id, why, now, since = null) {
   const last = memory[id];
@@ -113,4 +113,44 @@ export function trackBreak(memory, id, why, now, since = null) {
     last.to = now;
   }
   if (why) memory[id] = { why, from: (why === 'chaleur' && since) || now, to: null };
+}
+
+const ORDINARY = 14 * DAY; // un appoint présent depuis aussi longtemps fait partie de la maison
+const FORGOTTEN = 3 * DAY; // sans appoint à côté aussi longtemps, le compte repart
+
+/**
+ * Une pièce voisine est chauffée par autre chose : faut-il ignorer les chauffes d'ici ? Oui pendant deux semaines
+ * sans une seule chauffe ordinaire (`memory[id]` est effacé à chacune). Après, l'appoint est l'ordinaire.
+ */
+export function ignoreNear(memory, id, near, now) {
+  if (!near) return false;
+  if (!memory[id] || now - memory[id].seen > FORGOTTEN) memory[id] = { since: now };
+  memory[id].seen = now;
+  return now - memory[id].since < ORDINARY;
+}
+
+/**
+ * Un capteur qui revient après un long silence (pile changée) a souvent été tenu en main : sa température ne sert pas
+ * à apprendre tant qu'elle bouge. Une heure au moins, dont une demi-heure à 0,3 °C près, et trois heures au plus.
+ */
+export function settling(memory, id, { state, value }, now) {
+  const m = memory[id];
+  if (state !== 'ok') {
+    if (!m || m.at) memory[id] = { gone: now };
+    if (state === 'muet') memory[id].long = true;
+    return false;
+  }
+  if (!m) return false;
+  if (!m.at) {
+    // Un trou de quelques instants dans la lecture de Gladys n'est pas un silence.
+    if (!m.long && now - m.gone < 3 * HOUR) {
+      delete memory[id];
+      return false;
+    }
+    Object.assign(m, { at: now, since: now, t: value });
+  }
+  if (Math.abs(value - m.t) > 0.3) Object.assign(m, { t: value, since: now });
+  const ready = now - m.at >= HOUR && now - m.since >= 30 * MIN;
+  if (ready || now - m.at >= 3 * HOUR) delete memory[id];
+  return Boolean(memory[id]);
 }

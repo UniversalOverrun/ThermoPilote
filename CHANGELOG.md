@@ -6,6 +6,15 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Capteur de température de retour après un long silence (pile changée) : rien n'est appris dans la pièce tant qu'il se
+  stabilise, entre 1 h et 3 h.
+
+### Fixed
+
+- Pièce voisine d'un appoint : en pause aussi quand aucune de ses chauffes n'a encore été apprise.
+
 ## [0.1.57] - 2027-01-01
 
 ### Changed
