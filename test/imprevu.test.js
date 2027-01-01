@@ -129,8 +129,8 @@ test('le menu dit quand chaque choix démarre, sans être coupé', () => {
   assert.deepEqual(menu('11:00', two), ['tout de suite', 'HC dès 13h52', 'HC dès 13h52']);
   assert.deepEqual(menu('14:30', two), Array(3).fill('tout de suite'));
   // Les heures creuses de l'après-midi sont finies.
-  assert.deepEqual(menu('17:10', two), ['tout de suite', 'HC dès 00h52', 'tout de suite, hors HC']);
-  assert.deepEqual(menu('10:00', '22:00-06:00')[2], '16h00, hors HC');
+  assert.deepEqual(menu('17:10', two), ['tout de suite', 'HC dès 00h52', 'tout de suite, en HP']);
+  assert.deepEqual(menu('10:00', '22:00-06:00')[2], '16h00, en HP');
   // Sans heures creuses, rien à attendre.
   assert.deepEqual(menu('17:10', ''), Array(3).fill('tout de suite'));
 });

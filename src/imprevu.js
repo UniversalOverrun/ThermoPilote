@@ -38,11 +38,11 @@ export function surpriseStart(kind, { ranges, hours, now }) {
   const at = clock(from);
   if (from <= now)
     return kind === 'guests' && ranges.length && !cheap
-      ? ['tout de suite, hors HC', 'now, peak hours']
+      ? ['tout de suite, en HP', 'now, peak hours']
       : ['tout de suite', 'starts now'];
   return cheap
     ? [`HC dès ${at}`, `off-peak from ${at}`]
-    : [`${at}${ranges.length ? ', hors HC' : ''}`, `from ${at}${ranges.length ? ', peak' : ''}`];
+    : [`${at}${ranges.length ? ', en HP' : ''}`, `from ${at}${ranges.length ? ', peak' : ''}`];
 }
 
 /** Faut-il chauffer maintenant pour cet imprévu ? */
