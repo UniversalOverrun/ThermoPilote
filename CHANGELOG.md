@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.53] - 2027-01-01
+
 ### Fixed
 
 - Fenêtre sans capteur : la pièce doit aussi être plus froide que ses heures les plus fraîches des dernières 24 h. La fin
@@ -770,7 +772,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.52...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.53...HEAD
+[0.1.53]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.52...v0.1.53
 [0.1.52]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.51...v0.1.52
 [0.1.51]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.50...v0.1.51
 [0.1.50]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.49...v0.1.50
