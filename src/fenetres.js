@@ -79,6 +79,12 @@ export function detectDrop(memory, t, { drop, pause, heating = false }, now) {
   return true;
 }
 
+/** Fenêtres et portes de cette pièce vers dehors, sauf celles qui ne s'ouvrent jamais. */
+export const openings = (house, room) =>
+  house.items.filter(
+    (i) => (i.k === 'window' || i.k === 'door') && !i.shut && outsideRooms(house, i).includes(room),
+  );
+
 /**
  * { [pièce]: { open, by, since, why } } et la liste des capteurs d'ouverture à vérifier. `next` : instant où
  * une fenêtre qui vient de s'ouvrir coupera le chauffage, null s'il n'y en a pas.
@@ -98,10 +104,7 @@ export function readWindows({
   let next = null;
   for (const room of house.rooms) {
     const drop = drops[room.id] ?? dropLimit(config);
-    const items = house.items.filter(
-      (i) =>
-        (i.k === 'window' || i.k === 'door') && !i.shut && outsideRooms(house, i).includes(room),
-    );
+    const items = openings(house, room);
     if (!items.length) {
       delete memory[room.id];
       continue;

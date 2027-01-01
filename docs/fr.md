@@ -147,6 +147,10 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 L'onglet **Apprentissage** montre, pièce par pièce, ce que les capteurs ont appris. Ces habitudes servent à estimer la
 température quand un capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.
 
+On y voit aussi la vitesse de chauffe, la puissance, la baisse rapide qui fait croire à une fenêtre ouverte, puis les
+chauffe-eau, les habitudes de présence et le retard du compteur. Chaque valeur dit si elle est apprise, par défaut ou
+choisie à la main. Les réglages restent à leur place habituelle.
+
 ## Prévoir une absence
 
 ![Onglet Absences : case à cocher et dates](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/absence.png)

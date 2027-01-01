@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Onglet « Apprentissage » : baisse rapide qui fait croire à une fenêtre ouverte, chauffe-eau, habitudes de présence et
+  retard du compteur. Chaque valeur dit si elle est apprise, par défaut ou choisie à la main.
+
 ### Changed
 
 - Plusieurs chauffe-eau : ils chauffent ensemble si la puissance maximale suffit pour eux et pour tous les chauffages.

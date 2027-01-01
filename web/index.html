@@ -1593,7 +1593,13 @@
               Math.abs(v) < 0.15
                 ? 'même température'
                 : `${n1(Math.abs(v))} °C ${v > 0 ? 'de plus' : 'de moins'}`,
-            row = ([l, v]) => `<li><span>${l}</span><b>${v}</b></li>`,
+            row = ([l, v, , from]) =>
+              `<li><span>${l}${from ? `<br><small>${from}</small>` : ''}</span><b>${v}</b></li>`,
+            // D'où vient une valeur : apprise, pas encore apprise, ou choisie à la main.
+            origin = (from, wait = 'Par défaut, pas encore appris') =>
+              ({ learned: 'Appris', man: 'Choisi à la main' })[from] ?? wait,
+            typed = 'Valeur saisie, pas encore mesurée',
+            drop = (v) => (v ? `${n1(v)} °C en 15 min` : 'jamais'),
             word = (L) => {
               const share = `${Math.round(L.trust * 100)} %`;
               if (L.sensor === 'mute')
@@ -1626,6 +1632,37 @@
               .map((L) => ({ ...L, name: S.rooms.find((r) => r.id === L.id)?.name }))
               .filter((L) => L.name != null),
             none = all.filter((L) => L.sensor === 'none');
+          // Ce qui ne dépend pas d'une pièce : chauffe-eau, habitudes, compteur.
+          const common = () => {
+            const G = D.learned,
+              tanks = [null, ...(S.tanks ?? [])]
+                .filter((t) => (t ?? S.wh).dev)
+                .map((t) => {
+                  const own = (key) => (t ? t[key] : conf(key)),
+                    L = (t ? G.tanks?.[t.id] : G) ?? { waterDay: 3 },
+                    seen = own('wh_power_mode') !== 'man' && G.power[t?.id ?? 'wh'],
+                    time = own('wh_time');
+                  return `<div class="side st"><h3>${esc(t?.name ?? S.wh.name ?? 'Chauffe-eau')}</h3><ul class="calc">${row(['Puissance', W(seen || own('wh_power')), '', origin(own('wh_power_mode') === 'man' ? 'man' : seen ? 'learned' : '', typed)])}${row(
+                    [
+                      'Temps de chauffe par jour',
+                      time === 'free'
+                        ? 'sans limite'
+                        : lasts((time === 'man' ? own('wh_max_hours') : L.waterDay) * 60),
+                      '',
+                      origin(time !== 'auto' ? 'man' : L.waterFull || L.water ? 'learned' : ''),
+                    ],
+                  )}</ul></div>`;
+                }),
+              days = G.habitsSince ? (Date.now() - G.habitsSince) / 864e5 : 0,
+              habit =
+                S.habit !== 'auto'
+                  ? '<p>Horaires fixes, choisis à la main.</p>'
+                  : `<div class="track"><i style="width:${G.habitsReady ? 100 : Math.min(100, (days / 28) * 100)}%"></i></div><small>${G.habitsReady ? 'Quatre semaines apprises ou plus : les habitudes servent.' : `${Math.floor(days)} jour${days >= 2 ? 's' : ''} sur 28. Les habitudes serviront après quatre semaines.`}</small>`,
+              late = S.meter
+                ? `<div class="side st"><h3>Compteur de la maison</h3><ul class="calc">${row(['Retard des mesures', `${G.delay} min`, '', origin(conf('meter_delay_mode') === 'man' ? 'man' : G.delayCount ? 'learned' : '')])}</ul></div>`
+                : '';
+            return `<div class="st"><h2>Pour toute la maison</h2></div><div class="lessons">${tanks.join('')}<div class="side st"><h3>Habitudes de présence</h3>${habit}</div>${late}</div>`;
+          };
           const card = (L) => {
             const [dot, title, text] = word(L),
               // [libellé, valeur, nom court quand elle manque]
@@ -1636,20 +1673,28 @@
                         `1 h de chauffage${L.than ? `, face à ${esc(L.than)}` : ''}`,
                         L.warms != null && `+${n1(L.warms)} °C`,
                         'effet du chauffage',
+                        'Appris',
                       ],
-                      [
-                        'Vitesse de chauffe',
-                        L.rate && `${n1(L.rate)} °C par heure`,
-                        'vitesse de chauffe',
-                      ],
-                      ['Puissance du chauffage', L.power && W(L.power), 'puissance du chauffage'],
+                      ['Vitesse de chauffe', `${n1(L.rate)} °C par heure`, '', origin(L.from.rate)],
+                      ['Puissance du chauffage', W(L.power), '', origin(L.from.power, typed)],
                     ]
                   : []),
                 [
                   "Refroidissement, s'il fait 10 °C de moins dehors",
                   L.cools && `${n1(L.cools)} °C par heure`,
                   'refroidissement',
+                  'Appris',
                 ],
+                ...(L.drop == null
+                  ? []
+                  : [
+                      [
+                        'Fenêtre crue ouverte si la pièce perd',
+                        drop(L.drop),
+                        '',
+                        origin(L.from.drop),
+                      ],
+                    ]),
               ],
               missing = values.filter((v) => !v[1]).map((v) => v[2]),
               known = values.filter((v) => v[1]);
@@ -1663,16 +1708,32 @@
                 : ''
             }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}</div>`;
           };
-          return `<div class="st"><h2>Ce que Thermopilote a appris</h2><p>Quand les capteurs marchent, chaque pièce apprend ses habitudes. Elles servent à estimer sa température le jour où son capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.</p></div>${
+          return `<div class="st"><h2>Ce que Thermopilote a appris</h2><p>Quand les capteurs marchent, chaque pièce apprend ses habitudes. Elles servent à estimer sa température le jour où son capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.</p><small>Ici, tout est à lire seulement. Chaque valeur dit si elle est apprise, par défaut ou choisie à la main.</small></div>${
             all.length
               ? `<div class="lessons">${all
                   .filter((L) => L.sensor !== 'none')
                   .map(card)
-                  .join(
-                    '',
-                  )}${none.length ? `<div class="side st"><h3>Pièces sans capteur</h3><p>${none.map((L) => esc(L.name)).join(', ')}</p><small>Leur température est toujours estimée : il n'y a rien à apprendre sans capteur.</small></div>` : ''}</div>`
+                  .join('')}${
+                  none.length
+                    ? `<div class="side st"><h3>Pièces sans capteur</h3><p>${none.map((L) => esc(L.name)).join(', ')}</p><small>Leur température est toujours estimée : il n'y a pas d'écart à apprendre sans capteur.</small>${
+                        none.some((L) => L.heated)
+                          ? `<ul class="calc">${none
+                              .filter((L) => L.heated)
+                              .map((L) =>
+                                row([
+                                  `${esc(L.name)}, puissance du chauffage`,
+                                  W(L.power),
+                                  '',
+                                  origin(L.from.power, typed),
+                                ]),
+                              )
+                              .join('')}</ul>`
+                          : ''
+                      }</div>`
+                    : ''
+                }</div>`
               : `<p class="note">Dessine d'abord tes pièces dans l'onglet Plan.</p>`
-          }`;
+          }${common()}`;
         },
         absences: () => {
           const A = S.abs,

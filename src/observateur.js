@@ -33,7 +33,7 @@ import { autoHours, currentRange, lastHeat, trackWater, waterPlan } from './ball
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
-import { dropLimit, readWindows } from './fenetres.js';
+import { dropLimit, openings, readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey, switchTo } from './gladys.js';
 import { planOrders, realStates } from './commande.js';
 import { HOUR, MIN, peakNow } from './temps.js';
@@ -111,6 +111,7 @@ export function createObserver({
   let host = { at: -Infinity, ip: null };
   let recheck = null; // relecture peu après un ordre
   let drops = {}; // baisse qui fait croire à une fenêtre ouverte, par pièce
+  let seenInside = {}; // températures vraiment mesurées au dernier passage
   let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
   let peeking = false;
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
@@ -228,6 +229,7 @@ export function createObserver({
       ]),
     );
     const air = await outside(client, now);
+    seenInside = measured;
     drops = Object.fromEntries(
       house.rooms.map((r) => [
         r.id,
@@ -573,12 +575,17 @@ export function createObserver({
     return weather.t;
   }
 
-  /** Ce que chaque pièce a appris, pour l'onglet « Apprentissage ». */
+  /**
+   * Ce que chaque pièce a appris, pour l'onglet « Apprentissage ». `from` dit d'où vient chaque valeur :
+   * 'learned' (apprise), 'default' (pas encore apprise) ou 'man' (choisie à la main).
+   */
   function lessons() {
     return house.rooms.map((room) => {
       const own = (live?.sensors ?? []).filter((s) => s.room === room.name);
       const heaters = itemsOf(house, room, 'heater');
+      const rate = room.rm === 'man' ? room.rv : memory.rates[room.id];
       const measured = heaters.some((i) => i.pm !== 'man' && memory.power[i.id]);
+      const origin = (man, known) => (man ? 'man' : known ? 'learned' : 'default');
       const lesson = lessonOf(house, room, memory.offsets.v ?? {});
       return {
         id: room.id,
@@ -587,9 +594,18 @@ export function createObserver({
         ...lesson,
         days: lesson.count / 144,
         trust: trustOf(lesson.count),
-        rate: memory.rates[room.id] ?? null,
+        rate: rate ?? 1,
         cools: memory.cooling[room.id] ? 10 / memory.cooling[room.id] : null,
-        power: measured ? heatPower(house, heaters, memory.power) : null,
+        power: heatPower(house, heaters, memory.power),
+        drop: openings(house, room).length ? (drops[room.id] ?? dropLimit(config)) : null,
+        from: {
+          rate: origin(room.rm === 'man', rate),
+          power: origin(heaters.length && heaters.every((i) => i.pm === 'man'), measured),
+          drop: origin(
+            config.window_drop_mode === 'man',
+            memory.cooling[room.id] && seenInside[room.id] != null,
+          ),
+        },
       };
     });
   }
@@ -1138,6 +1154,7 @@ export function createObserver({
           rates: memory.rates,
           lessons: lessons(),
           delay: meterDelay(config, memory.delay),
+          delayCount: memory.delay?.samples?.length ?? 0,
           drops,
           water: memory.water.hours ?? null,
           waterDay: autoHours(memory.water),
@@ -1149,6 +1166,7 @@ export function createObserver({
               .map((t) => [
                 t.id,
                 {
+                  water: memory.waters[t.id]?.hours ?? null,
                   waterDay: autoHours(memory.waters[t.id]),
                   waterUse: waterPlan({ config: t.config, house }).use,
                   waterFull: memory.waters[t.id]?.full?.length ?? 0,

@@ -96,6 +96,8 @@ Good to know:
 
 The **Apprentissage** tab shows, room by room, what the sensors have taught. These habits are used to estimate the
 temperature when a sensor fails. Learning is complete after 7 days of readings.
+It also shows heating speed, power, the quick drop that suggests an open window, water heaters, presence habits and the
+meter delay. Each value says whether it is learned, a default or chosen by hand.
 
 ## Plan an absence
 

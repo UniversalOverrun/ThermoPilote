@@ -218,6 +218,11 @@ test('maison dessinée : décisions, estimation, puissance et défauts', async (
   assert.equal(live.temps.cuisine.estimated, true);
   assert.equal(live.temps.cuisine.from, 'Salon');
   assert.equal(learned.power.h1, 1380);
+  // Onglet « Apprentissage » : chaque valeur dit si elle est apprise, par défaut ou choisie.
+  const lesson = (id) => learned.lessons.find((l) => l.id === id);
+  assert.deepEqual([lesson('salon').power, lesson('salon').from.power], [1380, 'learned']);
+  assert.deepEqual([lesson('salon').rate, lesson('salon').from.rate], [1, 'default']);
+  assert.ok(learned.lessons.every((l) => l.from && (l.drop === null || l.from.drop === 'default')));
   assert.equal(live.people[0].in, true);
   assert.equal(live.decision.power.meter, 1700);
   assert.equal(live.decision.power.other, 320);
