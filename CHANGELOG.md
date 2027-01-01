@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.55] - 2027-01-01
+
 ### Changed
 
 - Retard du compteur, en automatique : il descend à 1 ou 2 minutes quand le compteur envoie une vraie mesure toutes les
@@ -793,7 +795,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.54...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.55...HEAD
+[0.1.55]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.54...v0.1.55
 [0.1.54]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.53...v0.1.54
 [0.1.53]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.52...v0.1.53
 [0.1.52]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.51...v0.1.52
