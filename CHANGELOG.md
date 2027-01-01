@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.31] - 2027-01-01
+
 ### Changed
 
 - Température estimée d'une pièce ouverte sur une autre, ou reliée par un escalier : la puissance de ses chauffages et
@@ -438,7 +440,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.30...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.31...HEAD
+[0.1.31]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.30...v0.1.31
 [0.1.30]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.29...v0.1.30
 [0.1.29]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.27...v0.1.28
