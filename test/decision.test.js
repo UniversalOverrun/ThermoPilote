@@ -1055,3 +1055,65 @@ test('écart entre deux pièces : la chauffe des deux compte, et chaque pièce d
   const { v, n, m, s } = memory.v['a>b'];
   assert.ok(Number.isFinite(offsetOf({ v, n, m, s }).offset));
 });
+
+test('chauffe lancée en avance : elle va au bout même si la pièce monte plus vite que prévu', () => {
+  const people = [{ id: 'a', name: 'Ana', in: true }];
+  const house = normalizeHouse({ ...maison(), people });
+  house.rooms[0].uses = [
+    { act: 'work', who: ['a'], how: 'man', h: [['12:00', '14:00']], days: 'all' },
+  ];
+  const play = (keep, leaves = Infinity) => {
+    let [t, started, last] = [18, null, null];
+    const modes = [];
+    for (let m = 0; m < 300; m++) {
+      const d = decide(
+        entree({
+          house,
+          people: [{ ...people[0], in: m < leaves }],
+          temps: { salon: { t }, cuisine: { t: 20 }, chambre: { t: 20 } },
+          learned: { rates: { salon: 0.6 }, power: {} },
+          started,
+          now: at('2026-12-30T07:00') + m * MIN,
+        }),
+      );
+      if (keep) started = d.started;
+      const { mode } = d.rooms.salon;
+      if (mode !== last) modes.push((last = mode));
+      // La pièce monte trois fois plus vite que ce qui est appris.
+      if (d.heaters.find((h) => h.room === 'salon').on) t += 1.8 / 60;
+      else t = Math.max(18, t - 0.2 / 60);
+    }
+    return modes;
+  };
+  assert.deepEqual(play(true), ['Éco', 'Confort']);
+  assert.ok(play(false).length > 4); // le défaut : allumages et arrêts répétés
+  // Un départ arrête quand même la chauffe.
+  assert.deepEqual(play(true, 240), ['Éco', 'Confort', 'Absence']);
+});
+
+test('relance avant un retour habituel : elle ne s’arrête pas quand les pièces montent vite', () => {
+  const people = [{ id: 'b', name: 'Bob', how: 'hours', a: '17:00', b: '08:00', in: false }];
+  const house = normalizeHouse({ ...maison(), people });
+  const play = (keep) => {
+    let [t, started, last] = [14, null, null];
+    const modes = [];
+    for (let m = 0; m < 300; m++) {
+      const d = decide(
+        entree({
+          house,
+          people,
+          temps: { salon: { t }, cuisine: { t: 19 }, chambre: { t: 19 } },
+          learned: { rates: { salon: 1, cuisine: 1, chambre: 1 }, power: {} },
+          started,
+          now: at('2026-12-30T12:00') + m * MIN,
+        }),
+      );
+      if (keep) started = d.started;
+      if (d.mode !== last) modes.push((last = d.mode));
+      if (d.mode !== 'Absence') t += 3 / 60;
+    }
+    return modes;
+  };
+  assert.equal(play(true).length, 2);
+  assert.ok(play(false).length > 2);
+});

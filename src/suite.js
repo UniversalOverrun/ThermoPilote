@@ -33,6 +33,7 @@ export const FATE = {
     others: 'chaleur d’appoint en cours : observée de nouveau',
     pauses: 'pause du thermostat d’un radiateur : observée de nouveau en quelques minutes',
     orders: 'ordres déjà envoyés : l’état réel des contacteurs est relu',
+    started: 'chauffe lancée en avance : relancée au premier passage si elle sert encore',
     lost: 'réglages effacés par erreur dans Gladys : ne concerne que cette installation',
     calmed: 'correction faite une fois, au démarrage',
   },

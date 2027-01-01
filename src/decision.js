@@ -214,10 +214,17 @@ function cheapReturn(input, ahead, price) {
   });
 }
 
+/** Le chauffage est-il déjà parti pour cette arrivée ? Elle peut bouger d'un quart d'heure à l'autre. */
+const goneFor = (started, arrival) =>
+  Boolean(started && arrival && Math.abs(started.at - arrival.at) <= 30 * MIN);
+
 /** Le mode d'une arrivée : la nuit, inutile de chauffer en Confort. */
 const arrivalMode = (config, at) => (inRanges(config.nightRanges, at) ? 'Nuit' : backMode(config));
 
-/** Mode de la maison, avec la raison en une phrase. `early` : départ choisi d'après les prix. */
+/**
+ * Mode de la maison, avec la raison en une phrase. `early` : départ choisi d'après les prix. `started` : arrivée
+ * pour laquelle le chauffage est déjà parti. Il continue, même si les pièces montent plus vite que prévu.
+ */
 export function chooseMode({
   house,
   config,
@@ -229,6 +236,7 @@ export function chooseMode({
   rates,
   now,
   early = null,
+  started = null,
 }) {
   // L'été passe avant tout, hors-gel compris : aucun chauffage ne doit s'allumer.
   if (config.summer)
@@ -261,10 +269,14 @@ export function chooseMode({
     };
   if (early) return { mode: 'Absence', why: 'Personne à la maison' };
   // L'arrivée prévue est dépassée d'office si elle vaut « maintenant » : personne n'est venu.
-  if (arrival && arrival.at > now && now >= start) {
+  const gone = goneFor(started, arrival);
+  if (arrival && arrival.at > now && (now >= start || gone)) {
+    const first = gone ? started.start : now;
+    const minutes = gone ? (arrival.at - first) / MIN : lead;
     return {
       mode: arrivalMode(config, arrival.at),
-      why: `Arrivée probable vers ${clock(arrival.at)} : chauffage lancé ${Math.round(lead)} min avant`,
+      why: `Arrivée probable vers ${clock(arrival.at)} : chauffage lancé ${Math.round(minutes)} min avant`,
+      started: { at: arrival.at, start: first },
     };
   }
   return { mode: 'Absence', why: 'Personne à la maison' };
@@ -450,11 +462,24 @@ export function decide(given) {
     return known.get(t);
   };
   const ahead = anticipation({ ...input, rates: learned.rates });
+  // Déjà parti pour ce retour : les prix ne le font plus attendre.
+  const gone = goneFor(input.started?.home, ahead.arrival);
   const early =
-    home || !config.auto || config.summer || ['away', 'restart'].includes(phase.phase)
+    gone || home || !config.auto || config.summer || ['away', 'restart'].includes(phase.phase)
       ? null
       : cheapReturn(input, ahead, price);
-  const { mode, why } = chooseMode({ ...input, trip, phase, early, rates: learned.rates });
+  const {
+    mode,
+    why,
+    started = null,
+  } = chooseMode({
+    ...input,
+    trip,
+    phase,
+    early,
+    started: input.started?.home ?? null,
+    rates: learned.rates,
+  });
   // Le premier chauffe-eau garde la fin des heures creuses ; ceux qui ne peuvent pas chauffer avec lui
   // se placent avant.
   const list = tanksOf(house, config);
@@ -621,6 +646,7 @@ export function decide(given) {
       rate: learned.rates[room.id] ?? 1,
       now,
       early,
+      started: input.started?.rooms[room.id] ?? null,
     });
     return home ? wanted : beforeBack(config, wanted);
   };
@@ -847,6 +873,15 @@ export function decide(given) {
     waters: tanks,
     rooms,
     ahead: { ...ahead, early },
+    // Chauffes lancées en avance, à garder pour le passage suivant.
+    started: {
+      home: started,
+      rooms: Object.fromEntries(
+        Object.entries(rooms)
+          .filter(([, r]) => r.started)
+          .map(([id, r]) => [id, r.started]),
+      ),
+    },
     likely,
     heaters: result,
     leaks,

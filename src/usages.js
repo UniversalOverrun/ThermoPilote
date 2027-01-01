@@ -14,6 +14,7 @@ export const ACTIVITIES = {
 export const DAYS = ['all', 'week', 'end'];
 const STEP = 5 * MIN;
 const LONGEST = 240; // minutes d'avance au plus
+const MOVES = 30 * MIN; // une arrivée prévue peut bouger d'un quart d'heure à l'autre
 // Refroidir puis réchauffer pour une courte pause ne gagne presque rien et prend de la puissance.
 // Des heures estimées sont moins sûres : il faut une pause plus longue pour changer de mode.
 const PAUSE = { man: 180, auto: 360 }; // minutes
@@ -238,6 +239,7 @@ export function roomMode({
   rate,
   now,
   early = null,
+  started = null,
 }) {
   if (config.summer || !config.auto || phase.phase === 'away') return home;
   // Une pièce en mode fixe y revient directement, sans passer par Confort.
@@ -293,12 +295,16 @@ export function roomMode({
       plan.adv === 'fix'
         ? plan.advMin
         : Math.min(LONGEST, Math.max(5, temp == null ? 30 : ((target - temp) / rate) * 60));
+    // Une chauffe lancée en avance va jusqu'au bout : la pièce monte, l'avance nécessaire diminue, et le
+    // radiateur s'arrêterait puis repartirait plusieurs fois.
+    const kept = started?.use === index ? (started.at + MOVES - now) / MIN : 0;
+    const ahead = Math.max(lead, kept);
     // Heure de départ choisie d'après les prix : elle vaut pour ce qui sert dès l'arrivée.
     const first = !present && early ? early.at + 15 * MIN : -Infinity;
-    for (let t = from; t <= Math.max(first, now + lead * MIN); t += STEP) {
+    for (let t = from; t <= Math.max(first, now + ahead * MIN); t += STEP) {
       if (!activeAt(hours, t)) continue;
       if (t <= first && !early.on) break;
-      if (t > first && t > now + lead * MIN) break;
+      if (t > first && t > now + ahead * MIN) break;
       // Heure exacte du début : trouvée par pas de 5 min, elle glisserait à chaque minute.
       let start = Math.floor(t / MIN) * MIN;
       while (start - MIN >= (present ? now : from) && activeAt(hours, start - MIN)) start -= MIN;
@@ -306,6 +312,7 @@ export function roomMode({
         ...own,
         why: `${label} vers ${clock(start)} : chauffage lancé en avance`,
         early: true,
+        started: { use: index, at: start },
       });
       break;
     }
@@ -317,7 +324,10 @@ export function roomMode({
     found.find((f) => f.mode === 'Confort') ??
     found.find((f) => !f.early) ??
     found[0];
-  if (best) return { mode: best.mode, why: best.why, act: best.act, use: best.use, t: best.t };
+  if (best) {
+    const { mode, why, act, use, t, started: run } = best;
+    return { mode, why, act, use, t, ...(run && { started: run }) };
+  }
   if (!anyone) return { mode: 'Absence', why: `Pas à la maison : ${names([...missing.values()])}` };
   const limit = PAUSE[known.every((k) => k.how === 'man') ? 'man' : 'auto'];
   const pause = pauseLength(

@@ -6,6 +6,11 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Une pièce chauffée en avance ne s'arrête plus en route quand elle monte plus vite que prévu : elle va jusqu'à la
+  température demandée, sans allumages et arrêts répétés. Pareil pour la maison avant un retour habituel.
+
 ## [0.1.53] - 2027-01-01
 
 ### Fixed
