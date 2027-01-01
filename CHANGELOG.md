@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.48] - 2027-01-01
+
 ### Added
 
 - Exports : les consommations, les coûts et les courbes des dernières 24 heures sont dans le fichier, avec leur case.
@@ -710,7 +712,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.47...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.48...HEAD
+[0.1.48]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.47...v0.1.48
 [0.1.47]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.46...v0.1.47
 [0.1.46]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.45...v0.1.46
 [0.1.45]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.44...v0.1.45
