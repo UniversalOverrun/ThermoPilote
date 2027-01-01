@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.39] - 2027-01-01
+
 ### Added
 
 - Coût de l'électricité à côté des kWh, en euros ou en centimes, sur les cartes et dans l'interface : chaque heure à son
@@ -545,7 +547,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.38...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.39...HEAD
+[0.1.39]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.38...v0.1.39
 [0.1.38]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.37...v0.1.38
 [0.1.37]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.36...v0.1.37
 [0.1.36]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.35...v0.1.36
