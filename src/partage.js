@@ -2,9 +2,14 @@
 // Un fichier importé vient peut-être de n'importe qui : il est relu valeur par valeur, jamais exécuté.
 import { createHash } from 'node:crypto';
 import { KEPT } from './copie.js';
+import { pastOf } from './historiques.js';
 import { FACTORS } from './montees.js';
 import { DEFAULT_CONFIG, configChange, normalizeHouse } from './reglages.js';
+import { readSuite, suiteOf } from './suite.js';
+import { CONTRACTS } from './tarif.js';
+import { localDay } from './temps.js';
 import { guessTypes } from './usages.js';
+import { bool, list, map, num, orNull, plain, shape, text } from './valeurs.js';
 
 const KIND = 'thermopilote';
 const refuse = (text, status = 400) => Object.assign(new Error(text), { status });
@@ -32,7 +37,7 @@ const marksOf = (house, devices = []) => {
 /** La même maison : même installation, ou les mêmes appareils de Gladys. Un fichier masqué ne le dit jamais. */
 function sameHome(raw, { home, known, marks }) {
   if (raw.masked === true) return false;
-  if (typeof raw.home === 'string' && raw.home === home) return true;
+  if (typeof raw.home === 'string' && [home].flat().includes(raw.home)) return true;
   if (Array.isArray(raw.marks))
     return (
       raw.marks.length > 1 && raw.marks.filter((m) => marks.has(m)).length * 2 > raw.marks.length
@@ -54,42 +59,11 @@ export const makeExport = ({ at, version, home, house, config, memory, devices }
   house,
   config: sharedConfig(config),
   learned: learnedOf(memory),
+  past: pastOf(memory),
+  state: suiteOf(memory),
 });
 
 // ---------------------------------------------------------------- relire
-
-const num = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
-const bool = (x) => (typeof x === 'boolean' ? x : undefined);
-const orNull = (read) => (x) => (x === null ? null : read(x));
-const list = (read, size, exact) => (x) => {
-  if (!Array.isArray(x) || (exact && x.length !== size)) return undefined;
-  const all = x.slice(-size).map(read);
-  return exact && all.includes(undefined) ? undefined : all.filter((v) => v !== undefined);
-};
-const plain = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-const map =
-  (read, most = 400) =>
-  (x) => {
-    if (!plain(x)) return undefined;
-    const good = Object.entries(x)
-      .filter(([k]) => k.length <= 80 && k !== '__proto__')
-      .slice(0, most)
-      .map(([k, v]) => [k, read(v)])
-      .filter(([, v]) => v !== undefined);
-    return Object.fromEntries(good);
-  };
-/** `must` : sans ces valeurs, tout l'objet est ignoré. */
-const shape =
-  (fields, must = []) =>
-  (x) => {
-    if (!plain(x)) return undefined;
-    const good = Object.entries(fields)
-      .filter(([k]) => Object.hasOwn(x, k))
-      .map(([k, read]) => [k, read(x[k])])
-      .filter(([, v]) => v !== undefined);
-    const own = Object.fromEntries(good);
-    return must.every((k) => Object.hasOwn(own, k)) ? own : undefined;
-  };
 
 const climb = (x) => {
   const row = list(orNull(num), 3 + Object.keys(FACTORS).length, true)(x);
@@ -99,8 +73,33 @@ const pair = shape(
   { v: num, n: num, m: num, k: num, s: list(num, 4, true), b: list(num, 8, true) },
   ['v', 'n'],
 );
-// La journée en cours n'est pas reprise : elle n'a pas de sens sur une autre journée.
+// La journée en cours et les dernières chauffes ne valent que pour ce ballon : reprises dans la même maison seulement.
+const NOWISH = ['day', 'heatAt', 'heatBefore', 'heatRange', 'restAt', 'run', 'surprise'];
 const water = shape({
+  day: shape(
+    {
+      key: num,
+      used: num,
+      hot: bool,
+      odd: bool,
+      before: orNull(num),
+      people: num,
+      part: shape({ slot: num, h: num }, ['slot', 'h']),
+      big: num,
+      heat: num,
+      range: num,
+    },
+    ['key', 'used', 'hot'],
+  ),
+  heatAt: num,
+  heatBefore: num,
+  heatRange: orNull(num),
+  restAt: num,
+  run: orNull(num),
+  surprise: shape(
+    { kind: text(10), at: num, from: num, until: num, night: num, cheap: bool, ready: bool },
+    ['kind', 'at', 'from', 'until'],
+  ),
   hours: num,
   hot: bool,
   hotAt: num,
@@ -188,7 +187,6 @@ const sizeOf = (house) =>
   ].join(', ');
 
 const YEAR = 366 * 24 * 3600e3;
-const text = (most) => (x) => (typeof x === 'string' ? x.slice(0, most) : undefined);
 const dated = (now) => (t) => Number.isFinite(t) && t > now - YEAR && t <= now;
 const row = shape(
   {
@@ -218,13 +216,66 @@ export function readLines(raw, now) {
   };
 }
 
+const plus = (x) => (num(x) >= 0 ? x : undefined);
+const split = shape({ hc: plus, hp: plus }, ['hc', 'hp']);
+const dayUse = shape(
+  { hc: plus, hp: plus, min: plus, slots: map(plus, 48), paid: split, cost: split },
+  ['hc', 'hp', 'min', 'slots'],
+);
+const useRead = (now) => {
+  const past = (t) => (num(t) > 0 && t <= now ? t : undefined);
+  const days = map(map(dayUse, 60), 60);
+  return shape(
+    {
+      last: past,
+      days: (x) =>
+        Object.fromEntries(
+          Object.entries(days(x) ?? {}).filter(
+            ([d]) => /^\d{4}-\d\d-\d\d$/.test(d) && d <= localDay(new Date(now)),
+          ),
+        ),
+      past: map(
+        shape({ since: past, left: plus, from: past, at: past, value: num }, ['since', 'left']),
+        60,
+      ),
+      spans: map(list(list(past, 2, true), 300), 60),
+    },
+    ['last', 'days', 'past'],
+  );
+};
+
+/** Consommations, coûts et courbes d'un fichier. Avant la 0.1.48, seul le fichier « pour un problème » les avait. */
+export function readPastOf(raw, now) {
+  const from = plain(raw.past) ? raw.past : raw.state;
+  if (!plain(from)) return null;
+  const at = (x) => num(x) > now - 2 * 24 * 3600e3 && x <= now;
+  const rows = (size) => (x) => list(list(orNull(num), size, true), 300)(x)?.filter(([t]) => at(t));
+  const found = shape({
+    use: useRead(now),
+    whole: useRead(now),
+    history: map(rows(2), 100),
+    marks: map(rows(3), 100),
+    former: shape({ until: text(10), contract: text(20), prices: map(num, 20) }, [
+      'until',
+      'contract',
+      'prices',
+    ]),
+  })(from);
+  if (found.former) {
+    const prices = CONTRACTS[found.former.contract]?.prices ?? {};
+    for (const k of Object.keys(found.former.prices))
+      if (!Object.hasOwn(prices, k)) delete found.former.prices[k];
+  }
+  return found.use || found.whole || found.history ? found : null;
+}
+
 /**
  * Lit un fichier exporté. Une partie absente du fichier ne change rien ici. `control` : la personne a accepté que ce fichier
  * rallume la commande, seulement dans la même maison. Rend ce qui sera mis, et ce que cela change.
  */
 export function readExport(
   raw,
-  { known, home, house, config, marks = new Set(), labels = {}, control = false },
+  { known, home, house, config, marks = new Set(), labels = {}, control = false, now = Date.now() },
 ) {
   if (raw?.kind !== KIND) throw refuse('Ce fichier ne vient pas de Thermopilote');
   if (raw.v !== 1) throw refuse('Ce fichier vient d’une version plus récente de Thermopilote');
@@ -244,6 +295,9 @@ export function readExport(
   // Un journal masqué ne se mélange pas à un journal qui garde les vrais noms.
   for (const key of ['journal', 'year'])
     has[key] = Array.isArray(raw[key]) && raw[key].length > 0 && !raw.masked;
+  // Les consommations sont rangées par appareil : elles ne valent que dans la même maison.
+  const past = same ? readPastOf(raw, now) : null;
+  has.past = Boolean(past);
   if (!Object.values(has).some(Boolean)) throw refuse('Ce fichier ne contient rien à importer');
   const ask = same && raw.config?.control === true && !config.control;
   const { house: next, gone } = has.house ? keepKnown(wanted, known) : { house, gone: [] };
@@ -262,6 +316,9 @@ export function readExport(
   if (!same) change.control = false;
   else if (ask && control) change.control = true;
   const learned = has.learned ? readLearned(raw.learned) : null;
+  if (learned && !same)
+    for (const tank of [learned.water, ...Object.values(learned.waters)])
+      for (const key of NOWISH) delete tank[key];
   const settings = Object.keys(change)
     .filter((k) => k !== 'control' && change[k] !== config[k])
     .map((k) => {
@@ -273,6 +330,9 @@ export function readExport(
     house: next,
     config: change,
     learned,
+    past,
+    suite: same && has.learned ? readSuite(raw.state, now) : null,
+    same,
     shown: {
       at: num(raw.at) ?? null,
       version: typeof raw.version === 'string' ? raw.version.slice(0, 20) : '',
@@ -288,6 +348,7 @@ export function readExport(
       // Le fichier vient d'une installation qui commandait : proposé, jamais fait seul.
       ask,
       parts: Object.keys(has).filter((k) => has[k]),
+      days: past && Object.keys((past.use ?? past.whole)?.days ?? {}).length,
       learned: learned && {
         climbs: Object.values(learned.climbs).reduce((s, l) => s + l.length, 0),
         rates: Object.keys(learned.rates).length,

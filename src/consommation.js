@@ -130,7 +130,7 @@ export async function readPast(use, key, { ranges, cost, now, read, factor = 1 }
   } catch (error) {
     // Pas d'historique pour cet appareil : inutile d'insister. Sinon, on réessaiera.
     if (![400, 403, 404, 422].includes(error.status)) throw error;
-    past.left = 0;
+    Object.assign(past, { left: 0, no: true });
     return false;
   }
   if (use.past[key] !== past) return false;
@@ -163,6 +163,8 @@ export async function readSpans(use, key, { now, read, factor = 1 }) {
   for (const state of states) {
     const at = new Date(state.created_at).getTime();
     const value = Number(state.value) * factor;
+    // Repris d'un fichier jusque-là : ces périodes-là sont déjà connues, et plus précises.
+    if (at <= (use.spansFrom?.[key] ?? 0)) continue;
     if (!Number.isFinite(at) || !Number.isFinite(value) || at > now) continue;
     if (last && at > last.at && last.value >= HEATS)
       found.push([last.at, Math.min(at, last.at + HOLD)]);

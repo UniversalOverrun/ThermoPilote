@@ -16,6 +16,8 @@ import {
   sharedConfig,
   unnamed,
 } from './partage.js';
+import { PARTS as PAST_PARTS, mergePast, mixPoints, progressOf } from './historiques.js';
+import { mergeSuite } from './suite.js';
 import { tripDone } from './absence.js';
 import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
@@ -79,6 +81,7 @@ import { costAt, pricesSigned } from './argent.js';
 import {
   circuitsUsed,
   countUse,
+  PAST,
   emptyUse,
   priceUse,
   readPast,
@@ -95,6 +98,7 @@ import {
   trackWater,
   waterHours,
   waterPlan,
+  keepDay,
 } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
@@ -122,6 +126,7 @@ import { makeDeal, readDeal } from './contrat.js';
 import { HOUR, MIN, formatRanges, localDay, parseRanges } from './temps.js';
 import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
+const READING = 20e3; // temps donné à l'historique à chaque passage
 const REPLAYED = 14; // jours relus pour connaître la vitesse de chauffe
 const WEEK = 7 * 24 * HOUR;
 const JOURNAL = { days: WEEK, alerts: 30 * 24 * HOUR, most: 4000 };
@@ -203,6 +208,8 @@ export function createObserver({
   let running = null;
   let circuits = {};
   let reread = null;
+  const tries = new Map(); // lectures d'historique sans réponse : { n, next }
+  let importing = null; // import en cours : { done, total }
   let last = null; // dernière lecture de Gladys
   let whole = null; // dernière lecture complète : { at, devices }
   let watched = 0; // dernier passage de quelqu'un sur l'interface
@@ -1220,56 +1227,127 @@ export function createObserver({
     return faults;
   }
 
-  /** Relit l'historique par petits morceaux, sans jamais retarder les décisions. */
+  /** Mesures dont Gladys garde un historique : puissance de chaque contacteur. */
+  const readable = () => Object.keys(circuits).filter((key) => circuits[key].power !== null);
+  /** Pièces dont la vitesse de chauffe se relit : un capteur et une puissance mesurée. */
+  const replayed = (index, keys) =>
+    house.rooms.flatMap((room) => {
+      const sensor = itemsOf(house, room, 'sensor').find((i) => i.dev && index.features[i.dev]);
+      const ids = itemsOf(house, room, 'heater').map((i) => i.id);
+      const power = keys.find((key) => circuits[key].items.some((id) => ids.includes(id)));
+      return sensor && power ? [{ room, sensor: sensor.dev, power }] : [];
+    });
+
+  /**
+   * Relit l'historique par petits morceaux, sans jamais retarder les décisions : une lecture à la fois, puis une pause
+   * aussi longue. Une mesure qui ne répond pas est retentée plus tard, et n'arrête pas les autres.
+   */
   function fetchPast(client, index) {
     if (reread) return;
+    const end = Date.now() + READING;
+    const attempt = async (name, go) => {
+      const miss = tries.get(name);
+      if (miss && clock() < miss.next) return false;
+      const start = Date.now();
+      try {
+        await go();
+        tries.delete(name);
+      } catch (e) {
+        const n = (miss?.n ?? 0) + 1;
+        tries.set(name, { n, next: clock() + Math.min(HOUR, MIN * 2 ** (n - 1)) });
+        log.warn(`Historique non relu : ${e.message}`);
+        return false;
+      }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(2e3, Date.now() - start)));
+      return Date.now() < end;
+    };
     reread = (async () => {
-      const keys = Object.keys(circuits).filter((key) => circuits[key].power !== null);
-      let count = 0;
+      const keys = readable();
       const source = (key) => ({
         now: clock(),
         read: client.states,
         factor: index.features[key]?.unit === 'kilowatt' ? 1000 : 1,
       });
-      for (const key of keys) await readSpans(memory.use, key, source(key));
-      for (const room of house.rooms) await fillHistory(client, index, room);
+      const priced = () => ({ ranges: cheapTime(), cost: costTime() });
       for (const key of keys)
-        while (memory.use.past[key]?.left && count < 5) {
-          count += 1;
-          await readPast(memory.use, key, {
-            ranges: cheapTime(),
-            cost: costTime(),
-            ...source(key),
-          });
-        }
-      while (memory.whole.past[house.meter]?.left && count < 5) {
-        count += 1;
-        await readPast(memory.whole, house.meter, {
-          ranges: cheapTime(),
-          cost: costTime(),
-          ...source(house.meter),
-        });
-      }
-      for (const room of house.rooms) {
-        const sensor = itemsOf(house, room, 'sensor').find((i) => i.dev && index.features[i.dev]);
-        const ids = itemsOf(house, room, 'heater').map((i) => i.id);
-        const power = keys.find((key) => circuits[key].items.some((id) => ids.includes(id)));
-        if (!sensor || !power) continue;
+        if (!memory.use.spansRead?.[key])
+          await attempt(`s:${key}`, () => readSpans(memory.use, key, source(key)));
+      for (const room of house.rooms)
+        if (!memory.filled[room.id])
+          await attempt(`f:${room.id}`, () => fillHistory(client, index, room));
+      for (const [use, key] of [
+        ...keys.map((k) => [memory.use, k]),
+        ...(house.meter ? [[memory.whole, house.meter]] : []),
+      ])
+        while (
+          use.past[key]?.left &&
+          (await attempt(`u:${key}`, () => readPast(use, key, { ...priced(), ...source(key) })))
+        );
+      for (const { room, sensor, power } of replayed(index, keys)) {
         const past = (memory.replay[room.id] ??= {
           left: REPLAYED,
           at: clock(),
           sum: { rise: 0, hours: 0 },
         });
-        while (past.left > 0 && count < 5) {
-          count += 1;
-          await replayDay(client, room.id, past, sensor.dev, source(power), power);
-        }
+        while (
+          past.left > 0 &&
+          memory.replay[room.id] === past &&
+          (await attempt(`r:${room.id}`, () =>
+            replayDay(client, room.id, past, sensor, source(power), power),
+          ))
+        );
       }
     })()
       .catch((e) => log.warn(`Historique non relu : ${e.message}`))
       .finally(() => {
         reread = null;
+        const { busy } = comeback(index);
+        if (busy) memory.back = null;
+        else if (memory.back === null) memory.back = clock();
       });
+  }
+
+  /** Où en est la lecture des historiques, appareil par appareil. */
+  function comeback(index) {
+    const keys = readable();
+    const nameOf = (key) => {
+      const ids = circuits[key].items;
+      const tank = tanksOf(house, config).find((t) => ids.includes(t.id));
+      const rooms = house.rooms.filter((r) =>
+        itemsOf(house, r, 'heater').some((i) => ids.includes(i.id)),
+      );
+      return tank?.name ?? (rooms.map((r) => r.name).join(' et ') || 'Un appareil');
+    };
+    const late = (name) => (tries.get(name)?.n ?? 0) >= 3;
+    return progressOf([
+      ...house.rooms
+        .filter((r) => itemsOf(house, r, 'sensor').some((i) => i.dev && index.features[i.dev]))
+        .map((r) => ({
+          group: 'curves',
+          name: `température (${r.name})`,
+          total: 1,
+          left: memory.filled[r.id] ? 0 : 1,
+          wait: late(`f:${r.id}`),
+        })),
+      ...[
+        ...keys.map((k) => ['use', k, `consommation (${nameOf(k)})`, memory.use]),
+        ...(house.meter ? [['whole', house.meter, 'total de la maison', memory.whole]] : []),
+      ].map(([group, key, name, use]) => ({
+        group,
+        name,
+        total: PAST,
+        left: use.past[key]?.left ?? PAST,
+        no: use.past[key]?.no,
+        wait: late(`u:${key}`),
+      })),
+      ...replayed(index, keys).map(({ room }) => ({
+        group: 'speed',
+        name: `vitesse de chauffe (${room.name})`,
+        total: REPLAYED,
+        left: memory.replay[room.id]?.left ?? REPLAYED,
+        wait: late(`r:${room.id}`),
+      })),
+    ]);
   }
 
   /** Complète une seule fois la courbe de température avec les dernières 24 h gardées par Gladys. */
@@ -1283,14 +1361,13 @@ export function createObserver({
     } catch (error) {
       if (![400, 403, 404, 422].includes(error.status)) throw error;
     }
-    const known = memory.history[room.id] ?? [];
     const past = [];
     for (const state of states) {
       const [at, t] = [new Date(state.created_at).getTime(), Number(state.value)];
-      if (!Number.isFinite(at) || !Number.isFinite(t) || at >= (known[0]?.[0] ?? clock())) continue;
+      if (!Number.isFinite(at) || !Number.isFinite(t)) continue;
       if (at - (past.at(-1)?.[0] ?? 0) >= 5 * MIN) past.push([at, Math.round(t * 10) / 10]);
     }
-    memory.history[room.id] = [...past, ...known].slice(-HISTORY);
+    memory.history[room.id] = mixPoints(memory.history[room.id] ?? [], past, clock());
     memory.filled[room.id] = true;
   }
 
@@ -1303,6 +1380,7 @@ export function createObserver({
         .filter(([at, value]) => Number.isFinite(at) && Number.isFinite(value));
     try {
       const [temps, powers] = [await read(sensor), await read(power, factor)];
+      if (memory.replay[id] !== past) return; // repris d'un fichier pendant la lecture
       const full = circuits[power]?.items.map((i) => memory.power[i]).find(Boolean);
       const top = Math.max(50, ...powers.map(([, watts]) => watts));
       replayRate(past.sum, temps, powers, full ?? top);
@@ -1354,9 +1432,23 @@ export function createObserver({
     await saveConfig(next.config);
     while (running) await running;
     house = normalizeHouse({ ...next.house, stops: house.stops });
+    const { water, waters } = memory;
     memory = { ...memory, ...next.learned, home: memory.home };
+    if (next.learned) {
+      memory.water = keepDay(water, memory.water, clock());
+      for (const id of Object.keys(memory.waters))
+        memory.waters[id] = keepDay(waters[id], memory.waters[id], clock());
+    }
     // Les mesures en cours parlent de l'ancien plan.
-    Object.assign(memory, { holds: {}, runs: {}, coolings: {}, climbing: {}, virtual: {} });
+    if (!next.same) memory.holds = {};
+    Object.assign(memory, { runs: {}, coolings: {}, climbing: {}, virtual: {} });
+    if (next.suite && mergeSuite(memory, next.suite, { at: next.shown.at ?? 0, now: clock() }))
+      // Nouvelle installation : un arrêt forcé d'avant reste un arrêt forcé.
+      house = normalizeHouse({ ...house, stops: { ...next.house.stops, ...house.stops } });
+    // Une vitesse reprise de cette maison est déjà apprise : la relire dans Gladys la compterait deux fois.
+    if (next.same)
+      for (const id of Object.keys(next.learned?.rates ?? {}))
+        memory.replay[id] = { left: 0, at: clock(), sum: { rise: 0, hours: 0 } };
     forgetGone();
     rev = Math.max(rev + 1, Date.now());
     fresh = false;
@@ -1375,13 +1467,16 @@ export function createObserver({
       house: plan,
       config: settings,
       learned: taught,
+      past: memories,
+      state: suite,
       ...top
     } = observer.exportSettings(version);
     const sheet = {
       ...top,
       home: id,
       ...(want('house') ? { house: plan, config: settings } : {}),
-      ...(want('learned') ? { learned: taught } : {}),
+      ...(want('learned') ? { learned: taught, state: suite } : {}),
+      ...(want('past') ? { past: memories } : {}),
     };
     const { rows, events: kept } =
       want('journal') || want('year') ? await archive.year(now) : { rows: [], events: [] };
@@ -1431,7 +1526,7 @@ export function createObserver({
       (await reader(base, access.key, fetcher)
         .machine()
         .catch(() => null));
-    const learned = new Set(Object.keys(learnedOf(memory)));
+    const learned = new Set([...Object.keys(learnedOf(memory)), ...PAST_PARTS]);
     const { names: old, lost: _lost, home: _home, ...rest } = memory;
     const file = {
       ...sheet,
@@ -1465,7 +1560,11 @@ export function createObserver({
           value: f.last_value ?? null,
           at: f.last_value_changed ?? null,
         })),
-      state: Object.fromEntries(Object.entries(rest).filter(([k]) => !learned.has(k))),
+      // Les noms d'avant servent seulement à masquer : jamais dans un fichier masqué.
+      state: {
+        ...Object.fromEntries(Object.entries(rest).filter(([k]) => !learned.has(k))),
+        ...(names ? { names: old } : {}),
+      },
       ...past,
       ...(want('gladys') ? { gladys } : {}),
     };
@@ -1670,19 +1769,34 @@ export function createObserver({
       return before && { at: before.at };
     },
     /** Lit un fichier exporté. Sans `apply`, dit seulement ce qui va changer. */
-    async importFile(raw, { apply = false, control = false, labels } = {}) {
+    async importFile(raw, options = {}) {
+      if (!options.apply) return observer.readImport(raw, options);
+      if (importing) throw Object.assign(new Error('Un import est déjà en cours'), { status: 409 });
+      importing = { done: 0, total: 3 };
+      try {
+        return await observer.readImport(raw, options);
+      } finally {
+        importing = null;
+      }
+    },
+    /** Avancement de l'import en cours, en pourcentage, ou null. */
+    get importState() {
+      return importing && { percent: Math.floor((100 * importing.done) / importing.total) };
+    },
+    async readImport(raw, { apply = false, control = false, labels } = {}) {
       if (!last) throw Object.assign(new Error('Relie d’abord Gladys'), { status: 409 });
       const known = new Set(last.devices.flatMap((d) => (d.features ?? []).map((f) => f.selector)));
       for (const u of users) known.add(u.selector);
       const marks = allMarks(last.devices);
       const next = readExport(raw, {
         known,
-        home: memory.home,
+        home: [memory.home, ...(memory.homes ?? [])],
         house,
         config,
         marks,
         labels,
         control,
+        now: clock(),
       });
       // Deux Thermopilote qui commandent les mêmes appareils se contrediraient.
       next.shown.twin = new Set(last.devices.filter(isOwn).map((d) => d.external_id)).size > 1;
@@ -1690,23 +1804,44 @@ export function createObserver({
       const past = raw.masked ? { rows: [], events: [] } : readLines(raw, clock());
       const stamp = clock();
       const own = { at: stamp, house, config: sharedConfig(config), learned: learnedOf(memory) };
+      const old = structuredClone(memory);
       await store.write('avant-import', own);
       try {
         await swap(next);
       } catch (e) {
         log.warn(`Import refusé : ${e.message}`);
+        memory = old;
         await swap(own);
         throw Object.assign(new Error('Import impossible. Rien n’a changé'), { status: 400 });
       }
       before = own;
       previous.import = null;
+      // Cette maison a pu changer de numéro en réinstallant : ses anciens fichiers restent les siens.
+      if (next.same && typeof raw.home === 'string' && raw.home !== memory.home)
+        memory.homes = [...new Set([raw.home.slice(0, 60), ...(memory.homes ?? [])])].slice(0, 20);
+      if (next.past) {
+        const own = new Set(readable());
+        mergePast(memory, next.past, {
+          now: clock(),
+          rooms: house.rooms.map((r) => r.id),
+          meter: house.meter,
+          // Un contacteur pas encore lu : on se fie à ce que Gladys avait donné dans le fichier.
+          read: (key) => (circuits[key] ? own.has(key) : Boolean(next.past.use?.past[key]?.at)),
+        });
+        memory.back = null;
+      }
+      importing.done = 1;
       // Les lignes d'ici d'abord, pour ne pas les compter deux fois.
       await flush();
       // Après les réglages : un disque plein ne doit pas défaire un import réussi.
-      next.shown.added = await archive.merge(stamp, past, stamp).catch((e) => {
-        log.warn(`Journal et relevés non repris : ${e.message}`);
-        return { rows: 0, events: 0, failed: true };
-      });
+      next.shown.added = await archive
+        .merge(stamp, past, stamp, (done, total) => {
+          Object.assign(importing, { done: 1 + done, total: 2 + total });
+        })
+        .catch((e) => {
+          log.warn(`Journal et relevés non repris : ${e.message}`);
+          return { rows: 0, events: 0, failed: true };
+        });
       const seen = new Set(journal.map((j) => `${j.at} ${j.text}`));
       journal.push(
         ...past.events
@@ -2130,6 +2265,10 @@ export function createObserver({
         choices,
         users,
         undo: observer.undo,
+        back:
+          last && access
+            ? { ...comeback(indexDevices(last.devices)), at: memory.back ?? null }
+            : null,
         learned: {
           power: memory.power,
           rates: memory.rates,

@@ -162,6 +162,43 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, peop
   memory.short = 0;
 }
 
+/**
+ * Un import remplace ce qui est appris, jamais ce que ce ballon vient de faire : sinon l'eau déjà chaude serait
+ * chauffée une deuxième fois. `own` : d'ici, `found` : du fichier.
+ */
+export function keepDay(own, found, now) {
+  const past = (t) => (t <= now ? t : undefined);
+  const latest = (key) =>
+    Math.max(past(own?.[key]) ?? 0, past(found?.[key]) ?? 0) || own?.[key] || undefined;
+  const days = [own?.day, found?.day].filter((d) => d && past(d.key));
+  days.sort((a, b) => b.key - a.key);
+  const [day, other] = days;
+  const mixed =
+    other?.key === day?.key && other
+      ? {
+          ...other,
+          ...day,
+          used: Math.max(day.used, other.used),
+          big: Math.max(day.big ?? 0, other.big ?? 0),
+          hot: day.hot || other.hot,
+          before: day.before ?? other.before ?? null,
+        }
+      : day;
+  const from = (past(found?.heatAt) ?? 0) > (own?.heatAt ?? 0) ? found : own;
+  return {
+    ...found,
+    seen: own?.seen,
+    // Chauffe ou imprévu en cours : repris tant que son heure n'est pas passée.
+    run: own?.run ?? (found?.run > now ? found.run : null),
+    surprise: own?.surprise ?? (found?.surprise?.until > now ? found.surprise : null),
+    day: mixed,
+    heatRange: from?.heatRange,
+    heatAt: latest('heatAt'),
+    heatBefore: latest('heatBefore'),
+    restAt: latest('restAt'),
+  };
+}
+
 /** Jours avec une chauffe complète avant de descendre sous le temps de départ : une semaine habituelle. */
 export const LEARNT = 7;
 const YEAR = 366; // journées gardées

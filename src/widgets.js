@@ -725,7 +725,7 @@ const total = (s) => {
     peak ? `${peak.long}.` : '',
     meter === null ? 'Compteur général muet en ce moment.' : '',
     use.reading
-      ? 'Historique de Gladys en cours de lecture.'
+      ? `Historique de Gladys en cours de lecture${s.back?.busy ? ` (${s.back.percent} %)` : ''}.`
       : use.since > s.now - 6 * 24 * HOUR
         ? `Compté depuis le ${dayClock(use.since)}.`
         : '',
@@ -1029,10 +1029,10 @@ const roomButton = (s, card) =>
     ],
   });
 
-const sinceText = (use, now) =>
+const sinceText = (use, s) =>
   use.reading
-    ? 'Historique de Gladys en cours de lecture.'
-    : now - use.since < 30 * 24 * HOUR
+    ? `Historique de Gladys en cours de lecture${s.back?.busy ? ` (${s.back.percent} %)` : ''}.`
+    : s.now - use.since < 30 * 24 * HOUR
       ? `Compté depuis le ${dayClock(use.since)}.`
       : '';
 const OLD = 15 * MIN;
@@ -1789,7 +1789,7 @@ const waterCard = (s, found, graph) => {
       },
       ...image,
       ...bodyText(
-        `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention.` : reasonText(water, inImage)}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${inImage ? '' : nextText(s, water)} ${use ? sinceText(use, s.now) : ''}`,
+        `${state}${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention.` : reasonText(water, inImage)}${inImage ? '' : stopText(water)}${water.wait ? ` ${water.wait}.` : ''}${waitingText(water)}${inImage ? '' : nextText(s, water)} ${use ? sinceText(use, s) : ''}`,
       ),
       ...waterButtons(s, found.id),
     ],
@@ -1981,7 +1981,7 @@ const room = withLive((s, { settings }) => {
   );
   const image = graphOf(s, found, settings?.graph);
   const rows = useRows(s, use, writtenIn(image));
-  const said = `${stop.text}${power.note}${use ? sinceText(use, s.now) : 'Pas encore de mesure de consommation.'}`;
+  const said = `${stop.text}${power.note}${use ? sinceText(use, s) : 'Pas encore de mesure de consommation.'}`;
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },

@@ -1633,7 +1633,8 @@
         learned: 'Apprentissage',
         live: 'Décisions du moment',
         devices: 'Dernières valeurs des appareils choisis',
-        state: 'Consommation et suivi interne',
+        state: 'Suivi interne',
+        past: 'Consommations, coûts et courbes',
         journal: 'Journal',
         year: 'Relevés de Thermopilote, tous les quarts d’heure',
         gladys: 'Mesures gardées par Gladys',
@@ -1653,6 +1654,7 @@
         ['learned', 'Ce qui est appris'],
         ['journal', 'Journal'],
         ['year', 'Relevés, jusqu’à un an'],
+        ['past', 'Consommations, coûts et courbes'],
       ];
       const partsOf = (kind) =>
         kind === 'probleme'
@@ -1746,6 +1748,18 @@
           )
           .join('')}</div>`);
       };
+      /** Historiques relus dans Gladys : continue sans la page, donc l'avancement vient du serveur. */
+      const back = () => {
+        const b = D.back;
+        if (!b || (!b.busy && !b.wait.length && !(b.at && D.now - b.at < 864e5))) return '';
+        const g = b.groups;
+        const line = (label, x) =>
+          x
+            ? `<li><span>${label}</span><b>${x.read === x.days ? 'Terminé' : `${Math.floor((100 * x.read) / x.days)} %`}</b></li>`
+            : '';
+        const names = (title, l) => (l.length ? `<p>${title} : ${esc(l.join(', '))}.</p>` : '');
+        return `<div class="note st" role="status"><p><b>${b.busy ? `Historiques de Gladys : ${b.percent} %` : b.no.length || b.wait.length ? 'Historiques revenus, sauf ce qui suit' : 'Tous les historiques sont là'}</b></p>${b.busy ? `<progress max="100" value="${b.percent}"></progress><ul class="calc">${line('Courbes de température', g.curves)}${line('Consommations et coûts', g.use)}${line('Total de la maison', g.whole)}${line('Vitesse de chauffe', g.speed)}</ul><small>Tu peux quitter cette page, la lecture continue.</small>` : ''}${names('Gladys n’a pas ces mesures', b.no)}${names('Gladys ne répond pas pour ces mesures, nouvel essai automatique', b.wait)}</div>`;
+      };
       const share = () => {
         const s = V.seen;
         const list = (title, lines) =>
@@ -1754,7 +1768,7 @@
             : '';
         return `<h3>Exporter</h3><small>Pour garder une copie ou changer d'installation. Jamais le mot de passe ni la clé d'accès à Gladys.</small>${PRIVATE}${choose('reglages')}${make('reglages', 'Exporter mes réglages')}<h3>Importer</h3><small>Tu vois d'abord ce qui va changer. Ce que le fichier ne contient pas reste comme ici. L'état d'avant est gardé, tu peux y revenir.</small><label class="f">Fichier exporté<input type="file" id="file" accept=".json,application/json"${V.reading ? ' disabled' : ''}></label>${V.reading ? '<p class="note" role="status">Lecture du fichier…</p>' : ''}${V.fileError ? `<p class="err" role="alert">${esc(V.fileError)}</p>` : ''}${V.imported ? `<p class="note" role="status">${esc(V.imported)}</p>` : ''}${
           s
-            ? `<div class="note st"><p>Fichier du <b>${s.at ? dated(s.at) : 'date inconnue'}</b>${s.version ? `, version ${esc(s.version)}` : ''}</p><ul class="calc"><li><span>Maintenant</span><b>${esc(s.from)}</b></li><li><span>Après l'import</span><b>${esc(s.to)}</b></li>${s.learned ? `<li><span>Chauffes gardées</span><b>${s.learned.climbs}</b></li><li><span>Journées du chauffe-eau</span><b>${s.learned.water}</b></li>` : ''}${s.parts.includes('journal') ? `<li><span>Journal</span><b>${V.file.journal.length} lignes</b></li>` : ''}${s.parts.includes('year') ? `<li><span>Relevés</span><b>${V.file.year.length}</b></li>` : ''}</ul><p>Repris du fichier : ${SHARED.filter(
+            ? `<div class="note st"><p>Fichier du <b>${s.at ? dated(s.at) : 'date inconnue'}</b>${s.version ? `, version ${esc(s.version)}` : ''}</p><ul class="calc"><li><span>Maintenant</span><b>${esc(s.from)}</b></li><li><span>Après l'import</span><b>${esc(s.to)}</b></li>${s.learned ? `<li><span>Chauffes gardées</span><b>${s.learned.climbs}</b></li><li><span>Journées du chauffe-eau</span><b>${s.learned.water}</b></li>` : ''}${s.parts.includes('journal') ? `<li><span>Journal</span><b>${V.file.journal.length} lignes</b></li>` : ''}${s.parts.includes('year') ? `<li><span>Relevés</span><b>${V.file.year.length}</b></li>` : ''}${s.parts.includes('past') ? `<li><span>Consommations</span><b>${s.days} jour${s.days > 1 ? 's' : ''}</b></li>` : ''}</ul><p>Repris du fichier : ${SHARED.filter(
                 ([k]) => s.parts.includes(k),
               )
                 .map(([, l]) => l.toLowerCase())
@@ -1766,7 +1780,7 @@
                   : ''
               }</p>${s.masked ? '<p>Les noms de ce fichier ont été masqués : les pièces et les personnes seront à renommer.</p>' : ''}${s.same ? '' : "<p>Ce fichier vient d'une autre installation. Vérifie chaque appareil.</p>"}${s.control ? '<p><b>« Commander les appareils » sera décoché</b> : Thermopilote ne commandera plus rien tant que tu ne le recoches pas. Les appareils restent dans leur état.</p>' : ''}${s.ask ? `<label class="c"><input type="checkbox" id="control"${V.control ? ' checked' : ''}> Commander les appareils ici après l'import</label><small>C'était le cas dans ce fichier. Une seule installation doit commander.${s.twin ? " <b>Une autre Thermopilote est vue dans Gladys</b> : décoche « Commander les appareils » dans l'autre, ou arrête-la." : ''}</small>` : ''}${list('Appareils inconnus ici, à choisir de nouveau', s.gone)}${list('Réglages qui changent', s.settings)}${s.skipped ? `<small>${s.skipped} réglage(s) illisible(s) laissé(s) comme ici.</small>` : ''}<div class="row">${btn('import', 'Importer', null, 'hot')}${btn('forget', 'Ne rien changer')}</div></div>`
             : ''
-        }${D.undo ? `<div>${btn('undoimport', `Annuler l'import du ${dated(D.undo.at)}`)}</div>` : ''}`;
+        }${V.importing == null ? '' : `<div class="note st" role="status"><p><b>Import : ${V.importing} %</b></p><progress max="100" value="${V.importing}"></progress></div>`}${back()}${D.undo ? `<div>${btn('undoimport', `Annuler l'import du ${dated(D.undo.at)}`)}</div>` : ''}`;
       };
       const PRIVATE = `<p class="note"><b>Ne publie pas ce fichier</b>, par exemple sur GitHub : les heures de présence montrent quand la maison est vide. Envoie-le en privé.</p>`;
       const problem = () =>
@@ -2914,7 +2928,22 @@
                 )
               )
                 return;
-              const d = await api('POST', '/api/import', { file: V.file, apply: true, control });
+              V.importing = 0;
+              render();
+              const follow = setInterval(async () => {
+                const s = await api('GET', '/api/import/state').catch(() => null);
+                if (V.importing === null || !s || s.percent <= V.importing) return;
+                V.importing = Math.min(99, s.percent);
+                render();
+              }, 400);
+              const d = await api('POST', '/api/import', {
+                file: V.file,
+                apply: true,
+                control,
+              }).finally(() => {
+                clearInterval(follow);
+                V.importing = null;
+              });
               const { added } = d.shown;
               V.file = V.seen = null;
               dirty = 0;
@@ -3089,10 +3118,15 @@
             throw new Error('Ce fichier ne vient pas de Thermopilote');
           }
           const keys =
-            'kind v use at version home marks house config learned masked journal year'.split(' ');
+            'kind v use at version home marks house config learned masked journal year past state'.split(
+              ' ',
+            );
           const file = Object.fromEntries(
             keys.filter((k) => all?.[k] !== undefined).map((k) => [k, all[k]]),
           );
+          // Avant la 0.1.48, seul le fichier « pour un problème » avait les consommations.
+          const { use, whole, history, marks } = all?.state ?? {};
+          if (!file.past && use) file.past = { use, whole, history, marks };
           // Pour voir ce qui change, une ligne suffit : le reste part seulement avec l'accord.
           const sample = { ...file };
           for (const k of ['journal', 'year'])

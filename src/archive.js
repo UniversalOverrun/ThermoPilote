@@ -75,7 +75,7 @@ export function createArchive(store) {
      * Ajoute des relevés et des lignes de journal d'un autre fichier, sans doublon : ce qui est déjà ici reste.
      * Chaque ajout porte le numéro `stamp`, pour pouvoir le retirer. Rend le nombre d'ajouts.
      */
-    async merge(now, { rows, events }, stamp) {
+    async merge(now, { rows, events }, stamp, step = () => {}) {
       const own = await open(now);
       const sets = new Map();
       for (const [key, list, at] of [
@@ -88,7 +88,9 @@ export function createArchive(store) {
           sets.get(month)[key].push(x);
         }
       const count = { rows: 0, events: 0 };
+      let done = 0;
       for (const [name, more] of sets) {
+        step(done++, sets.size);
         const month =
           name === own.month ? own : { ...empty(name), ...(await store.read(fileOf(name), null)) };
         const slots = new Set(month.rows.map((r) => slotOf(r.t)));

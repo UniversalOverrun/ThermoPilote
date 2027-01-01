@@ -253,6 +253,7 @@ export async function createWeb({
       });
       return { body: apply === true ? { ...observer.snapshot(), shown } : { shown } };
     },
+    'GET /api/import/state': async () => ({ body: observer.importState ?? { percent: 100 } }),
     'POST /api/import/undo': async () => {
       await observer.undoImport();
       return { body: observer.snapshot() };

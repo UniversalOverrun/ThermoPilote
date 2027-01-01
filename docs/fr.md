@@ -251,16 +251,24 @@ Il donne la puissance prévue et la puissance restante, et un badge :
 
 Il n'y a jamais « Cloud » : tout passe par ton réseau.
 
+## Adresse et port de l'interface
+
+Gladys choisit elle-même le port de l'interface, parmi ceux qui sont libres. Une intégration ne peut pas le choisir ni
+en demander un. Il ne change pas avec les mises à jour ni les redémarrages, seulement si tu désinstalles Thermopilote.
+Le bouton « Ouvrir l'interface » des cartes et la page Configuration donnent toujours la bonne adresse.
+
 ## Exporter, importer, demander de l'aide
 
 Dans **Réglages**, partie « Sauvegarde et aide » :
 
-- **Exporter mes réglages** : un fichier avec le plan, les réglages, tout ce qui est appris, le journal et les relevés.
-  Coche ce que tu veux y mettre.
+- **Exporter mes réglages** : un fichier avec le plan, les réglages, tout ce qui est appris, le journal, les relevés,
+  les consommations, les coûts et les courbes. Coche ce que tu veux y mettre.
 - **Importer** : tu vois d'abord ce qui va changer. Un appareil que ta Gladys ne connaît pas est à choisir de nouveau. Un
   fichier d'une autre maison décoche « Commander les appareils ». Dans la même maison, tu peux la remettre : une seule
   installation doit commander. Ce que le fichier ne contient pas reste comme avant. L'état d'avant est gardé : « Annuler
-  l'import » le remet.
+  l'import » le remet, sauf les consommations et les courbes, qui restent.
+  Un pourcentage montre où en est l'import, puis la lecture des historiques dans Gladys. Tu peux quitter la page. Les
+  consommations ne sont reprises que dans la même maison, et jamais depuis un fichier aux noms masqués.
 - **Exporter pour un problème** : en plus, les décisions du moment, les versions et jusqu'à un an de mesures
   de Gladys. Sa préparation prend une à quelques minutes. Les noms des personnes,
   des pièces et des appareils sont remplacés. L'écran montre la taille et le contenu avant d'enregistrer.

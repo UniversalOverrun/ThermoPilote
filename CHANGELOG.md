@@ -6,7 +6,20 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Exports : les consommations, les coûts et les courbes des dernières 24 heures sont dans le fichier, avec leur case.
+- Import : ils sont repris dans la même maison, aussi depuis un fichier « pour un problème » plus ancien avec les vrais noms.
+  Rien n'est compté deux fois. Gladys complète ce qui manque entre le fichier et maintenant.
+- Import après une réinstallation : ce qui était en cours reprend aussi. Température choisie pour un temps, arrêt forcé,
+  absence, essais de réarmement, alertes déjà envoyées, couleurs des jours.
+- Import : pourcentage pendant l'import, puis pendant la lecture des historiques dans Gladys. Il reste visible si on quitte
+  la page. Une mesure que Gladys n'a pas est nommée, et ne bloque pas le reste.
+
 ### Changed
+
+- Historiques relus plus vite dans Gladys, avec une pause après chaque lecture. Une mesure qui ne répond pas n'arrête plus
+  les autres.
 
 - L'adresse de l'interface est écrite en haut de la Configuration dès l'installation, avant de relier Gladys. Pour la
   trouver, l'intégration demande à Gladys de chercher sur le réseau local (autorisation affichée à l'installation). Sans
@@ -14,6 +27,9 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Fixed
 
+- Import : l'eau déjà chauffée le jour même n'est plus chauffée une deuxième fois.
+- Import dans la même maison : une température choisie pour un temps n'est plus oubliée.
+- Après une réinstallation, les anciens fichiers de cette maison sont toujours reconnus comme les siens.
 - Relevés : un par quart d'heure, même quand des réglages sont changés entre-temps.
 
 ## [0.1.47] - 2027-01-01
