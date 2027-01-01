@@ -10,6 +10,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Retard du compteur, en automatique : il descend à 1 ou 2 minutes quand le compteur envoie une vraie mesure toutes les
   quelques secondes, et remonte en deux minutes environ s'il ralentit. Avant, jamais moins de 5 minutes.
+- Le compteur est lu aussi souvent que les fenêtres, toutes les 5 secondes au départ. Si un four fait dépasser la
+  puissance, un chauffage est coupé sans attendre la lecture suivante, même si un autre vient de changer.
 
 ## [0.1.54] - 2027-01-01
 

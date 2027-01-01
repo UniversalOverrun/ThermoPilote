@@ -522,6 +522,26 @@ test('compteur en retard : allumage, extinction, puis tout à jour', () => {
   assert.deepEqual([r.keep, r.start, r.late], [1000, 1000, false]);
 });
 
+test('compteur rapide : un appareil qui s’allume se voit même si un radiateur vient de s’éteindre', () => {
+  const run = (lag, meterAt) =>
+    houseRest({
+      circuits: [
+        { on: true, power: 1000, powerAt: now, changedAt: now - HOUR, expected: 1000 },
+        // Éteint il y a une minute : sa dernière mesure date d'avant.
+        { on: false, power: 1500, powerAt: now - 2 * MIN, changedAt: now - MIN, expected: 1500 },
+      ],
+      meter: 4000,
+      meterAt,
+      delay: 1,
+      lag,
+      balance: { rest: 300, at: now - MIN, past: [] },
+      now,
+    }).keep;
+  assert.equal(run(null, now), 1500);
+  assert.equal(run(0.6, now), 3000);
+  assert.equal(run(0.6, now - MIN + 5e3), 1500); // valeur trop proche du changement
+});
+
 test('retard du compteur appris, sauf choix à la main', () => {
   const m = {};
   const c = { key: 'p', on: false, changedAt: now, expected: 1400 };

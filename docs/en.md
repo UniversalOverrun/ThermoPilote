@@ -382,8 +382,8 @@ one side shows on the other. Those of a room or a device are only in the interfa
 
 - **Maximum power**: 6,000 W by default; set it to match your contract. **Safety margin**: 200 W.
 - **Meter delay**: automatic: 5 min at least, or 1 to 2 min when the meter sends a real reading every few seconds. If it slows down,
-  the delay goes back up by itself. An oven switched on between two readings stays invisible until the next one:
-  keep a margin.
+  the delay goes back up by itself. It is read every 5 to 10 seconds: when an oven goes over
+  the limit, a heater is cut as soon as the meter says so. Between two readings the oven stays invisible: keep a margin.
 - **Heater turns**: 5 min on and 5 min off at least, 30 min before leaving its turn.
 - **Hysteresis**: 0.2 °C on each side of the target.
 - **Night**: `22:30-06:30`. **Off-peak hours**: for example `22:00-06:00`.

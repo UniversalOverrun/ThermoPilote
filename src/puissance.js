@@ -30,9 +30,10 @@ const sum = (list) =>
 
 /**
  * `keep` sert aux chauffages déjà en marche (on ne coupe pas pour une mesure en retard),
- * `start` aux nouveaux départs (au pire des cas). Quand tout est à jour, les deux sont égaux.
+ * `start` aux nouveaux départs (au pire des cas). Quand tout est à jour, les deux sont égaux. `lag` : retard
+ * prouvé d'un compteur rapide, en minutes, sinon null.
  */
-export function houseRest({ circuits, meter, meterAt, delay, balance = {}, now }) {
+export function houseRest({ circuits, meter, meterAt, delay, lag = null, balance = {}, now }) {
   const wait = delay * MIN;
   const ranges = circuits.map((c) => circuitRange(c));
   const snapshot = { at: now, ...sum(ranges) };
@@ -51,7 +52,7 @@ export function houseRest({ circuits, meter, meterAt, delay, balance = {}, now }
       : ranges[i],
   );
   const all = [...kept, sum(changed)];
-  const start = Math.max(0, meter - Math.min(...all.map((p) => p.lo)));
+  let start = Math.max(0, meter - Math.min(...all.map((p) => p.lo)));
   const low = Math.max(0, meter - Math.max(...all.map((p) => p.hi)));
   let keep = start - low > UNSURE ? Math.min(start, Math.max(low, balance.rest ?? low)) : start;
   // Un écart qui dure n'est plus un retard : c'est bien le reste de la maison qui consomme.
@@ -60,6 +61,14 @@ export function houseRest({ circuits, meter, meterAt, delay, balance = {}, now }
   if (since !== null && now - since > 2 * Math.max(delay, DEFAULT_DELAY) * MIN) {
     keep = start;
     since = null;
+  }
+  // Compteur rapide, lu après le dernier changement : il dit vrai. Ce que les circuits allumés n'expliquent pas
+  // est pris par un autre appareil, même si la mesure d'un radiateur qui vient de s'éteindre n'est pas arrivée.
+  const last = Math.max(0, ...circuits.map((c) => c.changedAt ?? 0));
+  if (lag !== null && meterAt - last >= lag * MIN) {
+    const firm = meter - sum(ranges.filter((_, i) => circuits[i].on !== false)).hi;
+    keep = Math.max(keep, firm);
+    start = Math.max(start, keep);
   }
   return {
     keep,
@@ -138,8 +147,14 @@ export function meterDelay(config, memory = {}) {
   const longest = Math.max(0, ...(memory.samples ?? []));
   const usual = Math.min(LONGEST, Math.max(DEFAULT_DELAY, Math.ceil(longest * 1.25)));
   if (!memory.pace?.fast) return usual;
+  const lag = quickLag(memory);
+  if (lag === null) return Math.min(usual, DEFAULT_DELAY);
+  return Math.min(LONGEST, Math.max(1, Math.ceil(lag)));
+}
+
+/** Retard prouvé d'un compteur rapide, en minutes, avec de la marge. null s'il ne l'est pas, ou pas encore. */
+export function quickLag(memory = {}) {
   const quick = (memory.quick ?? []).slice(-5).sort((a, b) => b - a);
-  if (quick.length < TRIES) return Math.min(usual, DEFAULT_DELAY);
-  const worst = quick[quick.length > TRIES ? 1 : 0];
-  return Math.min(LONGEST, Math.max(1, Math.ceil(worst * 1.25)));
+  if (!memory.pace?.fast || quick.length < TRIES) return null;
+  return quick[quick.length > TRIES ? 1 : 0] * 1.25;
 }

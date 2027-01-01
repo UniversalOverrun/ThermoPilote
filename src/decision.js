@@ -578,6 +578,7 @@ export function decide(given) {
     meter,
     meterAt: input.meterAt,
     delay,
+    lag: input.lag ?? null,
     balance: input.balance,
     now,
   });

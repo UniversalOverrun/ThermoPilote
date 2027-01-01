@@ -101,7 +101,7 @@ import {
   keepDay,
 } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
-import { learnDelay, meterDelay, watchPace } from './puissance.js';
+import { learnDelay, meterDelay, quickLag, watchPace } from './puissance.js';
 import { otherHeat } from './appoint.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
@@ -232,6 +232,7 @@ export function createObserver({
   let resume = null; // fin d'une coupure qui réarme un radiateur
   let settle = null; // relecture à la fin du délai d'une fenêtre qui vient de s'ouvrir
   let peeking = false;
+  let overAt = 0; // dernière valeur du compteur au-dessus de la limite, déjà traitée
   // Numéro du plan enregistré : une page restée ouverte ne doit pas remplacer un plan plus récent.
   let rev = Date.now();
   let writer = null;
@@ -656,6 +657,7 @@ export function createObserver({
       meter,
       meterAt,
       delay,
+      lag: quickLag(memory.delay),
       balance: memory.balance,
       windows: windows.rooms,
       holds: memory.holds,
@@ -1716,8 +1718,9 @@ export function createObserver({
     },
     refresh,
     /**
-     * Regarde seulement les capteurs de fenêtre, entre deux lectures : Gladys ne prévient pas quand un
-     * appareil d'une autre intégration change. Une fenêtre qui bouge lance une vraie lecture.
+     * Regarde seulement les capteurs de fenêtre et le compteur, entre deux lectures : Gladys ne prévient pas quand
+     * un appareil d'une autre intégration change. Une fenêtre qui bouge, ou une nouvelle valeur du compteur
+     * au-dessus de la limite, lance une vraie lecture.
      */
     async peek() {
       const used = [
@@ -1732,16 +1735,25 @@ export function createObserver({
             .map((i) => i.dev),
         ),
       ];
-      if (!access || !used.length || peeking || running) return;
+      // Le compteur ne sert ici qu'à couper : sans chauffage allumé par Thermopilote, rien à faire.
+      const meter = config.control && live?.decision.heaters.some((h) => h.on) ? house.meter : null;
+      if (!access || !(used.length || meter) || peeking || running) return;
       peeking = true;
       try {
-        const { features } = indexDevices(await reader(base, access.key, fetcher).devices(used));
+        const { features } = indexDevices(
+          await reader(base, access.key, fetcher).devices([...used, ...(meter ? [meter] : [])]),
+        );
         const moved = used.some(
           (dev) =>
             features[dev] && memory.changes[dev] && features[dev].value !== memory.changes[dev].v,
         );
         // Une lecture déjà en route a pu commencer avant le mouvement : on la laisse finir.
-        if (moved) {
+        const now = clock();
+        const watts = meter ? readMeter({ features }, meter, now) : null;
+        const over =
+          watts !== null && watts > config.max_power - config.margin && features[meter].at > overAt;
+        if (over) overAt = features[meter].at;
+        if (moved || over) {
           await running;
           await refresh();
         }

@@ -148,6 +148,7 @@ async function vie({
       w.peak = Math.max(w.peak, total());
     }
   };
+  w.glance = () => Object.assign(seen, { meter: total(), meterAt: w.now });
   // Redémarrage, comme après une mise à jour : tout vient des fichiers.
   w.restart = async () => {
     for (const key of Object.keys(data)) data[key] = JSON.parse(JSON.stringify(data[key]));
@@ -800,4 +801,28 @@ test('compteur rapide, lent, puis rapide : le retard suit, et la puissance n’e
   await w.run(6 * 60);
   assert.ok(delay() <= 2);
   assert.ok(w.peak <= 3500, `pic ${w.peak}`);
+});
+
+test('four allumé : le compteur est lu entre deux passages, et un chauffage est coupé tout de suite', async () => {
+  const { w, observer, total } = await vie({});
+  w.noise = true;
+  Object.assign(w, { every: 1, lag: 0 });
+  await w.run(6 * 60);
+  assert.ok(observer.snapshot().learned.delay <= 2);
+  // `w.glance` : le compteur envoie sa valeur, puis seule la petite lecture passe.
+  w.other = 300 + 3500 - total() + 200;
+  assert.ok(total() > 3500);
+  const count = w.log.length;
+  w.now += 5000;
+  w.glance();
+  await observer.peek();
+  assert.ok(total() <= 3500, `${total()} W`);
+  assert.ok(w.log.length > count);
+  // La même valeur relue, ou une valeur sous la limite, ne relance rien.
+  const orders = w.orders.length;
+  w.now += 5000;
+  await observer.peek();
+  w.glance();
+  await observer.peek();
+  assert.equal(w.orders.length, orders);
 });

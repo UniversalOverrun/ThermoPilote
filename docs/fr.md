@@ -575,8 +575,9 @@ Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appa
 
 - **Puissance maximale** : 6 000 W au départ, à mettre selon ton abonnement. **Marge de sécurité** : 200 W.
 - **Retard du compteur** : automatique. Un nouveau chauffage attend que la place soit sûre : 5 min au moins, ou 1 à 2 min
-  si ton compteur envoie une vraie mesure toutes les quelques secondes. S'il ralentit, l'attente remonte toute seule. Un four allumé
-  entre deux mesures reste invisible jusqu'à la suivante : garde une marge.
+  si ton compteur envoie une vraie mesure toutes les quelques secondes. S'il ralentit, l'attente remonte toute seule.
+  Il est lu toutes les 5 à 10 secondes : si un four fait dépasser la puissance, un chauffage est coupé dès que le
+  compteur l'a envoyé. Entre deux mesures, le four reste invisible : garde une marge.
 - **Contrat d'électricité** : voir la partie 8. Heures creuses, par exemple `22:00-06:00`.
 - **Chauffer 1 °C de plus avant la fin des heures creuses** : coché au départ.
 - **Chauffe-eau** : fonctionnement, temps par jour (automatique, choisi, ou sans limite), puissance mesurée ou donnée,
