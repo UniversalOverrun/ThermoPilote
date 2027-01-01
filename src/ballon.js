@@ -149,12 +149,31 @@ export function trackWater(memory, { ranges, plan, reading, outside = null, now 
 export function autoHours(memory = {}) {
   const now = need(memory.outside);
   const past = (memory.full ?? []).map((f) => f.h * (f.need && now ? now / f.need : 1));
-  const base = past.length ? Math.max(...past) * 1.1 : (memory.hours ?? DEFAULT);
+  // Pas encore de journée finie : la chauffe complète d'aujourd'hui compte déjà.
+  const today = memory.day?.hot && memory.day.used >= 0.25 ? memory.day.used * 1.1 : 0;
+  const base = past.length
+    ? Math.max(...past) * 1.1
+    : Math.max(memory.hours ?? 0, today) || DEFAULT;
   return Math.min(12, Math.max(1, Math.ceil((base + (memory.short ?? 0)) * 4 - 0.01) / 4));
 }
 
 export const waterHours = (config, memory) =>
   config.wh_time === 'man' ? config.wh_max_hours : autoHours(memory);
+
+const EMPTY = 4; // heures pour un ballon vide, tant qu'une chauffe plus longue n'a pas été vue
+
+/**
+ * Heures à prévoir pour que l'eau soit chaude même si le ballon a été vidé. Une chauffe courte ne dit pas
+ * combien de temps prend un ballon vide : jamais moins de 4 h, et plus que la plus longue chauffe vue.
+ * Partir tôt coûte très peu : le thermostat du ballon coupe dès que l'eau est chaude.
+ */
+export const leadHours = (config, memory = {}) =>
+  config.wh_time === 'man'
+    ? config.wh_max_hours
+    : Math.min(
+        12,
+        Math.max(autoHours(memory), EMPTY + (memory.short ?? 0), (memory.most ?? 0) * 1.25),
+      );
 
 const lasting = (hours) => {
   const minutes = Math.round(hours * 60);
@@ -173,6 +192,17 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
   const plan = waterPlan({ config, house });
   const key = dayStart(plan.first, now);
   const day = water.day?.key === key ? water.day : { used: 0, hot: false };
+  const auto = config.wh_time === 'auto';
+  // En automatique, les autres heures creuses de la journée complètent l'eau utilisée depuis : le
+  // thermostat du ballon coupe seul. Sauf si tu as choisi « le matin » ou « le soir », à moins qu'une
+  // chauffe pour un retour soit déjà commencée.
+  if (auto && range.start !== key && (config.wh_use === 'auto' || water.run === range.end))
+    return {
+      on: true,
+      why: 'Heures creuses, le ballon complète l’eau chaude',
+      run: range.end,
+      refill: true,
+    };
   if (day.hot)
     return {
       on: false,
@@ -184,6 +214,9 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
     return { on: true, why: 'Chauffe complète de la semaine', run: range.end, full: true };
   const hours = waterHours(config, water);
   const left = (plan.split && main ? hours / 2 : hours) - day.used;
+  // Un temps calculé trop court ne laisse pas l'eau tiède : le thermostat du ballon coupera.
+  if (left < 0.5 / 60 && auto && !(plan.split && main))
+    return { on: true, why: 'Chauffe jusqu’à ce que l’eau soit chaude', run: range.end };
   if (left < 0.5 / 60)
     return {
       on: false,
@@ -193,11 +226,14 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
           : `Temps du jour atteint : ${lasting(hours)}`,
     };
   const end = range.end - after * HOUR;
-  const start = end - left * HOUR;
+  // En automatique, assez tôt pour un ballon vide : le temps appris vient peut-être de jours calmes.
+  const start = end - (auto ? Math.max(left, leadHours(config, water) - day.used) : left) * HOUR;
   if (water.run === range.end || now >= start)
     return {
       on: true,
-      why: `Heures creuses, ${lasting(hours)} par jour au plus`,
+      why: auto
+        ? 'Heures creuses, jusqu’à ce que l’eau soit chaude'
+        : `Heures creuses, ${lasting(hours)} par jour au plus`,
       run: range.end,
       reserve: left,
     };

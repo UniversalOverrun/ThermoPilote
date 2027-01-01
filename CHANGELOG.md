@@ -6,6 +6,13 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Chauffe-eau, temps automatique : la chauffe part assez tôt pour un ballon vide, et plus d'après les derniers jours
+  seulement. Elle va jusqu'à ce que le thermostat du ballon coupe. Les autres heures creuses de la journée complètent
+  l'eau utilisée, sans rien faire. Le temps choisi à la main ne change pas.
+- Onglet « Apprentissage » : temps de chauffe d'un jour ordinaire, et temps prévu pour un ballon vide.
+
 ## [0.1.42] - 2027-01-01
 
 ### Fixed

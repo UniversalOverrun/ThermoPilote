@@ -289,8 +289,8 @@ test('absence prévue : relance avant le retour, puis fin', () => {
   // La pièce a tiédi : la relance commencée ne s'arrête plus.
   assert.equal(pass(back - 60 * MIN).mode, 'Confort');
   assert.equal(pass(back + 4 * 60 * MIN).mode, 'Absence');
-  // Le ballon a besoin de 3 h : une partie dès 14h, et le reste avant 6h.
-  assert.equal(new Date(trip.water).getHours(), 4);
+  // 4 h pour un ballon vide : une partie dès 14h, et le reste avant 6h.
+  assert.equal(new Date(trip.water).getHours(), 3);
   tripLock = null;
   assert.equal(pass(trip.water, cold).water.on, true);
 });
@@ -919,25 +919,29 @@ test('absence : un temps appris plus court ne coupe pas une chauffe commencée',
     h2: '12:00',
     how: 'abs',
   };
-  const water = (time, hours, run = null) =>
+  const water = (time, memory) =>
     decide(
       entree({
         house: maison({ abs: dates }),
         people: absent,
         config: config({ off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto' }),
-        learned: { water: { hours, run } },
+        learned: { water: memory },
         now: at(`2027-01-01T${time}`),
       }),
     ).water;
-  const begun = water('03:00', 3);
+  // Dernière chauffe trop courte : elle part une heure plus tôt, soit 5 h avant la fin.
+  const begun = water('01:00', { short: 1 });
   assert.equal(begun.on, true);
-  // À 4h17, 1 h 20 apprise : la chauffe calculée ne partirait qu'à 4h25.
-  assert.equal(water('04:17', 80 / 60).on, false);
-  assert.equal(water('04:17', 80 / 60, begun.run).on, true);
+  // L'eau est chaude : 4 h suffisent, et la chauffe calculée ne partirait qu'à 1h55.
+  assert.equal(water('01:20', { short: 0 }).on, false);
+  assert.equal(water('01:20', { short: 0, run: begun.run }).on, true);
 });
 
-const two = (over = {}, more = {}) => ({
-  house: maison({ tanks: [{ id: 'wh2', name: 'Cumulus', dev: 'c-eau2' }], ...more }),
+const two = (over = {}, more = {}, time = 'man') => ({
+  house: maison({
+    tanks: [{ id: 'wh2', name: 'Cumulus', dev: 'c-eau2', wh_time: time, wh_max_hours: 3 }],
+    ...more,
+  }),
   config: config({
     off_peak: '22:00-06:00',
     wh_mode: 'hc',
@@ -956,6 +960,12 @@ test('deux chauffe-eau : l’un après l’autre si les chauffages manqueraient 
   assert.deepEqual(night('00:30'), [false, true]); // de minuit à 3 h, puis l'autre de 3 h à 6 h
   assert.match(waters('23:30', low)[1].why, /de 00h00 à 03h00, avant le chauffe-eau suivant/);
   assert.match(waters('00:30', low)[0].why, /de 03h00 à 06h00, à la fin des heures creuses/);
+  // Temps automatique : le second part plus tôt, au cas où son ballon serait vide.
+  const auto = two({ max_power: 6000 }, {}, 'auto');
+  assert.deepEqual(
+    waters('23:30', auto).map((w) => w.on),
+    [false, true],
+  );
   // Compteur de 13 kW : assez pour eux et pour tous les chauffages, allumés ou non.
   const high = two({ max_power: 13000 });
   assert.deepEqual(
@@ -994,7 +1004,7 @@ test('deux chauffe-eau : l’un après l’autre aussi avant un retour d’absen
 });
 
 test('chauffe-eau : arrêt prévu à la fin des heures creuses ou au temps du jour', () => {
-  const config = normalizeConfig({ off_peak: '00:52-05:52', wh_mode: 'smart' });
+  const config = normalizeConfig({ off_peak: '00:52-05:52', wh_mode: 'smart', wh_time: 'man' });
   const now = at('2027-01-01T03:30');
   const end = at('2027-01-01T05:52');
   const of = (water, more) => stopOf(water, { ...config, ...more }, now);
@@ -1002,6 +1012,7 @@ test('chauffe-eau : arrêt prévu à la fin des heures creuses ou au temps du jo
   assert.equal(of({ on: true, reserve: 4 }), end);
   assert.equal(of({ on: true, reserve: 1.02 }), at('2027-01-01T04:30'));
   assert.equal(of({ on: true, reserve: 1, full: true }), end);
+  assert.equal(of({ on: true, reserve: 1 }, { wh_time: 'auto' }), end);
   assert.equal(of({ on: false }), null);
   assert.equal(of({ on: true }, { wh_mode: 'force' }), null);
 });

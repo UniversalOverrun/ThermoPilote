@@ -81,6 +81,37 @@ test('chauffe interrompue : le reste est rattrapé à la fin de la plage suivant
   assert.deepEqual(spans(log), ['02:52-04:52', '15:52-16:52']);
 });
 
+test('automatique : ballon vidé le matin, chaud à la fin des heures creuses de l’après-midi', () => {
+  // Cinq jours calmes, puis toute l'eau est utilisée : 2 h 45 pour la réchauffer.
+  const calm = vie({ days: 5, need: () => 1 });
+  assert.ok(autoHours(calm.memory) < 1.5);
+  const change = (memory, over = {}) =>
+    vie({ memory, days: 1, from: '2026-12-15T12:00', need: () => 2.75, ...over });
+  const { log, missing } = change(structuredClone(calm.memory));
+  assert.equal(hour(log[0].at), '13:52');
+  assert.ok(missing <= 0, `il manque ${missing} h`);
+  // Sur le temps choisi à la main, la limite reste une limite.
+  const man = change(structuredClone(calm.memory), { conf: { wh_time: 'man', wh_max_hours: 1 } });
+  assert.ok(man.log.every((l) => !l.on || /au plus/.test(l.why)));
+});
+
+test('automatique : sans mesure de puissance, le ballon reste alimenté assez longtemps', () => {
+  const slot = (time, memory = {}) =>
+    decide(
+      entree({
+        now: at(`2026-12-30T${time}`),
+        config: config({ off_peak: RANGES, wh_time: 'auto' }),
+        whReading: { on: true, power: null },
+        learned: { water: memory },
+      }),
+    ).water;
+  assert.equal(slot('01:30').on, false);
+  assert.equal(slot('01:55').on, true); // 4 h avant 5h52
+  assert.equal(slot('13:55').on, true);
+  assert.equal(slot('02:00', { most: 4 }).on, true);
+  assert.equal(slot('00:55', { most: 4 }).on, true); // 5 h : toute la plage
+});
+
 test('automatique : le temps suit les chauffes complètes et ne laisse pas l’eau tiède', () => {
   const small = vie({ days: 6, need: () => 1.5 });
   assert.ok(
@@ -99,6 +130,51 @@ test('dehors plus froid : plus de temps ; sans météo : aucune correction', () 
   assert.ok(autoHours({ full, outside: 0 }) > mild);
   assert.equal(autoHours({ full, outside: null }), 3.5);
   assert.equal(autoHours({}), 3);
+});
+
+test('automatique : retour à 14 h après une nuit de chauffe, le ballon reste complété jusqu’à 16h52', () => {
+  const memory = {
+    hours: 0.82, // faussé par une chauffe de 3 minutes, avant la 0.1.41
+    day: { key: at('2027-01-01T00:52'), used: 1.38, hot: true },
+    run: at('2027-01-01T16:52'),
+  };
+  assert.equal(autoHours(memory), 1.75); // corrigé sans attendre le lendemain
+  const water = (time, over = {}) =>
+    decide(
+      entree({
+        now: at(`2027-01-01T${time}`),
+        config: config({ off_peak: RANGES, wh_time: 'auto', ...over }),
+        learned: { water: memory },
+      }),
+    ).water;
+  assert.equal(water('14:10').on, true);
+  assert.equal(water('16:45').on, true);
+  assert.equal(water('17:00').on, false);
+  // Choisi « le matin » : pas de complément l'après-midi, sauf une chauffe déjà commencée.
+  assert.equal(water('14:10', { wh_use: 'morning' }).on, true);
+  memory.run = null;
+  assert.equal(water('14:10', { wh_use: 'morning' }).on, false);
+  assert.equal(water('14:10').on, true);
+});
+
+test('complément de l’après-midi : ballon chaud, sa puissance va aux chauffages', () => {
+  const given = (power) =>
+    decide(
+      entree({
+        now: at('2026-12-30T14:20'),
+        config: config({ off_peak: RANGES, wh_time: 'auto', max_power: 5000 }),
+        whReading: {
+          on: true,
+          power,
+          powerAt: at('2026-12-30T14:19'),
+          changedAt: at('2026-12-30T13:52'),
+        },
+      }),
+    );
+  const used = (d) => d.heaters.filter((h) => h.on).reduce((sum, h) => sum + h.power, 0);
+  assert.equal(given(2300).water.on, true);
+  assert.equal(given(0).water.on, true);
+  assert.ok(used(given(0)) > used(given(2300)));
 });
 
 test('une fois par semaine : chauffe jusqu’à la coupure du thermostat, même avec un temps court', () => {

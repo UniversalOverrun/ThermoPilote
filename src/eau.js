@@ -57,7 +57,7 @@ export function drawTank({
     write(cx, y, value, size, color, { anchor: 'middle', weight });
   const last = heatings(spans, now).at(-1);
   const facts = [
-    ['Prévu par jour', lasting(plan)],
+    ['Prévu au plus', lasting(plan)],
     since
       ? ['En cours depuis', clock(since)]
       : ['Dernière chauffe', last ? `${clock(last[0])} à ${clock(last[1])}` : 'aucune en 24 h'],

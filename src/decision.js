@@ -1,7 +1,7 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
 import { rateAt } from './tarif.js';
 import { tanksOf } from './reglages.js';
-import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ballon.js';
+import { cheapHours, currentRange, leadHours, stillWarm, waterSlot } from './ballon.js';
 import { MIN, HOUR, inRanges, startForHours, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
@@ -276,7 +276,8 @@ export function decideWater(input) {
 export function stopOf(water, config, now) {
   const range = water.on && config.wh_mode !== 'force' && currentRange(config.ranges, now);
   if (!range) return null;
-  const left = water.full || water.reserve === undefined ? Infinity : water.reserve * HOUR;
+  const open = water.full || config.wh_time === 'auto'; // seul le thermostat du ballon arrête avant
+  const left = open || water.reserve === undefined ? Infinity : water.reserve * HOUR;
   if (now + left >= range.end) return range.end;
   // Par pas de 5 minutes : l'heure affichée ne bouge pas sans arrêt.
   return Math.min(range.end, Math.round((now + left) / (5 * MIN)) * 5 * MIN);
@@ -324,7 +325,7 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
     const again =
       trip.water !== null &&
       cheapHours(config.ranges, Math.max(range.end, trip.from), trip.back) >=
-        waterHours(config, water);
+        leadHours(config, water);
     if (trip.from < range.end + LEAVING && again && stillWarm(water, range))
       return {
         on: false,
@@ -379,7 +380,7 @@ export function decide(given) {
           price: (t) => rateAt(config, input.days, t).price,
           sign: input.sign,
         },
-        waterHours(config, learned.water),
+        leadHours(config, learned.water),
       )
     : null;
   const phase = tripPhase(
@@ -413,7 +414,7 @@ export function decide(given) {
     const reading = (i ? input.tankReadings?.[tank.id] : whReading) ?? null;
     const own = tank.config;
     const forced = Boolean(tank.dev && house.stops?.[tank.dev]);
-    const hours = waterHours(own, memory);
+    const hours = leadHours(own, memory);
     const ownTrip =
       trip && i
         ? {
@@ -461,7 +462,9 @@ export function decide(given) {
       dev: tank.dev,
       forced,
       power: tankPowerOf(tank, learned),
-      needs: Boolean(tank.dev && water.on && !(water.why.includes('déjà chaud') && resting)),
+      needs: Boolean(
+        tank.dev && water.on && !((water.refill || water.why.includes('déjà chaud')) && resting),
+      ),
       reading,
       real: reading?.on ?? null,
       realPower: reading?.power ?? null,
