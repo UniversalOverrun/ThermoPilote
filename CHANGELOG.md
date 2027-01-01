@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.54] - 2027-01-01
+
 ### Fixed
 
 - Une pièce chauffée en avance ne s'arrête plus en route quand elle monte plus vite que prévu : elle va jusqu'à la
@@ -777,7 +779,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.53...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.54...HEAD
+[0.1.54]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.53...v0.1.54
 [0.1.53]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.52...v0.1.53
 [0.1.52]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.51...v0.1.52
 [0.1.51]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.50...v0.1.51
