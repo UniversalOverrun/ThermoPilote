@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.35] - 2027-01-01
+
 ### Added
 
 - Contrat d'électricité : heures creuses, prix unique, week-end, week-end avec heures creuses, super creuses, Tempo et
@@ -488,7 +490,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.34...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.35...HEAD
+[0.1.35]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.34...v0.1.35
 [0.1.34]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.33...v0.1.34
 [0.1.33]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.32...v0.1.33
 [0.1.32]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.31...v0.1.32
