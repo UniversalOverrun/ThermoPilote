@@ -2,8 +2,8 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { GRAPHS, HOUSE_GRAPHS, drawGraph, drawHouseGraph, houseRows } from './graphes.js';
-import { stateSvg, tankSvg, thermostatSvg } from './widgets.js';
+import { GRAPHS, HOUSE_GRAPHS, drawGraph, drawHouseGraph, drawLive, houseRows } from './graphes.js';
+import { liveRows, stateSvg, tankSvg, thermostatSvg } from './widgets.js';
 import { parseRanges } from './temps.js';
 import { drawHouse } from './vue.js';
 import { configChange } from './reglages.js';
@@ -113,6 +113,10 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
       const { use, house, config, cheap, now } = state;
       const id = query.get('of');
       const kind = query.get('kind');
+      if (id === 'all' && kind === 'direct') {
+        const rows = state.live ? liveRows(state) : [];
+        return { body: { svg: rows.length ? drawLive({ rows, look: config.look }) : '' } };
+      }
       if (id === 'all' && Object.hasOwn(HOUSE_GRAPHS, kind)) {
         const all = houseRows(state);
         if (!(kind === 'courbe' ? all.temps : all.rows).length) return { body: { svg: '' } };

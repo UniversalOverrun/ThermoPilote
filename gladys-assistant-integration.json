@@ -1135,6 +1135,13 @@
               }
             },
             {
+              "value": "direct",
+              "label": {
+                "en": "Live: watts of each room",
+                "fr": "En direct : watts de chaque pièce"
+              }
+            },
+            {
               "value": "cadran",
               "label": {
                 "en": "24-hour dial, one ring per room",

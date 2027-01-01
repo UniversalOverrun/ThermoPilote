@@ -815,12 +815,21 @@ test('l’interface s’ouvre par sa vraie adresse, même depuis Gladys Plus', a
 });
 
 test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essai', async () => {
-  for (const graph of [undefined, 'liste', 'cadran', 'anneau', 'anneaux', 'barres', 'courbe']) {
+  for (const graph of [
+    undefined,
+    'liste',
+    'direct',
+    'cadran',
+    'anneau',
+    'anneaux',
+    'barres',
+    'courbe',
+  ]) {
     const { data } = await gladys.fake.widgetGet('energie', { settings: { graph } });
     const content = data.content ?? data;
     assert.deepEqual(validateWidgetContent(content), [], graph);
     assert.ok(content.components.length <= 8, graph);
-    const wanted = ['cadran', 'anneau', 'anneaux', 'barres'].includes(graph);
+    const wanted = ['direct', 'cadran', 'anneau', 'anneaux', 'barres'].includes(graph);
     assert.equal(
       content.components.some((c) => c.type === 'image'),
       wanted,
@@ -852,6 +861,9 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   Object.assign(power, before);
   const text = (await said('energie', { graph: 'cadran' })).find((c) => c.type === 'text').text;
   assert.match(text, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\. Chauffe-eau/);
+  const live = (await said('energie', { graph: 'direct' })).find((c) => c.type === 'image');
+  assert.match(live.alt.fr ?? live.alt, /^En ce moment : Chauffe-eau .*Salon/);
+  assert.match((await api('GET', '/api/graph?of=all&kind=direct')).body.svg, /En ce moment/);
   assert.match((await api('GET', '/api/graph?of=all&kind=barres')).body.svg, /^<svg/);
   const count = gladys.fake.sceneEvents.length;
   assert.equal((await api('POST', '/api/alert', {})).status, 200);

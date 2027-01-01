@@ -13,6 +13,7 @@ import {
   HOUSE_GRAPHS,
   drawGraph,
   drawHouseGraph,
+  drawLive,
   STATE_GRAPHS,
   drawState,
   drawStateGraph,
@@ -451,7 +452,7 @@ const house = withLive((s, { settings }) => {
 
 /** Le graphique de toute la maison choisi dans les réglages de la carte, sinon la liste des pièces. */
 const houseGraph = (s, kind) => {
-  if (!Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
+  if (kind === 'direct' || !Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
   const { rows, temps } = houseRows(s);
   if (!(kind === 'courbe' ? temps : rows).length) return null;
   const ranges = parseRanges(s.cheap.hours);
@@ -508,7 +509,114 @@ const waterRow = (water) => {
             : 'Éteint';
   return { label: waterName(water), value, color: heats ? 'warning' : 'neutral' };
 };
+/** Consommation en direct : les chauffe-eau, puis chaque pièce chauffée, avec sa couleur habituelle. */
+export const liveRows = (s) => {
+  const { waters, heaters } = s.live.decision;
+  const rooms = [...s.house.rooms]
+    .sort((a, b) => Boolean(s.use[b.id]) - Boolean(s.use[a.id]))
+    .map((room, i) => ({ room, name: room.name, slot: i + 1 }));
+  return [
+    ...waters
+      .filter((w) => w.dev)
+      .map((w) => ({
+        name: w.name,
+        slot: w.id === 'wh' ? 0 : rooms.length + Number(w.id.slice(2)) - 1,
+        list: [{ ...w, changedAt: w.reading?.changedAt ?? w.changedAt }],
+      })),
+    ...rooms.map((r) => {
+      const mine = new Set(
+        itemsOf(s.house, r.room, 'heater')
+          .filter((i) => i.dev)
+          .map((i) => i.id),
+      );
+      return {
+        name: r.name,
+        slot: r.slot,
+        list: heaters
+          .filter((h) => h.ids.some((id) => mine.has(id)))
+          .map((h) => ({ ...h, share: h.ids.filter((id) => mine.has(id)).length / h.ids.length })),
+      };
+    }),
+  ]
+    .filter((r) => r.list.length)
+    .map(({ name, slot, list }) => {
+      const { value, estimated } = powerNow(list, s.now);
+      const idle = value !== null && !estimated && value < 50 && list.some((h) => h.real);
+      return { name, slot, value, estimated, idle };
+    });
+};
+/** Carte Énergie, présentation « En direct » : ce que chaque pièce consomme maintenant. */
+const direct = (s) => {
+  const rows = liveRows(s);
+  const { power } = s.live.decision;
+  if (!rows.length)
+    return {
+      components: [
+        {
+          type: 'text',
+          variant: 'body',
+          text: T('Aucun chauffage relié à Gladys.', 'No heater linked to Gladys.'),
+        },
+      ],
+    };
+  const names = (test) => rows.filter(test).map((r) => r.name);
+  const [idle, lost] = [names((r) => r.idle), names((r) => r.value === null)];
+  const total = rows.reduce((sum, r) => sum + (r.value ?? 0), 0);
+  const rough = rows.some((r) => r.estimated);
+  const svg = drawLive({ rows, look: s.config.look });
+  const said = [
+    stopsText(s).trim(),
+    idle.length ? `${idle.join(', ')} : allumé, mais ne consomme rien en ce moment.` : '',
+    lost.length ? `${lost.join(', ')} : puissance inconnue.` : '',
+    rough ? '≈ : estimé, en attendant la mesure.' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    components: [
+      {
+        type: 'value',
+        label: T('Chauffage + eau', 'Heating + water'),
+        value: rough ? `≈ ${watts(total).slice(0, -2)}` : Math.round(total),
+        unit: 'W',
+        color: 'primary',
+      },
+      ...(power.meter == null
+        ? []
+        : [
+            {
+              type: 'value',
+              label: T('Reste maison', 'Rest of home'),
+              value: `≈ ${watts(power.other).slice(0, -2)}`,
+              unit: 'W',
+            },
+            {
+              type: 'value',
+              label: T('Lu au compteur', 'On the meter'),
+              value: Math.round(power.meter),
+              unit: 'W',
+            },
+          ]),
+      {
+        type: 'image',
+        key: picture(
+          'maison-direct',
+          svg,
+          { now: [s.config.look, rows.map((r) => [r.name, r.value, r.estimated])] },
+          s.now,
+        ),
+        fit: 'contain',
+        alt: cut(
+          `En ce moment : ${rows.map((r) => `${r.name} ${r.value === null ? '?' : watts(r.value)}`).join(', ')}`,
+          200,
+        ),
+      },
+      ...(said ? [{ type: 'text', variant: 'body', text: cut(said, 300) }] : []),
+    ],
+  };
+};
 const energy = withLive((s, { settings }) => {
+  if (settings?.graph === 'direct') return direct(s);
   const { power, water, waters, heaters } = s.live.decision;
   const tanks = waters.filter((w) => w.dev);
   const name = (h) =>
@@ -522,7 +630,15 @@ const energy = withLive((s, { settings }) => {
   const waiting = power.late && !power.over;
   const hot = heaters.filter((h) => h.on);
   const heating = hot.length
-    ? ` Chauffe : ${hot.map((h) => `${name(h)} ${watts(h.power)}`).join(', ')}.`
+    ? ` Chauffe : ${hot
+        .map((h) => {
+          // Tant que le disjoncteur n'a rien mesuré, c'est une puissance habituelle : « ≈ ».
+          const { value, estimated } = h.real
+            ? powerNow([h], s.now)
+            : { value: h.power, estimated: true };
+          return `${name(h)} ${value === null ? '' : `${estimated ? '≈ ' : ''}${watts(value)}`}`.trim();
+        })
+        .join(', ')}.`
     : ' Aucun chauffage en marche.';
   return {
     components: [

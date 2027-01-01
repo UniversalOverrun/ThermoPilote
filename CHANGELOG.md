@@ -6,9 +6,15 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Carte « Énergie et chauffe-eau », graphique « En direct » : ce que chaque pièce et le chauffe-eau consomment en ce
+  moment, en watts. Aussi dans l'onglet Énergie de l'interface.
+
 ### Changed
 
 - « Attend que le compteur soit à jour » devient « Attend quelques minutes, le temps de mesurer la puissance libre ».
+- Carte Énergie : la ligne « Chauffe » donne la puissance mesurée, ou « ≈ » quand elle est estimée.
 
 ## [0.1.37] - 2027-01-01
 

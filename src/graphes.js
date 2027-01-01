@@ -368,6 +368,7 @@ export function drawStateGraph(kind, { name, use, ranges, now, look: lookName })
 
 /** Les mêmes graphiques pour toute la maison, avec une couleur par pièce. */
 export const HOUSE_GRAPHS = {
+  direct: 'Consommation en ce moment, par pièce',
   cadran: 'Cadran 24 h par pièce',
   anneau: 'Part de chaque pièce sur 7 jours',
   anneaux: 'Chaque pièce face à son jour moyen',
@@ -596,6 +597,57 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     })
     .join('');
   return `${open}${bars}${legend('kWh sur 14 jours', (r) => kwh(r.use.days.slice(-count).reduce((s, d) => s + d.kwh, 0)), 630)}</svg>`;
+}
+
+/**
+ * Consommation en direct. `rows` : [{ name, slot, value, estimated }], `value` en W ou null si elle est
+ * inconnue. Une puissance estimée est plus claire, avec « ≈ ».
+ */
+export function drawLive({ rows: all, look: lookName }) {
+  const look = lookOf(lookName);
+  const g = look.graph;
+  const [strong, plain, soft] = look.ink;
+  const most = 9;
+  const rows = all.slice(0, all.length > most ? most - 1 : most);
+  const rest = all.slice(rows.length);
+  const sum = (list) => list.reduce((total, r) => total + (r.value ?? 0), 0);
+  const rough = (list) => list.some((r) => r.estimated);
+  if (rest.length)
+    rows.push({
+      name: `${rest.length} autres`,
+      slot: null,
+      value: sum(rest),
+      estimated: rough(rest),
+    });
+  const say = (value, estimated) =>
+    value === null ? '?' : `${estimated ? '≈ ' : ''}${Math.round(value).toLocaleString('fr-FR')} W`;
+  const text = (x, y, value, size, color, more = '') =>
+    `<text x="${r1(x)}" y="${r1(y)}" font-size="${r1(size)}" fill="${color}" ${more}>${esc(value)}</text>`;
+  const end = 'text-anchor="end" font-weight="700"';
+  const top = 96;
+  const step = Math.min(72, (H - top - 20) / rows.length);
+  const size = Math.min(32, step * 0.5);
+  const [from, to] = [370, W - 210];
+  const scale = Math.max(1500, ...rows.map((r) => r.value ?? 0));
+  const bars = rows
+    .map((r, i) => {
+      const y = top + step * i + step / 2;
+      const color = r.slot === null ? '#8f9a9d' : g.rooms[r.slot % SLOTS];
+      const thick = Math.min(30, step * 0.5);
+      const bar = (width, fill, opacity = 1) =>
+        `<rect x="${from}" y="${r1(y - thick / 2)}" width="${r1(width)}" height="${r1(thick)}" rx="${r1(Math.min(width, thick) / 2)}" fill="${fill}" opacity="${opacity}"/>`;
+      const lines = wrap(r.name, Math.floor((from - 88) / (size * 0.58)));
+      const small = lines.length > 1 ? size * 0.78 : size;
+      const name = lines
+        .map((line, n) =>
+          text(74, y + size * 0.35 + (n - (lines.length - 1) / 2) * small, line, small, plain),
+        )
+        .join('');
+      const heats = r.value >= 50;
+      return `<rect x="34" y="${r1(y - 12)}" width="24" height="24" rx="6" fill="${color}"/>${name}${bar(to - from, g.track)}${heats ? bar(((to - from) * r.value) / scale, color, r.estimated ? 0.55 : 1) : ''}${text(W - 34, y + size * 0.35, say(r.value, r.estimated), size, heats ? strong : soft, end)}`;
+    })
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(HOUSE_GRAPHS.direct)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${text(34, 60, 'En ce moment', 30, soft)}${text(W - 34, 62, say(sum(all), rough(all)), 42, strong, end)}${bars}</svg>`;
 }
 
 /** Ce que `drawHouseGraph` attend, à partir de l'état affiché. */
