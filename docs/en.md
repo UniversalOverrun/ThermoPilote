@@ -10,7 +10,10 @@ going over the limit you choose. It follows presence, off-peak hours and habits,
 - **Power**: the water heater goes first, then each room in turn. Heater power is learned or typed.
 - **Rooms**: comfort, night, eco, away and frost protection. Heating starts early to be ready on time.
 - **Water heater**: at the end of off-peak hours, for a daily time that is automatic or chosen. Five modes.
-- **Absences**: start and end with date and time. The home is warm when you return.
+- **Absences**: start and end with date and time. The home is warm when you return. Heating may restart hours
+  earlier on purpose, when electricity is cheaper; the card says why.
+- **Electricity contract**: off-peak, flat price, cheaper weekends, super off-peak, Tempo or EJP, with optional
+  prices. Tempo and EJP days are read from selectra.info. Hourly prices are not supported.
 - **Home**: draw floors, rooms and heaters, then see it in 3D with every temperature.
 - **Broken sensor**: reported, then replaced by an estimate ("≈") from a neighbouring room, so the room
   stays heated. With no neighbouring reading, it heats 15 min per hour, with an alert.

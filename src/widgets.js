@@ -1,5 +1,6 @@
 // Cartes du tableau de bord. Boutons de mode visibles seulement en gestion manuelle.
 import { placeName } from './cartes.js';
+import { restartWhy } from './absence.js';
 import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
@@ -348,6 +349,9 @@ function byState(rooms) {
   });
 }
 
+/** Pourquoi la relance part maintenant, pour qu'un chauffage en marche dans une maison vide s'explique. */
+const early = (trip) => (restartWhy(trip) ? `${restartWhy(trip)}.` : '');
+
 /** Le mode de la maison en une phrase. */
 function houseText(s) {
   const { mode, why, phase, trip } = s.live.decision;
@@ -355,7 +359,7 @@ function houseText(s) {
   if (phase.phase === 'away')
     return `Maison vide : chauffage réduit jusqu’au retour, ${dayClock(trip.back)}.`;
   if (phase.phase === 'restart')
-    return `La maison se réchauffe pour le retour, ${dayClock(trip.back)}.`;
+    return `La maison se réchauffe pour le retour, ${dayClock(trip.back)}. ${early(trip)}`.trim();
   if (manual) return `Mode ${mode}, choisi à la main.`;
   if (mode === 'Absence') return `${why} : chauffage réduit.`;
   return `Mode ${mode} : ${why}.`;
@@ -647,7 +651,9 @@ const absence = withLive((s) => {
         variant: 'body',
         text: cut(
           trip
-            ? `${phase.text}. ${trip.why} ${trip.basis}`
+            ? phase.phase === 'restart'
+              ? `${phase.text}. ${early(trip)} ${trip.why}`
+              : `${phase.text}. ${trip.why} ${trip.basis}`
             : 'Les dates ne vont pas : le retour doit être après le départ.',
           300,
         ),

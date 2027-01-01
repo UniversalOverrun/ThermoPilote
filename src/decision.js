@@ -4,7 +4,7 @@ import { tanksOf } from './reglages.js';
 import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ballon.js';
 import { MIN, HOUR, inRanges, startForHours, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
-import { lockTrip, planTrip, tripPhase } from './absence.js';
+import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
 import { nextArrival, presenceAt } from './presence.js';
 import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
@@ -153,8 +153,13 @@ export function chooseMode({ house, config, people, habits, trip, phase, temps, 
     return { mode: 'Arrêt', why: 'Été, tous les chauffages devraient être coupés' };
   const home = people.some((p) => p.in) || !people.length;
   if (phase.phase === 'away') return { mode: trip.frost ? 'Hors-gel' : 'Absence', why: phase.text };
-  if (phase.phase === 'restart')
-    return { mode: 'Confort', why: `${phase.text}, prévu ${dayClock(trip.back)}` };
+  if (phase.phase === 'restart') {
+    const reason = restartWhy(trip);
+    return {
+      mode: 'Confort',
+      why: `${phase.text}, prévu ${dayClock(trip.back)}${reason ? `. ${reason}` : ''}`,
+    };
+  }
   if (!config.auto) return { mode: house.manual, why: 'Mode choisi à la main' };
   if (home) {
     return inRanges(config.nightRanges, now)

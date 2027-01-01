@@ -100,7 +100,7 @@ export function normalizeConfig(raw = {}) {
   config.waterRanges = best ? config.superRanges : config.ranges;
   config.nightRanges = parseRanges(config.night);
   // Une seule écriture : l'interface affiche ces plages dans des champs d'heure.
-  config.off_peak = formatRanges(config.ranges);
+  config.off_peak = formatRanges(parseRanges(config.off_peak));
   config.night = formatRanges(config.nightRanges);
   return config;
 }

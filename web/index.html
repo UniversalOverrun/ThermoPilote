@@ -1842,6 +1842,17 @@
           }${common()}`;
         },
         absences: () => {
+          // Un chauffage qui part longtemps avant le retour semble une erreur : on dit pourquoi.
+          const whyStart = (k) => {
+            const text = {
+              price: `Thermopilote relance tôt exprès. Pour être chaud à l'heure, il suffirait de partir ${k.reason?.latest ? hh(k.reason.latest) : 'plus tard'}, mais l'électricité est alors plus chère. Chauffer maintenant et garder la chaleur jusqu'au retour revient moins cher.`,
+              time: "C'est le temps qu'il faut pour réchauffer toute la maison sans dépasser la puissance maximale. Partir plus tard la laisserait froide au retour.",
+              late: 'Il reste peu de temps avant le retour : la maison risque de ne pas être tout à fait chaude.',
+            }[k.reason?.kind];
+            return text
+              ? `<details><summary>Pourquoi à cette heure ?</summary><p>${text}</p><p>Toutes les pièces passent alors en Confort : l'Éco demanderait une deuxième chauffe juste avant le retour, aux heures où le courant est souvent plus cher.</p></details>`
+              : '';
+          };
           const A = S.abs,
             d = D.live?.decision,
             k = d?.trip;
@@ -1863,7 +1874,7 @@
                   .map(([v, l]) => btn('how:' + v, l, A.how === v))
                   .join('')}</div>`
               : ''
-          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p></div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${k.water ? 'prochaine chauffe ' + hh(k.water) : 'il chauffera dès le retour'}</p></div></div><small>${esc(k.basis)}</small>`}`;
+          }</div>${!A.on ? '' : !A.d1 || !A.d2 ? '<p class="note">Choisis les deux dates.</p>' : A.d2 + A.h2 <= A.d1 + A.h1 ? '<p class="err">Le retour doit être après le départ.</p>' : !k ? '<p class="note">Calcul en attente : relie d\'abord Gladys.</p>' : `<div class="half"><div class="side st"><h3>Chauffages : ${k.frost ? 'hors-gel' : "consigne d'absence"}</h3><p>${esc(k.why)}</p><p>Relance ${hh(k.start)}</p>${whyStart(k)}</div><div class="side st"><h3>État</h3><p>${esc(d.phase.text || '')}</p><p>Chauffe-eau : ${k.water ? 'prochaine chauffe ' + hh(k.water) : 'il chauffera dès le retour'}</p></div></div><small>${esc(k.basis)}</small>`}`;
         },
         reglages: () => {
           const two = (k, a, b) =>

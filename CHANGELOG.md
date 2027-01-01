@@ -6,6 +6,14 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Contrat d'électricité : heures creuses, prix unique, week-end, week-end avec heures creuses, super creuses, Tempo et
+  EJP. Seuls les champs du contrat choisi sont affichés.
+- Prix du kWh facultatifs, pour choisir la relance la moins chère, et nouveaux prix appliqués seuls à leur date.
+- Jours rouges Tempo et pointes EJP : chauffage un peu moins chaud, baisse réglable.
+- Relance avant un retour : la carte et l'onglet Absences disent pourquoi elle part à cette heure, et en Confort.
+
 ## [0.1.34] - 2027-01-01
 
 ### Changed

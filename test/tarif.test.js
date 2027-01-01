@@ -230,3 +230,45 @@ test('internet : rien n’est lu sans Tempo ni EJP, et les nouveaux prix s’app
   assert.equal(observer.snapshot().peak.name, 'Jour blanc, heures pleines');
   assert.equal(Object.keys(CONTRACTS).length, 7);
 });
+
+test('relance : la carte dit la vraie raison de l’heure choisie', () => {
+  const abs = {
+    on: true,
+    d1: '2027-01-08',
+    h1: '00:00',
+    d2: '2027-01-08',
+    h2: '12:00',
+    how: 'auto',
+  };
+  const run = (time, over, tripLock, cold = {}) =>
+    decide(
+      entree({
+        now: at(time),
+        people: [{ id: 'a', in: false }],
+        house: maison({ abs }),
+        tripLock,
+        config: config({ off_peak: '02:00-06:00', max_power: 9000, ...over }),
+        ...cold,
+      }),
+    );
+  const cheap = run('2027-01-08T00:30', {});
+  assert.equal(cheap.trip.reason.kind, 'price');
+  assert.ok(cheap.trip.reason.latest > cheap.trip.start);
+  // Une fois partie, la raison reste celle du départ.
+  const going = run(
+    '2027-01-08T03:00',
+    {},
+    { ...cheap.tripLock, start: cheap.trip.start, reason: cheap.trip.reason },
+  );
+  assert.equal(going.phase.phase, 'restart');
+  assert.match(going.why, /^Relance avant le retour, prévu .*\. Relance partie tôt exprès/);
+  const flat = run('2027-01-08T00:30', { contract: 'base' });
+  assert.equal(flat.trip.reason.kind, 'time');
+  assert.doesNotMatch(run('2027-01-08T11:30', { contract: 'base' }).why, /moins cher/);
+});
+
+test('changer de contrat ne perd pas les heures creuses saisies', () => {
+  const own = config({ contract: 'ejp', off_peak: '23:00-05:00' });
+  assert.equal(own.off_peak, '23:00-05:00');
+  assert.equal(own.ranges[0].from, 60);
+});

@@ -102,6 +102,15 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
   une chute rapide de température met la pièce en pause. Le seuil est calculé pour chaque pièce, ou choisi à la main. Coche « Cette fenêtre ne s'ouvre jamais » pour
   l'éviter.
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
+- **Contrat d'électricité** : heures creuses, prix unique, week-end moins cher (avec un jour choisi et des heures
+  creuses si ton contrat en a), heures super creuses, Tempo ou EJP. L'écran ne montre que les champs de ton
+  contrat. Les contrats dont le prix change chaque heure ne sont pas gérés. Pour une offre avec quelques jours
+  spéciaux dans l'année, seules ses heures creuses habituelles sont suivies.
+  - **Prix** : facultatifs. Ils servent à choisir l'heure de relance la moins chère avant un retour. « Prévoir un
+    changement de prix » garde les nouveaux prix et les applique seul à leur date.
+  - **Tempo et EJP** : la couleur du jour est lue sur internet (selectra.info, sans rien envoyer sur ta maison). Les
+    jours rouges et les pointes EJP, le chauffage baisse un peu, de 1 °C au départ. Si la lecture échoue,
+    Thermopilote le signale et suit le reste du contrat.
 - **Heures creuses** : par exemple `22:00-06:00`.
 - **L'eau chaude sert plutôt** le matin, le soir ou les deux : avec plusieurs plages d'heures creuses,
   le ballon chauffe dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En
@@ -161,6 +170,16 @@ choisie à la main. Les réglages restent à leur place habituelle.
 
 Une fois parti, **Changer le retour** sur la carte ne touche pas au départ. Pour un nouveau départ, annule l'absence et
 prévois-en une autre.
+
+### Pourquoi le chauffage repart si tôt, et en Confort ?
+
+Ce n'est pas une erreur. Thermopilote compare toutes les heures de départ possibles et garde la moins chère qui
+arrive à l'heure. Chauffer pendant les heures creuses et garder la chaleur coûte souvent moins cher que tout
+chauffer juste avant ton retour, au prix fort. En Éco, il faudrait chauffer une deuxième fois avant l'arrivée. La
+carte et l'onglet Absences donnent la raison du moment : un prix plus bas, ou le temps qu'il faut pour réchauffer.
+
+Pour une arrivée habituelle, le soir après le travail par exemple, le départ se fait juste à temps, 4 heures avant
+au plus. Il faut 28 jours d'observation pour connaître tes habitudes.
 
 ## Arrêter un appareil pour une maintenance
 

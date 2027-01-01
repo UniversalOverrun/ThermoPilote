@@ -57,6 +57,7 @@ function cheapest(model, goal, { from, back, outside, price }) {
   if (!states.length || states[0].start > from)
     states.unshift({ start: from, temps: model.map((r) => r.first), kwh: 0, cost: 0 });
   let best = null;
+  let last = null; // la relance la plus tardive qui arrive à l'heure
   for (const state of states) {
     const now = [...state.temps];
     let [all, paid] = [state.kwh, state.cost];
@@ -66,11 +67,31 @@ function cheapest(model, goal, { from, back, outside, price }) {
       paid += used * price(t);
     }
     const ready = now.every((t, i) => t >= model[i].comfort - CLOSE);
+    if (ready) last = { start: state.start, cost: paid };
     if (ready && (!best || paid <= best.cost))
       best = { start: state.start, low: Math.min(...state.temps), kwh: all, cost: paid };
   }
-  return best;
+  return best && { ...best, last };
 }
+
+/**
+ * Pourquoi la relance part à cette heure : `price`, plus tôt que nécessaire parce que le courant est
+ * alors moins cher ; `time`, c'est le temps qu'il faut ; `late`, même partie maintenant elle est juste.
+ */
+const reasonOf = (chosen) =>
+  !chosen
+    ? { kind: 'late' }
+    : chosen.last.start - chosen.start >= HOUR && chosen.last.cost > chosen.cost
+      ? { kind: 'price', latest: chosen.last.start }
+      : { kind: 'time' };
+
+/** La raison de l'heure de relance, en une phrase courte. */
+export const restartWhy = (trip) =>
+  ({
+    price: 'Relance partie tôt exprès, aux heures où le courant est moins cher',
+    time: 'Relance partie juste à temps pour réchauffer la maison',
+    late: 'Relance partie tard : il restait peu de temps avant le retour',
+  })[trip.reason?.kind] ?? '';
 
 const degrees = (t) => `${(Math.round(t * 10) / 10).toString().replace('.', ',')} °C`;
 
@@ -109,6 +130,7 @@ export function planTrip(
   const frost = kept?.frost ?? (absence.how === 'frost' || (absence.how !== 'abs' && worth));
   const chosen = frost ? cold : mild;
   const start = kept?.start ?? chosen?.start ?? span.from;
+  const reason = kept?.start ? (kept.reason ?? null) : reasonOf(chosen);
   const water = startForHours(ranges, back, whHours, from);
 
   const coldest = cold ? `, au plus bas vers ${degrees(cold.low)}` : '';
@@ -128,7 +150,7 @@ export function planTrip(
       ? `la vitesse de chauffe connue dans ${measured} pièce${measured > 1 ? 's' : ''} sur ${rooms.length}`
       : 'une vitesse de chauffe moyenne (1 °C par heure)'
   }. L’estimation s’affine avec les mesures.`;
-  return { from, back, hours, frost, start, water, saved, why, basis, key };
+  return { from, back, hours, frost, start, water, saved, why, basis, key, reason };
 }
 
 /** À retenir d'un passage à l'autre : le choix fait au départ, puis l'heure de la relance. */
@@ -138,7 +160,7 @@ export const lockTrip = (trip, { phase }) =>
         key: trip.key,
         frost: trip.frost,
         saved: trip.saved,
-        ...(phase !== 'away' ? { start: trip.start } : {}),
+        ...(phase !== 'away' ? { start: trip.start, reason: trip.reason } : {}),
       }
     : null;
 
