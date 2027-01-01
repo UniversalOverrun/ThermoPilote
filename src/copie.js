@@ -7,7 +7,8 @@ export const DAY = 864e5;
 // Une copie normale fait quelques milliers de caractères : au-delà, on ne charge pas la base de Gladys.
 const MAX = 200e3;
 // Ni la clé d'accès, ni ce qui ne vaut que sur le moment.
-const KEPT = [
+export const KEPT = [
+  'home', // numéro au hasard de cette installation, pour reconnaître ses propres fichiers
   'power',
   'rates',
   'cooling',
@@ -19,6 +20,7 @@ const KEPT = [
   'habits',
   'presence',
   'people',
+  'calendar',
   'delay',
   'balance',
 ];

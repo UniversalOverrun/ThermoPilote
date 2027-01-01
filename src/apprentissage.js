@@ -41,6 +41,8 @@ export function trackPauses(memory, id, reading, now) {
   return now - state.heat < 15 * MIN;
 }
 
+const USUAL = 1; // °C par heure, avant toute mesure
+const DOUBT = 2; // heures de chauffe qui pèsent autant que cette valeur de départ
 /** Vitesse de chauffe (°C/h), mesurée sur des périodes de chauffe d'au moins 20 minutes. */
 export function learnRate(memory, runs, id, { heating, temperature }, now) {
   const run = runs[id];
@@ -60,7 +62,7 @@ export function learnRate(memory, runs, id, { heating, temperature }, now) {
   if (rate <= 0.05 && hours < 2) return;
   if (rate > 0.05) {
     // Une longue période compte plus qu'une courte, et aucune n'efface tout le reste.
-    memory[id] = ema(memory[id], between(rate, 0.2, 6), Math.min(0.5, hours / 3));
+    memory[id] = ema(memory[id] ?? USUAL, between(rate, 0.2, 6), Math.min(0.5, hours / 3));
   }
   runs[id] = { at: now, t: temperature, seen: now };
 }
@@ -96,7 +98,12 @@ export function replayRate(sum, temps, powers, full) {
     sum.hours += run.hours;
   }
 }
-export const rateOf = ({ rise, hours }) => (hours >= 0.5 ? between(rise / hours, 0.2, 6) : null);
+/** Une demi-heure de chauffe ne suffit pas à croire une vitesse extrême : elle se rapproche peu à peu de la mesure. */
+export const rateOf = ({ rise, hours }) =>
+  hours >= 0.5 ? between((rise + USUAL * DOUBT) / (hours + DOUBT), 0.2, 6) : null;
+/** Vitesse apprise avant la 0.1.46 : au-delà de 2,5 °C/h presque sans chauffe suivie, elle vient de trop peu de mesures. */
+export const calmRate = (rate, climbs) =>
+  rate > 2.5 && climbs < 3 ? (rate * 0.5 + USUAL * DOUBT) / (0.5 + DOUBT) : rate;
 
 const PAUSED = 30 * MIN; // coupure la plus longue (redémarrage) qui ne fait pas tout recommencer
 /** Oublie les mesures en cours trop anciennes : personne ne sait ce qui s'est passé entre-temps. */
@@ -195,16 +202,22 @@ function pairOf([v, w, d, vv, ww, vw, vd, wd], deduced) {
 /**
  * Écart sans chauffage (`offset`) et effet d'une heure de chauffe (`gain`, null si inconnu : l'écart est
  * alors celui d'une chauffe moyenne, `usual`). `deduced` : effet déduit de la puissance et de la taille, qui
- * sert seulement tant que les mesures ne le montrent pas.
+ * sert seulement tant que les mesures ne le montrent pas. `back` : le même écart vu de l'autre pièce. Sans lui,
+ * la chauffe de la voisine reste dans l'écart, et chacune semble plus froide que l'autre.
  */
-export function offsetOf({ v, s, m = 0, b, k = 0 }, deduced = null) {
+export function offsetOf({ v, s, m = 0, b, k = 0 }, deduced = null, back = null) {
   if (k >= BOTH || (k >= ENOUGH && k >= m)) return pairOf(b, deduced);
   if (m < ENOUGH) return { offset: v, gain: null, usual: s ? s[0] : 0.3 };
-  const [heat, gap, heat2, both] = s;
+  const gain = gainOf(s, deduced);
+  const own = s[1] - gain * s[0];
+  if (!back?.s || !(back.m >= ENOUGH)) return { offset: own, gain };
+  const other = gainOf(back.s, null);
+  return { offset: own + other * back.s[0], gain, other };
+}
+/** Chauffage presque toujours allumé, ou presque jamais : son effet ne se voit pas encore. */
+function gainOf([heat, gap, heat2, both], deduced) {
   const spread = heat2 - heat * heat;
-  // Chauffage presque toujours allumé, ou presque jamais : son effet ne se voit pas encore.
-  const gain = spread > SPREAD ? between((both - heat * gap) / spread, 0.2, 4) : (deduced ?? 0.8);
-  return { offset: gap - gain * heat, gain };
+  return spread > SPREAD ? between((both - heat * gap) / spread, 0.2, 4) : (deduced ?? EFFECT);
 }
 
 const HALF = 72;

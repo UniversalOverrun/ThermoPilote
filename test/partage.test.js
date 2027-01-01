@@ -1,0 +1,343 @@
+// Exporter et importer, un an de relevés, et les défauts vus dans une vraie maison (0.1.46).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { at, config, entree, maison } from './aide.js';
+import { tripDone } from '../src/absence.js';
+import { calmRate, learnOffsets, offsetOf, rateOf } from '../src/apprentissage.js';
+import { createArchive } from '../src/archive.js';
+import { waterSlot } from '../src/ballon.js';
+import { planOrders, trustPower } from '../src/commande.js';
+import { decide } from '../src/decision.js';
+import { createObserver } from '../src/observateur.js';
+import { keepKnown, makeExport, mask, namesIn, readExport, readLearned } from '../src/partage.js';
+import { inTrip, trackDay } from '../src/journees.js';
+import { HOUR, MIN } from '../src/temps.js';
+
+const silent = { info() {}, warn() {}, error() {}, log() {} };
+const all = ['t-salon', 't-cuisine', 't-chambre', 'c-salon', 'c-cuisine', 'c-chambre', 'c-eau'];
+const known = new Set([...all, 'compteur']);
+const row = [1e12, 1.2, 0.8, ...Array(13).fill(null)];
+const memory = () => ({
+  power: { h1: 1400 },
+  rates: { salon: 1.1 },
+  cooling: { salon: 40 },
+  climbs: { salon: [row] },
+  offsets: { at: 5, v: { 'salon>chambre': { v: 0.5, n: 50, m: 50, s: [1, 2, 3, 4] } } },
+  air: { at: 1, t: 4 },
+  water: { hours: 2, outside: 6, full: [{ h: 2, need: 50, p: null }], day: { key: 1 } },
+  waters: {},
+  habits: { since: 1, slots: { '1-4': { p: 0.5, n: 3 } } },
+  people: { a: { since: 2, slots: {} } },
+  calendar: { days: { '2026-08-01': { in: 0, out: 1440, top: 0, trip: true } } },
+  delay: { samples: [2, 3] },
+});
+const file = (over = {}) => ({
+  ...makeExport({
+    at: 1,
+    version: '0.1.46',
+    home: 'ici',
+    house: maison(),
+    config: config({ ui_password: 'tres-secret' }),
+    memory: memory(),
+  }),
+  ...over,
+});
+const here = (over = {}) => ({ known, home: 'ici', house: maison(), config: config(), ...over });
+const copy = (x) => JSON.parse(JSON.stringify(x));
+
+test('export puis import : plan, réglages et tout l’apprentissage reviennent', () => {
+  const sent = copy(file());
+  assert.ok(!JSON.stringify(sent).includes('tres-secret'));
+  const { house, learned, shown } = readExport(sent, here());
+  assert.deepEqual(house, maison());
+  const { day: _day, ...water } = memory().water;
+  assert.deepEqual(learned, { ...memory(), water });
+  assert.deepEqual([shown.same, shown.gone, shown.settings], [true, [], []]);
+});
+
+test('import : autre maison, aucune commande et les appareils inconnus sont à choisir', () => {
+  const sent = file({ home: 'ailleurs' });
+  sent.config.control = true;
+  const {
+    house,
+    config: change,
+    shown,
+  } = readExport(sent, here({ known: new Set(['c-salon']), config: config({ control: true }) }));
+  assert.equal(change.control, false);
+  assert.equal(shown.control, true);
+  assert.deepEqual(
+    house.items.filter((i) => i.dev).map((i) => i.dev),
+    ['c-salon'],
+  );
+  assert.equal(house.wh.dev, '');
+  assert.ok(shown.gone.includes('Chauffage (Chambre)') && shown.gone.includes('Chauffe-eau'));
+  // Un fichier de la même installation n'allume pas la commande tout seul.
+  const own = file();
+  own.config.control = true;
+  assert.ok(!('control' in readExport(own, here()).config));
+});
+
+test('import : un fichier abîmé ou hostile est refusé ou nettoyé', () => {
+  for (const bad of [
+    null,
+    [],
+    'x',
+    {},
+    { kind: 'thermopilote' },
+    file({ v: 2 }),
+    file({ house: {} }),
+  ])
+    assert.throws(() => readExport(bad, here()), { status: 400 });
+  const learned = readLearned(
+    JSON.parse(
+      '{"rates":{"salon":"vite","__proto__":3,"ok":2},"climbs":{"salon":[[1,2],"x",null]},"habits":[],"offsets":{"v":{"a>b":{"v":1}}},"air":{"t":"x"},"water":{"full":[{"h":null}],"outside":1e999},"autre":1}',
+    ),
+  );
+  assert.deepEqual(learned.rates, { ok: 2 });
+  assert.deepEqual(learned.climbs, { salon: [] });
+  assert.deepEqual([learned.habits, learned.offsets, learned.air], [{}, { v: {} }, null]);
+  assert.deepEqual(learned.water, { full: [] });
+  assert.ok(!('autre' in learned));
+  const sent = file();
+  Object.assign(sent.config, { max_power: 1e9, look: 'rien', ui_password: 'pirate', min_on: 9 });
+  const { config: change, shown } = readExport(sent, here());
+  assert.ok(!('max_power' in change) && !('look' in change) && !('ui_password' in change));
+  assert.equal(change.min_on, 9);
+  assert.equal(shown.skipped, 2);
+});
+
+test('fichier pour un problème : noms, adresses, e-mails et position disparaissent', () => {
+  const house = maison({ people: [{ id: 'a', name: 'Zoé', how: 'user', ref: 'zoe' }] });
+  house.rooms[2].name = 'Chambre Léo';
+  const sent = mask(
+    {
+      ...file({ house }),
+      journal: [[1, 'chambre léo en Confort : Zoé est là, 192.168.1.20, z@x.fr']],
+      live: { outside: { t: 4, rise: 5, set: 6 } },
+    },
+    { ...namesIn(house), 'Ancien Nom': 'Pièce', zoe: 'appareil-1' },
+  );
+  const text = JSON.stringify(sent);
+  for (const name of ['Léo', 'léo', 'Zoé', 'zoe', '192.168', 'z@x', 'rise'])
+    assert.ok(!text.includes(name), name);
+  assert.equal(sent.journal[0][1], 'Pièce 3 en Confort : Personne 1 est là, [adresse], [e-mail]');
+  // Il reste lisible par l'import, et garde le type des pièces.
+  assert.equal(readExport(copy(sent), here()).shown.masked, true);
+});
+
+test('appareils inconnus : retirés partout, y compris présence et prix', () => {
+  const house = maison({
+    people: [{ id: 'a', name: 'A', how: 'device', ref: 'tel' }],
+    rates: { price_hc: 'prix' },
+  });
+  const { house: clean, gone } = keepKnown(house, new Set());
+  assert.ok(clean.items.every((i) => !i.dev) && !clean.meter && !clean.people[0].ref);
+  assert.ok(gone.includes('Présence de A') && gone.includes('Compteur général'));
+});
+
+test('import qui ferait planter la décision : tout revient comme avant', async () => {
+  const data = {};
+  const device = (selector, category, type, last_value) => ({
+    selector: `d-${selector}`,
+    name: selector,
+    features: [
+      { selector, category, type, last_value, last_value_changed: new Date().toISOString() },
+    ],
+  });
+  const devices = [device('t-salon', 'temperature-sensor', 'decimal', 18)];
+  const fetcher = async (url) => ({
+    ok: true,
+    status: 200,
+    json: async () =>
+      url.endsWith('/login')
+        ? { access_token: 'j', firstname: 'x' }
+        : url.endsWith('/api_key')
+          ? { api_key: 'k', session_id: 's' }
+          : url.includes('/device') && !url.includes('aggregated')
+            ? devices
+            : [],
+  });
+  let broken = false;
+  const observer = createObserver({
+    store: { read: async (k, d) => data[k] ?? d, write: async (k, v) => (data[k] = v) },
+    base: 'http://gladys',
+    fetcher,
+    log: silent,
+    saveConfig: async (change) => {
+      if (broken && change.min_on === 9) throw new Error('panne');
+    },
+  });
+  await observer.load();
+  await observer.setConfig({});
+  await observer.link('a@b.c', 'x');
+  await observer.setHouse(maison());
+  const sent = copy(observer.exportSettings('0.1.46'));
+  sent.house.rooms[0].name = 'Autre';
+  sent.config.min_on = 9;
+  broken = true;
+  await assert.rejects(observer.importFile(sent, { apply: true }), { status: 400 });
+  assert.equal(observer.house.rooms[0].name, 'Salon');
+  broken = false;
+  await observer.importFile(sent, { apply: true });
+  assert.equal(observer.house.rooms[0].name, 'Autre');
+  await observer.undoImport();
+  assert.equal(observer.house.rooms[0].name, 'Salon');
+});
+
+test('un an de relevés : un fichier par mois, les plus vieux sont effacés', async () => {
+  const files = {};
+  const store = {
+    read: async (k, d) => (files[k] ? copy(files[k]) : d),
+    write: async (k, v) => (files[k] = copy(v)),
+    remove: async (k) => delete files[k],
+  };
+  let archive = createArchive(store);
+  for (let m = 0; m < 15; m += 1) {
+    const now = new Date(2026, m, 10).getTime();
+    await archive.add(now, { t: now }, [[now, `mois ${m}`]]);
+    if (m === 7) archive = createArchive(store); // redémarrage
+  }
+  const { rows, events } = await archive.year(new Date(2027, 2, 11).getTime());
+  assert.equal(rows.length, 13);
+  assert.equal(events[0][1], 'mois 2');
+  assert.ok(!files['releves-2026-01'] && files['releves-2026-03']);
+});
+
+test('absence : finie quand quelqu’un rentre, pas pour un simple passage', () => {
+  const trip = { on: true, d1: '2026-12-29', h1: '08:00', d2: '2027-01-01', h2: '14:00' };
+  const done = (now, since) => tripDone(trip, at(now), since && at(since));
+  assert.equal(done('2027-01-01T15:31', '2027-01-01T15:31'), true);
+  assert.equal(done('2027-01-01T13:00', '2027-01-01T12:50'), false);
+  assert.equal(done('2027-01-01T13:25', '2027-01-01T12:50'), true);
+  assert.equal(done('2026-12-30T13:25', '2026-12-30T10:00'), false); // passage en pleine absence
+  assert.equal(done('2027-01-01T12:00', '2026-12-28T10:00'), false); // jamais parti
+  assert.equal(done('2027-01-01T15:00', null), false);
+  assert.equal(done('2027-01-01T17:00', null), true);
+  assert.equal(tripDone({ ...trip, on: false }, at('2027-01-01T18:00'), 1), false);
+});
+
+test('chauffe-eau : retour passé et quelqu’un là, la prochaine chauffe a une vraie heure', () => {
+  const given = entree({
+    now: at('2027-01-01T17:10'),
+    config: config({ off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto' }),
+  });
+  given.house.abs = {
+    ...given.house.abs,
+    ...{ on: true, d1: '2026-12-29', h1: '08:00', d2: '2027-01-01', h2: '14:00' },
+  };
+  const { water } = decide(given);
+  assert.ok(water.next > given.now, String(water.next));
+});
+
+test('ballon chaud : alimenté jusqu’au bout de la plage, sans prendre la place des chauffages', () => {
+  const now = at('2026-12-30T15:30');
+  const ranges = { off_peak: '00:52-05:52, 13:52-16:52', wh_time: 'auto', wh_use: 'evening' };
+  const end = at('2026-12-30T16:52');
+  const water = { run: end, day: { key: at('2026-12-30T13:52'), used: 1.6, hot: true } };
+  const slot = waterSlot({ config: config(ranges), house: maison(), water, now });
+  assert.deepEqual([slot.on, slot.run], [true, end]);
+  const given = (max_power, real = true, changedAt = at('2026-12-30T13:52')) =>
+    decide(
+      entree({
+        now,
+        config: config({ ...ranges, max_power }),
+        learned: { water },
+        whReading: { on: real, power: 0, powerAt: now - MIN, changedAt },
+      }),
+    );
+  assert.equal(given(9000).water.on, true);
+  const tight = given(5000);
+  assert.equal(tight.water.on, false);
+  assert.deepEqual([tight.water.held, tight.water.run], [true, end]);
+  assert.ok(tight.heaters.filter((h) => h.on).length >= 2, 'les chauffages passent d’abord');
+  // Coupé il y a peu : il ne clignote pas.
+  assert.equal(given(9000, false, now - 10 * MIN).water.on, false);
+  assert.equal(given(9000, false, now - 40 * MIN).water.on, true);
+});
+
+test('contacteur : la puissance arrive avant son état, pas de fausse alerte', () => {
+  const order = { want: true, first: 100 * MIN, at: 100 * MIN, ok: false, tries: 3, flips: [] };
+  const late = { on: false, power: 960, powerAt: 101 * MIN, changedAt: 0 };
+  trustPower(late, order);
+  assert.deepEqual([late.on, late.changedAt], [true, order.first]);
+  const off = { on: false, power: 960, powerAt: 99 * MIN, changedAt: 0 };
+  trustPower(off, order);
+  assert.equal(off.on, false);
+  const faultsAt = (now) => {
+    const decision = decide(entree({ now, readings: { h1: { ...off, known: true } } }));
+    const { on } = decision.heaters.find((h) => h.id === 'h1');
+    assert.equal(on, true);
+    const orders = { 'c-salon': { ...order } };
+    return planOrders({
+      house: maison(),
+      config: config(),
+      decision,
+      meter: 0,
+      orders,
+      readAt: now,
+      now,
+    }).faults.filter((f) => f.key === 'ordre:h1').length;
+  };
+  assert.equal(faultsAt(103 * MIN), 0);
+  assert.equal(faultsAt(106 * MIN), 1);
+});
+
+test('écarts entre pièces : jamais « plus froide » des deux côtés, même avec d’anciennes mesures', () => {
+  const m = {};
+  const pairs = [
+    ['a', 'b'],
+    ['b', 'a'],
+  ];
+  for (let i = 0; i < 300; i += 1) {
+    const heats = { a: i % 3 ? 0 : 1, b: i % 4 ? 0 : 1 };
+    learnOffsets(m, pairs, { a: 17.1 + heats.a, b: 17 + heats.b }, i * 10 * MIN, heats);
+  }
+  for (const v of Object.values(m.v)) v.k = 3; // appris avant la 0.1.43
+  const gap = (x, y) => offsetOf(m.v[`${x}>${y}`], null, m.v[`${y}>${x}`]).offset;
+  assert.ok(Math.abs(gap('a', 'b') + gap('b', 'a')) < 0.01);
+  assert.ok(Math.abs(gap('a', 'b') - 0.1) < 0.1, String(gap('a', 'b')));
+});
+
+test('vitesse de chauffe : une demi-heure ne suffit pas à croire 4,4 °C par heure', () => {
+  assert.ok(rateOf({ rise: 2.2, hours: 0.5 }) < 2);
+  assert.ok(Math.abs(rateOf({ rise: 60, hours: 30 }) - 2) < 0.1);
+  assert.ok(calmRate(4.4, 0) < 2);
+  assert.deepEqual([calmRate(4.4, 12), calmRate(1.1, 0)], [4.4, 1.1]);
+});
+
+test('journal : une semaine, un mois pour les défauts', async () => {
+  const now = Date.now();
+  const line = (days, alert) => ({ at: now - days * 24 * HOUR, text: `${days}`, ...alert });
+  const old = [line(1), line(6), line(8), line(20, { alert: true }), line(40, { alert: true })];
+  const observer = createObserver({
+    store: { read: async (k, d) => (k === 'journal' ? old : d), write: async () => {} },
+    base: 'http://gladys',
+    log: silent,
+  });
+  await observer.load();
+  await observer.persist(now);
+  assert.deepEqual(
+    observer.journal.map((j) => j.text),
+    ['1', '6', '20'],
+  );
+});
+
+test('journées : présence, départ, retour et absence déclarée, sans gonfler', () => {
+  const log = {};
+  const home = (now) => {
+    const hour = new Date(now).getHours();
+    return hour < 7 || hour >= 17;
+  };
+  const from = at('2026-08-03T00:00');
+  for (let now = from; now < from + 24 * HOUR; now += 10 * MIN)
+    trackDay(log, { count: home(now) ? 2 : 0, trip: false, now });
+  const day = log.days['2026-08-03'];
+  assert.deepEqual([day.a, day.b, day.top, day.out], [420, 1020, 2, 600]);
+  for (let i = 0; i < 900; i += 1)
+    trackDay(log, { count: 1, trip: true, now: from + i * 24 * HOUR });
+  assert.ok(Object.keys(log.days).length <= 801);
+  const abs = { on: true, d1: '2026-08-01', h1: '08:00', d2: '2026-08-10', h2: '12:00' };
+  assert.equal(inTrip(abs, from), true);
+  assert.equal(inTrip({ ...abs, on: false }, from), false);
+  assert.equal(inTrip(abs, at('2026-08-11T00:00')), false);
+});

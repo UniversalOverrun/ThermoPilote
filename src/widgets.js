@@ -933,16 +933,21 @@ const absence = withLive((s) => {
                     ? T('Aucune, c’est l’été', 'None, summer')
                     : dayClock(trip.start),
                 },
-                {
-                  label: T('Prochaine chauffe de l’eau', 'Next water heating'),
-                  value: s.live.decision.water.forced
-                    ? T('Aucune, arrêt forcé', 'None, forced off')
-                    : trip.waterAt
-                      ? trip.waterAt <= s.now
-                        ? T('Heures creuses en cours', 'Off-peak hours now')
-                        : dayClock(trip.waterAt)
-                      : T('Au retour', 'On return'),
-                },
+                // Quelqu'un est là : la carte du chauffe-eau dit la vraie prochaine chauffe.
+                ...(phase.phase === 'home'
+                  ? []
+                  : [
+                      {
+                        label: T('Prochaine chauffe de l’eau', 'Next water heating'),
+                        value: s.live.decision.water.forced
+                          ? T('Aucune, arrêt forcé', 'None, forced off')
+                          : trip.waterAt
+                            ? trip.waterAt <= s.now
+                              ? T('Heures creuses en cours', 'Off-peak hours now')
+                              : dayClock(trip.waterAt)
+                            : T('Au retour', 'On return'),
+                      },
+                    ]),
               ],
             },
           ]
@@ -1103,9 +1108,13 @@ const writtenIn = ([image]) => WRITTEN[image?.key?.split('-')[0]] ?? [];
 /** Consommation et coût, une ligne par période, sans ce que le dessin montre. */
 const useRows = (s, use, written) => {
   if (!use) return [];
-  const counted = Math.min(30, Math.max(1, (s.now - use.since) / (24 * HOUR)));
-  const { kwh: month, cost } = use.month;
-  const mean = { kwh: month / counted, cost: cost == null ? null : cost / counted };
+  // Seulement les jours mesurés : un jour sans donnée ne fait pas baisser la moyenne. Le jour en cours n'est
+  // pas fini, il ne compte que s'il est seul.
+  const measured = use.days.filter((d) => d.kwh > 0);
+  const past = measured.filter((d) => d !== use.days.at(-1));
+  const list = past.length ? past : measured;
+  const over = (k) => list.reduce((sum, d) => sum + d[k], 0) / (list.length || 1);
+  const mean = { kwh: over('kwh'), cost: list.some((d) => d.cost == null) ? null : over('cost') };
   const say = (part) =>
     [`${kwh(part.kwh)} kWh`, money(part.cost, s.tariff.money)].filter(Boolean).join(' · ');
   return [
@@ -1114,7 +1123,13 @@ const useRows = (s, use, written) => {
     ['yesterday', T('Hier', 'Yesterday'), say(use.days.at(-2))],
     ['week', T('7 jours', '7 days'), say(use.week)],
     ['month', T('30 jours', '30 days'), say(use.month)],
-    ['mean', T('Moyenne par jour', 'Daily average'), say(mean)],
+    [
+      'mean',
+      use === s.whole
+        ? T('Moyenne par jour', 'Daily average')
+        : T('Moyenne par jour de chauffe', 'Average per heating day'),
+      say(mean),
+    ],
   ]
     .filter(([key]) => !written.includes(key))
     .map(([, label, value]) => ({ label, value }));

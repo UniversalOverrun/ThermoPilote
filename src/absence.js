@@ -196,6 +196,23 @@ export const lockTrip = (trip, { phase }) =>
       }
     : null;
 
+const EARLY = 3 * HOUR; // rentré un peu avant l'heure prévue
+const STAY = 30 * MIN; // resté assez longtemps pour que ce ne soit pas un simple passage
+
+/**
+ * L'absence est-elle finie ? Oui après l'heure du retour dès que quelqu'un est là, un peu avant s'il reste, et
+ * de toute façon trois heures après. Un passage en pleine absence ne l'arrête pas. `since` : présence sans
+ * interruption depuis cet instant, ou null.
+ */
+export function tripDone(absence, now, since) {
+  const [from, back] = [localTime(absence.d1, absence.h1), localTime(absence.d2, absence.h2)];
+  if (!absence.on || from === null || back === null || back <= from || now < from) return false;
+  if (now >= back + 3 * HOUR) return true;
+  if (since === null) return false;
+  // Quelqu'un qui n'est pas encore parti ne rentre pas : il faut une arrivée pendant l'absence.
+  return now >= back || (now >= back - EARLY && since > from && now - since >= STAY);
+}
+
 /** Où en est-on ? L'absence ne commence que quand tout le monde est parti. */
 export function tripPhase(absence, trip, now, home) {
   if (!absence?.on || !trip) return { phase: 'none' };

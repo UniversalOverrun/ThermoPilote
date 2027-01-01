@@ -1014,6 +1014,63 @@ test('sauvegarde de Gladys : sur une machine vide, le plan revient tout seul, sa
   }
 });
 
+test('exporter, importer, annuler : par l’interface, et jamais un secret dans le fichier', async () => {
+  const secrets = ['CLE-SECRETE', 'a@b.c', '10.0.0.10', gladys.fake.config.ui_password];
+  const { body: mine } = await api('GET', '/api/export?kind=reglages');
+  const { body: help } = await api('GET', '/api/export?kind=probleme');
+  for (const file of [mine, help]) {
+    const text = JSON.stringify(file);
+    for (const secret of secrets) assert.ok(!text.includes(secret), secret);
+    assert.ok(!('ui_password' in file.config));
+  }
+  // Dossier pour un problème : noms et appareils remplacés partout.
+  for (const name of ['Papa', 'papa', 'Salon', 'c-salon', 't-salon', 'compteur'])
+    assert.ok(!JSON.stringify(help).includes(name), name);
+  assert.ok(help.journal.length > 3 && help.live && help.devices.length);
+  assert.ok(
+    JSON.stringify((await api('GET', '/api/export?kind=probleme&names=1')).body).includes('Salon'),
+  );
+
+  const before = (await api('GET', '/api/state')).body;
+  mine.house.rooms[0].t[0] = 21;
+  mine.house.items.find((i) => i.dev === 'c-salon').dev = 'ailleurs';
+  mine.config.min_on = 7;
+  mine.learned.rates = { salon: 1.5, cuisine: 'x' };
+  const seen = await api('POST', '/api/import', { file: mine });
+  assert.equal(seen.status, 200, JSON.stringify(seen.body));
+  assert.deepEqual(seen.body.shown.gone, ['Chauffage (Salon)']);
+  assert.ok(
+    seen.body.shown.settings.some((l) => l.endsWith('5 → 7')),
+    'réglage annoncé',
+  );
+  assert.equal(
+    (await api('GET', '/api/state')).body.rev,
+    before.rev,
+    'rien ne change avant l’accord',
+  );
+
+  const done = (await api('POST', '/api/import', { file: mine, apply: true })).body;
+  assert.equal(done.house.rooms[0].t[0], 21);
+  assert.equal(done.config.min_on, 7);
+  assert.equal(done.learned.rates.salon, 1.5);
+  assert.equal(done.learned.rates.cuisine, undefined);
+  assert.equal(done.house.items.find((i) => i.id === 'h1').dev, '');
+
+  const back = (await api('POST', '/api/import/undo', {})).body;
+  assert.deepEqual(back.house.rooms, before.house.rooms);
+  assert.deepEqual(back.house.items, before.house.items);
+  assert.equal(back.config.min_on, before.config.min_on);
+  assert.deepEqual(back.learned.rates, before.learned.rates);
+  assert.equal(back.undo, null);
+  assert.equal((await api('POST', '/api/import/undo', {})).status, 409);
+  assert.equal((await api('POST', '/api/import', { file: { kind: 'autre' } })).status, 400);
+  const cookieBefore = cookie;
+  cookie = '';
+  assert.equal((await api('GET', '/api/export?kind=reglages')).status, 401);
+  assert.equal((await api('POST', '/api/import', { file: mine })).status, 401);
+  cookie = cookieBefore;
+});
+
 test('AUCUNE commande n’a été envoyée à Gladys', () => {
   const allowed =
     /^(GET \/api\/v1\/(device|user|house|system\/info|device_feature\/aggregated_states|energy_contract|energy_calendar(\/[a-z0-9-]+)?)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;

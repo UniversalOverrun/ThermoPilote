@@ -309,7 +309,7 @@ export function nextHeatOf({ now, phaseAt, ...input }) {
   for (let i = 0; i < 12; i += 1) {
     const phase = phaseAt(t);
     // Après le retour, tout dépend de l'heure où quelqu'un rentre vraiment.
-    if (trip && !['none', 'over'].includes(phase.phase) && t >= trip.back) return null;
+    if (['away', 'restart'].includes(phase.phase) && t >= trip.back) return null;
     const then = decideWater({
       ...input,
       now: t,
@@ -501,6 +501,13 @@ export function decide(given) {
       reading.power < 50 &&
       (reading.powerAt ?? 0) >= (reading.changedAt ?? 0) &&
       now - (reading.changedAt ?? 0) >= delay * MIN;
+    // Eau déjà chaude : il reste prêt à compléter, mais seulement avec la puissance que les chauffages laissent.
+    const spare = Boolean(
+      water.on &&
+      !water.asked &&
+      memory.day?.hot &&
+      (water.refill || water.why.includes('déjà chaud')),
+    );
     // Pendant une absence, l'heure de la prochaine chauffe ; null : seulement après le retour.
     const gone = own.wh_mode === 'smart' && ['away', 'restart'].includes(phase.phase);
     const planned = gone && (ownTrip.water === null || ownTrip.water > now);
@@ -523,8 +530,12 @@ export function decide(given) {
       forced,
       power: tankPowerOf(tank, learned),
       needs: Boolean(
-        tank.dev && water.on && !((water.refill || water.why.includes('déjà chaud')) && resting),
+        tank.dev &&
+        water.on &&
+        !((water.refill || water.why.includes('déjà chaud')) && resting) &&
+        !(spare && reading?.on === false),
       ),
+      spare,
       reading,
       real: reading?.on ?? null,
       realPower: reading?.power ?? null,
@@ -782,6 +793,18 @@ export function decide(given) {
   }
 
   for (const tank of extra) if (!firsts.includes(tank)) serve(tank, LEAVES);
+  // Son thermostat peut le rallumer sans prévenir : sans place pour lui, la maison dépasserait sa puissance.
+  for (const tank of tanks) {
+    if (!tank.dev || !tank.spare || !tank.on || tank.needs) continue;
+    const off = tank.real === false ? (now - (tank.changedAt ?? 0)) / MIN : Infinity;
+    if (off >= config.max_on && tank.power <= left - (tank.real ? 0 : doubt)) left -= tank.power;
+    else
+      Object.assign(tank, {
+        on: false,
+        held: true,
+        why: 'Ballon déjà chaud : la puissance va aux chauffages',
+      });
+  }
   const tankPower = tanks.reduce((sum, t) => sum + (t.needs ? t.power : 0), 0);
 
   return {

@@ -231,6 +231,15 @@ export function waterSlot({ config, house, water, now, after = 0, early = 0 }) {
       run: range.end,
       refill: true,
     };
+  // L'eau vient d'être chaude dans cette plage : il reste alimenté jusqu'à la fin, pour l'eau utilisée entre-temps.
+  if (day.hot && auto && water.run === range.end)
+    return {
+      on: true,
+      usual: true,
+      why: 'Heures creuses, ballon déjà chaud',
+      run: range.end,
+      refill: true,
+    };
   if (day.hot)
     return {
       on: false,

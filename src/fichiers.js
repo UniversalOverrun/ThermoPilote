@@ -1,5 +1,5 @@
 // Fichiers de /data, écrits d'un seul coup pour ne jamais laisser un fichier à moitié rempli.
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export function createStore(directory) {
@@ -35,5 +35,6 @@ export function createStore(directory) {
       queue.set(name, job);
       return job;
     },
+    remove: (name) => rm(join(directory, `${name}.json`), { force: true }),
   };
 }

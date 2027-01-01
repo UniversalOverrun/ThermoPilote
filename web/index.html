@@ -474,6 +474,17 @@
         max-width: 420px;
         margin: 8vh auto;
       }
+      .raw {
+        max-height: 240px;
+        overflow: auto;
+        font-size: 12px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .dots {
+        list-style: disc;
+        padding-left: 20px;
+      }
       .note {
         background: var(--soft);
         border-radius: 10px;
@@ -1043,6 +1054,13 @@
           ? `<div class="st note"><b>Arrêt forcé (maintenance)</b>${list.map(([id, name]) => `<span class="row sp"><span>${esc(name)}</span>${btn('halt:' + id + ':0', 'Réactiver')}</span>`).join('')}</div>`
           : '';
       };
+      // Plusieurs chauffages dans une pièce : leur numéro. Le même contacteur n'a ses boutons qu'une fois.
+      const nth = (i) => {
+        const all = S.items.filter((q) => q.k === 'heater' && roomOf(q)?.id === roomOf(i)?.id);
+        return all.length > 1 ? `, chauffage ${all.indexOf(i) + 1} sur ${all.length}` : '';
+      };
+      const first = (i) =>
+        !i.dev || S.items.find((q) => q.k === 'heater' && q.dev === i.dev && roomOf(q)) === i;
       const pwr = (i, p) => {
         const m = D.learned.power[i.id],
           c = D.choices.heater.find((c) => c.value === i.dev),
@@ -1543,6 +1561,7 @@
         ['Chauffage', ['heat', 'back', 'night', 'window', 'people']],
         ['Électricité et eau chaude', ['power', 'hours', 'water']],
         ['Affichage et alertes', ['look', 'places', 'alerts']],
+        ['Sauvegarde et aide', ['export', 'help']],
         ['Accès', ['gladys', 'password']],
       ];
       const LOOKS = [
@@ -1582,6 +1601,73 @@
         setTimeout(loadLooks);
         return `<div class="st"><div class="looks">${LOOKS.map(([k, l]) => `<button type="button" class="b" data-a="cfg:look:${k}" aria-pressed="${conf('look') === k}"><span class="graph" data-look="${k}">${V.looks[k] || ''}</span>${l}</button>`).join('')}</div>${S.levels.length > 1 ? `<div class="row"><b>Étages</b>${btn('cfg:floors:superposes', 'Superposés', conf('floors') === 'superposes')}${btn('cfg:floors:decales', 'Décalés', conf('floors') === 'decales')}</div>` : ''}</div>`;
       };
+      // Exporter, voir ce que contient le fichier, importer après avoir vu ce qui change.
+      const dated = (t) =>
+        new Date(t).toLocaleString('fr-FR', {
+          day: 'numeric',
+          month: 'long',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      const PARTS = {
+        house: 'Plan, pièces, appareils et horaires',
+        config: 'Réglages',
+        learned: 'Apprentissage',
+        live: 'Décisions du moment',
+        devices: 'Dernières valeurs des appareils choisis',
+        state: 'Consommation et suivi interne',
+        journal: 'Journal',
+        year: 'Relevés de Thermopilote, tous les quarts d’heure',
+        gladys: 'Mesures gardées par Gladys',
+      };
+      const since = (list, at) => {
+        const first = list
+          .map(at)
+          .filter(Boolean)
+          .sort((a, b) => a - b)[0];
+        return first
+          ? `depuis le ${new Date(first).toLocaleDateString('fr-FR')}`
+          : 'rien pour le moment';
+      };
+      const ready = (kind) => {
+        const o = V.out;
+        if (o?.kind !== kind) return '';
+        // Long à écrire : une seule fois par fichier.
+        if (o.html) return o.html;
+        const f = o.file;
+        const more = {
+          journal: () => `${f.journal.length} lignes, ${since(f.journal, (j) => j[0])}`,
+          year: () => `${f.year.length} relevés, ${since(f.year, (r) => r.t)}`,
+          gladys: () =>
+            `${Object.values(f.gladys.values).reduce((s, l) => s + l.length, 0)} mesures, ${since(
+              Object.values(f.gladys.values).flatMap((l) => l.slice(0, 1)),
+              (m) => m[0],
+            )}${f.gladys.missing.length ? `, ${f.gladys.missing.length} appareil(s) sans historique` : ''}`,
+        };
+        return (o.html = `<div class="note st"><p><b>${esc(o.name)}</b>, ${size(o.size)}</p><div><a class="b hot" href="${o.url}" download="${esc(o.name)}">Enregistrer le fichier</a></div><p>Ce qu'il contient :</p>${Object.entries(
+          PARTS,
+        )
+          .filter(([k]) => f[k])
+          .map(
+            ([k, l]) =>
+              `<details><summary>${l}${more[k] ? ` : ${more[k]()}` : ''}</summary><pre class="raw">${esc(JSON.stringify(f[k], null, 1).slice(0, 20000))}</pre></details>`,
+          )
+          .join('')}</div>`);
+      };
+      const share = () => {
+        const s = V.seen;
+        const list = (title, lines) =>
+          lines.length
+            ? `<p><b>${title}</b></p><ul class="dots">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`
+            : '';
+        return `<h3>Exporter</h3><small>Le plan, les pièces, les appareils choisis, les horaires, les réglages et tout ce qui est appris. Jamais le mot de passe ni la clé d'accès à Gladys.</small><div>${btn('export:reglages', 'Exporter mes réglages')}</div>${ready('reglages')}<h3>Importer</h3><small>Tu vois d'abord ce qui va changer. L'état d'avant est gardé, tu peux y revenir.</small><label class="f">Fichier exporté<input type="file" id="file" accept=".json,application/json"></label>${
+          s
+            ? `<div class="note st"><p>Fichier du <b>${s.at ? dated(s.at) : 'date inconnue'}</b>${s.version ? `, version ${esc(s.version)}` : ''}</p><ul class="calc"><li><span>Maintenant</span><b>${esc(s.from)}</b></li><li><span>Après l'import</span><b>${esc(s.to)}</b></li><li><span>Chauffes gardées</span><b>${s.learned.climbs}</b></li><li><span>Journées du chauffe-eau</span><b>${s.learned.water}</b></li></ul>${s.masked ? '<p>Les noms de ce fichier ont été masqués : les pièces et les personnes seront à renommer.</p>' : ''}${s.same ? '' : "<p>Ce fichier vient d'une autre installation. Vérifie chaque appareil.</p>"}${s.control ? '<p><b>« Commander les appareils » sera décoché</b> : Thermopilote ne commandera plus rien tant que tu ne le recoches pas. Les appareils restent dans leur état.</p>' : ''}${list('Appareils inconnus ici, à choisir de nouveau', s.gone)}${list('Réglages qui changent', s.settings)}${s.skipped ? `<small>${s.skipped} réglage(s) illisible(s) laissé(s) comme ici.</small>` : ''}<div class="row">${btn('import', 'Importer', null, 'hot')}${btn('forget', 'Ne rien changer')}</div></div>`
+            : ''
+        }${D.undo ? `<div>${btn('undoimport', `Annuler l'import du ${dated(D.undo.at)}`)}</div>` : ''}`;
+      };
+      const problem = () =>
+        `<small>Un fichier à envoyer quand quelque chose ne va pas : les réglages et l'apprentissage, plus les décisions, le journal et jusqu'à un an de mesures. Les relevés de Thermopilote commencent à la version 0.1.46. Avant, il y a les mesures gardées par Gladys.</small><p class="note"><b>Ne publie pas ce fichier</b>, par exemple sur GitHub : les heures de présence montrent quand la maison est vide. Envoie-le en privé.</p><small>Les noms des personnes, des pièces et des appareils sont remplacés. Le mot de passe, la clé d'accès, les adresses et la position n'y sont jamais.</small><label class="c"><input type="checkbox" id="names"${V.names ? ' checked' : ''}> Garder les vrais noms</label><div>${btn('export:probleme', 'Préparer le fichier')}</div>${ready('probleme')}`;
       // Le même choix dans l'onglet Absences et dans les Réglages.
       const backMode = () =>
         `<h3>Température avant ton retour</h3><div class="row">${btn('cfg:back_mode:eco', 'Éco (automatique)', conf('back_mode') === 'eco')}${btn('cfg:back_mode:comfort', 'Confort', conf('back_mode') !== 'eco')}</div><small>${conf('back_mode') === 'eco' ? "La maison est en Éco à l'heure du retour. Le Confort commence quand quelqu'un rentre." : "La maison est déjà en Confort à l'heure du retour."} Ce choix sert pour les absences prévues et les retours habituels.</small>`;
@@ -1656,7 +1742,7 @@
    .filter(([i]) => i.k === 'heater')
    .map(
      ([i, k]) =>
-       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}${rearm(i, 'items.' + k + '.')}${halt(i.id, i.dev)}</li>`,
+       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')}${nth(i)} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}${first(i) ? rearm(i, 'items.' + k + '.') + halt(i.id, i.dev) : '<small>Même contacteur que le chauffage précédent.</small>'}</li>`,
    )
    .join('')}</ul>${d.waters
    .filter((w) => w.dev || w.id === 'wh')
@@ -2183,6 +2269,13 @@
                   "<p>Un changement ici se retrouve dans la page Configuration de Gladys, et l'inverse aussi.</p><small>Avant d'enregistrer dans Gladys, quitte sa page puis rouvre-la depuis la liste des intégrations. Ne l'actualise pas : elle afficherait des valeurs par défaut.</small>",
               ],
               [
+                'export',
+                'Exporter ou importer les réglages',
+                D.undo ? `Dernier import : ${dated(D.undo.at)}` : 'Plan, réglages et apprentissage',
+                share,
+              ],
+              ['help', 'Exporter pour un problème', 'Tout ce qui aide à comprendre', problem],
+              [
                 'password',
                 "Mot de passe de l'interface",
                 'Le changer',
@@ -2202,8 +2295,24 @@
                 .join('')}</div></div>`,
           ).join('')}`;
         },
-        journal: () =>
-          `<div class="st"><h2>À vérifier</h2><ul>${(D.live?.faults ?? []).map((f) => `<li class="l"><span><span class="dot bad"></span>${esc(f.text)}</span></li>`).join('') || '<li class="l"><span><span class="dot good"></span>Aucun défaut vu</span></li>'}</ul></div><div class="st"><h2>Journal</h2><ul>${D.journal.map((j) => `<li class="l"><span>${esc(j.text)}</span><small>${hh(j.at)}</small></li>`).join('') || '<li class="l">Rien pour le moment</li>'}</ul></div>`,
+        journal: () => {
+          const all = V.log ?? D.journal;
+          const some = V.alerts ? all.filter((j) => j.alert) : all;
+          const most = V.logs ?? 100;
+          const old = V.log ? some.length > most : D.journal.length >= 100;
+          let date = '';
+          const lines = some.slice(0, most).map((j) => {
+            const d = new Date(j.at).toLocaleDateString('fr-FR', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            });
+            const head = d === date ? '' : `<li class="l"><b>${d}</b></li>`;
+            date = d;
+            return `${head}<li class="l"><span>${esc(j.text)}</span><small>${new Date(j.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</small></li>`;
+          });
+          return `<div class="st"><h2>À vérifier</h2><ul>${(D.live?.faults ?? []).map((f) => `<li class="l"><span><span class="dot bad"></span>${esc(f.text)}</span></li>`).join('') || '<li class="l"><span><span class="dot good"></span>Aucun défaut vu</span></li>'}</ul></div><div class="st"><h2>Journal</h2><div class="sub">${btn('log:all', 'Tout', !V.alerts)}${btn('log:alerts', 'Défauts', Boolean(V.alerts))}</div><ul>${lines.join('') || '<li class="l">Rien pour le moment</li>'}</ul>${old ? `<div>${btn('older', 'Voir plus ancien')}</div>` : ''}<small>Une semaine est gardée ici, un mois pour les défauts.</small></div>`;
+        },
       };
       const TABS = [
         ['vue', 'Maison'],
@@ -2307,6 +2416,13 @@
         refreshView();
       };
       const quiet = new Set([
+        'log',
+        'older',
+        'export',
+        'preview',
+        'import',
+        'forget',
+        'undoimport',
         'graph',
         'alert',
         'all',
@@ -2330,6 +2446,14 @@
         'unlink',
       ]);
       const act = {
+        log: (v) => {
+          V.alerts = v === 'alerts';
+          // Les défauts sont rares : il faut tout le journal pour les voir.
+          if (V.alerts && !V.log) loadLog();
+        },
+        forget: () => {
+          V.file = V.out = V.seen = null;
+        },
         graph: (v) => {
           V.graph = v;
           V.graphs = null;
@@ -2587,7 +2711,86 @@
           b.disabled = false;
         }
       };
+      const say = (m) => {
+        status = m;
+        head();
+      };
+      const loadLog = async () => {
+        try {
+          V.log = (await api('GET', '/api/journal')).journal;
+          render();
+        } catch (e) {
+          say(e.message);
+        }
+      };
+      const size = (n) =>
+        n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} Ko` : `${n1(n / 1e6)} Mo`;
       const submit = {
+        older: (b) =>
+          send(
+            b,
+            async () => {
+              V.log = (await api('GET', '/api/journal')).journal;
+              V.logs = (V.logs ?? 100) + 300;
+              render();
+            },
+            say,
+          ),
+        export: (b) =>
+          send(
+            b,
+            async () => {
+              if (dirty) await upload();
+              const kind = b.dataset.a.split(':')[1];
+              const names = kind === 'probleme' && $('#names')?.checked;
+              V.names = Boolean(names);
+              status = 'Préparation du fichier…';
+              head();
+              const file = await api('GET', `/api/export?kind=${kind}${names ? '&names=1' : ''}`);
+              const text = JSON.stringify(file, null, kind === 'probleme' ? 0 : 1);
+              if (V.out) URL.revokeObjectURL(V.out.url);
+              const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+              const day = new Date(file.at).toLocaleDateString('sv-SE');
+              V.out = {
+                kind,
+                file,
+                url,
+                size: new Blob([text]).size,
+                name: `thermopilote-${kind}-${day}.json`,
+              };
+              status = 'Fichier prêt';
+              render();
+            },
+            say,
+          ),
+        import: (b) =>
+          send(
+            b,
+            async () => {
+              const d = await api('POST', '/api/import', { file: V.file, apply: true });
+              V.file = V.seen = null;
+              dirty = 0;
+              rev = 0;
+              take(d);
+              status = 'Import terminé';
+              render();
+            },
+            say,
+          ),
+        undoimport: (b) =>
+          send(
+            b,
+            async () => {
+              if (!confirm("Remettre les réglages et l'apprentissage d'avant l'import ?")) return;
+              const d = await api('POST', '/api/import/undo', {});
+              dirty = 0;
+              rev = 0;
+              take(d);
+              status = 'Import annulé';
+              render();
+            },
+            say,
+          ),
         halt: (b) =>
           send(
             b,
@@ -2700,6 +2903,41 @@
             },
           ),
       };
+      // Le gros des mesures d'un dossier ne sert pas à l'import : seul ce qui peut être remis est envoyé.
+      document.addEventListener('change', async (e) => {
+        if (e.target.id !== 'file' || !e.target.files[0]) return;
+        try {
+          if (e.target.files[0].size > 60e6) throw new Error('Ce fichier est trop gros');
+          let all;
+          try {
+            all = JSON.parse(await e.target.files[0].text());
+          } catch {
+            throw new Error('Ce fichier ne vient pas de Thermopilote');
+          }
+          const keys = [
+            'kind',
+            'v',
+            'use',
+            'at',
+            'version',
+            'home',
+            'house',
+            'config',
+            'learned',
+            'masked',
+          ];
+          const file = Object.fromEntries(
+            keys.filter((k) => all?.[k] !== undefined).map((k) => [k, all[k]]),
+          );
+          V.seen = (await api('POST', '/api/import', { file })).shown;
+          V.file = file;
+          status = 'Fichier lu, rien n’a encore changé';
+        } catch (error) {
+          V.file = V.seen = null;
+          status = error.message;
+        }
+        render();
+      });
       document.addEventListener('submit', (e) => {
         e.preventDefault();
         const b = e.target.querySelector('.hot');

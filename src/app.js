@@ -65,7 +65,13 @@ export async function createApp({
     relaySecret = randomBytes(32).toString('hex');
     await store.write('relais', relaySecret);
   }
-  const web = await createWeb({ observer, relaySecret, log });
+  const web = await createWeb({
+    observer,
+    relaySecret,
+    log,
+    version: manifest.version,
+    labels: LABELS,
+  });
   await new Promise((resolve, reject) => web.server.once('error', reject).listen(port, resolve));
 
   for (const [key, widget] of Object.entries(WIDGETS)) {

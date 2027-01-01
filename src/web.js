@@ -19,20 +19,22 @@ import { configChange } from './reglages.js';
 const PAGE = new URL('../web/index.html', import.meta.url);
 const DAY = 24 * 3600e3;
 const MAX_BODY = 512 * 1024;
+// Un fichier exporté porte jusqu'à un an d'apprentissage.
+const MAX_IMPORT = 8 * 1024 * 1024;
 const MAX_TRIES = 8;
 const TRY_WINDOW = 5 * 60e3;
 
 const hash = (text) => createHash('sha256').update(String(text)).digest();
 const same = (a, b) => timingSafeEqual(hash(a), hash(b));
 
-async function readJson(req) {
+async function readJson(req, most = MAX_BODY) {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? ''))
     throw Object.assign(new Error('JSON attendu'), { status: 415 });
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_BODY) throw Object.assign(new Error('Envoi trop gros'), { status: 413 });
+    if (size > most) throw Object.assign(new Error('Envoi trop gros'), { status: 413 });
     chunks.push(chunk);
   }
   try {
@@ -44,7 +46,14 @@ async function readJson(req) {
   throw Object.assign(new Error('Envoi illisible'), { status: 400 });
 }
 
-export async function createWeb({ observer, relaySecret, clock = Date.now, log = console }) {
+export async function createWeb({
+  observer,
+  relaySecret,
+  clock = Date.now,
+  log = console,
+  version = '',
+  labels = {},
+}) {
   const page = await readFile(PAGE, 'utf8');
   const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
     (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
@@ -213,6 +222,25 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
         return { status: 400, body: { error: 'Demande incomplète' } };
       const said = await observer.setStop(id, on);
       return { body: { ...observer.snapshot(), said } };
+    },
+    'GET /api/journal': async () => ({ body: { journal: observer.journal } }),
+    'GET /api/export': async (req) => {
+      const query = new URL(req.url, 'http://x').searchParams;
+      return {
+        body:
+          query.get('kind') === 'probleme'
+            ? await observer.exportProblem(version, query.get('names') === '1')
+            : observer.exportSettings(version),
+      };
+    },
+    'POST /api/import': async (req) => {
+      const { file, apply } = await readJson(req, MAX_IMPORT);
+      const shown = await observer.importFile(file, { apply: apply === true, labels });
+      return { body: apply === true ? { ...observer.snapshot(), shown } : { shown } };
+    },
+    'POST /api/import/undo': async () => {
+      await observer.undoImport();
+      return { body: observer.snapshot() };
     },
     'POST /api/rearm': async (req) => {
       const { id } = await readJson(req);

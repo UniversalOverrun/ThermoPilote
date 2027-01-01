@@ -311,7 +311,12 @@ function network(house, room, known, open, { measured, offsets, heats, powers, o
       });
     const taught = learned.map((n) => {
       const memory = offsets[`${r.id}>${n.room.id}`];
-      const { offset, gain, usual, other = 0 } = offsetOf(memory, first);
+      const {
+        offset,
+        gain,
+        usual,
+        other = 0,
+      } = offsetOf(memory, first, offsets[`${n.room.id}>${r.id}`]);
       // Un écart appris sans l'effet du chauffage contient sa moyenne : on la retire. Il contient
       // aussi l'effet de la VMC, qui tournait pendant l'apprentissage.
       const own =
@@ -423,7 +428,7 @@ export function estimate(
       const learned = offsets[`${room.id}>${n.room.id}`];
       const path = near.find((other) => other.room === n.room);
       if (!learned) return measured[n.room.id] + (path?.offset ?? offset);
-      const gap = offsetOf(learned);
+      const gap = offsetOf(learned, null, offsets[`${n.room.id}>${room.id}`]);
       return measured[n.room.id] + gap.offset - (gap.other ?? 0) * (heats[n.room.id] ?? 0);
     };
     const center = mean(guess);
@@ -464,12 +469,13 @@ const HOUR_OF_HEAT = FADES * (1 - Math.exp(-1 / FADES)); // chauffe récente apr
  */
 export function lessonOf(house, room, offsets) {
   const pair = (r) => offsets[`${room.id}>${r.id}`];
+  const gapTo = (r) => offsetOf(pair(r), null, offsets[`${r.id}>${room.id}`]);
   const near = reach(house, room, pair).sort((a, b) => a.doubt - b.doubt);
   const seen = near.find((n) => heatSeen(pair(n.room)));
   return {
     count: Math.max(0, ...near.map((n) => countOf(pair(n.room)))),
-    links: near.slice(0, 3).map(({ room: r }) => ({ name: r.name, gap: offsetOf(pair(r)).offset })),
-    warms: seen ? offsetOf(pair(seen.room)).gain * HOUR_OF_HEAT : null,
+    links: near.slice(0, 3).map(({ room: r }) => ({ name: r.name, gap: gapTo(r).offset })),
+    warms: seen ? gapTo(seen.room).gain * HOUR_OF_HEAT : null,
     than: seen?.room.name ?? null,
   };
 }

@@ -7,11 +7,23 @@ const CONFIRM = 3 * MIN; // un ordre récent est cru le temps que Gladys le conf
 const RETRY = MIN;
 const SLOW = 10 * MIN; // après trois essais, on insiste moins souvent
 const TRIES = 3;
+const LATE = 5 * MIN; // avant, Gladys est peut-être seulement en retard
 const SETTLE = 5 * MIN;
 const REST = 15 * MIN; // pause du chauffe-eau quand la maison dépasse sa puissance
 
 const pending = (order, now) =>
   order?.want !== undefined && !order.ok && now - order.first < CONFIRM ? order.want : null;
+
+/**
+ * Gladys peut recevoir la puissance avant l'état du contacteur : il consomme après notre ordre d'allumage,
+ * donc il est allumé. Sinon l'ordre serait répété, et le contacteur cru collé. Modifie `reading`.
+ */
+export function trustPower(reading, order) {
+  if (!reading || reading.on !== false || order?.want !== true) return;
+  const since = order.first;
+  if (reading.changedAt < since && reading.powerAt > since && reading.power >= 50)
+    Object.assign(reading, { on: true, changedAt: since });
+}
 
 /** État de départ des durées minimales : l'ordre en cours, sinon l'état réel du contacteur. */
 export function realStates({ house, readings, orders, virtual, now, resets = {} }) {
@@ -141,7 +153,7 @@ export function planOrders({ readAt, now, orders, ...input }) {
   const faults = [];
   for (const c of list) {
     const order = orders[c.dev];
-    if (order.want !== undefined && !order.ok && order.tries >= TRIES)
+    if (order.want !== undefined && !order.ok && order.tries >= TRIES && now - order.first >= LATE)
       faults.push({
         key: `ordre:${c.id}`,
         text: c.forced

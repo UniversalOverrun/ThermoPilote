@@ -150,8 +150,15 @@ test('apprentissage de la puissance : 0 W ne compte pas', () => {
 test('apprentissage de la vitesse de chauffe et du ballon', () => {
   const rates = {};
   const runs = {};
-  for (let i = 0; i <= 40; i += 1)
-    learnRate(rates, runs, 's', { heating: true, temperature: 17 + (i / 60) * 2 }, now + i * MIN);
+  const learn = (minutes) => {
+    for (let i = 0; i <= minutes; i += 1)
+      learnRate(rates, runs, 's', { heating: true, temperature: 17 + (i / 60) * 2 }, now + i * MIN);
+  };
+  // Une seule courte chauffe ne suffit pas à croire une vitesse ; plusieurs heures, oui.
+  learn(20);
+  assert.ok(rates.s > 1 && rates.s < 1.3, String(rates.s));
+  delete runs.s;
+  learn(600);
   assert.ok(Math.abs(rates.s - 2) < 0.2);
   const w = {};
   for (let i = 0; i <= 120; i += 1) learnWater(w, { on: true, power: 2300 }, now + i * MIN);
