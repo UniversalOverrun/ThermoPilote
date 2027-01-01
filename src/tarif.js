@@ -37,6 +37,8 @@ export const CONTRACTS = {
     days: 'ejp',
     prices: { price_base: 0.17, price_peak: 1.5 },
   },
+  // Lu dans Gladys par `contrat.js`. Pas trouvé : on compte avec les heures creuses saisies.
+  gladys: { name: 'Contrat de Gladys', prices: {} },
 };
 export const PRICES = [...new Set(Object.values(CONTRACTS).flatMap((c) => Object.keys(c.prices)))];
 
@@ -51,6 +53,7 @@ export function parseNext(text, contract) {
     .filter(Boolean);
   const keys = Object.keys(CONTRACTS[contract].prices);
   const values = list.map(Number);
+  if (!keys.length) return null;
   const day = /^\d{4}-\d\d-\d\d$/.test(from ?? '') && Number.isFinite(Date.parse(from));
   if (!day || values.length !== keys.length || !values.every((v) => v > 0 && v <= 10)) return null;
   return { from, prices: Object.fromEntries(keys.map((key, i) => [key, values[i]])) };
@@ -62,8 +65,10 @@ export function pricesOf(config, time) {
   if (next && localDay(time) >= next.from) return { typed: true, prices: next.prices };
   const { prices } = CONTRACTS[config.contract];
   const keys = Object.keys(prices);
-  const typed = keys.every((key) => config[key] > 0);
-  return { typed, prices: typed ? Object.fromEntries(keys.map((k) => [k, config[k]])) : prices };
+  // `live` : prix donnés par des appareils de Gladys.
+  const own = (key) => config.live?.[key] ?? config[key];
+  const typed = keys.every((key) => own(key) > 0);
+  return { typed, prices: typed ? Object.fromEntries(keys.map((k) => [k, own(k)])) : prices };
 }
 
 /** Dimanche de Pâques (calcul de Meeus). */
@@ -98,6 +103,8 @@ const COLORS = { blue: 'bleu', white: 'blanc', red: 'rouge' };
  * `low` : heures avantageuses ; `dear` : heures très chères, où l'on peut baisser le chauffage.
  */
 export function rateAt(config, days, time) {
+  if (config.contract === 'gladys')
+    return config.deal?.at(time) ?? rateAt({ ...config, contract: 'hc', live: null }, days, time);
   const { prices } = pricesOf(config, time);
   const give = (key, name, more = {}) => ({
     key,
@@ -145,7 +152,7 @@ export function rateAt(config, days, time) {
 
 /** Heures creuses à montrer et à compter : aucune si le contrat n'en a pas. */
 export const cheapHoursOf = (config) =>
-  ['base', 'week'].includes(config.contract) ? [] : config.ranges;
+  ['base', 'week'].includes(config.contract) ? [] : (config.shownRanges ?? config.ranges);
 
 /** Tarif en ce moment et instant du prochain changement, dans les 24 heures. */
 export function rateNow(config, days, now) {
@@ -185,12 +192,21 @@ export async function fetchDays(kind, fetcher = fetch) {
   return days;
 }
 
+/** Ce que dit l'appareil, tel quel. Un mot inconnu est relié à un jour par la personne (`house.says`). */
+export const sayOf = ({ value, text } = {}) =>
+  String(text || (value ?? ''))
+    .trim()
+    .toLowerCase()
+    .slice(0, 60);
+
 /**
  * Couleur donnée par un appareil de Gladys, d'après son texte (« Rouge », « Jour EJP ») ou, pour EJP, 0 ou 1.
  * null si elle n'est pas encore connue.
  */
-export function dayFrom(kind, { value, text } = {}) {
+export function dayFrom(kind, { value, text } = {}, words = {}) {
   const word = String(text ?? '').toLowerCase();
+  const own = words[sayOf({ value, text })];
+  if (own && (kind === 'tempo' ? COLORS[own] : ['peak', 'normal'].includes(own))) return own;
   if (/inconnu|unknown|pas encore|attente/.test(word)) return null;
   if (kind === 'tempo')
     return /rouge|red/.test(word)
@@ -212,17 +228,29 @@ const SILENT = 12 * HOUR; // un appareil muet depuis plus longtemps peut montrer
  * La même chose pour aujourd'hui et demain. Avant 6 h, certaines intégrations ont déjà changé de jour et
  * d'autres pas : on garde alors ce qui a été lu la veille.
  */
-export function daysFrom(kind, { today, tomorrow }, now) {
+export function daysFrom(kind, { today, tomorrow }, now, words) {
   const clock = new Date(now);
   if (clock.getHours() * 60 + clock.getMinutes() < 6 * 60 + 5) return {};
   const fresh = (f) => f && now - (f.alive ?? f.at) <= SILENT;
   const read = { [localDay(now)]: today, [localDay(now + 24 * HOUR)]: tomorrow };
   return Object.fromEntries(
     Object.entries(read)
-      .map(([day, f]) => [day, fresh(f) ? dayFrom(kind, f) : null])
+      .map(([day, f]) => [day, fresh(f) ? dayFrom(kind, f, words) : null])
       .filter(([, color]) => color),
   );
 }
+
+/** Calendrier Tempo ou EJP déjà tenu par Gladys, s'il y en a un : [{ starts_at, value }] → jours. */
+export const daysOfCalendar = (kind, entries) =>
+  Object.fromEntries(
+    entries
+      .map(({ starts_at: at, value }) => [
+        // Le début d'un jour dans le fuseau du calendrier : midi évite l'heure d'été.
+        localDay(new Date(at).getTime() + 12 * HOUR),
+        dayFrom(kind, { text: value }),
+      ])
+      .filter(([, color]) => color),
+  );
 
 /** Garde les jours utiles : de la veille au lendemain. */
 export const keepDays = (days, now) =>

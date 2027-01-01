@@ -230,7 +230,7 @@ test('internet : rien n’est lu sans Tempo ni EJP, et les nouveaux prix s’app
   assert.deepEqual(asked, [['https://selectra.info/energie/api/tempo', undefined]]);
   assert.equal(observer.snapshot().tariff.days.today, 'white');
   assert.equal(observer.snapshot().peak.name, 'Jour blanc, heures pleines');
-  assert.equal(Object.keys(CONTRACTS).length, 7);
+  assert.equal(Object.keys(CONTRACTS).length, 8);
 });
 
 test('relance : la carte dit la vraie raison de l’heure choisie', () => {

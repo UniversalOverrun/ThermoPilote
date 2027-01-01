@@ -8,7 +8,10 @@ const isSwitch = (f) => f.type === 'binary' && f.category === 'switch' && !f.rea
 const isTemperature = (f) => f.category === 'temperature-sensor' && f.type === 'decimal';
 // Un texte (« Rouge », « Jour EJP ») ou un jour de pointe donné par 0 ou 1.
 const isDay = (f) =>
-  f.category === 'text' || (f.category === 'energy-sensor' && f.type === 'binary');
+  ['text', 'risk'].includes(f.category) || (f.category === 'energy-sensor' && f.type === 'binary');
+// Prix du kWh donné par un appareil, dans une vraie monnaie.
+export const MONEY = { euro: 'EUR', 'pound-sterling': 'GBP', dollar: 'USD' };
+const isPrice = (f) => f.category === 'currency' && Boolean(MONEY[f.unit]);
 const isPresence = (f) =>
   (f.category === 'presence-sensor' || f.type === 'binary' || f.type === 'push') && !isSwitch(f);
 
@@ -29,6 +32,9 @@ function describe(feature, entry, now) {
     const text = `${String(Math.round(value * 10) / 10).replace('.', ',')} ${unit}`;
     return entry.at && days >= 1 ? `${text}, sans nouvelle valeur depuis ${days} j` : text;
   }
+  if (isPrice(feature))
+    return `${String(value).replace('.', ',')} ${{ EUR: '€', GBP: '£', USD: '$' }[MONEY[entry.unit]]}`;
+  if (feature.category === 'risk') return String(value);
   if (isPower(feature)) return `${Math.round(value * (entry.unit === 'kilowatt' ? 1000 : 1))} W`;
   if (isSwitch(feature)) return value === 1 ? 'allumé' : 'éteint';
   if (feature.category === 'opening-sensor') return value === 0 ? 'ouvert' : 'fermé';
@@ -56,7 +62,15 @@ function healthOf(device) {
 /** Index des fonctionnalités par sélecteur, et listes proposées dans l'interface. */
 export function indexDevices(devices, now = Date.now()) {
   const features = {};
-  const choices = { sensor: [], heater: [], meter: [], presence: [], window: [], day: [] };
+  const choices = {
+    sensor: [],
+    heater: [],
+    meter: [],
+    presence: [],
+    window: [],
+    day: [],
+    price: [],
+  };
   for (const device of devices ?? []) {
     if (isOwn(device)) continue;
     const power = device.features?.find(isPower);
@@ -104,6 +118,7 @@ export function indexDevices(devices, now = Date.now()) {
       if (isPresence(feature)) choices.presence.push(choice);
       if (isOpening(feature)) choices.window.push(choice);
       if (isDay(feature)) choices.day.push(choice);
+      if (isPrice(feature)) choices.price.push(choice);
     }
   }
   for (const list of Object.values(choices))

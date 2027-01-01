@@ -34,6 +34,8 @@ export const DEFAULT_CONFIG = {
   super_peak: '02:00-06:00',
   week_day: 'none',
   days_mode: 'auto', // couleur du jour : 'auto' sur internet, 'man' d'après un appareil de Gladys
+  price_mode: 'man', // prix saisis à la main, ou 'dev' : donnés par des appareils de Gladys
+  currency: 'EUR',
   next_prices: '',
   dear_drop: 1,
   night: '22:30-06:30',
@@ -52,6 +54,8 @@ export const DEFAULT_CONFIG = {
   wh_empty_hours: 24,
   ui_password: '',
 };
+
+export const MONEYS = { EUR: '€', GBP: '£', USD: '$', CAD: '$', CHF: 'CHF' };
 
 const LIMITS = {
   max_power: [500, 36000],
@@ -91,6 +95,7 @@ export function normalizeConfig(raw = {}) {
   config.week_day = ['1', '2', '3', '4', '5'].includes(String(config.week_day))
     ? String(config.week_day)
     : 'none';
+  if (!MONEYS[config.currency]) config.currency = 'EUR';
   config.next_prices = String(config.next_prices).trim();
   // Tempo et EJP imposent leurs heures ; celles saisies restent gardées dans Gladys.
   config.ranges = parseRanges(CONTRACTS[config.contract].hours ?? config.off_peak);
@@ -106,11 +111,14 @@ export function normalizeConfig(raw = {}) {
   return config;
 }
 
+const SAYS = ['blue', 'white', 'red', 'peak', 'normal'];
 const NEXT = /^\d{4}-\d\d-\d\d( \d{1,2}(\.\d{1,5})?)+$/;
 const CHOICES = {
   contract: Object.keys(CONTRACTS),
   week_day: ['none', '1', '2', '3', '4', '5'],
   days_mode: ['auto', 'man'],
+  price_mode: ['man', 'dev'],
+  currency: Object.keys(MONEYS),
   look: Object.keys(LOOKS),
   floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
@@ -356,6 +364,18 @@ export function normalizeHouse(raw = {}) {
         .slice(0, 100),
     ),
     colors: { today: text(raw.colors?.today, 200), tomorrow: text(raw.colors?.tomorrow, 200) },
+    // Compteur dont on suit le contrat dans Gladys, s'il y en a plusieurs.
+    deal: text(raw.deal, 200),
+    // Appareils qui donnent le prix du kWh : { [réglage de prix]: mesure }.
+    rates: Object.fromEntries(
+      PRICES.map((k) => [k, text(raw.rates?.[k], 200)]).filter((r) => r[1]),
+    ),
+    // Mots d'un appareil reliés à un jour par la personne : { [mot]: 'red' }.
+    says: Object.fromEntries(
+      Object.entries(raw.says ?? {})
+        .filter(([w, d]) => w && w.length <= 60 && SAYS.includes(d))
+        .slice(0, 30),
+    ),
     meter: text(raw.meter, 200),
   };
 }

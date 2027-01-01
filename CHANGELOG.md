@@ -6,6 +6,18 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Contrat « Celui de Gladys » : prix, heures et jours spéciaux viennent du contrat enregistré dans Gladys, page Suivi
+  de l'énergie. Le format commun de Gladys est lu, pas celui d'une intégration : EDF Zen Flex, EDF Zen Week-End et
+  toute intégration future qui fournit un contrat. Un contrat illisible est signalé, sans gêner le chauffage.
+- Prix donnés par des appareils de Gladys, comme ceux d'EDF Energy UK, et choix de la monnaie (€, £, $, CHF).
+- Couleur du jour : un mot inconnu de Thermopilote se relie à un jour depuis l'interface.
+
+### Changed
+
+- Tempo et EJP en automatique : le calendrier de Gladys est lu d'abord, s'il existe, puis internet.
+
 ## [0.1.35] - 2027-01-01
 
 ### Added

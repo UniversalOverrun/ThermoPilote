@@ -13,7 +13,9 @@ going over the limit you choose. It follows presence, off-peak hours and habits,
 - **Absences**: start and end with date and time. The home is warm when you return. Heating may restart hours
   earlier on purpose, when electricity is cheaper; the card says why.
 - **Electricity contract**: off-peak, flat price, cheaper weekends, super off-peak, Tempo or EJP, with optional
-  prices. Tempo and EJP days are read from selectra.info. Hourly prices are not supported.
+  prices. Or follow the contract set up in Gladys (Energy monitoring page), from any integration that provides one:
+  prices, hours, special days and market prices. Prices can also come from a device, such as EDF Energy UK (day and
+  night rates; type the off-peak hours yourself). Tempo and EJP days come from Gladys, else from selectra.info.
 - **Home**: draw floors, rooms and heaters, then see it in 3D with every temperature.
 - **Broken sensor**: reported, then replaced by an estimate ("≈") from a neighbouring room, so the room
   stays heated. With no neighbouring reading, it heats 15 min per hour, with an alert.

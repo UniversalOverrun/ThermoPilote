@@ -420,6 +420,13 @@
             "en": "EJP (France)",
             "fr": "EJP"
           }
+        },
+        {
+          "value": "gladys",
+          "label": {
+            "en": "The one set up in Gladys",
+            "fr": "Celui de Gladys"
+          }
         }
       ]
     },
@@ -506,6 +513,77 @@
           "label": {
             "en": "A Gladys device, chosen in the interface",
             "fr": "Un appareil Gladys, choisi dans l'interface"
+          }
+        }
+      ]
+    },
+    {
+      "key": "price_mode",
+      "type": "select",
+      "label": {
+        "en": "Prices: where they come from",
+        "fr": "Prix : d'où ils viennent"
+      },
+      "default": "man",
+      "options": [
+        {
+          "value": "man",
+          "label": {
+            "en": "Typed by hand",
+            "fr": "Saisis à la main"
+          }
+        },
+        {
+          "value": "dev",
+          "label": {
+            "en": "Gladys devices, chosen in the interface",
+            "fr": "Des appareils Gladys, choisis dans l'interface"
+          }
+        }
+      ]
+    },
+    {
+      "key": "currency",
+      "type": "select",
+      "label": {
+        "en": "Currency of the prices",
+        "fr": "Monnaie des prix"
+      },
+      "default": "EUR",
+      "options": [
+        {
+          "value": "EUR",
+          "label": {
+            "en": "Euro (€)",
+            "fr": "Euro (€)"
+          }
+        },
+        {
+          "value": "GBP",
+          "label": {
+            "en": "Pound sterling (£)",
+            "fr": "Livre sterling (£)"
+          }
+        },
+        {
+          "value": "USD",
+          "label": {
+            "en": "US dollar ($)",
+            "fr": "Dollar américain ($)"
+          }
+        },
+        {
+          "value": "CAD",
+          "label": {
+            "en": "Canadian dollar ($)",
+            "fr": "Dollar canadien ($)"
+          }
+        },
+        {
+          "value": "CHF",
+          "label": {
+            "en": "Swiss franc (CHF)",
+            "fr": "Franc suisse (CHF)"
           }
         }
       ]

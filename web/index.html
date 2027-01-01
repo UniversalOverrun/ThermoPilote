@@ -1448,6 +1448,11 @@
       };
       // Contrats d'électricité : nom, explication, prix à remplir.
       const CONTRACTS = {
+        gladys: {
+          name: 'Celui de Gladys',
+          text: "Prix, heures et jours spéciaux viennent du contrat enregistré dans Gladys, page Suivi de l'énergie. Marche avec toute intégration qui fournit un contrat, comme EDF Zen Flex ou EDF Zen Week-End.",
+          prices: [],
+        },
         base: {
           name: 'Prix unique (Base)',
           text: "Le même prix à toute heure. L'eau chauffe aux heures choisies ici.",
@@ -1892,11 +1897,15 @@
           const kind = conf('contract'),
             sheetOf = CONTRACTS[kind],
             euro = (k, l, more) =>
-              `<label class="f">${l}<span class="unit"><input type="number" step="0.0001" min="0" max="10" inputmode="decimal" ${more}>€ / kWh</span></label>`,
+              `<label class="f">${l}<span class="unit"><input type="number" step="0.0001" min="0" max="10" inputmode="decimal" ${more}>${D.tariff.money} / kWh</span></label>`,
             contractNow = () =>
-              kind === 'hc' || kind === 'weekhc' || kind === 'super'
-                ? `${sheetOf.name} : ${list('off_peak')}`
-                : sheetOf.name,
+              kind === 'gladys'
+                ? D.tariff.deal
+                  ? esc(D.tariff.deal.name)
+                  : sheetOf.name
+                : kind === 'hc' || kind === 'weekhc' || kind === 'super'
+                  ? `${sheetOf.name} : ${list('off_peak')}`
+                  : sheetOf.name,
             contract = () => {
               const t = D.tariff,
                 fixed = kind === 'tempo' || kind === 'ejp',
@@ -1910,16 +1919,46 @@
                     normal: 'normal',
                   })[c] ?? 'pas encore connu',
                 next = V.next,
-                set = sheetOf.prices.filter(([k]) => conf(k) > 0).length;
-              return `${selc(
+                deal = t.deal,
+                cash = (v) => `${String(+v.toFixed(4)).replace('.', ',')} ${t.money}`,
+                devs = conf('price_mode') === 'dev',
+                sheet = (l, list) =>
+                  `<b>${l}</b><ul class="calc">${list.map((p) => `<li><span>${p.hours.replace('-', ' à ')}<br>${esc(p.name)}${p.guessed ? ' (pas encore publié, prix de la veille)' : ''}</span><b>${p.guessed ? '≈ ' : ''}${cash(p.price)}</b></li>`).join('')}</ul>`,
+                set = devs
+                  ? Object.keys(t.live ?? {}).length
+                  : sheetOf.prices.filter(([k]) => conf(k) > 0).length;
+              return `${
+                deal && !deal.why && kind !== 'gladys'
+                  ? `<div class="note">Gladys connaît déjà ton contrat : <b>${esc(deal.name)}</b>. Thermopilote peut le suivre tout seul.<div>${btn('cfg:contract:gladys', 'Utiliser ce contrat')}</div></div>`
+                  : ''
+              }${selc(
                 'config.contract',
                 'Type de contrat',
                 Object.entries(CONTRACTS).map(([k, c]) => [k, c.name]),
               )}<small>${sheetOf.text}</small>${
+                kind !== 'gladys'
+                  ? ''
+                  : deal?.today
+                    ? `${
+                        deal.meters.length > 1
+                          ? `<label class="f">Compteur à suivre<select id="deal" data-s="deal">${[{ ref: '', label: 'Comme Gladys', name: 'le dernier contrat créé' }, ...deal.meters].map((m) => `<option value="${esc(m.ref)}" ${(S.deal ?? '') === m.ref ? 'selected' : ''}>${esc(m.label)} : ${esc(m.name)}</option>`).join('')}</select></label>`
+                          : ''
+                      }${sheet("Aujourd'hui", deal.today)}${sheet('Demain', deal.tomorrow)}${deal.market ? '<small>Prix du marché : les huit heures les moins chères du jour comptent comme des heures creuses.</small>' : ''}${deal.tiers ? '<small>Ce contrat a des paliers selon la consommation. Thermopilote compte avec le prix du premier palier.</small>' : ''}<small>Un prix faux ? Corrige-le dans Gladys, page Suivi de l'énergie.</small>`
+                    : `<div class="note">${deal?.why ? `Le contrat <b>${esc(deal.name)}</b> ne peut pas être suivi : ${esc(deal.why)}.` : "Aucun contrat trouvé dans Gladys. Crée-le dans Gladys, page Suivi de l'énergie, onglet Contrats."} En attendant, Thermopilote compte avec les heures creuses ci-dessous.</div>`
+              }${
+                t.unread?.length
+                  ? t.unread
+                      .map(
+                        (w) =>
+                          `<div class="note">Ton appareil dit « <b>${esc(w)}</b> ». Thermopilote ne connaît pas ce mot. C'est quel jour ?<div class="row">${(kind === 'tempo' ? ['blue', 'white', 'red'] : ['peak', 'normal']).map((c) => btn(`say:${c}:${esc(encodeURIComponent(w))}`, day(c))).join('')}</div></div>`,
+                      )
+                      .join('')
+                  : ''
+              }${
                 t.days
                   ? `<ul class="calc"><li><span>Aujourd'hui</span><b>${day(t.days.today)}</b></li><li><span>Demain</span><b>${day(t.days.tomorrow)}</b></li></ul><b>${kind === 'tempo' ? 'Couleur du jour' : 'Jour de pointe'}</b><div class="row">${btn('cfg:days_mode:auto', 'Automatique', conf('days_mode') === 'auto')}${btn('cfg:days_mode:man', 'Appareil', conf('days_mode') === 'man')}</div>${conf('days_mode') === 'auto' ? "<small>Lu sur internet, chez Selectra. Seule cette lecture est faite, rien de ta maison n'est envoyé.</small>" : `<label class="f">Aujourd'hui${pick('colors.today', 'day', "Appareil pour aujourd'hui")}</label><label class="f">Demain${pick('colors.tomorrow', 'day', 'Appareil pour demain')}</label><small>Donné par une autre intégration de Gladys, par exemple Jour Tempo ou Calendrier Tempo EDF. Choisis la valeur qui dit « Rouge », « Blanc » ou « Bleu »${kind === 'ejp' ? ', ou « Jour EJP »' : ''}.</small>`}`
                   : ''
-              }${fixed ? '' : hours('off_peak', flat ? "Heures de chauffe de l'eau" : 'Heures creuses')}${
+              }${fixed || (kind === 'gladys' && deal?.today && D.cheap.hours) ? '' : hours('off_peak', flat || (kind === 'gladys' && deal?.today) ? "Heures de chauffe de l'eau" : 'Heures creuses')}${
                 kind === 'super' ? hours('super_peak', 'Heures super creuses') : ''
               }${
                 kind === 'week' || kind === 'weekhc'
@@ -1932,39 +1971,57 @@
                       ['5', 'Vendredi'],
                     ])
                   : ''
-              }${flat ? '' : chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${
-                fixed
+              }${flat || (kind === 'gladys' && !D.cheap.hours) ? '' : chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${
+                fixed || kind === 'gladys'
                   ? num(
                       'config.dear_drop',
-                      kind === 'tempo'
-                        ? 'Jour rouge, heures pleines : baisser le chauffage de'
-                        : 'Heures de pointe : baisser le chauffage de',
+                      kind === 'gladys'
+                        ? 'Heures très chères : baisser le chauffage de'
+                        : kind === 'tempo'
+                          ? 'Jour rouge, heures pleines : baisser le chauffage de'
+                          : 'Heures de pointe : baisser le chauffage de',
                       '°C',
                       0,
                       5,
                       0.5,
                     )
                   : ''
-              }<b>Prix, facultatif</b>${sheetOf.prices
-                .map(([k, l]) =>
-                  euro(
-                    k,
-                    l,
-                    `id="config.${k}" data-s="config.${k}" data-num data-free value="${conf(k) || ''}"`,
-                  ),
-                )
-                .join('')}<small>${
-                set === sheetOf.prices.length
-                  ? "Ces prix servent à choisir l'heure de relance la moins chère."
-                  : set
-                    ? 'Il manque un prix : Thermopilote compte avec des prix moyens en attendant.'
-                    : 'Sans tes prix, Thermopilote compte avec des prix moyens.'
-              }</small>${
-                t.next
-                  ? `<div class="note"><b>Nouveaux prix à partir du ${new Date(t.next.from + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</b><ul class="calc">${sheetOf.prices.map(([k, l]) => `<li><span>${l}</span><b>${String(t.next.prices[k]).replace('.', ',')} €</b></li>`).join('')}</ul></div><div>${btn('nonext', 'Annuler ces nouveaux prix')}</div>`
-                  : next
-                    ? `<div class="st"><b>Nouveaux prix</b><label class="f">À partir du<input type="date" id="next-from" data-next="from" value="${next.from ?? ''}"></label>${sheetOf.prices.map(([k, l]) => euro(k, l, `id="next-${k}" data-next="${k}" value="${next[k] ?? ''}"`)).join('')}<div class="row">${btn('savenext', 'Enregistrer', null, 'hot')}${btn('next', 'Annuler')}</div></div>`
-                    : `<div>${btn('next', 'Prévoir un changement de prix')}</div>`
+              }${
+                kind === 'gladys'
+                  ? ''
+                  : `<b>Prix, facultatif</b><div class="row">${btn('cfg:price_mode:man', 'À la main', !devs)}${btn('cfg:price_mode:dev', 'Appareil', devs)}</div>${
+                      devs
+                        ? '<small>Prix donnés par une autre intégration de Gladys, par exemple EDF Energy UK. Les heures se règlent ici.</small>'
+                        : selc('config.currency', 'Monnaie', [
+                            ['EUR', 'Euro (€)'],
+                            ['GBP', 'Livre sterling (£)'],
+                            ['USD', 'Dollar américain ($)'],
+                            ['CAD', 'Dollar canadien ($)'],
+                            ['CHF', 'Franc suisse (CHF)'],
+                          ])
+                    }${sheetOf.prices
+                      .map(([k, l]) =>
+                        devs
+                          ? `<label class="f">${l}${pick('rates.' + k, 'price', l)}${t.live?.[k] ? `<small>Prix lu : ${cash(t.live[k])} / kWh</small>` : ''}</label>`
+                          : euro(
+                              k,
+                              l,
+                              `id="config.${k}" data-s="config.${k}" data-num data-free value="${conf(k) || ''}"`,
+                            ),
+                      )
+                      .join('')}<small>${
+                      set === sheetOf.prices.length
+                        ? "Ces prix servent à choisir l'heure de relance la moins chère."
+                        : set
+                          ? 'Il manque un prix : Thermopilote compte avec des prix moyens en attendant.'
+                          : 'Sans tes prix, Thermopilote compte avec des prix moyens.'
+                    }</small>${
+                      t.next
+                        ? `<div class="note"><b>Nouveaux prix à partir du ${new Date(t.next.from + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</b><ul class="calc">${sheetOf.prices.map(([k, l]) => `<li><span>${l}</span><b>${String(t.next.prices[k]).replace('.', ',')} ${t.money}</b></li>`).join('')}</ul></div><div>${btn('nonext', 'Annuler ces nouveaux prix')}</div>`
+                        : next
+                          ? `<div class="st"><b>Nouveaux prix</b><label class="f">À partir du<input type="date" id="next-from" data-next="from" value="${next.from ?? ''}"></label>${sheetOf.prices.map(([k, l]) => euro(k, l, `id="next-${k}" data-next="${k}" value="${next[k] ?? ''}"`)).join('')}<div class="row">${btn('savenext', 'Enregistrer', null, 'hot')}${btn('next', 'Annuler')}</div></div>`
+                          : `<div>${btn('next', 'Prévoir un changement de prix')}</div>`
+                    }`
               }`;
             };
           const list = (k) =>
@@ -2258,6 +2315,10 @@
         },
         rmtank: (k) => S.tanks.splice(+k, 1),
         cfg: (v) => saveCfg(...v.split(':')),
+        say: (v) => {
+          const [day, word] = v.split(':');
+          S.says[decodeURIComponent(word)] = day;
+        },
         next: () => (V.next = V.next ? null : {}),
         nonext: () => saveCfg('next_prices', ''),
         savenext: () => {

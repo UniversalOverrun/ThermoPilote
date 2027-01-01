@@ -14,7 +14,14 @@ import {
   roomOf,
   sharedFloor,
 } from './maison.js';
-import { indexDevices, readHeater, readMeter, readTemperature, trackChanges } from './lectures.js';
+import {
+  MONEY,
+  indexDevices,
+  readHeater,
+  readMeter,
+  readTemperature,
+  trackChanges,
+} from './lectures.js';
 import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
 import {
   learnCooling,
@@ -27,7 +34,15 @@ import {
   trackPauses,
   trustOf,
 } from './apprentissage.js';
-import { FIXED, MODES, TANKS, normalizeConfig, normalizeHouse, tanksOf } from './reglages.js';
+import {
+  FIXED,
+  MODES,
+  MONEYS,
+  TANKS,
+  normalizeConfig,
+  normalizeHouse,
+  tanksOf,
+} from './reglages.js';
 import { circuitsUsed, countUse, emptyUse, readPast, readSpans, useOf } from './consommation.js';
 import { autoHours, currentRange, lastHeat, trackWater, waterPlan } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
@@ -43,11 +58,15 @@ import {
   fetchDays,
   keepDays,
   parseNext,
+  sayOf,
+  dayFrom,
+  daysOfCalendar,
   pricesOf,
   rateAt,
   rateNow,
 } from './tarif.js';
-import { HOUR, MIN, formatRanges, localDay } from './temps.js';
+import { makeDeal, readDeal } from './contrat.js';
+import { HOUR, MIN, formatRanges, localDay, parseRanges } from './temps.js';
 import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
 const REPLAYED = 14; // jours relus pour connaître la vitesse de chauffe
@@ -107,7 +126,7 @@ export function createObserver({
   };
   let journal = [];
   let live = null;
-  let choices = { sensor: [], heater: [], meter: [], presence: [], window: [], day: [] };
+  let choices = { sensor: [], heater: [], meter: [], presence: [], window: [], day: [], price: [] };
   let users = [];
   let error = null;
   let running = null;
@@ -167,6 +186,7 @@ export function createObserver({
         house.meter,
         house.wh.dev,
         ...Object.values(house.colors),
+        ...Object.values(house.rates),
         ...house.tanks.map((t) => t.dev),
         ...house.items.map((i) => i.dev),
       ]
@@ -209,6 +229,8 @@ export function createObserver({
     const index = indexDevices(devices);
     choices = index.choices;
     dayDevices(index, now);
+    livePrices(index);
+    await readContract(client, now);
 
     trackChanges(
       index,
@@ -481,6 +503,14 @@ export function createObserver({
         text: `${CONTRACTS[config.contract].name} : ${config.contract === 'ejp' ? 'jour de pointe ou non, pas encore connu. Compté comme un jour normal' : 'couleur du jour pas encore connue. Comptée comme un jour bleu'}${config.days_mode === 'man' && !house.colors.today ? '. Choisis l’appareil qui la donne, page Réglages' : ''}`,
       });
 
+    if (config.contract === 'gladys' && !deal)
+      faults.push({
+        key: 'contrat',
+        text: memory.deal?.why
+          ? `Contrat « ${memory.deal.name} » : ${memory.deal.why}. Thermopilote compte avec les heures creuses saisies à la main`
+          : 'Aucun contrat d’électricité trouvé dans Gladys. Thermopilote compte avec les heures creuses saisies à la main',
+      });
+
     if (config.control) faults.push(...(await command({ decision, meter, now })));
     else memory.orders = {};
 
@@ -624,8 +654,77 @@ export function createObserver({
       kind,
       { today: index.features[today], tomorrow: index.features[tomorrow] },
       now,
+      house.says,
     );
     memory.days = keepDays({ ...memory.days, ...found }, now);
+    // Un mot que Thermopilote ne comprend pas : l'interface demande à quoi il correspond.
+    unread = Object.values(house.colors)
+      .map((ref) => index.features[ref])
+      .filter((f) => f && sayOf(f) && !dayFrom(kind, f, house.says))
+      .map(sayOf)
+      .filter((w) => !/inconnu|unknown|pas encore|attente/.test(w));
+  }
+  /** Prix donnés par des appareils : ils passent avant ceux saisis. */
+  function livePrices(index) {
+    config.live = null;
+    config.money = null;
+    if (config.price_mode !== 'dev') return;
+    const live = {};
+    for (const key of Object.keys(CONTRACTS[config.contract].prices)) {
+      const feature = index.features[house.rates[key]];
+      const value = Number(feature?.value);
+      if (!feature || !(value > 0 && value <= 10)) continue;
+      live[key] = value;
+      config.money = MONEY[feature.unit] ?? null;
+    }
+    config.live = live;
+  }
+  /**
+   * Contrat connu de Gladys. Lu même quand un autre est choisi ici, pour le proposer. Une lecture ratée
+   * garde le contrat d'avant ; le chauffage n'attend jamais cette réponse pour décider.
+   */
+  let dealAt = -Infinity;
+  let dealOf = null;
+  async function readContract(client, now) {
+    const own = config.contract === 'gladys';
+    const wanted = `${house.deal} ${own}`;
+    if (wanted !== dealOf || now - dealAt >= (own ? 30 * MIN : 3 * HOUR)) {
+      dealAt = now;
+      dealOf = wanted;
+      try {
+        memory.deal = await readDeal(client.deals, { meter: house.deal, now });
+        deal = null;
+      } catch (e) {
+        log.warn(`Contrat d’électricité de Gladys pas lu : ${e.message}`);
+      }
+    }
+    if (!own) return;
+    deal ??= makeDeal(memory.deal);
+    if (deal) return applyDeal(now);
+    // Contrat retiré de Gladys ou illisible : retour aux heures saisies.
+    config.deal = null;
+    config.shownRanges = null;
+    config.ranges = config.waterRanges = parseRanges(config.off_peak);
+  }
+  function applyDeal(now) {
+    if (config.contract !== 'gladys' || !deal) return;
+    config.deal = deal;
+    config.money = deal.currency;
+    // Aucune heure creuse chaque jour (prix réduit le week-end seulement) : celles saisies servent à l'eau.
+    const ranges = deal.ranges(now);
+    config.shownRanges = ranges;
+    config.ranges = ranges.length ? ranges : parseRanges(config.off_peak);
+    config.waterRanges = config.ranges;
+  }
+  let deal = null;
+  let unread = [];
+  /** Calendrier du même nom dans Gladys : il évite d'aller sur internet. */
+  async function gladysDays(kind, now) {
+    if (!access) return {};
+    const { deals } = reader(base, access.key, fetcher);
+    const list = await deals.calendars();
+    if (!list.some((c) => c.key === kind && c.granularity === 'day')) return {};
+    return daysOfCalendar(kind, await deals.entries(kind, now - 48 * HOUR, now + 48 * HOUR));
   }
   async function readDays(now) {
     const kind = CONTRACTS[config.contract].days;
@@ -638,7 +737,8 @@ export function createObserver({
     asked = now;
     const source = memory.daysOf;
     try {
-      const found = await fetchDays(kind, fetcher);
+      const own = await gladysDays(kind, now).catch(() => ({}));
+      const found = own[today] ? own : { ...own, ...(await fetchDays(kind, fetcher)) };
       if (memory.daysOf === source) memory.days = keepDays({ ...memory.days, ...found }, now);
     } catch (e) {
       log.warn(`${CONTRACTS[config.contract].name} : calendrier pas lu, ${e.message}`);
@@ -670,6 +770,25 @@ export function createObserver({
     return {
       name: CONTRACTS[config.contract].name,
       order: Object.keys(CONTRACTS[config.contract].prices),
+      money: MONEYS[config.money ?? config.currency] ?? config.money,
+      live: config.live ?? null,
+      unread: config.days_mode === 'man' ? unread : [],
+      // Contrat connu de Gladys : proposé, ou suivi si c'est celui choisi.
+      deal: memory.deal?.name
+        ? {
+            name: memory.deal.name,
+            why: memory.deal.why,
+            meters: memory.deal.meters,
+            ...(config.contract === 'gladys' && deal
+              ? {
+                  market: deal.market,
+                  tiers: deal.tiers,
+                  today: deal.day(now),
+                  tomorrow: deal.day(new Date(now).setHours(36, 0, 0, 0)),
+                }
+              : {}),
+          }
+        : null,
       ...pricesOf(config, now),
       next: parseNext(config.next_prices, config.contract),
       days: CONTRACTS[config.contract].days
@@ -947,6 +1066,7 @@ export function createObserver({
     onChange: (listener) => listeners.add(listener),
     async setConfig(raw) {
       config = normalizeConfig(raw);
+      applyDeal(clock());
       // Un passage déjà lancé a pu décider avec l'ancien réglage.
       if (running) await running;
       await refresh(true);
@@ -1222,7 +1342,17 @@ export function createObserver({
     },
     snapshot() {
       const { ui_password: _hidden, ...shown } = config;
-      for (const key of ['ranges', 'nightRanges', 'superRanges', 'waterRanges']) delete shown[key];
+      for (const key of [
+        'ranges',
+        'nightRanges',
+        'superRanges',
+        'waterRanges',
+        'shownRanges',
+        'deal',
+        'live',
+        'money',
+      ])
+        delete shown[key];
       return {
         now: clock(),
         peak: rateNow(config, memory.days, clock()),

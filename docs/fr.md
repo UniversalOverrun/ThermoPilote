@@ -104,11 +104,18 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 - **Puissance maximale** : la limite à ne jamais dépasser, marge comprise.
 - **Contrat d'électricité** : heures creuses, prix unique, week-end moins cher (avec un jour choisi et des heures
   creuses si ton contrat en a), heures super creuses, Tempo ou EJP. L'écran ne montre que les champs de ton
-  contrat. Les contrats dont le prix change chaque heure ne sont pas gérés. Pour une offre avec quelques jours
-  spéciaux dans l'année, seules ses heures creuses habituelles sont suivies.
+  contrat.
+  - **Celui de Gladys** : si tu as créé ton contrat dans Gladys, page Suivi de l'énergie, Thermopilote suit ses prix,
+    ses heures et ses jours spéciaux. Cela marche avec toute intégration qui fournit un contrat ou un calendrier à
+    Gladys, comme EDF Zen Flex ou EDF Zen Week-End. Prix du marché : les huit heures les moins chères du jour comptent
+    comme des heures creuses. Un contrat calculé par l'intégration elle-même ne peut pas être suivi : Thermopilote le
+    signale et compte avec les heures creuses saisies.
+  - **Prix donnés par un appareil** : choisis **Appareil** sous « Prix », par exemple avec EDF Energy UK. Les heures
+    creuses restent à saisir. Au Royaume-Uni, certains vieux compteurs Economy 7 gardent l'heure d'hiver : décale
+    alors tes heures en été.
   - **Prix** : facultatifs. Ils servent à choisir l'heure de relance la moins chère avant un retour. « Prévoir un
     changement de prix » garde les nouveaux prix et les applique seul à leur date.
-  - **Tempo et EJP** : en **Automatique**, la couleur du jour est lue sur internet (selectra.info, sans rien envoyer sur ta maison). En **Appareil**, choisis ceux d'une intégration déjà installée, comme Jour Tempo ou Calendrier Tempo EDF : un pour aujourd'hui, un pour demain. Les
+  - **Tempo et EJP** : en **Automatique**, la couleur du jour est lue sur internet (selectra.info, sans rien envoyer sur ta maison). Si Gladys tient déjà ce calendrier, il est lu d'abord. En **Appareil**, choisis ceux d'une intégration déjà installée, comme Jour Tempo ou Calendrier Tempo EDF : un pour aujourd'hui, un pour demain. Si Thermopilote ne connaît pas le mot donné, il demande quel jour c'est. Les
     jours rouges et les pointes EJP, le chauffage baisse un peu, de 1 °C au départ. Si la lecture échoue,
     Thermopilote le signale et suit le reste du contrat.
 - **Heures creuses** : par exemple `22:00-06:00`.

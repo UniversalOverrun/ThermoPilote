@@ -956,7 +956,7 @@ test('sauvegarde de Gladys : sur une machine vide, le plan revient tout seul, sa
 
 test('AUCUNE commande n’a été envoyée à Gladys', () => {
   const allowed =
-    /^(GET \/api\/v1\/(device|user|house|system\/info|device_feature\/aggregated_states)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
+    /^(GET \/api\/v1\/(device|user|house|system\/info|device_feature\/aggregated_states|energy_contract|energy_calendar(\/[a-z0-9-]+)?)|POST \/api\/v1\/(login|session\/api_key|session\/s\d\/revoke))$/;
   assert.deepEqual(
     seen.filter((r) => !allowed.test(r)),
     [],

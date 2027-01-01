@@ -118,6 +118,18 @@ export function reader(base, key, fetcher) {
       }
       return null;
     },
+    /** Contrats d'électricité et calendriers (jours de couleur, prix du marché) connus de Gladys. */
+    deals: {
+      contracts: () => get('/api/v1/energy_contract'),
+      calendars: () => get('/api/v1/energy_calendar'),
+      entries: (key, from, to) =>
+        get(
+          `/api/v1/energy_calendar/${encodeURIComponent(key)}?${new URLSearchParams({
+            from: new Date(from).toISOString(),
+            to: new Date(to).toISOString(),
+          })}`,
+        ),
+    },
     /** Utilisateurs et présence. `atHome` : sélecteurs des personnes présentes. */
     async users() {
       const users = await get('/api/v1/user?fields=id,firstname,selector,current_house_id');
