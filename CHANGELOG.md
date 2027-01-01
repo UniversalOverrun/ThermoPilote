@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.42] - 2027-01-01
+
 ### Fixed
 
 - Chauffe-eau pendant une absence : il ne s'éteint plus quelques minutes quand le temps appris devient plus court en
@@ -581,7 +583,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.41...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.42...HEAD
+[0.1.42]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.40...v0.1.41
 [0.1.40]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.39...v0.1.40
 [0.1.39]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.38...v0.1.39
