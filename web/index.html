@@ -1452,14 +1452,23 @@
           if (e.status === 401) login();
         }
       };
+      // Comme `money` dans src/argent.js.
+      const price = (v) => {
+        const sign = D.tariff?.money ?? '€';
+        const cents = Math.round(v * 100);
+        if (cents < 100) return `${cents} ${{ '£': 'p', $: '¢' }[sign] ?? 'ct'}`;
+        return `${v < 100 ? v.toFixed(2).replace('.', ',') : Math.round(v)} ${sign}`;
+      };
       const useOf = (id) => {
         const u = D.use?.[id];
         if (!u) return '<p class="mut">Pas encore de consommation mesurée.</p>';
         setTimeout(() => loadGraph(id));
         const k = (v) => (v < 10 ? n1(v) : Math.round(v)) + ' kWh';
+        const line = (label, p) =>
+          `<li><span>${label}</span><b>${[k(p.kwh), p.cost == null ? '' : price(p.cost), lasts(p.hours * 60)].filter(Boolean).join(', ')}</b></li>`;
         return `<div class="row">${GRAPHS.map(([g, l]) => btn('graph:' + g, l, V.graph === g)).join(
           '',
-        )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc"><li><span>Aujourd'hui</span><b>${k(u.today.kwh)}, ${lasts(u.today.hours * 60)}</b></li><li><span>7 jours</span><b>${k(u.week.kwh)}, ${lasts(u.week.hours * 60)}</b></li><li><span>30 jours</span><b>${k(u.month.kwh)}, ${lasts(u.month.hours * 60)}</b></li></ul><small>${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
+        )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc">${line("Aujourd'hui", u.today)}${line('Hier', u.days.at(-2))}${line('7 jours', u.week)}${line('30 jours', u.month)}</ul><small>${u.month.cost == null ? '' : 'Coûts hors abonnement. '}${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
       };
       // Contrats d'électricité : nom, explication, prix à remplir.
       const CONTRACTS = {
@@ -2026,7 +2035,7 @@
                       )
                       .join('')}<small>${
                       set === sheetOf.prices.length
-                        ? "Ces prix servent à choisir l'heure de relance la moins chère."
+                        ? "Ces prix servent à choisir l'heure de relance la moins chère et à calculer les coûts, hors abonnement. Corriger un prix recalcule les 30 derniers jours : pour un vrai changement, choisis « Prévoir un changement de prix »."
                         : set
                           ? 'Il manque un prix : Thermopilote compte avec des prix moyens en attendant.'
                           : 'Sans tes prix, Thermopilote compte avec des prix moyens.'

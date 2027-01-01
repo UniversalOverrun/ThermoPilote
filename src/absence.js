@@ -1,4 +1,5 @@
 // Absence prévue : faut-il passer en hors-gel, et quand relancer ?
+import { money } from './argent.js';
 import { HOUR, MIN, dayClock, localTime, startForHours } from './temps.js';
 
 const STEP = 15 * MIN;
@@ -107,7 +108,7 @@ const degrees = (t) => `${(Math.round(t * 10) / 10).toString().replace('.', ',')
 export function planTrip(
   absence,
   ranges,
-  { home = {}, lock = null, now = 0, price: priceAt } = {},
+  { home = {}, lock = null, now = 0, price: priceAt, sign = null } = {},
   whHours = 3,
 ) {
   const from = localTime(absence.d1, absence.h1);
@@ -130,6 +131,10 @@ export function planTrip(
   const cold = cheapest(model, 'frost', span);
   const mild = cheapest(model, 'away', span);
   const saved = kept?.saved ?? Math.max(0, Math.round((mild?.kwh ?? 0) - (cold?.kwh ?? 0)));
+  // `sign` : monnaie, seulement si les vrais prix sont connus.
+  const cheaper = sign && cold && mild && mild.cost > cold.cost;
+  const spared = kept ? (kept.spared ?? null) : cheaper ? mild.cost - cold.cost : null;
+  const gain = sign && spared !== null && saved ? `, ${money(spared, sign, { long: true })}` : '';
   const worth = Boolean(cold) && saved >= WORTH && cold.cost < (mild?.cost ?? Infinity);
   const frost = kept?.frost ?? (absence.how === 'frost' || (absence.how !== 'abs' && worth));
   const chosen = frost ? cold : mild;
@@ -140,13 +145,13 @@ export function planTrip(
   const coldest = cold ? `, au plus bas vers ${degrees(cold.low)}` : '';
   const why =
     absence.how === 'frost'
-      ? `Hors-gel choisi à la main. Économie estimée : ${saved} kWh.`
+      ? `Hors-gel choisi à la main. Économie estimée : ${saved} kWh${gain}.`
       : absence.how === 'abs'
         ? 'Choisi à la main : les pièces restent à la consigne d’absence.'
         : frost
-          ? `Ça vaut le coup : environ ${saved} kWh économisés${kept ? '' : coldest}, et la maison sera chaude à temps.`
+          ? `Ça vaut le coup : environ ${saved} kWh économisés${gain}${kept ? '' : coldest}, et la maison sera chaude à temps.`
           : cold || kept
-            ? `Ça ne vaut pas le coup : seulement ${saved} kWh d’économie.`
+            ? `Ça ne vaut pas le coup : seulement ${saved} kWh d’économie${gain}.`
             : 'Trop court : la maison ne serait pas chaude à temps.';
   const measured = rooms.filter((r) => r.rate != null).length;
   const basis = `Calculé avec tes consignes, ${home.outside == null ? '5 °C dehors (pas de météo dans Gladys)' : `${degrees(outside)} dehors`} et ${
@@ -154,7 +159,7 @@ export function planTrip(
       ? `la vitesse de chauffe connue dans ${measured} pièce${measured > 1 ? 's' : ''} sur ${rooms.length}`
       : 'une vitesse de chauffe moyenne (1 °C par heure)'
   }. L’estimation s’affine avec les mesures.`;
-  return { from, back, hours, frost, start, water, saved, why, basis, key, reason };
+  return { from, back, hours, frost, start, water, saved, spared, why, basis, key, reason };
 }
 
 /** À retenir d'un passage à l'autre : le choix fait au départ, puis l'heure de la relance. */
@@ -164,6 +169,7 @@ export const lockTrip = (trip, { phase }) =>
         key: trip.key,
         frost: trip.frost,
         saved: trip.saved,
+        spared: trip.spared,
         ...(phase !== 'away' ? { start: trip.start, reason: trip.reason } : {}),
       }
     : null;

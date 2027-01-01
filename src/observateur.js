@@ -43,7 +43,16 @@ import {
   normalizeHouse,
   tanksOf,
 } from './reglages.js';
-import { circuitsUsed, countUse, emptyUse, readPast, readSpans, useOf } from './consommation.js';
+import { costAt, pricesSigned } from './argent.js';
+import {
+  circuitsUsed,
+  countUse,
+  emptyUse,
+  priceUse,
+  readPast,
+  readSpans,
+  useOf,
+} from './consommation.js';
 import { autoHours, currentRange, lastHeat, trackWater, waterPlan } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay } from './puissance.js';
@@ -298,8 +307,10 @@ export function createObserver({
     }
 
     circuits = circuitsUsed({ ...readings, ...tankReadings });
+    priceDays(now);
     countUse(memory.use, circuits, {
       ranges: cheapTime(),
+      cost: costTime(),
       now,
       watts: (id) =>
         tanks.find((t) => t.id === id)?.config.wh_power ??
@@ -466,6 +477,7 @@ export function createObserver({
       days: memory.days,
       outside: memory.air && now - memory.air.at < 24 * HOUR ? memory.air.t : null,
       tripLock: memory.trip,
+      sign: costAt(config, memory.days, now, memory.former) === null ? null : tariff().money,
       early: memory.early,
       virtual: memory.virtual,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
@@ -647,6 +659,22 @@ export function createObserver({
       ? config.ranges
       : (t) => rateAt(config, memory.days, t).low;
 
+  const costTime = () => (t) => costAt(config, memory.days, t, memory.former);
+  /** Prix des jours déjà comptés. Un prix corrigé à la main recompte les jours gardés, pas un prix prévu. */
+  let priced = -Infinity;
+  function priceDays(now) {
+    const signed = pricesSigned(config);
+    const again = memory.priced !== signed;
+    if (!again && now - priced < 10 * MIN) return;
+    priced = now;
+    priceUse(memory.use, {
+      ranges: cheapTime(),
+      cost: costTime(),
+      again: again && memory.priced !== undefined,
+    });
+    memory.priced = signed;
+  }
+
   /** Couleur Tempo ou jour EJP, lus seulement si ce contrat est choisi. Sans réponse, on réessaie. */
   let asked = -Infinity;
   const tariffDay = (now) => localDay(now - (config.contract === 'tempo' ? 6 : 1) * HOUR);
@@ -770,6 +798,13 @@ export function createObserver({
     if (!next || moving || localDay(now) < next.from) return;
     moving = true;
     try {
+      const before = pricesOf({ ...config, next_prices: '' }, now);
+      const former = before.typed
+        ? { until: next.from, contract: config.contract, prices: before.prices }
+        : null;
+      // Retenu avant d'enregistrer : les jours passés gardent leur ancien prix.
+      memory.former = former;
+      memory.priced = pricesSigned({ ...config, ...next.prices });
       await saveConfig({ ...next.prices, next_prices: '' });
       note(now, 'prix', `Nouveaux prix de l’électricité appliqués, prévus le ${next.from}`);
     } catch (e) {
@@ -1447,6 +1482,7 @@ export function createObserver({
           water: formatRanges(config.waterRanges),
         },
         tariff: tariff(),
+        price: costAt(config, memory.days, clock(), memory.former), // du kWh, ou null
         rev,
         house,
         guessed: Object.fromEntries(

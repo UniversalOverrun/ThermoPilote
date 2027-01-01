@@ -1,4 +1,5 @@
 // Cartes du tableau de bord. Boutons de mode visibles seulement en gestion manuelle.
+import { money } from './argent.js';
 import { placeName } from './cartes.js';
 import { restartWhy } from './absence.js';
 import { holdable, untilText } from './consigne.js';
@@ -478,20 +479,34 @@ const house = withLive((s, { settings }) => {
   };
 });
 
+/** Change quand les coûts apparaissent ou changent de monnaie, pas à chaque centime. */
+const priceKey = (s) => [s.tariff.money, s.price !== null];
+/** Coût d'une heure à cette puissance, ou rien sans prix. */
+const hourly = (s, power, options) =>
+  s.price === null || !(power >= 50)
+    ? ''
+    : money((power / 1000) * s.price, s.tariff.money, options);
 /** Le graphique de toute la maison choisi dans les réglages de la carte, sinon la liste des pièces. */
 const houseGraph = (s, kind) => {
   if (kind === 'direct' || !Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
   const { rows, temps } = houseRows(s);
   if (!(kind === 'courbe' ? temps : rows).length) return null;
   const ranges = parseRanges(s.cheap.hours);
-  const svg = drawHouseGraph(kind, { rows, temps, ranges, now: s.now, look: s.config.look });
+  const svg = drawHouseGraph(kind, {
+    rows,
+    temps,
+    ranges,
+    now: s.now,
+    look: s.config.look,
+    sign: s.tariff.money,
+  });
   const names = (kind === 'courbe' ? temps : rows).map((r) => r.name);
   return {
     type: 'image',
     key: picture(
       `maison-${kind}`,
       svg,
-      { now: [names, s.config.look, s.cheap.hours, localDay(new Date(s.now))] },
+      { now: [names, s.config.look, s.cheap.hours, localDay(new Date(s.now)), priceKey(s)] },
       s.now,
     ),
     fit: 'contain',
@@ -596,6 +611,7 @@ const direct = (s) => {
     stopsText(s).trim(),
     idle.length ? `${idle.join(', ')} : allumé, mais ne consomme rien en ce moment.` : '',
     lost.length ? `${lost.join(', ')} : puissance inconnue.` : '',
+    hourly(s, total) ? `Coût en ce moment : ${hourly(s, total, { long: true })} par heure.` : '',
     rough ? '≈ : estimé, en attendant la mesure.' : '',
   ]
     .filter(Boolean)
@@ -988,10 +1004,15 @@ const useTiles = (use, power) => [
       ]
     : []),
 ];
-const useText = (use, now) => {
+const useText = (s, use, { power, tiles = false } = {}) => {
   if (!use) return '';
+  const { now } = s;
+  const cost = (value) => money(value, s.tariff.money, { long: true });
+  const and = (value) => (cost(value) ? `, ${cost(value)}` : '');
+  const line = (label, value) => (value ? `${label} : ${value}.\n` : '');
+  const perHour = tiles && hourly(s, power, { long: true });
   const counted = Math.min(30, Math.max(1, (now - use.since) / (24 * HOUR)));
-  return `\n${use.today.hours >= 1 / 60 ? `Chauffé ${lasting(use.today.hours)} aujourd’hui.\n` : ''}7 jours : ${kwh(use.week.kwh)} kWh.\n30 jours : ${kwh(use.month.kwh)} kWh.\nMoyenne : ${kwh(use.month.kwh / counted)} kWh par jour.\n${sinceText(use, now)}`;
+  return `\n${use.today.hours >= 1 / 60 ? `Chauffé ${lasting(use.today.hours)} aujourd’hui.\n` : ''}${perHour ? line('En ce moment', `${perHour} par heure`) : ''}${tiles ? line('Aujourd’hui', cost(use.today.cost)) + line('Hier', cost(use.days.at(-2).cost)) : ''}7 jours : ${kwh(use.week.kwh)} kWh${and(use.week.cost)}.\n30 jours : ${kwh(use.month.kwh)} kWh${and(use.month.cost)}.\nMoyenne : ${kwh(use.month.kwh / counted)} kWh par jour${and(use.month.cost == null ? null : use.month.cost / counted)}.\n${sinceText(use, now)}`;
 };
 /**
  * Le graphique de consommation choisi sur la carte. « Courbe » : la consommation de chaque jour. La
@@ -1022,14 +1043,21 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
   const kind = wanted && !['auto', 'thermostat'].includes(wanted) ? wanted : 'cadran';
   if (use && Object.hasOwn(GRAPHS, kind)) {
     const ranges = parseRanges(s.cheap.hours);
-    const svg = drawGraph(kind, { use, name, ranges, now: s.now, look: s.config.look });
+    const svg = drawGraph(kind, {
+      use,
+      name,
+      ranges,
+      now: s.now,
+      look: s.config.look,
+      sign: s.tariff.money,
+    });
     return [
       {
         type: 'image',
         key: picture(
           `${kind}-${id}`,
           svg,
-          { now: [name, s.config.look, s.cheap.hours, localDay(new Date(s.now))] },
+          { now: [name, s.config.look, s.cheap.hours, localDay(new Date(s.now)), priceKey(s)] },
           s.now,
         ),
         fit: 'contain',
@@ -1528,14 +1556,24 @@ const waterCard = (s, found, graph) => {
     config.wh_mode === 'force' || config.wh_mode === 'off' || water.forced || water.on
       ? null
       : nextStart(parseRanges(s.cheap.water), s.now);
+  const perHour = hourly(s, power.value);
+  const prices = [
+    perHour && `${perHour}/h`,
+    money(use?.today.cost, s.tariff.money),
+    money(use?.days.at(-2).cost, s.tariff.money),
+  ];
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
       {
         type: 'status',
-        items: useTiles(use, power).map(({ label, value, unit, color }) => ({
+        items: useTiles(use, power).map(({ label, value, unit, color }, i) => ({
           label,
-          value: unit ? `${value.toLocaleString('fr-FR').replace(/\s/g, ' ')} ${unit}` : value,
+          value: unit
+            ? [`${value.toLocaleString('fr-FR').replace(/\s/g, ' ')} ${unit}`, prices[i]]
+                .filter(Boolean)
+                .join(' · ')
+            : value,
           ...(color ? { color } : {}),
         })),
       },
@@ -1544,7 +1582,7 @@ const waterCard = (s, found, graph) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${state}. ${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}`}.${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(use, s.now)}`,
+          `${state}. ${power.note}${water.forced ? `${water.why}. Coupe le disjoncteur avant toute intervention` : `Thermopilote : ${water.on ? 'à chauffer' : 'à laisser éteint'}, ${water.why}`}.${water.wait ? ` ${water.wait}.` : ''}${next && water.nextAt === undefined ? ` Prochaines heures creuses à ${clock(next)}.` : ''}${useText(s, use)}`,
           300,
         ),
       },
@@ -1749,7 +1787,7 @@ const room = withLive((s, { settings }) => {
         type: 'text',
         variant: 'body',
         text: cut(
-          `${stop.text}${power.note}${useText(use, s.now)}`.trim() ||
+          `${stop.text}${power.note}${useText(s, use, { power: power.value, tiles: true })}`.trim() ||
             'Pas encore de mesure de consommation.',
           300,
         ),

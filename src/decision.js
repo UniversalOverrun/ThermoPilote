@@ -350,6 +350,7 @@ export function decide(given) {
           lock: input.tripLock,
           now,
           price: (t) => rateAt(config, input.days, t).price,
+          sign: input.sign,
         },
         waterHours(config, learned.water),
       )

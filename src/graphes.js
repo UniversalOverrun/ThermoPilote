@@ -1,4 +1,5 @@
 // Graphiques de consommation, en SVG 16:9 : cadran de 24 h, anneaux et barres.
+import { money } from './argent.js';
 import { lookOf } from './styles.js';
 import { inRanges } from './temps.js';
 import { wrap } from './vue.js';
@@ -37,7 +38,8 @@ function arc(cx, cy, r, from, to, color, width, extra = '') {
 /**
  * `use` : bilan de useOf. `name` : pièce ou chauffe-eau. `ranges` : heures creuses.
  */
-export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
+export function drawGraph(kind, { use, name, ranges, now, look: lookName, sign }) {
+  const cost = (value) => money(value, sign);
   const look = lookOf(lookName);
   const g = look.graph;
   const [strong, plain, soft] = look.ink;
@@ -50,9 +52,9 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
   /** Colonne de droite : trois chiffres, avec leur couleur. */
   const facts = (list) =>
     list
-      .map(([label, value, color], i) => {
+      .map(([label, value, color, price = ''], i) => {
         const y = 118 + i * 140;
-        return `${color ? `<rect x="560" y="${y - 28}" width="10" height="82" rx="5" fill="${color}"/>` : ''}${text(590, y, label, 28, plain)}${text(590, y + 50, value, 46, strong, { weight: 700 })}`;
+        return `${color ? `<rect x="560" y="${y - 28}" width="10" height="82" rx="5" fill="${color}"/>` : ''}${text(590, y, label, 28, plain)}${text(590, y + 50, value, 46, strong, { weight: 700 })}${text(W - 28, y + 49, price, 32, plain, { anchor: 'end' })}`;
       })
       .join('');
 
@@ -87,23 +89,23 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
     const date = new Date(now);
     const a = ((date.getHours() + date.getMinutes() / 60) / 24 - 0.25) * 2 * Math.PI;
     const hand = `<path d="M${r1(cx + 160 * Math.cos(a))} ${r1(cy + 160 * Math.sin(a))}L${r1(cx + 232 * Math.cos(a))} ${r1(cy + 232 * Math.sin(a))}" stroke="${g.hand}" stroke-width="5" stroke-linecap="round"/>`;
-    return `${open}${ring}${cheap}${hours}${hand}${text(cx, cy + 6, kwh(use.today.kwh), 58, strong, bold)}${text(cx, cy + 40, 'kWh aujourd’hui', 20, soft, middle)}${use.dial.some((m, i) => i > current && m >= 1) ? text(cx, 526, 'Trait fin après l’aiguille : hier', 20, soft, middle) : ''}${facts(
+    return `${open}${ring}${cheap}${hours}${hand}${text(cx, cy + 6, kwh(use.today.kwh), 58, strong, bold)}${text(cx, cy + 40, 'kWh aujourd’hui', 20, soft, middle)}${text(cx, cy + 78, cost(use.today.cost), 30, strong, bold)}${use.dial.some((m, i) => i > current && m >= 1) ? text(cx, 526, 'Trait fin après l’aiguille : hier', 20, soft, middle) : ''}${facts(
       [
         ['Chauffe aujourd’hui', lasting(use.today.hours)],
-        ['Heures creuses', `${kwh(use.today.hc)} kWh`, g.hc],
-        ['Heures pleines', `${kwh(use.today.hp)} kWh`, g.hp],
+        ['Heures creuses', `${kwh(use.today.hc)} kWh`, g.hc, cost(use.today.costHc)],
+        ['Heures pleines', `${kwh(use.today.hp)} kWh`, g.hp, cost(use.today.costHp)],
       ],
     )}</svg>`;
   }
 
   if (kind === 'anneau') {
-    const { hc, hp, kwh: all } = use.week;
+    const { hc, hp, kwh: all, cost: paid, costHc, costHp } = use.week;
     const share = all > 0 ? hc / all : 0;
-    return `${open}${arc(cx, cy, 180, 0, 1, g.track, 62)}${arc(cx, cy, 180, 0, share, g.hc, 62)}${arc(cx, cy, 180, share, all > 0 ? 1 : 0, g.hp, 62)}${text(cx, cy + 6, kwh(all), 64, strong, bold)}${text(cx, cy + 42, 'kWh sur 7 jours', 22, soft, middle)}${facts(
+    return `${open}${arc(cx, cy, 180, 0, 1, g.track, 62)}${arc(cx, cy, 180, 0, share, g.hc, 62)}${arc(cx, cy, 180, share, all > 0 ? 1 : 0, g.hp, 62)}${text(cx, cy + 6, kwh(all), 64, strong, bold)}${text(cx, cy + 42, 'kWh sur 7 jours', 22, soft, middle)}${text(cx, cy + 82, cost(paid), 32, strong, bold)}${facts(
       [
-        [`Heures creuses, ${percent(hc, all)} %`, `${kwh(hc)} kWh`, g.hc],
-        [`Heures pleines, ${percent(hp, all)} %`, `${kwh(hp)} kWh`, g.hp],
-        ['Sur 30 jours', `${kwh(use.month.kwh)} kWh`],
+        [`Heures creuses, ${percent(hc, all)} %`, `${kwh(hc)} kWh`, g.hc, cost(costHc)],
+        [`Heures pleines, ${percent(hp, all)} %`, `${kwh(hp)} kWh`, g.hp, cost(costHp)],
+        ['Sur 30 jours', `${kwh(use.month.kwh)} kWh`, null, cost(use.month.cost)],
       ],
     )}</svg>`;
   }
@@ -128,6 +130,7 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
         mean ? `${compared} % d’un jour moyen` : 'Consommé aujourd’hui',
         `${kwh(use.today.kwh)} kWh`,
         g.hp,
+        cost(use.today.cost),
       ],
       ['Temps de chauffe', lasting(use.today.hours), g.hand],
       ['En heures creuses', `${percent(use.today.hc, use.today.kwh)} %`, g.hc],
@@ -147,7 +150,7 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName }) {
       return `<rect x="${r1(x)}" y="${440 - tall}" width="${r1(width)}" height="${tall}" rx="6" fill="${g.track}" opacity="0.45"/><rect x="${r1(x)}" y="${r1(440 - low)}" width="${r1(width)}" height="${r1(low)}" fill="${g.hc}"/><rect x="${r1(x)}" y="${r1(440 - low - high)}" width="${r1(width)}" height="${r1(high)}" fill="${g.hp}"/>${d.kwh > 0 ? text(x + width / 2, 440 - low - high - 9, kwh(d.kwh), 19, plain, middle) : ''}${text(x + width / 2, 470, 'DLMMJVS'[date.getDay()], 22, i === days.length - 1 ? strong : soft, middle)}${text(x + width / 2, 496, date.getDate(), 18, soft, middle)}`;
     })
     .join('');
-  return `${open}<rect x="50" y="34" width="22" height="22" rx="5" fill="${g.hc}"/>${text(82, 53, 'Heures creuses', 24, plain)}<rect x="300" y="34" width="22" height="22" rx="5" fill="${g.hp}"/>${text(332, 53, 'Heures pleines', 24, plain)}${text(W - 50, 53, `${kwh(days.reduce((s, d) => s + d.kwh, 0))} kWh`, 32, strong, { anchor: 'end', weight: 700 })}${bars}</svg>`;
+  return `${open}<rect x="50" y="34" width="22" height="22" rx="5" fill="${g.hc}"/>${text(82, 53, 'Heures creuses', 24, plain)}<rect x="300" y="34" width="22" height="22" rx="5" fill="${g.hp}"/>${text(332, 53, 'Heures pleines', 24, plain)}${text(W - 50, 53, [`${kwh(days.reduce((s, d) => s + d.kwh, 0))} kWh`, cost(costOf(days))].filter(Boolean).join(' · '), 32, strong, { anchor: 'end', weight: 700 })}${bars}</svg>`;
 }
 
 /**
@@ -377,7 +380,15 @@ export const HOUSE_GRAPHS = {
 };
 const SLOTS = 8;
 
+/** Somme des coûts, ou null s'il en manque un pour une vraie consommation. */
+export const costOf = (list) => {
+  const real = list.filter((u) => u.kwh >= 0.001);
+  return real.length && real.every((u) => u.cost != null)
+    ? real.reduce((total, u) => total + u.cost, 0)
+    : null;
+};
 const plus = (a, b) => ({
+  cost: costOf([a, b]),
   hc: a.hc + b.hc,
   hp: a.hp + b.hp,
   kwh: a.kwh + b.kwh,
@@ -407,7 +418,9 @@ function gather(rows) {
  * `rows` : [{ name, use }], le chauffe-eau d'abord puis les pièces, toujours dans le même ordre pour
  * que chacune garde sa couleur. `temps` : [{ name, points }] pour la courbe.
  */
-export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look: lookName }) {
+export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look: lookName, sign }) {
+  const cost = (value) => money(value, sign);
+  const costs = (get) => cost(costOf(rows.map((r) => get(r.use))));
   const look = lookOf(lookName);
   const g = look.graph;
   const [strong, plain, soft] = look.ink;
@@ -422,7 +435,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(HOUSE_GRAPHS[kind])}"><rect width="${W}" height="${H}" fill="${g.panel}"/>`;
   const [cx, cy] = [270, 270];
   /** Colonne de droite : la couleur, le nom entier ou presque, et le chiffre. */
-  const legend = (title, value, from = 560) => {
+  const legend = (title, value, from = 560, price = () => '') => {
     const step = Math.min(58, 440 / rows.length);
     const size = Math.min(25, step * 0.5);
     const top = 300 - (step * rows.length) / 2;
@@ -445,7 +458,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
             ),
           )
           .join('');
-        return `<rect x="${from}" y="${r1(y - 11)}" width="20" height="20" rx="5" fill="${r.color}"/>${label}${text(W - 40, y + 7, said, size, strong, { anchor: 'end', weight: 700 })}`;
+        return `<rect x="${from}" y="${r1(y - 11)}" width="20" height="20" rx="5" fill="${r.color}"/>${label}${text(W - 40, price(r) ? y - 3 : y + 7, said, size, strong, { anchor: 'end', weight: 700 })}${text(W - 40, y - 3 + size * 0.96, price(r), r1(size * 0.92), plain, { anchor: 'end' })}`;
       })
       .join('')}`;
   };
@@ -490,7 +503,19 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     const time = date.getHours() + date.getMinutes() / 60;
     const [a, b] = [at(time, 78), at(time, 222)];
     const hand = `<path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.panel}" stroke-width="8"/><path d="M${a.map(r1).join(' ')}L${b.map(r1).join(' ')}" stroke="${g.hand}" stroke-width="4" stroke-linecap="round"/>`;
-    return `${open}${rings}${cheap}${hours}${hand}${text(cx, cy + 6, kwh(sum((u) => u.today.kwh)), 46, strong, bold)}${text(cx, cy + 32, 'kWh du jour', 18, soft, middle)}${text(W - 20, 526, 'Après l’aiguille : hier', 18, soft, { anchor: 'end' })}${legend('Trait fin : heures creuses', (r) => kwh(r.use.today.kwh))}</svg>`;
+    return `${open}${rings}${cheap}${hours}${hand}${text(cx, cy + 2, kwh(sum((u) => u.today.kwh)), 42, strong, bold)}${text(cx, cy + 25, 'kWh du jour', 18, soft, middle)}${text(
+      cx,
+      cy + 54,
+      costs((u) => u.today),
+      24,
+      strong,
+      bold,
+    )}${text(W - 20, 526, 'Après l’aiguille : hier', 18, soft, { anchor: 'end' })}${legend(
+      'Trait fin : heures creuses',
+      (r) => kwh(r.use.today.kwh),
+      560,
+      (r) => cost(r.use.today.cost),
+    )}</svg>`;
   }
 
   if (kind === 'anneau') {
@@ -505,7 +530,19 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
         return svg;
       })
       .join('');
-    return `${open}${total > 0 ? '' : arc(cx, cy, 180, 0, 1, g.track, 62)}${parts}${text(cx, cy + 6, kwh(total), 64, strong, bold)}${text(cx, cy + 42, 'kWh sur 7 jours', 22, soft, middle)}${legend('Part de chaque pièce', (r) => `${percent(r.use.week.kwh, total)} %`)}</svg>`;
+    return `${open}${total > 0 ? '' : arc(cx, cy, 180, 0, 1, g.track, 62)}${parts}${text(cx, cy + 6, kwh(total), 64, strong, bold)}${text(cx, cy + 42, 'kWh sur 7 jours', 22, soft, middle)}${text(
+      cx,
+      cy + 82,
+      costs((u) => u.week),
+      32,
+      strong,
+      bold,
+    )}${legend(
+      'Part de chaque pièce',
+      (r) => `${percent(r.use.week.kwh, total)} %`,
+      560,
+      (r) => cost(r.use.week.cost),
+    )}</svg>`;
   }
 
   if (kind === 'anneaux') {
@@ -525,10 +562,15 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
         );
       })
       .join('');
-    return `${open}${rings}${legend('Aujourd’hui, face à un jour moyen', (r) => {
-      const usual = mean(r.use);
-      return usual ? `${percent(r.use.today.kwh, usual)} %` : '–';
-    })}</svg>`;
+    return `${open}${rings}${legend(
+      'Aujourd’hui, face à un jour moyen',
+      (r) => {
+        const usual = mean(r.use);
+        return usual ? `${percent(r.use.today.kwh, usual)} %` : '–';
+      },
+      560,
+      (r) => cost(r.use.today.cost),
+    )}</svg>`;
   }
 
   const [left, right, low, high] = [60, 590, 470, 60];
@@ -596,7 +638,12 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
       return `${parts}${d.total > 0 ? text(x + width / 2, y - 8, kwh(d.total), 17, plain, middle) : ''}${text(x + width / 2, 468, 'DLMMJVS'[date.getDay()], 20, i === count - 1 ? strong : soft, middle)}${text(x + width / 2, 492, date.getDate(), 17, soft, middle)}`;
     })
     .join('');
-  return `${open}${bars}${legend('kWh sur 14 jours', (r) => kwh(r.use.days.slice(-count).reduce((s, d) => s + d.kwh, 0)), 630)}</svg>`;
+  return `${open}${bars}${legend(
+    'kWh sur 14 jours',
+    (r) => kwh(r.use.days.slice(-count).reduce((s, d) => s + d.kwh, 0)),
+    630,
+    (r) => cost(costOf(r.use.days.slice(-count))),
+  )}</svg>`;
 }
 
 /**
