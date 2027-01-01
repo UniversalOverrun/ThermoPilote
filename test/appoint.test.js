@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at } from './aide.js';
-import { otherHeat } from '../src/appoint.js';
+import { otherHeat, steamy } from '../src/appoint.js';
 import { forgetStart } from '../src/apprentissage.js';
 import { detectDrop, readWindows } from '../src/fenetres.js';
 import { normalizeConfig } from '../src/reglages.js';
@@ -241,4 +241,39 @@ test('appoint vu chez la voisine : ce que la dernière heure a appris est oubli�
   step(200, true);
   assert.equal(memory.rates.chambre, 0.7);
   assert.equal(memory.climbs.chambre.length, 1);
+});
+
+test('deuxième séchage de la soirée : vu, mais pas un retour à la température habituelle', () => {
+  const day = [18 * 60, 0];
+  const first = [
+    [60, 3.5],
+    [60, -3.2],
+  ];
+  const { states, end } = play([day, ...first, [60, 2.2]]);
+  assert.equal(states.at(-13), false, 'le premier est fini');
+  assert.ok(end, 'le second est vu');
+  // Aérée puis refermée : elle ne fait que retrouver sa température.
+  const back = play([day, [15, -8], [60, 2]]);
+  assert.equal(back.seen, false);
+});
+
+test('douche : pause jusqu’à ce que l’air redevienne sec, deux heures au plus', () => {
+  const run = (list) => {
+    const memory = {};
+    return list.map((h, i) => steamy(memory, 'b', h, 1e12 + i * 10 * MIN));
+  };
+  assert.deepEqual(run([50, 52, 70, 65, null, 54, 53]), [
+    false,
+    false,
+    true,
+    true,
+    true,
+    false,
+    false,
+  ]);
+  assert.equal(run(Array.from({ length: 30 }, (_, i) => 50 + i)).some(Boolean), false);
+  const wet = run([50, 80, ...Array(20).fill(80)]);
+  assert.equal(wet.at(12), true);
+  assert.equal(wet.at(-1), false);
+  assert.equal(run([null, null]).some(Boolean), false);
 });

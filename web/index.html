@@ -1497,18 +1497,20 @@
       const otherHeat = (id) => {
         const at = D.live?.others?.[id];
         return at
-          ? `<p class="note">Chauffée par autre chose depuis ${hh(at)} : appoint, sèche-linge ou soleil.</p>`
+          ? `<p class="note">Chauffée par autre chose depuis ${hh(at)} : appoint, sèche-linge, douche ou soleil.</p>`
           : '';
       };
       const BREAKS = {
-        chaleur: 'Autre chose chauffe la pièce (appoint, sèche-linge ou soleil)',
+        chaleur: 'Autre chose chauffe la pièce (appoint, sèche-linge, douche ou soleil)',
         fenetre: 'Fenêtre ouverte',
-        voisine: 'Une pièce voisine est chauffée par autre chose (appoint, sèche-linge ou soleil)',
+        douche: "Douche ou vapeur d'eau",
+        voisine:
+          'Une pièce voisine est chauffée par autre chose (appoint, sèche-linge, douche ou soleil)',
         chute: 'La pièce refroidit trop vite',
       };
       const paused = ({ pause: b, extra: x, heated }) => {
         const open = b && !b.to;
-        return `<ul class="calc"><li><span>Apprentissage en ce moment${open ? `<br><small>${BREAKS[b.why]}, depuis ${hh(b.from)}</small>` : ''}</span><b>${open ? 'en pause' : 'en cours'}</b></li>${open ? '' : `<li><span>Dernière pause${b ? `<br><small>${BREAKS[b.why]}, jusqu'à ${hh(b.to)}</small>` : ''}</span><b>${b ? hh(b.from) : 'aucune'}</b></li>`}<li><span>Autre chaleur détectée à partir de<br><small>Valeur fixe${heated ? `, radiateur éteint depuis ${x.minutes} min` : ''}</small></span><b>+${n1(x.rise)} °C en 1 h</b></li><li><span>Montée en ce moment${x.now == null ? '<br><small>Surveillée seulement radiateur éteint</small>' : ''}</span><b>${x.now == null ? '–' : `+${n1(x.now)} °C en 1 h`}</b></li></ul>`;
+        return `<ul class="calc"><li><span>Apprentissage en ce moment${open ? `<br><small>${BREAKS[b.why]}, depuis ${hh(b.from)}</small>` : ''}</span><b>${open ? 'en pause' : 'en cours'}</b></li>${open ? '' : `<li><span>Dernière pause${b ? `<br><small>${BREAKS[b.why]}, jusqu'à ${hh(b.to)}</small>` : ''}</span><b>${b ? hh(b.from) : 'aucune'}</b></li>`}<li><span>Autre chaleur détectée à partir de<br><small>Valeur fixe${heated ? `, radiateur éteint depuis ${x.minutes} min` : ''}</small></span><b>+${n1(x.rise)} °C en 1 h</b></li><li><span>Montée en ce moment${x.now == null ? '<br><small>Surveillée seulement radiateur éteint</small>' : x.skip === 'deja' ? '<br><small>Ne compte pas : la pièce était déjà aussi chaude il y a moins de 3 h</small>' : x.skip === 'voisine' ? "<br><small>Ne compte pas : la chaleur vient du radiateur d'une pièce voisine</small>" : ''}</span><b>${x.now == null ? '–' : `+${n1(x.now)} °C en 1 h`}</b></li></ul>`;
       };
       const sheet = (r) => {
         const e = temp(r),

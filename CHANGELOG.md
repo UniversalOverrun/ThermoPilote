@@ -6,6 +6,19 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Douche ou vapeur : l'apprentissage de la pièce est en pause, 2 h au plus, si son capteur donne aussi l'humidité (10 points
+  gagnés en une demi-heure).
+- Onglet Apprentissage : quand une montée de température n'est pas prise pour une autre chaleur, il dit pourquoi.
+
+### Fixed
+
+- Deuxième séchage de la soirée : vu, même si la pièce avait déjà cette température un peu plus tôt. Il faut qu'elle soit
+  1 °C au-dessus de sa moyenne du jour et de la température demandée.
+- Pièce voisine d'un appoint : en pause aussi quand elle est presque aussi chaude que lui.
+- Un appoint en haut d'un escalier ne met plus en pause l'apprentissage de la pièce du bas.
+
 ## [0.1.56] - 2027-01-01
 
 ### Added

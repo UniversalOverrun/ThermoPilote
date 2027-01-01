@@ -108,7 +108,7 @@ import {
 } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
 import { learnDelay, meterDelay, quickLag, watchPace } from './puissance.js';
-import { otherHeat, trackBreak, watchOf } from './appoint.js';
+import { otherHeat, steamy, trackBreak, watchOf } from './appoint.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
 import { dropLimit, openings, readWindows } from './fenetres.js';
@@ -252,6 +252,7 @@ export function createObserver({
   let peeking = false;
   let summed = -Infinity; // derniers totaux par mois
   let sunState = {}; // ce que le courant en trop des panneaux chauffe en ce moment
+  const steam = {}; // humidité récente de chaque pièce
   const rateLog = {}; // vitesses d'avant les dernières chauffes
   const blanks = new Set(); // pièces sans température en ce moment
   const lastTemps = {}; // dernière température trouvée, pièce par pièce
@@ -563,6 +564,8 @@ export function createObserver({
           ),
           // Refermée, une pièce qui a chuté vite remonte seule : ce n'est pas un appoint.
           airing: airing(room) || (Boolean(windows.quick[room.id]) && !before),
+          // Température demandée au passage d'avant.
+          target: live?.decision.heaters.find((h) => h.rooms.includes(room.id))?.target ?? null,
         },
         now,
       );
@@ -571,13 +574,22 @@ export function createObserver({
           now,
           `o:${room.id}`,
           others[room.id]
-            ? `${room.name} : chauffée par autre chose que son radiateur (appoint, poêle, soleil). Rien n’est appris en attendant`
+            ? `${room.name} : chauffée par autre chose que son radiateur (appoint, sèche-linge, douche, soleil). Rien n’est appris en attendant`
             : `${room.name} : plus d’autre chaleur, l’apprentissage reprend`,
         );
     }
     // Ce que la pièce vaut pour apprendre : rien si la fenêtre est ouverte, si la pièce vient de chuter vite, ou si
     // autre chose la chauffe.
-    const unusual = (room) => airing(room) || windows.quick[room.id] || others[room.id];
+    const shower = Object.fromEntries(
+      house.rooms.map((room) => {
+        const known = itemsOf(house, room, 'sensor')
+          .map((i) => index.features[i.dev]?.humidity ?? null)
+          .filter((h) => h !== null);
+        return [room.id, steamy(steam, room.id, known.length ? Math.max(...known) : null, now)];
+      }),
+    );
+    const unusual = (room) =>
+      airing(room) || windows.quick[room.id] || others[room.id] || shower[room.id];
     // Un appoint dans une pièce voisine plus chaude passe par la porte : la chauffe d'ici paraîtrait trop rapide.
     // Sans aucune chauffe ordinaire depuis deux semaines, l'appoint est l'ordinaire : une chauffe compte quand même.
     const spoiled = (room) =>
@@ -585,20 +597,25 @@ export function createObserver({
       (now - (memory.climbs[room.id]?.at(-1)?.[0] ?? 0) < 14 * 24 * HOUR &&
         neighbours(real, room).some(
           (n) =>
-            ['open', 'stairs', 'passage', 'door'].includes(n.link) &&
+            (['open', 'passage', 'door'].includes(n.link) ||
+              // La chaleur monte : le haut d'un escalier ne réchauffe pas le bas.
+              (n.link === 'stairs' && room.l > n.room.l)) &&
             others[n.room.id] &&
-            measured[n.room.id] > (measured[room.id] ?? Infinity),
+            // Presque aussi chaude suffit : la pièce ne perd plus sa chaleur comme d'habitude.
+            measured[n.room.id] > (measured[room.id] ?? Infinity) - 0.5,
         ));
     for (const room of house.rooms) {
       const why = airing(room)
         ? 'fenetre'
         : others[room.id]
           ? 'chaleur'
-          : windows.quick[room.id]
-            ? 'chute'
-            : spoiled(room)
-              ? 'voisine'
-              : null;
+          : shower[room.id]
+            ? 'douche'
+            : windows.quick[room.id]
+              ? 'chute'
+              : spoiled(room)
+                ? 'voisine'
+                : null;
       trackBreak(memory.breaks, room.id, why, now, memory.others[room.id]?.since);
     }
     for (const room of house.rooms) {
