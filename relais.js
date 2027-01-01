@@ -1,5 +1,5 @@
 // Petit relais : seul ce conteneur a un port ouvert sur le réseau de la maison.
-// Il ne connaît ni Gladys, ni sa clé, ni le mot de passe de l'interface.
+// Il ne connaît ni Gladys, ni sa clé. Il ne garde rien de ce qui passe.
 import { createServer, request } from 'node:http';
 import { pathToFileURL } from 'node:url';
 

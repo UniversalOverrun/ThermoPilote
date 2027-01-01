@@ -54,7 +54,6 @@ export const DEFAULT_CONFIG = {
   wh_power_mode: 'auto',
   wh_power: 2300,
   wh_empty_hours: 24,
-  ui_password: '',
 };
 
 export const MONEYS = { EUR: '€', GBP: '£', USD: '$', CAD: '$', CHF: 'CHF' };
@@ -139,7 +138,6 @@ export function configChange(raw) {
   for (const [key, value] of Object.entries(raw)) {
     const range = LIMITS[key];
     const ok =
-      key !== 'ui_password' &&
       Object.hasOwn(DEFAULT_CONFIG, key) &&
       typeof value === typeof DEFAULT_CONFIG[key] &&
       (!range || (value >= range[0] && value <= range[1])) &&

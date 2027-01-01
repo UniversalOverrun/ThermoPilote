@@ -87,10 +87,11 @@ before(async () => {
             access_token: 'jeton',
             session_id: 's0',
             firstname: 'Test',
-            role: 'habitant',
+            role: JSON.parse(body).email.startsWith('habitant') ? 'habitant' : 'admin',
           })
         : send(403, {});
     }
+    if (req.url === '/api/v1/session/api_key') state.keys = (state.keys ?? 0) + 1;
     if (req.url === '/api/v1/session/api_key')
       return req.headers.authorization === 'Bearer jeton'
         ? send(201, { api_key: 'CLE-SECRETE', session_id: 's1' })
@@ -176,24 +177,36 @@ const api = async (method, path, body, base = url) => {
   return { status: res.status, body: await res.json().catch(() => null) };
 };
 
-test('un mot de passe est créé, et rien ne s’ouvre sans lui', async () => {
-  assert.match(gladys.fake.config.ui_password, /^[a-z]+-[a-z]+-[a-z]+-\d{4}$/);
+const login = (password = 'bon', email = 'a@b.c') => api('POST', '/api/login', { email, password });
+
+test('rien ne s’ouvre sans un compte administrateur de Gladys', async () => {
   assert.equal((await fetch(url)).status, 200);
   for (const [method, path, body] of [
     ['GET', '/api/state'],
     ['PUT', '/api/house', {}],
     ['POST', '/api/link', {}],
     ['POST', '/api/unlink', {}],
+    ['POST', '/api/logout-all', {}],
   ]) {
     assert.equal((await api(method, path, body)).status, 401, path);
   }
   assert.equal((await api('GET', '/', undefined, app.direct)).status, 403);
-  assert.equal((await api('POST', '/api/login', { password: 'faux' })).status, 401);
-  assert.equal(
-    (await api('POST', '/api/login', { password: gladys.fake.config.ui_password })).status,
-    200,
-  );
-  assert.equal((await api('GET', '/api/state')).body.linked, false);
+  assert.deepEqual((await api('GET', '/api/hello')).body, { first: true });
+  assert.equal((await api('POST', '/api/login', { email: 'a@b.c' })).status, 400);
+  const faux = await login('faux');
+  assert.equal(faux.status, 401);
+  assert.match(faux.body.error, /refusé/);
+  // Un habitant ne change pas les réglages d'une intégration dans Gladys : ici non plus.
+  const habitant = await login('bon', 'habitant@b.c');
+  assert.equal(habitant.status, 403);
+  assert.match(habitant.body.error, /pas administrateur/);
+  assert.deepEqual(state.revoked, ['s0'], 'la session d’essai est refermée');
+  // Gladys en panne : dit, et pas compté comme un essai.
+  state.down = true;
+  assert.equal((await login()).status, 500);
+  state.down = false;
+  assert.equal(cookie, '');
+  assert.deepEqual((await api('GET', '/api/hello')).body, { first: true }, 'rien n’est relié');
 });
 
 test('avant la liaison : l’adresse est trouvée sur le réseau, sinon la page dit quoi taper', async () => {
@@ -222,44 +235,35 @@ test('cartes avant la liaison : elles expliquent quoi faire', async () => {
   }
 });
 
-test('première ouverture : un compte Gladys ouvre l’interface, tant que Gladys n’est pas reliée', async () => {
-  const mine = cookie;
-  cookie = '';
-  assert.deepEqual((await api('GET', '/api/hello')).body, { first: true });
-  assert.equal((await api('POST', '/api/first', { email: 'a@b.c' })).status, 400);
-  const faux = await api('POST', '/api/first', { email: 'a@b.c', password: 'faux' });
-  assert.equal(faux.status, 400);
-  assert.match(faux.body.error, /refusé/);
-  assert.equal((await api('GET', '/api/state')).status, 401);
-  // Deux envois en même temps : une seule clé est créée.
-  const both = await Promise.all(
-    [1, 2].map(() => api('POST', '/api/first', { email: 'a@b.c', password: 'bon' })),
+test('première connexion : elle relie Gladys, et le mot de passe n’est gardé nulle part', async () => {
+  state.revoked.length = state.keys = 0;
+  // Deux connexions en même temps : une seule clé est créée.
+  const both = await Promise.all([login(), login()]);
+  assert.deepEqual(
+    both.map((r) => r.status),
+    [200, 200],
   );
-  assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
-  assert.equal((await api('GET', '/api/state')).body.linked, true);
-  // Reliée : la porte est fermée, même avec un bon compte.
-  cookie = '';
-  assert.deepEqual((await api('GET', '/api/hello')).body, { first: false });
-  assert.equal((await api('POST', '/api/first', { email: 'a@b.c', password: 'bon' })).status, 409);
-  assert.equal((await api('GET', '/api/state')).status, 401);
-  cookie = mine;
-  assert.equal((await api('POST', '/api/unlink', {})).status, 200);
-  state.revoked.length = 0;
-});
-
-test('liaison : la clé est gardée, pas le mot de passe', async () => {
-  const faux = await api('POST', '/api/link', { email: 'a@b.c', password: 'faux' });
-  assert.equal(faux.status, 400);
-  assert.match(faux.body.error, /refusé/);
-  const ok = await api('POST', '/api/link', { email: 'a@b.c', password: 'bon' });
+  assert.equal(state.keys, 1);
+  const ok = await api('GET', '/api/state');
   assert.equal(ok.body.linked, true);
-  assert.deepEqual(state.revoked, ['s0']);
+  assert.deepEqual((await api('GET', '/api/hello')).body, { first: false });
+  assert.deepEqual(state.revoked, ['s0', 's0']);
   assert.ok(!JSON.stringify(ok.body).includes('CLE-SECRETE'));
-  assert.ok(!JSON.stringify(ok.body).includes(gladys.fake.config.ui_password));
+  const secret = cookie.slice(3);
   for (const file of await readdir(directory)) {
     const text = await readFile(join(directory, file), 'utf8');
-    assert.ok(!text.includes('"bon"') && !text.includes('a@b.c'), file);
+    assert.ok(!text.includes('"bon"') && !text.includes('a@b.c') && !text.includes(secret), file);
   }
+  assert.ok(!JSON.stringify(gladys.fake.config).includes('a@b.c'));
+});
+
+test('relier avec un autre compte : un habitant suffit pour la clé', async () => {
+  assert.equal((await api('POST', '/api/unlink', {})).body.linked, false);
+  const faux = await api('POST', '/api/link', { email: 'habitant@b.c', password: 'faux' });
+  assert.equal(faux.status, 400);
+  const { body } = await api('POST', '/api/link', { email: 'habitant@b.c', password: 'bon' });
+  assert.equal(body.linked, true);
+  assert.equal(body.account.admin, false);
 });
 
 test('maison dessinée : décisions, estimation, puissance et défauts', async () => {
@@ -981,7 +985,7 @@ test('réglages : l’interface et la Configuration Gladys se suivent', async ()
   );
   const page = await readFile(new URL('../web/index.html', import.meta.url), 'utf8');
   for (const { key, type } of config_schema)
-    if (type !== 'section' && key !== 'ui_password') assert.ok(page.includes(key), key);
+    if (type !== 'section') assert.ok(page.includes(key), key);
 
   // Interface → Gladys : seul ce qui change est écrit.
   const change = { max_power: 7000, off_peak: '01:00-07:00, 12:30-14:30' };
@@ -1006,12 +1010,11 @@ test('réglages : l’interface et la Configuration Gladys se suivent', async ()
   assert.ok(body.journal.some((j) => /Puissance maximale \(W\) : 7000 → 8000/.test(j.text)));
 
   // Page de Gladys actualisée : elle enregistre des valeurs par défaut par-dessus les vraies.
-  const { ui_password } = gladys.fake.config;
   const plain = Object.fromEntries(
     config_schema.filter((f) => f.default !== undefined).map((f) => [f.key, f.default]),
   );
   const mine = { ...gladys.fake.config };
-  await gladys.fake.configUpdated({ ...plain, ui_password });
+  await gladys.fake.configUpdated({ ...plain });
   const { lost } = (await api('GET', '/api/state')).body;
   assert.ok(lost.lines.includes('Puissance maximale (W) : 8000'));
   const after = (await api('POST', '/api/lost', { back: true })).body;
@@ -1069,7 +1072,7 @@ test('sauvegarde de Gladys : sur une machine vide, le plan revient tout seul, sa
 });
 
 test('exporter, importer, annuler : par l’interface, et jamais un secret dans le fichier', async () => {
-  const secrets = ['CLE-SECRETE', 'a@b.c', '10.0.0.10', gladys.fake.config.ui_password];
+  const secrets = ['CLE-SECRETE', 'a@b.c', '10.0.0.10'];
   assert.equal((await api('GET', '/api/export')).status, 409, 'rien de prêt');
   const prepare = async (wanted) => {
     const first = await api('POST', '/api/export', wanted);
@@ -1154,26 +1157,59 @@ test('AUCUNE commande n’a été envoyée à Gladys', () => {
   );
 });
 
-test('mot de passe changé depuis l’interface : l’ancien est exigé, les autres sortent', async () => {
-  const current = gladys.fake.config.ui_password;
-  const change = (body) => api('POST', '/api/password', body);
-  assert.equal((await change({ current: 'faux', next: 'assez-long-1' })).status, 400);
-  assert.equal((await change({ current, next: 'court' })).status, 400);
+test('connexion gardée après une mise à jour, prolongée, et coupée pour tous', async () => {
+  const { createWeb } = await import('../src/web.js');
+  const { createStore } = await import('../src/fichiers.js');
+  const DAY = 24 * 3600e3;
+  let now = Date.now();
+  // Un nouveau démarrage, avec le même dossier de données.
+  const restart = async () => {
+    const web = await createWeb({
+      observer: app.observer,
+      store: createStore(directory),
+      relaySecret: 'x',
+      clock: () => now,
+    });
+    await new Promise((r) => web.server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${web.server.address().port}`;
+    return {
+      web,
+      state: async (sent = cookie) => {
+        const res = await fetch(`${base}/api/state`, {
+          headers: { cookie: sent, 'x-thermopilote-relais': 'x' },
+        });
+        await res.arrayBuffer();
+        return { status: res.status, again: res.headers.get('set-cookie') };
+      },
+      stop: () => new Promise((r) => web.server.close(r)),
+    };
+  };
+  let run = await restart();
+  assert.equal((await run.state()).status, 200);
+  assert.equal((await run.state(`tp=${'0'.repeat(64)}`)).status, 401);
+  // Une visite par mois suffit pour rester connecté.
+  now += 29 * DAY;
+  assert.match((await run.state()).again, /Max-Age=2592000/);
+  assert.equal((await run.state()).again, null);
+  await run.stop();
+  now += 29 * DAY;
+  run = await restart();
+  assert.equal((await run.state()).status, 200);
+  now += 31 * DAY;
+  assert.equal((await run.state()).status, 401);
+  await run.stop();
   const old = cookie;
-  assert.equal((await change({ current, next: 'assez-long-1' })).status, 200);
-  assert.equal(gladys.fake.config.ui_password, 'assez-long-1');
-  assert.equal((await api('GET', '/api/state')).status, 200);
-  const mine = cookie;
+  assert.equal((await api('POST', '/api/logout-all', {})).status, 200);
   cookie = old;
   assert.equal((await api('GET', '/api/state')).status, 401);
-  cookie = mine;
 });
 
-test('changer le mot de passe ferme les connexions ouvertes', async () => {
-  await gladys.fake.configUpdated({ ...gladys.fake.config, ui_password: 'nouveau-mot' });
-  assert.equal((await api('GET', '/api/state')).status, 401);
-  for (let i = 0; i < 8; i += 1) await api('POST', '/api/login', { password: 'x' });
-  assert.equal((await api('POST', '/api/login', { password: 'nouveau-mot' })).status, 429);
+test('huit essais ratés, même envoyés d’un coup, ferment la porte cinq minutes', async () => {
+  const many = await Promise.all(Array.from({ length: 20 }, () => login('faux')));
+  // Deux essais ratés ont déjà eu lieu au début du fichier.
+  assert.equal(many.filter((r) => r.status === 401).length, 6);
+  assert.equal(many.filter((r) => r.status === 429).length, 14);
+  assert.equal((await login()).status, 429);
 });
 
 test('un réglage changé ici s’affiche sans relire Gladys', async () => {

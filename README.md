@@ -115,7 +115,7 @@ Il faut Gladys 5.3 ou plus récent.
 
 1. Dans Gladys, page Intégrations, cherche « Thermopilote » et installe-le.
 2. Ouvre l'interface depuis le réseau de la maison. Son adresse est dans l'onglet Configuration.
-3. Connecte-toi avec un compte Gladys, dessine ta maison et choisis l'appareil de chaque radiateur et de chaque capteur.
+3. Connecte-toi avec ton compte administrateur Gladys, dessine ta maison et choisis l'appareil de chaque radiateur et de chaque capteur.
 4. Laisse-la observer quelques jours.
 5. Désactive tes anciennes scènes de chauffage, puis coche « Commander les appareils ».
 
@@ -140,9 +140,13 @@ Le mode d’emploi en images, avec des flèches, est dans [docs/fr.md](docs/fr.m
 ## Accès à Gladys
 
 Une intégration externe ne voit pas les appareils des autres intégrations.
-Thermopilote demande donc une seule fois l'e-mail et le mot de passe d'un compte
-Gladys, crée une clé d'accès, puis oublie le mot de passe. La clé reste dans son
-dossier de données et n'est jamais envoyée au navigateur.
+On se connecte à l'interface avec un compte administrateur de Gladys. Le mot de passe est vérifié par Gladys et n'est
+gardé nulle part. La première connexion crée une clé d'accès. Elle reste dans le dossier de données de Thermopilote et n'est
+jamais envoyée au navigateur. Pour qu'elle soit au nom d'un autre compte, non administrateur : onglet Appareils,
+« Couper l'accès », puis « Relier Gladys ».
+
+L'interface est en `http` sur le réseau de la maison, comme Gladys par son adresse locale : n'ouvre jamais ce port sur
+internet.
 
 Gladys ne propose pas de clé en lecture seule. La seule commande que le code sait
 envoyer est d'allumer ou d'éteindre un contacteur choisi dans l'interface, et des

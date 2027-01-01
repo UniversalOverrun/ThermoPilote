@@ -28,10 +28,10 @@ async function call(base, path, { method = 'GET', headers = {}, body, fetcher = 
 }
 
 /**
- * Échange un e-mail et un mot de passe contre une clé d'accès. Le mot de passe n'est ni gardé
- * ni écrit dans le journal, et la session ouverte pour l'échange est refermée.
+ * Ouvre une session Gladys avec un e-mail et un mot de passe. Le mot de passe n'est ni gardé ni écrit dans le
+ * journal. La session se referme avec `close`, dès qu'elle a servi.
  */
-export async function createKey(base, email, password, fetcher) {
+export async function signIn(base, email, password, fetcher) {
   let session;
   try {
     session = await call(base, '/api/v1/login', {
@@ -45,24 +45,28 @@ export async function createKey(base, email, password, fetcher) {
     throw error;
   }
   const headers = { Authorization: `Bearer ${session.access_token}` };
-  // Gladys exige ce droit pour toutes ses pages, même pour lire.
-  const created = await call(base, '/api/v1/session/api_key', {
-    method: 'POST',
-    headers,
-    body: { scope: ['dashboard:write'], useragent: 'Thermopilote' },
-    fetcher,
-  });
-  if (session.session_id) {
-    await call(base, `/api/v1/session/${session.session_id}/revoke`, {
-      method: 'POST',
-      headers,
-      fetcher,
-    }).catch(() => {});
-  }
+  const account = { name: session.firstname ?? '', admin: session.role === 'admin' };
   return {
-    key: created.api_key,
-    session: created.session_id,
-    account: { name: session.firstname ?? '', admin: session.role === 'admin' },
+    account,
+    /** Clé d'accès durable, au nom de ce compte. */
+    async key() {
+      // Gladys exige ce droit pour toutes ses pages, même pour lire.
+      const created = await call(base, '/api/v1/session/api_key', {
+        method: 'POST',
+        headers,
+        body: { scope: ['dashboard:write'], useragent: 'Thermopilote' },
+        fetcher,
+      });
+      return { key: created.api_key, session: created.session_id, account };
+    },
+    async close() {
+      if (!session.session_id) return;
+      await call(base, `/api/v1/session/${session.session_id}/revoke`, {
+        method: 'POST',
+        headers,
+        fetcher,
+      }).catch(() => {});
+    },
   };
 }
 

@@ -1,18 +1,11 @@
 // Relie les morceaux : Gladys, l'observateur, l'interface et les cartes.
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createDevice } from './appareil.js';
 import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
 import { createWeb } from './web.js';
 import { WIDGETS, imageOf, moodOf } from './widgets.js';
-
-const WORDS =
-  'soleil tuile sapin nuage lampe piano galet violon cabane orage citron radeau moulin velours safran tilleul'.split(
-    ' ',
-  );
-export const newPassword = () =>
-  `${Array.from({ length: 3 }, () => WORDS[randomInt(WORDS.length)]).join('-')}-${randomInt(1000, 10000)}`;
 
 const manifest = JSON.parse(
   await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
@@ -69,6 +62,7 @@ export async function createApp({
   }
   const web = await createWeb({
     observer,
+    store,
     relaySecret,
     log,
     version: manifest.version,
@@ -152,8 +146,8 @@ export async function createApp({
       : s.linked
         ? { fr: s.error, en: 'Gladys cannot be read' }
         : {
-            fr: 'À faire : ouvrir l’interface et t’y connecter avec un compte Gladys',
-            en: 'To do: open the interface and sign in with a Gladys account',
+            fr: 'À faire : ouvrir l’interface et t’y connecter avec ton compte Gladys',
+            en: 'To do: open the interface and sign in with your Gladys account',
           };
     // Écrite ici parce que le bouton « Ouvrir » de Gladys, retiré, se trompait depuis Gladys Plus.
     // Avant la liaison aussi : c'est là qu'on en a le plus besoin.
@@ -203,14 +197,6 @@ export async function createApp({
   );
 
   async function applyConfig(raw) {
-    const before = observer.config.ui_password;
-    if (!raw.ui_password) {
-      // Jamais de mot de passe par défaut commun à tout le monde : on en crée un, visible dans Gladys.
-      const ui_password = newPassword();
-      await gladys.setConfig({ ui_password });
-      raw = { ...raw, ui_password };
-    }
-    if (before && before !== raw.ui_password) web.closeSessions();
     await observer.setConfig(raw);
     refreshWidgets();
   }

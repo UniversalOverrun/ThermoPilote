@@ -66,20 +66,8 @@
         "fr": "Pour commencer"
       },
       "description": {
-        "en": "By default it reads and explains, and controls nothing until you tick \"Control the devices\".\nOpen the interface on your home network. Its address is shown at the top of this page right after the installation. Otherwise, type the IP address of your Gladys (Settings, System) followed by :{{port:interface}}. The button of the Home card leads there too.\nThese settings are also in the interface, Settings tab. If you changed them there, leave this page and open it again from the integration list before saving. Do not refresh it with F5: Gladys would show default values.",
-        "fr": "Au départ elle lit et explique, sans rien commander tant que « Commander les appareils » n'est pas coché.\nOuvre l'interface sur le réseau de la maison. Son adresse est écrite en haut de cette page, dès l'installation. Sinon, tape l'adresse IP de ta Gladys (Paramètres, Système, « IP Hôte ») suivie de :{{port:interface}}. Le bouton de la carte Maison y mène aussi.\nCes réglages sont aussi dans l'interface, onglet Réglages. Si tu les as changés là-bas, quitte cette page puis rouvre-la depuis la liste des intégrations avant d'enregistrer. Ne l'actualise pas avec F5 : Gladys afficherait des valeurs par défaut."
-      }
-    },
-    {
-      "key": "ui_password",
-      "type": "string",
-      "label": {
-        "en": "Interface password",
-        "fr": "Mot de passe de l'interface"
-      },
-      "description": {
-        "en": "Needed from the second sign-in. The very first one uses a Gladys account.\nEmpty box? It was created after this page was opened: leave the page, then open it again from the integration list. Do not refresh it with F5. You can also type your own here and save.",
-        "fr": "Il sert à partir de la deuxième connexion. La toute première se fait avec un compte Gladys.\nCase vide ? Il a été créé après l'ouverture de cette page : quitte-la, puis rouvre-la depuis la liste des intégrations. Ne l'actualise pas avec F5. Tu peux aussi écrire le tien ici et enregistrer."
+        "en": "By default it reads and explains, and controls nothing until you tick \"Control the devices\".\nOpen the interface on your home network. Its address is shown at the top of this page right after the installation. Otherwise, type the IP address of your Gladys (Settings, System) followed by :{{port:interface}}. The button of the Home card leads there too.\nSign in with the administrator account of Gladys: same email, same password.\nThese settings are also in the interface, Settings tab. If you changed them there, leave this page and open it again from the integration list before saving. Do not refresh it with F5: Gladys would show default values.",
+        "fr": "Au départ elle lit et explique, sans rien commander tant que « Commander les appareils » n'est pas coché.\nOuvre l'interface sur le réseau de la maison. Son adresse est écrite en haut de cette page, dès l'installation. Sinon, tape l'adresse IP de ta Gladys (Paramètres, Système, « IP Hôte ») suivie de :{{port:interface}}. Le bouton de la carte Maison y mène aussi.\nConnecte-toi avec le compte administrateur de Gladys : même e-mail, même mot de passe.\nCes réglages sont aussi dans l'interface, onglet Réglages. Si tu les as changés là-bas, quitte cette page puis rouvre-la depuis la liste des intégrations avant d'enregistrer. Ne l'actualise pas avec F5 : Gladys afficherait des valeurs par défaut."
       }
     },
     {

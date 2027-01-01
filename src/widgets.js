@@ -117,8 +117,8 @@ const pending = (snapshot) => ({
       text: snapshot.error
         ? T(cut(snapshot.error, 300), 'Gladys cannot be read. Open Thermopilote.')
         : T(
-            'À faire : ouvrir l’interface, t’y connecter avec un compte Gladys et dessiner ta maison. Son adresse est dans l’onglet Configuration de Thermopilote.',
-            'To do: open the interface, sign in with a Gladys account and draw your home. Its address is in the Configuration tab of Thermopilote.',
+            'À faire : ouvrir l’interface, t’y connecter avec ton compte Gladys et dessiner ta maison. Son adresse est dans l’onglet Configuration de Thermopilote.',
+            'To do: open the interface, sign in with your Gladys account and draw your home. Its address is in the Configuration tab of Thermopilote.',
           ),
     },
     ...(snapshot.site ? [openButton(snapshot.site)] : []),

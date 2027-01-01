@@ -25,6 +25,8 @@ const MAX_BODY = 512 * 1024;
 const MAX_IMPORT = 60 * 1024 * 1024;
 const MAX_TRIES = 8;
 const TRY_WINDOW = 5 * 60e3;
+const STAYS = 30 * DAY; // connexion gardée, prolongée à chaque visite
+const NO_COOKIE = 'tp=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0';
 
 const hash = (text) => createHash('sha256').update(String(text)).digest();
 const same = (a, b) => timingSafeEqual(hash(a), hash(b));
@@ -50,6 +52,7 @@ async function readJson(req, most = MAX_BODY) {
 
 export async function createWeb({
   observer,
+  store = null,
   relaySecret,
   clock = Date.now,
   log = console,
@@ -66,27 +69,40 @@ export async function createWeb({
     'Referrer-Policy': 'no-referrer',
     'Cache-Control': 'no-store',
   };
-  const sessions = new Map();
+  // Connexions gardées d'une mise à jour à l'autre : { [empreinte]: fin }. Le fichier ne permet pas de se connecter.
+  const sessions = new Map(Object.entries((await store?.read('connexions', {})) ?? {}));
+  const keep = () => store?.write('connexions', Object.fromEntries(sessions));
   let tries = [];
-  let linking = false;
-  // Routes servies sans connexion. Toutes les autres exigent le mot de passe de l'interface.
-  const FREE = ['GET /api/hello', 'POST /api/login', 'POST /api/first'];
-  const TOO_MANY = { status: 429, body: { error: 'Trop d’essais. Réessaie dans 5 minutes.' } };
-  const blocked = (now) => {
-    tries = tries.filter((t) => now - t < TRY_WINDOW);
-    return tries.length >= MAX_TRIES;
-  };
+  // Routes servies sans connexion.
+  const FREE = ['GET /api/hello', 'POST /api/login'];
 
   const cookieOf = (req) => /(?:^|;\s*)tp=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1];
+  const markOf = (id) => hash(id).toString('hex');
   const logged = (req) => {
-    const until = sessions.get(cookieOf(req));
-    return Boolean(until && until > clock());
+    const id = cookieOf(req);
+    return Boolean(id && sessions.get(markOf(id)) > clock());
   };
-
-  const open = () => {
+  const cookieFor = (id) =>
+    `tp=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${(STAYS / 1000).toFixed()}`;
+  const open = async () => {
+    const now = clock();
+    for (const [mark, until] of sessions) if (!(until > now)) sessions.delete(mark);
     const id = randomBytes(32).toString('hex');
-    sessions.set(id, clock() + 30 * DAY);
-    return `tp=${id}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${30 * 86400}`;
+    sessions.set(markOf(id), now + STAYS);
+    await keep();
+    return cookieFor(id);
+  };
+  /** Une connexion qui sert est prolongée, une fois par jour au plus : le mot de passe se retape rarement. */
+  const extend = async (req) => {
+    const id = cookieOf(req);
+    if (sessions.get(markOf(id)) - clock() > STAYS - DAY) return undefined;
+    sessions.set(markOf(id), clock() + STAYS);
+    await keep();
+    return cookieFor(id);
+  };
+  const closeSessions = async () => {
+    sessions.clear();
+    await keep();
   };
   // Les réglages sont gardés par Gladys : la page Configuration et l'interface lisent les mêmes.
   const saveConfig = (change) =>
@@ -97,49 +113,36 @@ export async function createWeb({
 
   const routes = {
     'GET /api/hello': async () => ({ body: { first: !observer.linked } }),
-    // Première ouverture : un compte Gladys ouvre l'interface et la relie en une fois. Fermée dès que
-    // Gladys est reliée, pour que le mot de passe de l'interface reste la seule entrée.
-    'POST /api/first': async (req) => {
+    // Le compte Gladys est la seule entrée. Le mot de passe va à Gladys, et n'est gardé nulle part.
+    'POST /api/login': async (req) => {
       const { email, password } = await readJson(req);
       if (typeof email !== 'string' || typeof password !== 'string' || !email || !password)
         return { status: 400, body: { error: 'E-mail et mot de passe nécessaires' } };
       const now = clock();
-      if (blocked(now)) return TOO_MANY;
-      if (observer.linked || linking)
-        return {
-          status: 409,
-          body: { error: 'Gladys est déjà reliée. Utilise le mot de passe de l’interface.' },
-        };
-      linking = true;
+      tries = tries.filter((t) => now - t.at < TRY_WINDOW);
+      if (tries.length >= MAX_TRIES)
+        return { status: 429, body: { error: 'Trop d’essais. Réessaie dans 5 minutes.' } };
+      // Compté avant la réponse : cent essais envoyés d'un coup ne passent pas.
+      const mine = { at: now };
+      tries.push(mine);
+      const free = () => (tries = tries.filter((t) => t !== mine));
       try {
-        await observer.link(email, password);
+        await observer.admit(email, password);
       } catch (e) {
-        if (e.status === 401) tries.push(now);
-        throw Object.assign(e, { status: 400 });
-      } finally {
-        linking = false;
+        if (![401, 403].includes(e.status)) free();
+        throw e.status === 0 ? Object.assign(e, { status: 502 }) : e;
       }
-      return { body: { ok: true }, cookie: open() };
-    },
-    'POST /api/login': async (req) => {
-      const { password } = await readJson(req);
-      const now = clock();
-      if (blocked(now)) return TOO_MANY;
-      const expected = observer.config.ui_password;
-      if (!expected || typeof password !== 'string' || !same(password, expected)) {
-        tries.push(now);
-        return { status: 401, body: { error: 'Mot de passe incorrect' } };
-      }
-      for (const [id, until] of sessions) if (until <= now) sessions.delete(id);
-      return { body: { ok: true }, cookie: open() };
+      free();
+      return { body: { ok: true }, cookie: await open() };
     },
     'POST /api/logout': async (req) => {
-      sessions.delete(cookieOf(req));
-      return { body: { ok: true }, cookie: 'tp=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' };
+      sessions.delete(markOf(cookieOf(req)));
+      await keep();
+      return { body: { ok: true }, cookie: NO_COOKIE };
     },
-    'GET /api/state': async () => {
+    'GET /api/state': async (req) => {
       observer.watch();
-      return { body: observer.snapshot() };
+      return { body: observer.snapshot(), cookie: await extend(req) };
     },
     'GET /api/view': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
@@ -233,16 +236,9 @@ export async function createWeb({
       });
       return { body: observer.snapshot() };
     },
-    'POST /api/password': async (req) => {
-      const { current, next } = await readJson(req);
-      if (typeof current !== 'string' || !same(current, observer.config.ui_password))
-        return { status: 400, body: { error: 'Le mot de passe actuel est incorrect' } };
-      if (typeof next !== 'string' || next.trim().length < 8 || next.length > 100)
-        return { status: 400, body: { error: 'Il faut au moins 8 caractères' } };
-      await saveConfig({ ui_password: next });
-      // Les autres appareils doivent se reconnecter.
-      sessions.clear();
-      return { body: { ok: true }, cookie: open() };
+    'POST /api/logout-all': async () => {
+      await closeSessions();
+      return { body: { ok: true }, cookie: NO_COOKIE };
     },
     'POST /api/temperature': async (req) => {
       const { room, ...change } = await readJson(req);
@@ -348,5 +344,5 @@ export async function createWeb({
     }
   });
   server.requestTimeout = 30e3;
-  return { server, closeSessions: () => sessions.clear() };
+  return { server, closeSessions };
 }

@@ -31,18 +31,27 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 Si l'adresse complète n'y est pas, tape l'adresse IP de ta Gladys suivie du numéro indiqué. Tu la trouves dans Gladys :
 **Paramètres**, **Système**, « IP Hôte ».
 
-### 2. Se connecter avec un compte Gladys
+### 2. Se connecter avec ton compte Gladys
 
-![Première ouverture : e-mail, mot de passe, bouton Se connecter](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
+![Connexion : e-mail, mot de passe, bouton Se connecter](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
 
-1. Tape l'e-mail d'un compte Gladys.
-2. Tape son mot de passe. Il sert une fois, pour créer une clé d'accès, et n'est pas gardé.
-3. Clique sur **Se connecter**. L'interface s'ouvre et Gladys est reliée.
+1. Tape l'e-mail de ton compte administrateur Gladys.
+2. Tape son mot de passe. Il n'est pas gardé.
+3. Clique sur **Se connecter**. La première fois, Gladys est reliée en même temps.
 
-Cette connexion marche une seule fois. Ensuite, ce navigateur reste connecté 30 jours. Après, ou sur un autre appareil,
-tape le mot de passe de l'interface. Il est dans l'onglet **Configuration**, et tu peux le changer.
+Chaque appareil reste connecté si tu reviens au moins une fois par mois, même après une mise à jour. Pour tout couper :
+**Réglages**, **Connexion**, « Déconnecter tous les appareils ».
 
-Case du mot de passe vide ? Quitte la page Configuration, puis rouvre-la depuis la liste des intégrations.
+- **Un compte habitant est refusé**, comme pour les réglages d'une intégration dans Gladys. Les cartes du tableau de bord
+  marchent pour tous.
+- **Mot de passe oublié ?** Change-le dans Gladys. Thermopilote n'en a pas d'autre.
+- **Gladys ne répond pas ?** Une nouvelle connexion est impossible. Un appareil déjà connecté ouvre encore l'interface.
+- **Double authentification :** elle protège Gladys Plus, pas le compte local. Utilise l'e-mail et le mot de passe du compte
+  local.
+
+L'interface est en `http`, comme Gladys ouverte par son adresse locale : sur le réseau de la maison, le mot de passe n'est
+pas chiffré pendant la connexion. Connecte-toi seulement depuis un réseau de confiance, jamais en ouvrant ce port sur
+internet.
 
 ### 3. Dessiner la maison
 

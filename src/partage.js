@@ -14,13 +14,9 @@ import { bool, list, map, num, orNull, plain, shape, text } from './valeurs.js';
 const KIND = 'thermopilote';
 const refuse = (text, status = 400) => Object.assign(new Error(text), { status });
 
-/** Réglages à partager : jamais le mot de passe de l'interface. */
+/** Réglages à partager. */
 export const sharedConfig = (config) =>
-  Object.fromEntries(
-    Object.keys(DEFAULT_CONFIG)
-      .filter((k) => k !== 'ui_password')
-      .map((k) => [k, config[k]]),
-  );
+  Object.fromEntries(Object.keys(DEFAULT_CONFIG).map((k) => [k, config[k]]));
 export const learnedOf = (memory) => Object.fromEntries(KEPT.map((k) => [k, memory[k]]));
 
 /** Empreintes des appareils choisis, d'après leur numéro dans Gladys : elles disent si c'est la même maison. */

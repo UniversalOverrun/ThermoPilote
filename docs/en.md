@@ -45,18 +45,24 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 If the full address is missing, type the IP address of your Gladys followed by the number shown. It is in Gladys:
 **Settings**, **System**.
 
-### 2. Sign in with a Gladys account
+### 2. Sign in with your Gladys account
 
-![First opening: email, password, button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
+![Sign-in page: email, password, button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/connexion.png)
 
-1. Type the email of a Gladys account.
-2. Type its password. It is used once to create an access key and is not kept.
-3. Click **Se connecter**. The interface opens and Gladys is linked.
+1. Type the email of your Gladys administrator account.
+2. Type its password. It is not kept.
+3. Click **Se connecter**. The first time, this also links Gladys.
 
-This works only once. This browser then stays signed in for 30 days. After that, or on another device, type the interface
-password. It is in the **Configuration** tab, and you can change it.
+Each device stays signed in if you come back at least once a month, even after an update. To sign out everywhere:
+**Réglages**, **Connexion**, "Déconnecter tous les appareils".
 
-Empty password box? Leave the Configuration page, then open it again from the integration list.
+- **Other accounts are refused**, as for the settings of an integration in Gladys. The dashboard cards work for everyone.
+- **Forgot the password?** Change it in Gladys. Thermopilote has no other one.
+- **Gladys is down?** Nobody can sign in. A device already signed in can still open the interface.
+- **Two-factor authentication** protects Gladys Plus, not the local account. Use the email and password of the local account.
+
+The interface uses `http`, like Gladys opened through its local address: on your home network, the password is not encrypted
+while you sign in. Only sign in from a network you trust, and never open this port to the internet.
 
 ### 3. Draw your home
 

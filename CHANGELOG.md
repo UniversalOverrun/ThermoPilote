@@ -6,6 +6,13 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Connexion à l'interface : toujours avec ton compte administrateur Gladys. Le mot de passe de l'interface n'existe plus.
+  Après cette mise à jour, il faut se reconnecter une fois sur chaque appareil.
+- Un appareil reste connecté après une mise à jour, et tant qu'il revient au moins une fois par mois.
+- Réglages, Connexion : bouton pour déconnecter tous les appareils.
+
 ### Removed
 
 - Onglet Supervision : plus de bouton « Ouvrir Interface Thermopilote ». Gladys le construit avec l'adresse de la page

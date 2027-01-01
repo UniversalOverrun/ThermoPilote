@@ -105,7 +105,7 @@ import { learnDelay, meterDelay } from './puissance.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
 import { dropLimit, openings, readWindows } from './fenetres.js';
-import { createKey, reader, revokeKey, switchTo } from './gladys.js';
+import { GladysError, reader, revokeKey, signIn, switchTo } from './gladys.js';
 import { cutPower, followResets, needsReset, ruleOf } from './rearmement.js';
 import { planOrders, realStates, trustPower } from './commande.js';
 import {
@@ -1610,6 +1610,15 @@ export function createObserver({
    * Un seul passage à la fois ; une panne de Gladys garde la dernière photo et son heure.
    * `quick` : après un réglage changé ici, la dernière lecture suffit, la réponse est immédiate.
    */
+  let joining = Promise.resolve();
+  async function join(created) {
+    const old = access;
+    last = whole = null;
+    access = created;
+    await store.write('acces', access);
+    if (old) await revokeKey(base, old, fetcher).catch(() => {});
+    await refresh();
+  }
   function refresh(quick = false) {
     running ??= (async () => {
       // Rend la main d'abord : sinon un passage sans clé finirait avant d'être noté dans running.
@@ -1898,8 +1907,8 @@ export function createObserver({
     },
     onChange: (listener) => listeners.add(listener),
     async setConfig(raw) {
-      const { ui_password: _a, ...old } = config;
-      const { ui_password: _b, ...next } = normalizeConfig(raw);
+      const old = config;
+      const next = normalizeConfig(raw);
       if (configured) for (const line of changesOf(old, next)) trace(clock(), `Réglage : ${line}`);
       configured = true;
       config = normalizeConfig(raw);
@@ -1922,13 +1931,13 @@ export function createObserver({
       const show = (v) => (v === true ? 'oui' : v === false ? 'non' : v === '' ? 'aucune' : v);
       for (const [key, { label, options = {} }] of Object.entries(labels)) {
         const [a, b] = [before[key], config[key]];
-        if (key === 'ui_password' || a === b) continue;
+        if (a === b) continue;
         const name = (v) => options[v] ?? show(v);
         previous.config = null;
         note(clock(), 'config', `Changé dans Gladys. ${label} : ${name(a)} → ${name(b)}`);
       }
       const plain = normalizeConfig();
-      const own = Object.keys(labels).filter((k) => k !== 'ui_password' && before[k] !== plain[k]);
+      const own = Object.keys(labels).filter((k) => before[k] !== plain[k]);
       const lost = own.filter((k) => config[k] === plain[k]);
       if (!lost.length || own.some((k) => config[k] === before[k])) return null;
       // Effacés avec d'autres réglages, ces deux-là reviennent tout de suite : sans eux, le chauffage
@@ -2180,15 +2189,39 @@ export function createObserver({
       await refresh(true);
       return text;
     },
+    /** Relie Gladys avec ce compte, administrateur ou non. */
     async link(email, password) {
-      const created = await createKey(base, email, password, fetcher);
-      const old = access;
-      last = whole = null;
-      access = created;
-      await store.write('acces', access);
-      if (old) await revokeKey(base, old, fetcher).catch(() => {});
-      await refresh();
-      return created.account;
+      const user = await signIn(base, email, password, fetcher);
+      try {
+        await join(await user.key());
+      } finally {
+        await user.close();
+      }
+      return user.account;
+    },
+    /**
+     * Vérifie un compte Gladys pour ouvrir l'interface. Seul un administrateur peut changer les réglages d'une
+     * intégration dans Gladys : c'est pareil ici. Gladys pas encore reliée : elle l'est avec ce compte.
+     */
+    async admit(email, password) {
+      const user = await signIn(base, email, password, fetcher);
+      try {
+        if (!user.account.admin)
+          throw new GladysError(
+            403,
+            'Ce compte n’est pas administrateur de Gladys. Les cartes du tableau de bord, elles, sont pour tous.',
+          );
+        // Deux connexions en même temps ne créent qu'une clé.
+        joining = joining
+          .catch(() => {})
+          .then(async () => {
+            if (!access) await join(await user.key());
+          });
+        await joining;
+      } finally {
+        await user.close();
+      }
+      return user.account;
     },
     async unlink() {
       if (access) await revokeKey(base, access, fetcher).catch(() => {});
@@ -2222,7 +2255,7 @@ export function createObserver({
       near = found;
     },
     snapshot() {
-      const { ui_password: _hidden, ...shown } = config;
+      const shown = { ...config };
       for (const key of [
         'ranges',
         'nightRanges',

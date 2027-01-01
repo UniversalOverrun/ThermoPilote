@@ -1330,7 +1330,7 @@
         }</div>`;
       };
       const link = () =>
-        `<form class="st note" id="link"><h3>${D.linked ? 'Relier de nouveau Gladys' : 'Relier Gladys'}</h3><p>Thermopilote a besoin d'une clé pour lire tes appareils. Un compte Gladys à part, non administrateur, est conseillé. Le mot de passe sert une seule fois et n'est pas gardé.</p><div class="half"><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label></div><p>La clé donne techniquement accès à tous les appareils de Gladys. Thermopilote ne commande rien tant que « Commander les appareils » n'est pas coché.</p><div>${btn('link', 'Relier', null, 'hot')}<input type="submit" hidden></div><p class="err" id="lkerr" role="alert"></p></form>`;
+        `<form class="st note" id="link"><h3>${D.linked ? 'Relier de nouveau Gladys' : 'Relier Gladys'}</h3><p>Thermopilote a besoin d'une clé pour lire tes appareils. Un compte Gladys à part, non administrateur, convient aussi. Le mot de passe sert une seule fois et n'est pas gardé.</p><div class="half"><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label></div><p>La clé donne techniquement accès à tous les appareils de Gladys. Thermopilote ne commande rien tant que « Commander les appareils » n'est pas coché.</p><div>${btn('link', 'Relier', null, 'hot')}<input type="submit" hidden></div><p class="err" id="lkerr" role="alert"></p></form>`;
       const heat = (h) =>
         h.on
           ? 'on'
@@ -2400,10 +2400,10 @@
               ['help', 'Exporter pour un problème', 'Tout ce qui aide à comprendre', problem],
               [
                 'password',
-                "Mot de passe de l'interface",
-                'Le changer',
+                'Connexion',
+                'Avec ton compte Gladys',
                 () =>
-                  `<form class="st" id="password"><label class="f">Mot de passe actuel<input type="password" id="pw1" autocomplete="current-password" required></label><label class="f">Nouveau mot de passe<input type="password" id="pw2" autocomplete="new-password" minlength="8" required></label><small>Les autres appareils devront se reconnecter.</small><div>${btn('password', 'Changer', null, 'hot')}</div><p class="err" id="pwerr" role="alert"></p></form>`,
+                  `<form class="st" id="password"><small>Chaque appareil reste connecté si tu reviens au moins une fois par mois. Si tu as changé ton mot de passe Gladys ou perdu un téléphone, déconnecte-les tous, celui-ci compris.</small><div>${btn('password', 'Déconnecter tous les appareils', null, 'hot')}</div><p class="err" id="pwerr" role="alert"></p></form>`,
               ],
             ];
           return `<div class="st"><h2>Réglages</h2>${chk('config.control', 'Commander les appareils')}<small>${conf('control') ? 'Thermopilote allume et éteint les chauffages et le chauffe-eau. Si tu décoches, ils restent dans leur état.' : 'Thermopilote observe seulement. Avant de cocher, désactive les autres scènes qui commandent les chauffages ou le chauffe-eau.'}</small>${chk('config.auto', 'Gestion automatique')}${chk('config.summer', 'Été : couper tous les chauffages')}${conf('summer') ? "<small>L'été passe avant tout le reste, hors-gel compris. Le chauffe-eau n'est pas concerné.</small>" : ''}</div>${GROUPS.map(
@@ -2512,12 +2512,10 @@
         $('#obs').hidden = true;
         $('#state').textContent = '';
         $('#save').textContent = '';
-        const err = `<p class="err" role="alert">${esc(msg)}</p>`;
-        $('#app').innerHTML = first
-          ? `<form class="login st" id="login"><h2>Première ouverture</h2><p>Connecte-toi avec un compte Gladys. Thermopilote pourra alors lire tes appareils. Il ne commande rien tant que tu ne l'as pas demandé.</p><label class="f">E-mail du compte Gladys<input type="email" id="lk1" autocomplete="off" required autofocus></label><label class="f">Mot de passe du compte<input type="password" id="lk2" autocomplete="off" required></label><small>Il sert une seule fois et n'est pas gardé. Un compte à part, non administrateur, est conseillé : la clé créée donne techniquement accès à tous les appareils de Gladys.</small><div>${btn('first', 'Se connecter', null, 'hot')}<input type="submit" hidden></div>${err}</form>`
-          : `<form class="login st" id="login"><h2>Connexion</h2><label class="f">Mot de passe de l'interface<input type="password" id="pw" autocomplete="current-password" required autofocus></label><small>Il est affiché dans Gladys, page Configuration de Thermopilote. Case vide ? Quitte la page Configuration, puis rouvre-la depuis la liste des intégrations.</small><div>${btn('login', 'Entrer', null, 'hot')}</div>${err}</form>`;
+        $('#app').innerHTML =
+          `<form class="login st" id="login"><h2>${first ? 'Première ouverture' : 'Connexion'}</h2><p>Avec ton compte administrateur Gladys : même e-mail, même mot de passe.${first ? " Thermopilote pourra alors lire tes appareils. Il ne commande rien tant que tu ne l'as pas demandé." : ''}</p><label class="f">E-mail<input type="email" id="lg1" autocomplete="username" required autofocus></label><label class="f">Mot de passe<input type="password" id="lg2" autocomplete="current-password" required></label><small>Le mot de passe n'est pas gardé. Cet appareil reste connecté si tu reviens au moins une fois par mois.</small><div>${btn('login', 'Se connecter', null, 'hot')}<input type="submit" hidden></div><p class="err" role="alert">${esc(msg)}</p></form>`;
       };
-      // Gladys pas encore reliée : la connexion demande un compte Gladys, et relie en même temps.
+      // Gladys pas encore reliée : la connexion la relie en même temps.
       const enter = async (msg = '') => {
         const hello = await api('GET', '/api/hello').catch(() => null);
         login(msg, Boolean(hello?.first));
@@ -3020,28 +3018,19 @@
               refreshView();
             },
           ),
-        first: (b) =>
+        login: (b) =>
           send(
             b,
             async () => {
-              await api('POST', '/api/first', {
-                email: $('#lk1').value,
-                password: $('#lk2').value,
+              await api('POST', '/api/login', {
+                email: $('#lg1').value,
+                password: $('#lg2').value,
               });
               await start();
             },
             (m) => {
               $('#login .err').textContent = m;
             },
-          ),
-        login: (b) =>
-          send(
-            b,
-            async () => {
-              await api('POST', '/api/login', { password: $('#pw').value });
-              await start();
-            },
-            (m) => login(m),
           ),
         warm: (b) =>
           send(
@@ -3069,13 +3058,8 @@
           send(
             b,
             async () => {
-              await api('POST', '/api/password', {
-                current: $('#pw1').value,
-                next: $('#pw2').value,
-              });
-              status = 'Mot de passe changé, aussi dans Gladys';
-              document.activeElement?.blur();
-              render();
+              await api('POST', '/api/logout-all', {});
+              await enter();
             },
             (m) => {
               $('#pwerr').textContent = m;
