@@ -6,7 +6,7 @@ const YEAR = 366 * 24 * HOUR;
 const MONTH = 30 * 24 * HOUR;
 const SHORT = 20 * MIN; // en dessous, une montée ne dit rien
 const STALE = 30 * MIN; // coupure la plus longue pendant une montée
-const ENOUGH = 20; // montées avant de prévoir
+export const ENOUGH = 20; // montées avant de prévoir
 const DAYS = 10; // jours différents avant de prévoir
 const FOLDS = 5;
 const WORTH = 0.98; // un paramètre de plus doit réduire l'erreur d'au moins 2 %
@@ -207,7 +207,8 @@ export function studyClimbs(climbs = []) {
     used = [...used, next.key];
     after = next.e;
   }
-  const good = after <= before * BETTER;
+  // Moins d'une demi-minute par °C : le gain ne se verrait pas.
+  const good = used.length > 0 && after <= before * BETTER && before - after > 1 / 120;
   return {
     ...result,
     used: good ? used : [],

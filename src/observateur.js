@@ -6,6 +6,16 @@ import { placeName } from './cartes.js';
 import { findFaults } from './defauts.js';
 import { lasting } from './graphes.js';
 import {
+  ENOUGH,
+  FACTORS,
+  climbSpeed,
+  hourOf,
+  seasonOf,
+  studyClimbs,
+  sunAt,
+  trackClimb,
+} from './montees.js';
+import {
   chillShare,
   estimate,
   heatShare,
@@ -120,6 +130,8 @@ export function createObserver({
     cooling: {},
     runs: {}, // mesures en cours, gardées pendant un redémarrage
     coolings: {},
+    climbs: {}, // un an de montées en température, par pièce
+    climbing: {},
     replay: {},
     filled: {},
     air: null,
@@ -170,6 +182,8 @@ export function createObserver({
   let copied = null; // dernière copie envoyée à Gladys : { at, plan }
   let host = { at: -Infinity, ip: null };
   let recheck = null; // relecture peu après un ordre
+  const studies = {}; // ce que les montées de chaque pièce permettent de prévoir
+  let speeds = {}; // vitesse de chauffe prévue dans les conditions du moment
   let drops = {}; // baisse qui fait croire à une fenêtre ouverte, par pièce
   let seenInside = {}; // températures vraiment mesurées au dernier passage
   let resume = null; // fin d'une coupure qui réarme un radiateur
@@ -414,6 +428,26 @@ export function createObserver({
     keepRuns(memory.runs, now);
     keepRuns(memory.coolings, now);
     for (const room of house.rooms) {
+      const heaters = itemsOf(house, room, 'heater');
+      if (heaters.length)
+        trackClimb(
+          memory.climbs,
+          memory.climbing,
+          room.id,
+          {
+            heating: heating[room.id],
+            temperature: airing(room) ? null : (measured[room.id] ?? null),
+            facts: {
+              ...factsOf(room, { measured, heats, now }),
+              power: heatPower(
+                house,
+                heaters.filter((i) => warming[i.id]),
+                memory.power,
+              ),
+            },
+          },
+          now,
+        );
       learnRate(
         memory.rates,
         memory.runs,
@@ -490,6 +524,7 @@ export function createObserver({
         now,
         resets: memory.resets,
       });
+    speeds = speedsNow({ measured, heats, powers, now });
     const decision = decide({
       house,
       config,
@@ -507,7 +542,7 @@ export function createObserver({
       now,
       habits: memory.habits,
       peopleHabits: memory.people,
-      learned: memory,
+      learned: { ...memory, rates: speeds },
       days: memory.days,
       outside: memory.air && now - memory.air.at < 24 * HOUR ? memory.air.t : null,
       tripLock: memory.trip,
@@ -683,7 +718,7 @@ export function createObserver({
   /** Température dehors, d'après la météo de Gladys, lue une fois par heure. Sans météo : null. */
   async function outside(client, now) {
     if (now - weather.at < HOUR) return weather.t;
-    weather = { at: now, t: await client.outside().catch(() => null) };
+    weather = { at: now, ...(await client.outside().catch(() => ({ t: null }))) };
     return weather.t;
   }
 
@@ -883,10 +918,68 @@ export function createObserver({
     };
   }
 
+  /** Ce qui influence la chauffe d'une pièce en ce moment. Une mesure absente : null. */
+  function factsOf(room, { measured, heats, now }) {
+    const own = measured[room.id] ?? null;
+    const near = neighbours(house, room).map((n) => n.room.id);
+    const average = (list) =>
+      list.length ? list.reduce((sum, v) => sum + v, 0) / list.length : null;
+    const around = average(near.map((id) => measured[id]).filter((t) => t != null));
+    return {
+      recent: memory.rates[room.id] ?? null,
+      out: weather.t,
+      near: own === null || around === null ? null : around - own,
+      nearHeat: average(near.map((id) => heats[id]).filter((v) => v != null)),
+      walls: heats[room.id] ?? 0,
+      sun: weather.t === null ? null : sunAt(weather, now),
+      wind: weather.wind ?? null,
+      humid: weather.humid ?? null,
+      people: counted,
+      hour: hourOf(now),
+      season: seasonOf(now),
+    };
+  }
+  /** Ce que les montées gardées permettent de prévoir. Refait seulement après une nouvelle montée. */
+  function studyOf(id) {
+    const climbs = memory.climbs[id] ?? [];
+    const mark = `${climbs.length} ${climbs.at(-1)?.[0]}`;
+    if (studies[id]?.mark !== mark) studies[id] = { mark, study: studyClimbs(climbs) };
+    return studies[id].study;
+  }
+  /** Vitesse de chauffe de chaque pièce dans les conditions du moment. Sans prévision sûre : la moyenne récente. */
+  function speedsNow({ measured, heats, powers, now }) {
+    const speeds = { ...memory.rates };
+    for (const room of house.rooms) {
+      const t = measured[room.id];
+      if (t == null || !powers[room.id] || memory.rates[room.id] === undefined) continue;
+      const facts = {
+        ...factsOf(room, { measured, heats, now }),
+        power: powers[room.id],
+        inside: (t + Math.max(t, room.t[0])) / 2,
+      };
+      speeds[room.id] = climbSpeed(studyOf(room.id), facts);
+    }
+    return speeds;
+  }
+
   const openTo = (room) =>
     neighbours(house, room)
       .filter((n) => n.link === 'open')
       .map((n) => n.room);
+
+  /** Un an de chauffes d'une pièce, pour l'écran. Erreurs en minutes par °C. */
+  function yearOf(id) {
+    const { count, used, before, after } = studyOf(id);
+    const round = (v) => (v === null ? null : Math.round(v));
+    return {
+      count,
+      needs: ENOUGH,
+      used: used.map((key) => FACTORS[key]),
+      before: round(before),
+      after: round(after),
+      now: used.length ? (speeds[id] ?? null) : null,
+    };
+  }
 
   /** Pourquoi le refroidissement d'une pièce n'est pas encore appris, en quelques mots. */
   function coolingWait(room, sensors) {
@@ -925,6 +1018,7 @@ export function createObserver({
         rate: rate ?? 1,
         cools: memory.cooling[room.id] ? 10 / memory.cooling[room.id] : null,
         coolWait: coolingWait(room, own),
+        year: heaters.length && own.length ? yearOf(room.id) : null,
         power: heatPower(house, heaters, memory.power),
         drop: openings(house, room).length ? (drops[room.id] ?? dropLimit(config)) : null,
         from: {
@@ -1315,6 +1409,8 @@ export function createObserver({
         'cooling',
         'runs',
         'coolings',
+        'climbs',
+        'climbing',
         'replay',
         'filled',
         'virtual',

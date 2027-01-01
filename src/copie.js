@@ -11,6 +11,7 @@ const KEPT = [
   'power',
   'rates',
   'cooling',
+  'climbs',
   'offsets',
   'air',
   'water',
@@ -28,7 +29,10 @@ const pack = (value) => gzipSync(JSON.stringify(value)).toString('base64');
 export function makeCopy(at, house, memory) {
   const learned = Object.fromEntries(KEPT.map((k) => [k, memory[k]]));
   const whole = pack({ v: 1, at, house, learned });
-  return whole.length <= MAX ? whole : pack({ v: 1, at, house, learned: {} });
+  if (whole.length <= MAX) return whole;
+  // Un an de chauffes pèse le plus, et se réapprend.
+  const light = pack({ v: 1, at, house, learned: { ...learned, climbs: undefined } });
+  return light.length <= MAX ? light : pack({ v: 1, at, house, learned: {} });
 }
 
 /** Copie relue, ou null si elle est absente ou abîmée. */

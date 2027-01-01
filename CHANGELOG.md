@@ -16,6 +16,9 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Cadran du chauffe-eau : « Prochaine chauffe » dit l'heure où il s'allumera vraiment, et non le début des heures
   creuses.
+- Chauffage : chaque chauffe est gardée un an, avec le froid dehors, le soleil, le vent, l'humidité, la puissance, les
+  pièces proches, les personnes, l'heure et la saison. Seul ce qui améliore vraiment la prévision sert à choisir l'heure
+  de départ. L'onglet « Apprentissage » dit ce qui sert et l'erreur avant et après.
 - Onglet « Apprentissage » : il dit pourquoi le refroidissement d'une pièce n'est pas encore appris.
 
 ### Changed

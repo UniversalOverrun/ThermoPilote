@@ -171,6 +171,11 @@ Ajoute les cartes Thermopilote à ton tableau de bord, comme les autres cartes d
 
 ## Voir ce qui est appris
 
+Chaque chauffe de 20 minutes ou plus est gardée un an, avec ce qui l'influence : froid dehors, soleil, vent, humidité,
+puissance, pièces proches, personnes, heure et saison. Le vent, l'humidité et le soleil viennent de la météo de Gladys,
+si elle les donne. Après 20 chauffes sur 10 jours, Thermopilote essaie ces informations et ne garde que celles qui
+prévoient mieux l'heure où la pièce sera chaude. Sinon, il continue avec la moyenne des dernières chauffes.
+
 L'onglet **Apprentissage** montre, pièce par pièce, ce que les capteurs ont appris. Ces habitudes servent à estimer la
 température quand un capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.
 

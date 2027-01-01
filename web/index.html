@@ -1823,6 +1823,22 @@
                     ]
                   : []),
               ],
+              // Un an de chauffes : ce qui est gardé, ce qui sert, et ce que ça change.
+              Y = L.year,
+              year = !Y
+                ? []
+                : [
+                    ['Chauffes gardées', Y.count < Y.needs ? `${Y.count} sur ${Y.needs}` : Y.count],
+                    ...(Y.used.length
+                      ? [
+                          ['Vitesse prévue maintenant', Y.now ? `${n1(Y.now)} °C par heure` : '–'],
+                          ['Tient compte de', Y.used.join(', ')],
+                          ['Erreur de prévision', `${Y.after} min par °C, au lieu de ${Y.before}`],
+                        ]
+                      : Y.before != null
+                        ? [['Prévision', 'les dernières chauffes suffisent']]
+                        : []),
+                  ],
               missing = values.filter((v) => !v[1]).map((v) => v[2]),
               known = values.filter((v) => v[1]),
               // Même unité pour les deux : la perte normale, et celle qui fait croire à une fenêtre ouverte.
@@ -1847,7 +1863,7 @@
               L.links.length
                 ? `<div><b>Écart habituel, chauffages éteints</b><ul class="calc">${L.links.map((k) => row([`Face à ${esc(k.name)}`, gap(k.gap)])).join('')}</ul></div>`
                 : ''
-            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}<div><b>Refroidissement en 15 minutes</b><ul class="calc">${cooling.map(row).join('')}</ul></div>${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}</div>`;
+            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}${year.length ? `<div><b>Un an de chauffes</b><ul class="calc">${year.map(row).join('')}</ul></div>` : ''}<div><b>Refroidissement en 15 minutes</b><ul class="calc">${cooling.map(row).join('')}</ul></div>${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}</div>`;
           };
           return `<div class="st"><h2>Ce que Thermopilote a appris</h2><p>Quand les capteurs marchent, chaque pièce apprend ses habitudes. Elles servent à estimer sa température le jour où son capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.</p><small>Ici, tout est à lire seulement. Chaque valeur dit si elle est apprise, par défaut ou choisie à la main.</small></div>${
             all.length

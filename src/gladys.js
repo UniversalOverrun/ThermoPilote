@@ -107,16 +107,31 @@ export function reader(base, key, fetcher) {
       const { local_ip: ip } = await get('/api/v1/system/info');
       return /^\d{1,3}(\.\d{1,3}){3}$/.test(ip ?? '') ? ip : null;
     },
-    /** Température dehors en °C, d'après la météo de la première maison qui en a une. */
+    /**
+     * Météo de la première maison qui en a une, au format commun de Gladys : température dehors en °C, et le
+     * vent, l'humidité, le ciel et le soleil quand l'intégration météo les donne. Sans météo : { t: null }.
+     */
     async outside() {
       for (const { selector } of (await get('/api/v1/house')).slice(0, 3)) {
         const now = await get(`/api/v1/house/${encodeURIComponent(selector)}/weather`).catch(
           () => null,
         );
         const t = now?.temperature;
-        if (typeof t === 'number') return now.units === 'us' ? ((t - 32) * 5) / 9 : t;
+        if (typeof t !== 'number') continue;
+        const us = ['us', 'imperial'].includes(now.units);
+        const number = (v, by = 1) => (Number.isFinite(v) ? v * by : null);
+        const time = (v) => (v && Number.isFinite(Date.parse(v)) ? Date.parse(v) : null);
+        return {
+          t: us ? ((t - 32) * 5) / 9 : t,
+          wind: number(now.wind_speed, us ? 0.447 : 1),
+          humid: number(now.humidity),
+          clouds: number(now.cloud_cover),
+          sky: typeof now.weather === 'string' ? now.weather : null,
+          rise: time(now.sunrise),
+          set: time(now.sunset),
+        };
       }
-      return null;
+      return { t: null };
     },
     /** Contrats d'électricité et calendriers (jours de couleur, prix du marché) connus de Gladys. */
     deals: {
