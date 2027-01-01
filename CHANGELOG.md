@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.41] - 2027-01-01
+
 ### Added
 
 - Réglage « Chauffer la maison avant un retour » : en Éco (automatique) ou en Confort. En Éco, choisi au départ,
@@ -574,7 +576,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.40...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.41...HEAD
+[0.1.41]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.40...v0.1.41
 [0.1.40]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.39...v0.1.40
 [0.1.39]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.38...v0.1.39
 [0.1.38]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.37...v0.1.38
