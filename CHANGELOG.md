@@ -9,6 +9,8 @@ Les changements visibles de Thermopilote. Le format suit
 ### Fixed
 
 - Absence : si le retour est repoussé en route, « Prochaine chauffe de l'eau » n'affiche plus une heure déjà passée.
+- Chauffe-eau en automatique : une petite chauffe de quelques minutes, faite par son thermostat pour garder l'eau chaude,
+  ne raccourcit plus le temps prévu par jour.
 
 ### Changed
 

@@ -179,7 +179,9 @@ export function learnWater(memory, reading, now) {
     memory.hot = false;
     memory.last = now;
   } else if (memory.start && reading.on && reading.power !== null && now - memory.last >= 5 * MIN) {
-    memory.hours = Math.max(0.5, ema(memory.hours, (memory.last - memory.start) / HOUR, 0.4));
+    const hours = (memory.last - memory.start) / HOUR;
+    // Quelques minutes : le thermostat garde l'eau chaude, ce n'est pas une chauffe complète.
+    if (hours >= 0.25) memory.hours = Math.max(0.5, ema(memory.hours, hours, 0.4));
     memory.hot = true;
     memory.hotAt = now;
     memory.start = null;

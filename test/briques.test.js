@@ -158,6 +158,11 @@ test('apprentissage de la vitesse de chauffe et du ballon', () => {
   for (let i = 121; i < 130; i += 1) learnWater(w, { on: true, power: 0 }, now + i * MIN);
   assert.equal(w.hours, 2);
   assert.equal(w.hot, true);
+  // Le thermostat rallume 3 minutes pour garder l'eau chaude : la durée apprise ne bouge pas.
+  for (let i = 130; i <= 133; i += 1) learnWater(w, { on: true, power: 2300 }, now + i * MIN);
+  for (let i = 134; i < 142; i += 1) learnWater(w, { on: true, power: 0 }, now + i * MIN);
+  assert.equal(w.hours, 2);
+  assert.equal(w.hot, true);
 });
 
 test('écarts entre pièces', () => {
