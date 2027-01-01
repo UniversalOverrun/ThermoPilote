@@ -562,15 +562,6 @@ export function createObserver({
     // Ce que la pièce vaut pour apprendre : rien si la fenêtre est ouverte, si la pièce vient de chuter vite, ou si
     // autre chose la chauffe.
     const unusual = (room) => airing(room) || windows.quick[room.id] || others[room.id];
-    // Un appoint dans une pièce voisine plus chaude passe par la porte : la chauffe d'ici paraîtrait trop rapide.
-    const spoiled = (room) =>
-      unusual(room) ||
-      neighbours(real, room).some(
-        (n) =>
-          ['open', 'stairs', 'passage', 'door'].includes(n.link) &&
-          others[n.room.id] &&
-          measured[n.room.id] > (measured[room.id] ?? Infinity),
-      );
     for (const room of house.rooms) {
       const why = airing(room)
         ? 'fenetre'
@@ -578,9 +569,7 @@ export function createObserver({
           ? 'chaleur'
           : windows.quick[room.id]
             ? 'chute'
-            : spoiled(room)
-              ? 'voisine'
-              : null;
+            : null;
       trackBreak(memory.breaks, room.id, why, now, memory.others[room.id]?.since);
     }
     for (const room of house.rooms) {
@@ -592,7 +581,7 @@ export function createObserver({
           room.id,
           {
             heating: heating[room.id],
-            temperature: spoiled(room) ? null : (measured[room.id] ?? null),
+            temperature: unusual(room) ? null : (measured[room.id] ?? null),
             facts: {
               ...factsOf(room, { measured, heats, now }),
               power: heatPower(
@@ -610,7 +599,7 @@ export function createObserver({
         room.id,
         {
           heating: heating[room.id],
-          temperature: spoiled(room) ? null : (measured[room.id] ?? null),
+          temperature: unusual(room) ? null : (measured[room.id] ?? null),
         },
         now,
       );
@@ -620,7 +609,7 @@ export function createObserver({
         room.id,
         {
           // Une pièce ouverte sur celle-ci la réchauffe ou la refroidit : elle doit être au repos aussi.
-          resting: [room, ...openTo(room)].every((r) => !heating[r.id] && !spoiled(r)),
+          resting: [room, ...openTo(room)].every((r) => !heating[r.id] && !unusual(r)),
           temperature: measured[room.id] ?? null,
           outside: air,
         },

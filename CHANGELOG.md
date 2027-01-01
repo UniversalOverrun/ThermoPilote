@@ -23,8 +23,6 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Fixed
 
-- Une chauffe n'est plus apprise quand une pièce voisine plus chaude, derrière une porte ou un escalier, est chauffée par
-  autre chose.
 - Capteurs sans réponse un instant : la dernière température connue sert encore 15 minutes, au lieu d'annoncer tout de
   suite une pièce sans température.
 - Pièce sans capteur : si sa voisine est aérée ou chauffée par un appoint et qu'aucune autre n'est assez proche, cette
