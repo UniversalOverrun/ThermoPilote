@@ -39,11 +39,8 @@ function advance(model, temps, goal, outside) {
   return energy;
 }
 
-/**
- * Essaie toutes les heures de relance, de la dernière à la première, maintien au chaud compris, et
- * garde la moins chère qui arrive à l'heure. `goal` : consigne tenue pendant l'absence.
- */
-function cheapest(model, goal, { from, back, outside, price }) {
+/** Essaie toutes les heures de relance, maintien compris. `goal` : consigne tenue pendant l'absence. */
+function triesOf(model, goal, { from, back, outside, price }) {
   const temps = model.map((r) => r.first);
   const states = [];
   let [kwh, cost] = [0, 0];
@@ -56,9 +53,7 @@ function cheapest(model, goal, { from, back, outside, price }) {
   }
   if (!states.length || states[0].start > from)
     states.unshift({ start: from, temps: model.map((r) => r.first), kwh: 0, cost: 0 });
-  let best = null;
-  let last = null; // la relance la plus tardive qui arrive à l'heure
-  for (const state of states) {
+  return states.map((state) => {
     const now = [...state.temps];
     let [all, paid] = [state.kwh, state.cost];
     for (let t = state.start; t < back; t += STEP) {
@@ -67,11 +62,20 @@ function cheapest(model, goal, { from, back, outside, price }) {
       paid += used * price(t);
     }
     const ready = now.every((t, i) => t >= model[i].comfort - CLOSE);
-    if (ready) last = { start: state.start, cost: paid };
-    if (ready && (!best || paid <= best.cost))
-      best = { start: state.start, low: Math.min(...state.temps), kwh: all, cost: paid };
-  }
-  return best && { ...best, last };
+    return { start: state.start, low: Math.min(...state.temps), kwh: all, cost: paid, ready };
+  });
+}
+
+/** La même comparaison pour un retour habituel, depuis la consigne d'absence. */
+export const tries = (rooms, { limit, ...span }) =>
+  triesOf(modelOf(rooms, span.outside, limit), 'away', span);
+
+/** La relance la moins chère qui arrive à l'heure. `last` : la plus tardive qui y arrive aussi. */
+function cheapest(model, goal, span) {
+  const ready = triesOf(model, goal, span).filter((one) => one.ready);
+  if (!ready.length) return null;
+  const best = ready.reduce((a, b) => (b.cost <= a.cost ? b : a));
+  return { ...best, last: ready.at(-1) };
 }
 
 /**

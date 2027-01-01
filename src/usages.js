@@ -226,7 +226,19 @@ const names = (people) => people.map((p) => p.name).join(' et ');
  * pendant une absence prévue, une relance ou un mode choisi à la main. Sans activité remplie, ce
  * sont celles estimées d'après le type de la pièce qui s'appliquent. Un mode fixe les remplace.
  */
-export function roomMode({ room, home, plan, people, config, phase, habits, temp, rate, now }) {
+export function roomMode({
+  room,
+  home,
+  plan,
+  people,
+  config,
+  phase,
+  habits,
+  temp,
+  rate,
+  now,
+  early = null,
+}) {
   if (config.summer || !config.auto || phase.phase === 'away') return home;
   // Une pièce en mode fixe y revient directement, sans passer par Confort.
   if (phase.phase === 'restart' && !room.fix) return home;
@@ -268,16 +280,25 @@ export function roomMode({ room, home, plan, people, config, phase, habits, temp
       : Math.min(
           ...who.map(
             (p) =>
-              nextArrival({ ...plan, people: [p] }, habits[p.id] ?? {}, now, threshold, 4)?.at ??
-              Infinity,
+              nextArrival(
+                { ...plan, people: [p] },
+                habits[p.id] ?? {},
+                now,
+                threshold,
+                early ? 24 : 4,
+              )?.at ?? Infinity,
           ),
         );
     const lead =
       plan.adv === 'fix'
         ? plan.advMin
         : Math.min(LONGEST, Math.max(5, temp == null ? 30 : ((target - temp) / rate) * 60));
-    for (let t = from; t <= now + lead * MIN; t += STEP) {
+    // Heure de départ choisie d'après les prix : elle vaut pour ce qui sert dès l'arrivée.
+    const first = !present && early ? early.at + 15 * MIN : -Infinity;
+    for (let t = from; t <= Math.max(first, now + lead * MIN); t += STEP) {
       if (!activeAt(hours, t)) continue;
+      if (t <= first && !early.on) break;
+      if (t > first && t > now + lead * MIN) break;
       // Heure exacte du début : trouvée par pas de 5 min, elle glisserait à chaque minute.
       let start = Math.floor(t / MIN) * MIN;
       while (start - MIN >= (present ? now : from) && activeAt(hours, start - MIN)) start -= MIN;

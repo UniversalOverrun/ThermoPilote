@@ -12,7 +12,17 @@ Les changements visibles de Thermopilote. Le format suit
   EJP. Seuls les champs du contrat choisi sont affichés.
 - Prix du kWh facultatifs, pour choisir la relance la moins chère, et nouveaux prix appliqués seuls à leur date.
 - Jours rouges Tempo et pointes EJP : chauffage un peu moins chaud, baisse réglable.
+- Retour habituel (le soir après le travail, par exemple) : Thermopilote compare les heures de départ et choisit la
+  moins chère, seulement si elle fait gagner au moins 5 % et que la maison est chaude à l'heure. Sinon, rien ne change.
+- « 1 °C de plus avant la fin des heures creuses » : marche aussi avant une arrivée, et s'abstient quand la maison va
+  rester vide trop longtemps pour en profiter.
 - Relance avant un retour : la carte et l'onglet Absences disent pourquoi elle part à cette heure, et en Confort.
+
+### Changed
+
+- Nom affiché « Thermopilote Thermostat » et nouvelle description, pour trouver l'intégration en cherchant
+  « thermostat ».
+- Une arrivée prévue pendant l'horaire de nuit prépare la température de nuit, plus le Confort.
 
 ## [0.1.34] - 2027-01-01
 

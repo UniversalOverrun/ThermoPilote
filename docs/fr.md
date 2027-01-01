@@ -179,7 +179,8 @@ chauffer juste avant ton retour, au prix fort. En Éco, il faudrait chauffer une
 carte et l'onglet Absences donnent la raison du moment : un prix plus bas, ou le temps qu'il faut pour réchauffer.
 
 Pour une arrivée habituelle, le soir après le travail par exemple, le départ se fait juste à temps, 4 heures avant
-au plus. Il faut 28 jours d'observation pour connaître tes habitudes.
+au plus. Si une autre heure coûte au moins 5 % de moins et que la maison est chaude à l'arrivée, Thermopilote la
+prend. Avec une avance choisie à la main, il garde la tienne. Il faut 28 jours d'observation pour connaître tes habitudes.
 
 ## Arrêter un appareil pour une maintenance
 

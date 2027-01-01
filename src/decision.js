@@ -5,6 +5,7 @@ import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ba
 import { MIN, HOUR, inRanges, startForHours, minutesToEnd, dayClock, clock } from './temps.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
+import { cheapStart, storeHeat } from './avance.js';
 import { nextArrival, presenceAt } from './presence.js';
 import { likelyRooms, roomMode } from './usages.js';
 import { itemsOf } from './maison.js';
@@ -101,14 +102,14 @@ const tankPowerOf = ({ id, config }, learned) =>
   (config.wh_power_mode === 'auto' && learned.power?.[id]) || config.wh_power;
 
 /** Ce que l'on sait de la maison pour prévoir une absence : consignes, puissances, vitesses apprises. */
-function thermalHome({ house, config, temps, learned, outside }) {
+function thermalHome({ house, config, temps, learned, outside }, goal = null) {
   const rooms = house.rooms
     .map((room) => {
       const items = usable(house, room);
       return {
         heated: items.length > 0,
         t: temps[room.id]?.t ?? null,
-        comfort: room.t[LEVEL[room.fix] ?? 0],
+        comfort: goal ? goal(room) : room.t[LEVEL[room.fix] ?? 0],
         away: room.t[3],
         frost: room.t[4],
         power: heatPower(house, items, learned.power) / 1000,
@@ -146,8 +147,71 @@ export function anticipation({ house, habits, temps, rates, now }) {
   };
 }
 
-/** Mode de la maison, avec la raison en une phrase. */
-export function chooseMode({ house, config, people, habits, trip, phase, temps, rates, now }) {
+/**
+ * Retour habituel : l'heure de relance la moins chère, ou null s'il n'y a rien à gagner. Seules comptent
+ * les pièces qui serviront à l'arrivée, à la température de ce moment-là.
+ */
+function cheapReturn(input, ahead, price) {
+  const { house, config, people, learned, now } = input;
+  const { arrival, threshold, start } = ahead;
+  if (!arrival || house.adv === 'fix' || arrival.at <= now) return null;
+  const { at } = arrival;
+  const expected = people.filter(
+    (p) =>
+      (presenceAt({ ...house, people: [p] }, input.peopleHabits?.[p.id] ?? {}, at, now) ?? 0) >=
+      threshold,
+  );
+  const back = expected.length ? expected : people;
+  const goals = new Map(
+    house.rooms.map((room) => {
+      const own = roomMode({
+        room,
+        home: { mode: arrivalMode(config, at), why: '' },
+        plan: house,
+        people: people.map((p) => ({ ...p, in: back.includes(p) })),
+        config,
+        phase: { phase: 'none' },
+        habits: input.peopleHabits ?? {},
+        temp: input.temps[room.id]?.t ?? null,
+        rate: 1,
+        now: at,
+      });
+      return [room.id, usualTarget(room, own) ?? room.t[3]];
+    }),
+  );
+  const home = thermalHome(input, (room) => goals.get(room.id));
+  const tank = tanksOf(house, config).reduce(
+    (sum, t) => sum + (t.dev && !house.stops?.[t.dev] ? tankPowerOf(t, learned) : 0),
+    0,
+  );
+  return cheapStart({
+    ...home,
+    rooms: home.rooms.filter((r) => r.t !== null && r.comfort > r.away),
+    tank: tank / 1000,
+    now,
+    at,
+    usual: start,
+    price,
+    kept: input.early,
+  });
+}
+
+/** Le mode d'une arrivée : la nuit, inutile de chauffer en Confort. */
+const arrivalMode = (config, at) => (inRanges(config.nightRanges, at) ? 'Nuit' : 'Confort');
+
+/** Mode de la maison, avec la raison en une phrase. `early` : départ choisi d'après les prix. */
+export function chooseMode({
+  house,
+  config,
+  people,
+  habits,
+  trip,
+  phase,
+  temps,
+  rates,
+  now,
+  early = null,
+}) {
   // L'été passe avant tout, hors-gel compris : aucun chauffage ne doit s'allumer.
   if (config.summer)
     return { mode: 'Arrêt', why: 'Été, tous les chauffages devraient être coupés' };
@@ -172,10 +236,16 @@ export function chooseMode({ house, config, people, habits, trip, phase, temps, 
         };
   }
   const { arrival, lead, start } = anticipation({ house, habits, temps, rates, now });
+  if (early?.on)
+    return {
+      mode: arrivalMode(config, early.at),
+      why: `Arrivée probable vers ${clock(early.at)} : chauffage lancé aux heures où le courant est moins cher`,
+    };
+  if (early) return { mode: 'Absence', why: 'Personne à la maison' };
   // L'arrivée prévue est dépassée d'office si elle vaut « maintenant » : personne n'est venu.
   if (arrival && arrival.at > now && now >= start) {
     return {
-      mode: 'Confort',
+      mode: arrivalMode(config, arrival.at),
       why: `Arrivée probable vers ${clock(arrival.at)} : chauffage lancé ${Math.round(lead)} min avant`,
     };
   }
@@ -290,7 +360,18 @@ export function decide(given) {
     now,
     people.some((p) => p.in),
   );
-  const { mode, why } = chooseMode({ ...input, trip, phase, rates: learned.rates });
+  // Le même instant est demandé pour chaque heure de départ essayée.
+  const known = new Map();
+  const price = (t) => {
+    if (!known.has(t)) known.set(t, rateAt(config, input.days, t).price);
+    return known.get(t);
+  };
+  const ahead = anticipation({ ...input, rates: learned.rates });
+  const early =
+    home || !config.auto || config.summer || ['away', 'restart'].includes(phase.phase)
+      ? null
+      : cheapReturn(input, ahead, price);
+  const { mode, why } = chooseMode({ ...input, trip, phase, early, rates: learned.rates });
   // Le premier chauffe-eau garde la fin des heures creuses ; ceux qui ne peuvent pas chauffer avec lui
   // se placent avant.
   const list = tanksOf(house, config);
@@ -405,12 +486,18 @@ export function decide(given) {
     if (tank.needs && chosen(tank)) serve(tank, 'Attend son tour : pas assez de puissance');
 
   const boost =
-    config.off_peak_boost && home && phase.phase === 'none'
+    config.off_peak_boost && phase.phase === 'none' && (home || why.startsWith('Arrivée probable'))
       ? minutesToEnd(config.ranges, now)
       : null;
   const rate = (t) => rateAt(config, input.days, t);
-  // Un prix qui n'augmente pas après la plage (week-end, prix unique) : rien à gagner.
-  const rises = boost !== null && boost <= 60 && rate(now + boost * MIN).price > rate(now).price;
+  const rises = storeHeat({
+    now,
+    left: boost,
+    price,
+    chance: (t) => presenceAt(house, input.habits ?? {}, t, now),
+    threshold: ahead.threshold,
+    tau: Math.min(60, ...Object.values(learned.cooling ?? {}).filter((v) => v > 0)),
+  });
   const dear = rate(now).dear && phase.phase !== 'restart';
   const circuitsToDecide = new Map();
   const rooms = {};
@@ -430,6 +517,7 @@ export function decide(given) {
       temp: temp.t,
       rate: learned.rates[room.id] ?? 1,
       now,
+      early,
     });
     let target = usualTarget(room, own);
     const hold = input.holds?.[room.id];
@@ -614,7 +702,7 @@ export function decide(given) {
     water,
     waters: tanks,
     rooms,
-    ahead: anticipation({ ...input, rates: learned.rates }),
+    ahead: { ...ahead, early },
     likely,
     heaters: result,
     power: {

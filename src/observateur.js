@@ -79,6 +79,7 @@ export function createObserver({
     filled: {},
     air: null,
     trip: null,
+    early: null, // départ choisi d'après les prix, pour le prochain retour habituel
     offsets: {},
     water: {},
     waters: {},
@@ -429,11 +430,13 @@ export function createObserver({
       days: memory.days,
       outside: memory.air && now - memory.air.at < 24 * HOUR ? memory.air.t : null,
       tripLock: memory.trip,
+      early: memory.early,
       virtual: memory.virtual,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
     });
     memory.virtual = decision.virtual;
     memory.trip = decision.tripLock;
+    memory.early = decision.ahead.early;
     memory.balance = decision.balance;
     for (const tank of decision.waters) {
       const water = tank.id === 'wh' ? memory.water : memory.waters[tank.id];
