@@ -36,7 +36,17 @@ import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './u
 import { dropLimit, openings, readWindows } from './fenetres.js';
 import { createKey, reader, revokeKey, switchTo } from './gladys.js';
 import { planOrders, realStates } from './commande.js';
-import { HOUR, MIN, peakNow } from './temps.js';
+import {
+  CONTRACTS,
+  cheapHoursOf,
+  fetchDays,
+  keepDays,
+  parseNext,
+  pricesOf,
+  rateAt,
+  rateNow,
+} from './tarif.js';
+import { HOUR, MIN, formatRanges, localDay } from './temps.js';
 import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
 
 const REPLAYED = 14; // jours relus pour connaître la vitesse de chauffe
@@ -87,6 +97,7 @@ export function createObserver({
     holds: {},
     delay: {},
     balance: {},
+    days: {},
     windows: {},
     changes: {},
     alerts: {},
@@ -259,7 +270,7 @@ export function createObserver({
 
     circuits = circuitsUsed({ ...readings, ...tankReadings });
     countUse(memory.use, circuits, {
-      ranges: config.ranges,
+      ranges: cheapTime(),
       now,
       watts: (id) =>
         tanks.find((t) => t.id === id)?.config.wh_power ??
@@ -282,7 +293,7 @@ export function createObserver({
     for (const { id, reading, config: own } of tanks) {
       if (!reading) continue;
       const water = id === 'wh' ? memory.water : (memory.waters[id] ??= {});
-      const range = currentRange(config.ranges, now);
+      const range = currentRange(own.ranges, now);
       if (range)
         water.heatBefore = Math.max(
           water.heatBefore ?? 0,
@@ -291,7 +302,7 @@ export function createObserver({
       learnPower(memory.power, id, reading, memory.powerSeen);
       learnWater(water, reading, now);
       trackWater(water, {
-        ranges: config.ranges,
+        ranges: own.ranges,
         plan: waterPlan({ config: own, house }),
         reading,
         outside: air,
@@ -415,6 +426,7 @@ export function createObserver({
       habits: memory.habits,
       peopleHabits: memory.people,
       learned: memory,
+      days: memory.days,
       outside: memory.air && now - memory.air.at < 24 * HOUR ? memory.air.t : null,
       tripLock: memory.trip,
       virtual: memory.virtual,
@@ -457,6 +469,11 @@ export function createObserver({
       learned: memory,
       now,
     });
+    if (dayLost(now))
+      faults.push({
+        key: 'tarif',
+        text: `${CONTRACTS[config.contract].name} : ${config.contract === 'ejp' ? 'jour de pointe ou non, pas encore connu. Compté comme un jour normal' : 'couleur du jour pas encore connue. Comptée comme un jour bleu'}`,
+      });
 
     if (config.control) faults.push(...(await command({ decision, meter, now })));
     else memory.orders = {};
@@ -575,6 +592,68 @@ export function createObserver({
     return weather.t;
   }
 
+  /** Heures au petit prix, pour compter la consommation : pas les mêmes chaque jour avec certains contrats. */
+  const cheapTime = () =>
+    ['hc', 'super'].includes(config.contract)
+      ? config.ranges
+      : (t) => rateAt(config, memory.days, t).low;
+
+  /** Couleur Tempo ou jour EJP, lus seulement si ce contrat est choisi. Sans réponse, on réessaie. */
+  let asked = -Infinity;
+  const tariffDay = (now) => localDay(now - (config.contract === 'tempo' ? 6 : 1) * HOUR);
+  const nextDay = (day) => localDay(new Date(`${day}T12:00`).getTime() + 24 * HOUR);
+  async function readDays(now) {
+    const kind = CONTRACTS[config.contract].days;
+    if (!kind) return;
+    if (memory.daysOf !== kind) {
+      Object.assign(memory, { daysOf: kind, days: {} });
+      asked = -Infinity;
+    }
+    const today = localDay(now);
+    const complete = memory.days[today] && memory.days[nextDay(today)];
+    if (now - asked < (complete ? 3 * HOUR : 20 * MIN)) return;
+    asked = now;
+    try {
+      const found = await fetchDays(kind, fetcher);
+      if (memory.daysOf === kind) memory.days = keepDays({ ...memory.days, ...found }, now);
+    } catch (e) {
+      log.warn(`${CONTRACTS[config.contract].name} : calendrier pas lu, ${e.message}`);
+    }
+  }
+  const dayLost = (now) =>
+    Boolean(CONTRACTS[config.contract].days) && !memory.days?.[tariffDay(now)];
+
+  /** Les nouveaux prix deviennent ceux du contrat le jour venu. */
+  let moving = false;
+  async function movePrices(now) {
+    const next = parseNext(config.next_prices, config.contract);
+    if (!next || moving || localDay(now) < next.from) return;
+    moving = true;
+    try {
+      await saveConfig({ ...next.prices, next_prices: '' });
+      note(now, 'prix', `Nouveaux prix de l’électricité appliqués, prévus le ${next.from}`);
+    } catch (e) {
+      log.warn(`Nouveaux prix pas enregistrés : ${e.message}`);
+    } finally {
+      moving = false;
+    }
+  }
+
+  /** Contrat et prix, pour l'interface. */
+  function tariff() {
+    const now = clock();
+    const day = tariffDay(now);
+    return {
+      name: CONTRACTS[config.contract].name,
+      order: Object.keys(CONTRACTS[config.contract].prices),
+      ...pricesOf(config, now),
+      next: parseNext(config.next_prices, config.contract),
+      days: CONTRACTS[config.contract].days
+        ? { today: memory.days?.[day] ?? null, tomorrow: memory.days?.[nextDay(day)] ?? null }
+        : null,
+    };
+  }
+
   /**
    * Ce que chaque pièce a appris, pour l'onglet « Apprentissage ». `from` dit d'où vient chaque valeur :
    * 'learned' (apprise), 'default' (pas encore apprise) ou 'man' (choisie à la main).
@@ -666,7 +745,7 @@ export function createObserver({
       for (const key of keys)
         while (memory.use.past[key]?.left && count < 5) {
           count += 1;
-          await readPast(memory.use, key, { ranges: config.ranges, ...source(key) });
+          await readPast(memory.use, key, { ranges: cheapTime(), ...source(key) });
         }
       for (const room of house.rooms) {
         const sensor = itemsOf(house, room, 'sensor').find((i) => i.dev && index.features[i.dev]);
@@ -764,6 +843,9 @@ export function createObserver({
         log.warn(`Lecture de Gladys impossible : ${e.message}`);
       } finally {
         running = null;
+        // Sans attendre : enregistrer un réglage relance un passage.
+        movePrices(clock());
+        readDays(clock());
         for (const listener of listeners) listener();
       }
     })();
@@ -1115,10 +1197,17 @@ export function createObserver({
       port = found;
     },
     snapshot() {
-      const { ui_password: _hidden, ranges: _r, nightRanges: _n, ...shown } = config;
+      const { ui_password: _hidden, ...shown } = config;
+      for (const key of ['ranges', 'nightRanges', 'superRanges', 'waterRanges']) delete shown[key];
       return {
         now: clock(),
-        peak: peakNow(config.ranges, clock()),
+        peak: rateNow(config, memory.days, clock()),
+        // Heures creuses à dessiner, et heures où l'eau chauffe : pas toujours celles saisies.
+        cheap: {
+          hours: formatRanges(cheapHoursOf(config)),
+          water: formatRanges(config.waterRanges),
+        },
+        tariff: tariff(),
         rev,
         house,
         guessed: Object.fromEntries(
@@ -1158,7 +1247,7 @@ export function createObserver({
           drops,
           water: memory.water.hours ?? null,
           waterDay: autoHours(memory.water),
-          waterUse: waterPlan({ config, house }).use,
+          waterUse: waterPlan({ config: tanksOf(house, config)[0].config, house }).use,
           waterFull: memory.water.full?.length ?? 0,
           tanks: Object.fromEntries(
             tanksOf(house, config)

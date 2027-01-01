@@ -1,11 +1,10 @@
 // Absence prévue : faut-il passer en hors-gel, et quand relancer ?
-import { HOUR, MIN, dayClock, inRanges, localTime, startForHours } from './temps.js';
+import { HOUR, MIN, dayClock, localTime, startForHours } from './temps.js';
 
 const STEP = 15 * MIN;
 const START = 30 * MIN; // précision de l'heure de relance
 const LATEST = 72 * HOUR; // la relance est cherchée dans les trois derniers jours
 const WORTH = 2; // kWh : en dessous, le hors-gel n'apporte rien
-const OFF_PEAK = 0.8; // prix d'un kWh en heures creuses, comparé aux heures pleines
 const CLOSE = 0.3; // °C : assez près de la consigne à l'heure du retour
 
 /** Une pièce moyenne, quand rien n'est encore connu. */
@@ -44,8 +43,7 @@ function advance(model, temps, goal, outside) {
  * Essaie toutes les heures de relance, de la dernière à la première, maintien au chaud compris, et
  * garde la moins chère qui arrive à l'heure. `goal` : consigne tenue pendant l'absence.
  */
-function cheapest(model, goal, { from, back, outside, ranges }) {
-  const price = (t) => (inRanges(ranges, t) ? OFF_PEAK : 1);
+function cheapest(model, goal, { from, back, outside, price }) {
   const temps = model.map((r) => r.first);
   const states = [];
   let [kwh, cost] = [0, 0];
@@ -78,9 +76,15 @@ const degrees = (t) => `${(Math.round(t * 10) / 10).toString().replace('.', ',')
 
 /**
  * `home` : { rooms: [{ t, comfort, away, frost, power (kW), rate, tau }], outside, limit (kW) }.
+ * `ranges` : heures où l'eau chauffe. `price(t)` : prix du kWh, un prix unique sans lui.
  * `lock` : ce qui a été décidé au départ, pour ne plus changer d'avis en route.
  */
-export function planTrip(absence, ranges, { home = {}, lock = null, now = 0 } = {}, whHours = 3) {
+export function planTrip(
+  absence,
+  ranges,
+  { home = {}, lock = null, now = 0, price: priceAt } = {},
+  whHours = 3,
+) {
   const from = localTime(absence.d1, absence.h1);
   const back = localTime(absence.d2, absence.h2);
   if (from == null || back == null || back <= from) return null;
@@ -90,8 +94,14 @@ export function planTrip(absence, ranges, { home = {}, lock = null, now = 0 } = 
   const key = [absence.d1, absence.h1, absence.d2, absence.h2, absence.how].join(' ');
   const kept = lock?.key === key ? lock : null;
 
+  // Le même instant est demandé pour chaque heure de relance essayée.
+  const known = new Map();
+  const price = (t) => {
+    if (!known.has(t)) known.set(t, priceAt ? priceAt(t) : 1);
+    return known.get(t);
+  };
   const model = modelOf(rooms, outside, limit);
-  const span = { from: Math.min(back - STEP, Math.max(from, now)), back, outside, ranges };
+  const span = { from: Math.min(back - STEP, Math.max(from, now)), back, outside, price };
   const cold = cheapest(model, 'frost', span);
   const mild = cheapest(model, 'away', span);
   const saved = kept?.saved ?? Math.max(0, Math.round((mild?.kwh ?? 0) - (cold?.kwh ?? 0)));

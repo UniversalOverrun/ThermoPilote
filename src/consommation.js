@@ -12,12 +12,14 @@ export const emptyUse = () => ({ last: null, days: {}, past: {}, spans: {} });
 
 /** Ajoute `power` watts entre deux instants, découpés par demi-heure (heures creuses, jour). */
 function add(days, key, from, to, power, ranges) {
+  // `ranges` : les heures creuses de chaque jour, ou une fonction quand elles changent selon le jour.
+  const low = typeof ranges === 'function' ? ranges : (t) => inRanges(ranges, t);
   for (let t = from; t < to;) {
     const end = Math.min(to, (Math.floor(t / (30 * MIN)) + 1) * 30 * MIN);
     const date = new Date(t);
     const day = ((days[localDay(date)] ??= {})[key] ??= { hc: 0, hp: 0, min: 0, slots: {} });
     // Milieu du morceau : les heures creuses peuvent changer en cours de demi-heure.
-    day[inRanges(ranges, (t + end) / 2) ? 'hc' : 'hp'] += (power * (end - t)) / HOUR;
+    day[low((t + end) / 2) ? 'hc' : 'hp'] += (power * (end - t)) / HOUR;
     if (power >= HEATS) {
       const minutes = (end - t) / MIN;
       const slot = date.getHours() * 2 + Math.floor(date.getMinutes() / 30);

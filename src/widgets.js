@@ -182,7 +182,7 @@ export const moodOf = (s) =>
   JSON.stringify([
     s.house.rooms.map((r) => ({ ...roomFacts(s, r), t: null })),
     s.live.decision.mode,
-    s.peak?.off,
+    s.peak?.name,
     s.live.decision.waters.map((w) => [w.on, w.real, w.nextAt]),
     s.live.decision.trip?.back,
     Object.keys(s.house.stops).sort(),
@@ -205,14 +205,33 @@ const summerButton = (s) =>
     { params: { on: !s.config.summer }, confirm: true },
   );
 
+/** Nom de chaque prix : long puis court, pour une case. */
+const RATES = {
+  price_hc: ['Heures creuses', 'Off-peak hours', 'H. creuses', 'Off-peak'],
+  price_hp: ['Heures pleines', 'Peak hours', 'H. pleines', 'Peak'],
+  price_sc: ['Heures super creuses', 'Super off-peak hours', 'Super creuses', 'Super off-peak'],
+  price_base: ['Prix normal', 'Standard price', 'Prix normal', 'Standard'],
+  price_we: ['Prix week-end', 'Weekend price', 'Week-end', 'Weekend'],
+  price_blue_hc: ['Jour bleu, creuses', 'Blue day, off-peak', 'Bleu, creuses', 'Blue, off-peak'],
+  price_blue_hp: ['Jour bleu, pleines', 'Blue day, peak', 'Bleu, pleines', 'Blue, peak'],
+  price_white_hc: [
+    'Jour blanc, creuses',
+    'White day, off-peak',
+    'Blanc, creuses',
+    'White, off-peak',
+  ],
+  price_white_hp: ['Jour blanc, pleines', 'White day, peak', 'Blanc, pleines', 'White, peak'],
+  price_red_hc: ['Jour rouge, creuses', 'Red day, off-peak', 'Rouge, creuses', 'Red, off-peak'],
+  price_red_hp: ['Jour rouge, pleines', 'Red day, peak', 'Rouge, pleines', 'Red, peak'],
+  price_peak: ['Pointe EJP', 'EJP peak', 'Pointe EJP', 'EJP peak'],
+};
+
 /** Heures creuses ou pleines, et jusqu'à quand. Mêmes teintes que les graphiques : vert et orange. */
 const peakOf = ({ peak }) => {
   if (!peak) return null;
   const until = peak.until && clock(peak.until);
-  const color = peak.off ? 'success' : 'warning';
-  const [fr, en] = peak.off
-    ? ['Heures creuses', 'Off-peak hours']
-    : ['Heures pleines', 'Peak hours'];
+  const color = peak.dear ? 'danger' : peak.off ? 'success' : 'warning';
+  const [fr, en, short, brief] = RATES[peak.key];
   return {
     long: until ? `${fr} jusqu’à ${until}` : fr,
     row: {
@@ -223,7 +242,7 @@ const peakOf = ({ peak }) => {
     tile: {
       type: 'value',
       label: until ? T(`Jusqu’à ${until}`, `Until ${until}`) : T('Électricité', 'Electricity'),
-      value: peak.off ? T('H. creuses', 'Off-peak') : T('H. pleines', 'Peak'),
+      value: T(short, brief),
       color,
     },
   };
@@ -431,7 +450,7 @@ const houseGraph = (s, kind) => {
   if (!Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
   const { rows, temps } = houseRows(s);
   if (!(kind === 'courbe' ? temps : rows).length) return null;
-  const ranges = parseRanges(s.config.off_peak);
+  const ranges = parseRanges(s.cheap.hours);
   const svg = drawHouseGraph(kind, { rows, temps, ranges, now: s.now, look: s.config.look });
   const names = (kind === 'courbe' ? temps : rows).map((r) => r.name);
   return {
@@ -439,7 +458,7 @@ const houseGraph = (s, kind) => {
     key: picture(
       `maison-${kind}`,
       svg,
-      { now: [names, s.config.look, s.config.off_peak, localDay(new Date(s.now))] },
+      { now: [names, s.config.look, s.cheap.hours, localDay(new Date(s.now))] },
       s.now,
     ),
     fit: 'contain',
@@ -844,7 +863,7 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
   }
   const kind = wanted && !['auto', 'thermostat'].includes(wanted) ? wanted : 'cadran';
   if (use && Object.hasOwn(GRAPHS, kind)) {
-    const ranges = parseRanges(s.config.off_peak);
+    const ranges = parseRanges(s.cheap.hours);
     const svg = drawGraph(kind, { use, name, ranges, now: s.now, look: s.config.look });
     return [
       {
@@ -852,7 +871,7 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
         key: picture(
           `${kind}-${id}`,
           svg,
-          { now: [name, s.config.look, s.config.off_peak, localDay(new Date(s.now))] },
+          { now: [name, s.config.look, s.cheap.hours, localDay(new Date(s.now))] },
           s.now,
         ),
         fit: 'contain',
@@ -881,7 +900,7 @@ export const stateSvg = (s, { id, name }) => {
   const shared = {
     name,
     spans: s.use[id]?.spans ?? [],
-    ranges: parseRanges(s.config.off_peak),
+    ranges: parseRanges(s.cheap.hours),
     now: s.now,
     look: s.config.look,
   };
@@ -893,7 +912,7 @@ function nextHeat(s, { water, config }) {
   if (water.forced || water.on || ['force', 'off'].includes(config.wh_mode)) return null;
   if (water.nextAt === null) return ['Prochaine chauffe', 'au retour'];
   if (water.nextAt) return ['Prochaine chauffe', dayClock(water.nextAt).replace(/ \S+ à/, '')];
-  const off = nextStart(parseRanges(s.config.off_peak), s.now);
+  const off = nextStart(parseRanges(s.cheap.water), s.now);
   return off && ['Heures creuses à', clock(off)];
 }
 /** Le cadran du chauffe-eau : allumé ou non, chauffe du jour face au temps prévu, et la prochaine. */
@@ -924,7 +943,7 @@ const stateImage = (s, found, soon, wanted) => {
     ? drawStateGraph(kind, {
         name: found.name,
         use,
-        ranges: parseRanges(s.config.off_peak),
+        ranges: parseRanges(s.cheap.hours),
         now: s.now,
         look: s.config.look,
       })
@@ -939,7 +958,7 @@ const stateImage = (s, found, soon, wanted) => {
     key: picture(
       `etat-${kind ? `${kind}-` : wanted === 'courbe' ? 'courbe-' : ''}${found.id}`,
       svg,
-      { now: [found.name, s.config.look, s.config.off_peak, day, next], soon },
+      { now: [found.name, s.config.look, s.cheap.hours, day, next], soon },
       s.now,
     ),
     fit: 'contain',
@@ -1259,7 +1278,7 @@ const waterButtons = (s, id = 'wh') => {
           options: options(water.dev ? WATER_FORM : WATER),
         },
         // Les heures creuses sont les mêmes pour tous : elles se règlent sur le premier.
-        ...(id === 'wh'
+        ...(id === 'wh' && ['hc', 'base', 'week', 'weekhc'].includes(s.config.contract)
           ? [
               {
                 key: 'off_peak',
@@ -1345,7 +1364,7 @@ const waterCard = (s, found, graph) => {
   const next =
     config.wh_mode === 'force' || config.wh_mode === 'off' || water.forced || water.on
       ? null
-      : nextStart(parseRanges(s.config.off_peak), s.now);
+      : nextStart(parseRanges(s.cheap.water), s.now);
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
@@ -1375,7 +1394,7 @@ const waterState = (s, found, graph) => {
   const { water, config } = tankOf(s, found.id);
   const real = realState([water]);
   const wrong = s.live.faults.find((f) => f.key.split(':')[1] === found.id);
-  const next = water.on || water.forced ? null : nextStart(parseRanges(s.config.off_peak), s.now);
+  const next = water.on || water.forced ? null : nextStart(parseRanges(s.cheap.water), s.now);
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },

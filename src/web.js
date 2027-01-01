@@ -110,13 +110,13 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
     'GET /api/graph': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
       const state = observer.snapshot();
-      const { use, house, config, now } = state;
+      const { use, house, config, cheap, now } = state;
       const id = query.get('of');
       const kind = query.get('kind');
       if (id === 'all' && Object.hasOwn(HOUSE_GRAPHS, kind)) {
         const all = houseRows(state);
         if (!(kind === 'courbe' ? all.temps : all.rows).length) return { body: { svg: '' } };
-        const ranges = parseRanges(config.off_peak);
+        const ranges = parseRanges(cheap.hours);
         return { body: { svg: drawHouseGraph(kind, { ...all, ranges, now, look: config.look }) } };
       }
       const name = [{ id: 'wh', ...house.wh }, ...house.tanks, ...house.rooms].find(
@@ -138,7 +138,7 @@ export async function createWeb({ observer, relaySecret, clock = Date.now, log =
       if (name && kind === 'etat')
         return { body: { svg: use[id] ? stateSvg(state, { id, name }) : '' } };
       if (!name || !Object.hasOwn(GRAPHS, kind)) return { status: 404, body: { error: 'Inconnu' } };
-      const ranges = parseRanges(config.off_peak);
+      const ranges = parseRanges(cheap.hours);
       const svg =
         use[id] && drawGraph(kind, { use: use[id], name, ranges, now, look: config.look });
       return { body: { svg: svg || '' } };

@@ -1,4 +1,5 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
+import { rateAt } from './tarif.js';
 import { tanksOf } from './reglages.js';
 import { cheapHours, currentRange, stillWarm, waterHours, waterSlot } from './ballon.js';
 import { MIN, HOUR, inRanges, startForHours, minutesToEnd, dayClock, clock } from './temps.js';
@@ -268,8 +269,13 @@ export function decide(given) {
   const trip = house.abs.on
     ? planTrip(
         house.abs,
-        config.ranges,
-        { home: thermalHome(input), lock: input.tripLock, now },
+        config.waterRanges,
+        {
+          home: thermalHome(input),
+          lock: input.tripLock,
+          now,
+          price: (t) => rateAt(config, input.days, t).price,
+        },
         waterHours(config, learned.water),
       )
     : null;
@@ -298,7 +304,7 @@ export function decide(given) {
       trip && i
         ? {
             ...trip,
-            water: startForHours(config.ranges, trip.back, hours + before('trip', turn), trip.from),
+            water: startForHours(own.ranges, trip.back, hours + before('trip', turn), trip.from),
           }
         : trip;
     const water = forced
@@ -397,6 +403,10 @@ export function decide(given) {
     config.off_peak_boost && home && phase.phase === 'none'
       ? minutesToEnd(config.ranges, now)
       : null;
+  const rate = (t) => rateAt(config, input.days, t);
+  // Un prix qui n'augmente pas après la plage (week-end, prix unique) : rien à gagner.
+  const rises = boost !== null && boost <= 60 && rate(now + boost * MIN).price > rate(now).price;
+  const dear = rate(now).dear && phase.phase !== 'restart';
   const circuitsToDecide = new Map();
   const rooms = {};
   const likely = likelyRooms({ house, people, config, now });
@@ -428,15 +438,19 @@ export function decide(given) {
     };
     const stopped = held && hold.t === null;
     const airing = Boolean(windows[room.id]?.open);
-    if (
+    if (!held && !own.fixed && target !== null && own.mode === 'Confort' && rises) target += 1;
+    // Jour rouge ou pointe : un peu moins chaud, sans descendre sous la consigne d'absence.
+    const saves =
+      dear &&
+      config.dear_drop > 0 &&
       !held &&
-      !own.fixed &&
       target !== null &&
-      own.mode === 'Confort' &&
-      boost !== null &&
-      boost <= 60
-    )
-      target += 1;
+      ['Confort', 'Nuit', 'Éco'].includes(own.mode);
+    if (saves) {
+      const lower = Math.min(target, Math.max(room.t[3], target - config.dear_drop));
+      if (lower < target) rooms[room.id].why += `. ${rate(now).name} : un peu moins chaud`;
+      target = lower;
+    }
     let lowTrust = false;
     if (target !== null && temp.estimated && temp.confidence < 30 && target > room.t[4]) {
       target = room.t[4];

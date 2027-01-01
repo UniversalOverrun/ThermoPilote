@@ -356,6 +356,292 @@
       "default": "22:30-06:30"
     },
     {
+      "key": "s_contract",
+      "type": "section",
+      "label": {
+        "en": "Electricity contract",
+        "fr": "Contrat d'électricité"
+      }
+    },
+    {
+      "key": "contract",
+      "type": "select",
+      "label": {
+        "en": "Contract type",
+        "fr": "Type de contrat"
+      },
+      "default": "hc",
+      "options": [
+        {
+          "value": "base",
+          "label": {
+            "en": "Single price",
+            "fr": "Prix unique (Base)"
+          }
+        },
+        {
+          "value": "hc",
+          "label": {
+            "en": "Off-peak hours",
+            "fr": "Heures creuses"
+          }
+        },
+        {
+          "value": "week",
+          "label": {
+            "en": "Weekend",
+            "fr": "Week-end"
+          }
+        },
+        {
+          "value": "weekhc",
+          "label": {
+            "en": "Weekend and off-peak hours",
+            "fr": "Week-end et heures creuses"
+          }
+        },
+        {
+          "value": "super",
+          "label": {
+            "en": "Super off-peak hours",
+            "fr": "Heures super creuses"
+          }
+        },
+        {
+          "value": "tempo",
+          "label": {
+            "en": "Tempo (France)",
+            "fr": "Tempo"
+          }
+        },
+        {
+          "value": "ejp",
+          "label": {
+            "en": "EJP (France)",
+            "fr": "EJP"
+          }
+        }
+      ]
+    },
+    {
+      "key": "week_day",
+      "type": "select",
+      "label": {
+        "en": "Weekend contract: other day at the weekend price",
+        "fr": "Contrat week-end : autre jour au prix du week-end"
+      },
+      "default": "none",
+      "options": [
+        {
+          "value": "none",
+          "label": {
+            "en": "None",
+            "fr": "Aucun"
+          }
+        },
+        {
+          "value": "1",
+          "label": {
+            "en": "Monday",
+            "fr": "Lundi"
+          }
+        },
+        {
+          "value": "2",
+          "label": {
+            "en": "Tuesday",
+            "fr": "Mardi"
+          }
+        },
+        {
+          "value": "3",
+          "label": {
+            "en": "Wednesday",
+            "fr": "Mercredi"
+          }
+        },
+        {
+          "value": "4",
+          "label": {
+            "en": "Thursday",
+            "fr": "Jeudi"
+          }
+        },
+        {
+          "value": "5",
+          "label": {
+            "en": "Friday",
+            "fr": "Vendredi"
+          }
+        }
+      ]
+    },
+    {
+      "key": "super_peak",
+      "type": "string",
+      "label": {
+        "en": "Super off-peak hours",
+        "fr": "Heures super creuses"
+      },
+      "default": "02:00-06:00"
+    },
+    {
+      "key": "dear_drop",
+      "type": "number",
+      "label": {
+        "en": "Tempo red day or EJP peak: lower the heating by (°C)",
+        "fr": "Tempo jour rouge ou pointe EJP : baisser le chauffage de (°C)"
+      },
+      "default": 1,
+      "min": 0,
+      "max": 5
+    },
+    {
+      "key": "price_hp",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, heures pleines (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_hc",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, off-peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, heures creuses (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_base",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, single price, weekday or EJP normal hours (0 = not filled in)",
+        "fr": "Prix du kWh, prix unique, semaine ou heures normales EJP (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_we",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, weekend (0 = not filled in)",
+        "fr": "Prix du kWh, week-end (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_sc",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, super off-peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, heures super creuses (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_blue_hp",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, Tempo blue day, peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, Tempo jour bleu, heures pleines (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_blue_hc",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, Tempo blue day, off-peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, Tempo jour bleu, heures creuses (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_white_hp",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, Tempo white day, peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, Tempo jour blanc, heures pleines (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_white_hc",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, Tempo white day, off-peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, Tempo jour blanc, heures creuses (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_red_hp",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, Tempo red day, peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, Tempo jour rouge, heures pleines (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_red_hc",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, Tempo red day, off-peak hours (0 = not filled in)",
+        "fr": "Prix du kWh, Tempo jour rouge, heures creuses (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "price_peak",
+      "type": "number",
+      "label": {
+        "en": "Price per kWh, EJP peak (0 = not filled in)",
+        "fr": "Prix du kWh, pointe EJP (€, 0 = pas renseigné)"
+      },
+      "default": 0,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "key": "next_prices",
+      "type": "string",
+      "label": {
+        "en": "Next prices",
+        "fr": "Prochains prix"
+      },
+      "description": {
+        "en": "Easier to fill in from the interface. Start date, then the prices. Off-peak contract: peak, then off-peak. Example: 2030-02-01 0.21 0.16",
+        "fr": "Plus simple à remplir dans l'interface. Date de début, puis les prix. Contrat heures creuses : pleines, puis creuses. Exemple : 2030-02-01 0.21 0.16"
+      },
+      "default": ""
+    },
+    {
       "key": "s_water",
       "type": "section",
       "label": {

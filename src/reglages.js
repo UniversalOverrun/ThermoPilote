@@ -1,4 +1,5 @@
 // Réglages : ceux de la page Configuration de Gladys (config) et ceux de l'interface (house).
+import { CONTRACTS, PRICES } from './tarif.js';
 import { formatRanges, parseRanges } from './temps.js';
 
 import { givePlaces } from './cartes.js';
@@ -28,6 +29,12 @@ export const DEFAULT_CONFIG = {
   hysteresis: 0.2,
   off_peak: '22:00-06:00',
   off_peak_boost: true,
+  contract: 'hc',
+  ...Object.fromEntries(PRICES.map((key) => [key, 0])),
+  super_peak: '02:00-06:00',
+  week_day: 'none',
+  next_prices: '',
+  dear_drop: 1,
   night: '22:30-06:30',
   away_delay: 10,
   sensor_hours: 12,
@@ -53,6 +60,8 @@ const LIMITS = {
   min_off: [1, 120],
   max_on: [5, 480],
   hysteresis: [0, 1],
+  dear_drop: [0, 5],
+  ...Object.fromEntries(PRICES.map((key) => [key, [0, 10]])),
   away_delay: [0, 120],
   sensor_hours: [1, 72],
   window_delay: [2, 120],
@@ -77,7 +86,18 @@ export function normalizeConfig(raw = {}) {
   // Avant la 0.1.28 il n'y avait pas de mode : un seuil changé à la main reste choisi à la main.
   if (raw.window_drop_mode == null && config.window_drop !== DEFAULT_CONFIG.window_drop)
     config.window_drop_mode = 'man';
-  config.ranges = parseRanges(config.off_peak);
+  if (!CONTRACTS[config.contract]) config.contract = 'hc';
+  config.week_day = ['1', '2', '3', '4', '5'].includes(String(config.week_day))
+    ? String(config.week_day)
+    : 'none';
+  config.next_prices = String(config.next_prices).trim();
+  // Tempo et EJP imposent leurs heures ; celles saisies restent gardées dans Gladys.
+  config.ranges = parseRanges(CONTRACTS[config.contract].hours ?? config.off_peak);
+  config.superRanges = parseRanges(config.super_peak);
+  config.super_peak = formatRanges(config.superRanges);
+  // L'eau chauffe aux heures les moins chères de tous les jours.
+  const best = config.contract === 'super' && config.superRanges.length;
+  config.waterRanges = best ? config.superRanges : config.ranges;
   config.nightRanges = parseRanges(config.night);
   // Une seule écriture : l'interface affiche ces plages dans des champs d'heure.
   config.off_peak = formatRanges(config.ranges);
@@ -85,7 +105,10 @@ export function normalizeConfig(raw = {}) {
   return config;
 }
 
+const NEXT = /^\d{4}-\d\d-\d\d( \d{1,2}(\.\d{1,5})?)+$/;
 const CHOICES = {
+  contract: Object.keys(CONTRACTS),
+  week_day: ['none', '1', '2', '3', '4', '5'],
   look: Object.keys(LOOKS),
   floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
@@ -107,8 +130,10 @@ export function configChange(raw) {
       typeof value === typeof DEFAULT_CONFIG[key] &&
       (!range || (value >= range[0] && value <= range[1])) &&
       (!CHOICES[key] || CHOICES[key].includes(value));
-    const slots = key === 'off_peak' || key === 'night';
-    if (!ok || (slots && value !== formatRanges(parseRanges(value))))
+    const slots = ['off_peak', 'night', 'super_peak'].includes(key);
+    const dated = key === 'next_prices' && value !== '';
+    const readable = !dated || (value.length < 200 && NEXT.test(value));
+    if (!ok || !readable || (slots && value !== formatRanges(parseRanges(value))))
       throw Object.assign(new Error(`Réglage refusé : ${key.slice(0, 40)}`), { status: 400 });
     change[key] = value;
   }
@@ -194,13 +219,19 @@ function waterSettings(raw) {
 export function tanksOf(house, config) {
   const used = new Set([house.wh.dev]);
   const more = (house.tanks ?? []).filter((t) => t.dev && !used.has(t.dev) && used.add(t.dev));
+  const ranges = config.waterRanges ?? config.ranges;
   return [
-    { id: 'wh', name: house.wh.name ?? WATER_NAME, dev: house.wh.dev, config },
+    {
+      id: 'wh',
+      name: house.wh.name ?? WATER_NAME,
+      dev: house.wh.dev,
+      config: { ...config, ranges },
+    },
     ...more.map(({ id: key, name, dev, ...own }) => ({
       id: key,
       name,
       dev,
-      config: { ...config, ...own },
+      config: { ...config, ...own, ranges },
     })),
   ];
 }

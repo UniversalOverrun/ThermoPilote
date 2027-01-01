@@ -1446,6 +1446,68 @@
           '',
         )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] || ''}</div><ul class="calc"><li><span>Aujourd'hui</span><b>${k(u.today.kwh)}, ${lasts(u.today.hours * 60)}</b></li><li><span>7 jours</span><b>${k(u.week.kwh)}, ${lasts(u.week.hours * 60)}</b></li><li><span>30 jours</span><b>${k(u.month.kwh)}, ${lasts(u.month.hours * 60)}</b></li></ul><small>${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
       };
+      // Contrats d'électricité : nom, explication, prix à remplir.
+      const CONTRACTS = {
+        base: {
+          name: 'Prix unique (Base)',
+          text: "Le même prix à toute heure. L'eau chauffe aux heures choisies ici.",
+          prices: [['price_base', 'Prix']],
+        },
+        hc: {
+          name: 'Heures creuses',
+          text: 'Deux prix, les mêmes chaque jour.',
+          prices: [
+            ['price_hc', 'Heures creuses'],
+            ['price_hp', 'Heures pleines'],
+          ],
+        },
+        week: {
+          name: 'Week-end',
+          text: 'Moins cher le samedi, le dimanche et les jours fériés.',
+          prices: [
+            ['price_base', 'Semaine'],
+            ['price_we', 'Week-end'],
+          ],
+        },
+        weekhc: {
+          name: 'Week-end et heures creuses',
+          text: 'Heures creuses chaque jour, et prix réduit le samedi, le dimanche et les jours fériés.',
+          prices: [
+            ['price_hc', 'Heures creuses'],
+            ['price_hp', 'Heures pleines'],
+            ['price_we', 'Week-end'],
+          ],
+        },
+        super: {
+          name: 'Heures super creuses',
+          text: "Trois prix. L'eau chauffe pendant les heures super creuses.",
+          prices: [
+            ['price_sc', 'Heures super creuses'],
+            ['price_hc', 'Heures creuses'],
+            ['price_hp', 'Heures pleines'],
+          ],
+        },
+        tempo: {
+          name: 'Tempo',
+          text: 'Heures creuses de 22 h à 6 h. La couleur du jour change à 6 h du matin.',
+          prices: [
+            ['price_blue_hc', 'Jour bleu, heures creuses'],
+            ['price_blue_hp', 'Jour bleu, heures pleines'],
+            ['price_white_hc', 'Jour blanc, heures creuses'],
+            ['price_white_hp', 'Jour blanc, heures pleines'],
+            ['price_red_hc', 'Jour rouge, heures creuses'],
+            ['price_red_hp', 'Jour rouge, heures pleines'],
+          ],
+        },
+        ejp: {
+          name: 'EJP',
+          text: "Jour de pointe : très cher de 7 h à 1 h. L'eau chauffe de 1 h à 7 h.",
+          prices: [
+            ['price_base', 'Heures normales'],
+            ['price_peak', 'Heures de pointe'],
+          ],
+        },
+      };
       // Page Réglages, rangée par sujet.
       const GROUPS = [
         ['Chauffage', ['heat', 'night', 'window', 'people']],
@@ -1547,7 +1609,7 @@
               ...H.filter((h) => h.on).map((h) => [nm(h), h.power, '#c63d0a']),
             ].filter((s) => s[1]);
           return `<div class="st"><h2>${W(P.total)} prévus sur ${W(P.max)}</h2><div class="bar">${seg.map((s) => `<i style="width:${(s[1] / Math.max(P.max, P.total)) * 100}%;background:${s[2]}" title="${s[0]} ${W(s[1])}">${s[1] / P.max > 0.12 ? s[0] : ''}</i>`).join('')}</div><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : `En vrai, la maison consomme ${W(P.meter)} en ce moment.`}</p>${P.late ? `<p class="note">Le compteur a jusqu'à ${P.delay} min de retard : aucun nouveau chauffage ne part avant que la place soit sûre.</p>` : ''}${P.over ? '<p class="err">Trop de puissance : aucun chauffage ne devrait démarrer.</p>' : ''}${S.meter ? `<small>Retard du compteur pris en compte : ${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ', automatique'}.</small>` : ''}</div>
- ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>Heures ${D.peak.off ? 'creuses' : 'pleines'}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul>${d.waters.map((w) => `<li class="l"><span><span class="dot ${w.on ? 'on' : ''}"></span><b>${esc(w.name)}</b><br><small>${esc(w.why)}</small></span><small>${w.dev ? real(w) : 'Aucun appareil choisi'}</small></li>`).join('')}${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}${h.usedBy.length && !h.forced ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small>
+ ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>${esc(D.peak.name)}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul>${d.waters.map((w) => `<li class="l"><span><span class="dot ${w.on ? 'on' : ''}"></span><b>${esc(w.name)}</b><br><small>${esc(w.why)}</small></span><small>${w.dev ? real(w) : 'Aucun appareil choisi'}</small></li>`).join('')}${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<br><small>${esc(h.state)}${h.usedBy.length && !h.forced ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small>
  <h3>En cas d'égalité</h3><p class="mut">Une pièce sans doute occupée passe d'abord, puis la plus loin de sa consigne. Une pièce vide mais bien plus froide (1,5 °C de plus) passe quand même devant. À égalité, cet ordre décide.</p><ul>${S.rooms
    .filter((r) => its(r, 'heater').length)
    .sort((a, b) => a.rk - b.rk)
@@ -1815,6 +1877,85 @@
                   )
                   .join('') || '<small>Aucune plage</small>'
               }<div>${btn('addslot:' + k, 'Ajouter une plage')}</div></div>`;
+          // Seules les cases utiles au contrat choisi sont affichées.
+          const kind = conf('contract'),
+            sheetOf = CONTRACTS[kind],
+            euro = (k, l, more) =>
+              `<label class="f">${l}<span class="unit"><input type="number" step="0.0001" min="0" max="10" inputmode="decimal" ${more}>€ / kWh</span></label>`,
+            contractNow = () =>
+              kind === 'hc' || kind === 'weekhc' || kind === 'super'
+                ? `${sheetOf.name} : ${list('off_peak')}`
+                : sheetOf.name,
+            contract = () => {
+              const t = D.tariff,
+                fixed = kind === 'tempo' || kind === 'ejp',
+                flat = kind === 'base' || kind === 'week',
+                day = (c) =>
+                  ({
+                    blue: 'bleu',
+                    white: 'blanc',
+                    red: 'rouge',
+                    peak: 'pointe',
+                    normal: 'normal',
+                  })[c] ?? 'pas encore connu',
+                next = V.next,
+                set = sheetOf.prices.filter(([k]) => conf(k) > 0).length;
+              return `${selc(
+                'config.contract',
+                'Type de contrat',
+                Object.entries(CONTRACTS).map(([k, c]) => [k, c.name]),
+              )}<small>${sheetOf.text}</small>${
+                t.days
+                  ? `<ul class="calc"><li><span>Aujourd'hui</span><b>${day(t.days.today)}</b></li><li><span>Demain</span><b>${day(t.days.tomorrow)}</b></li></ul><small>Lu sur internet, chez Selectra. Seule cette lecture est faite, rien de ta maison n'est envoyé.</small>`
+                  : ''
+              }${fixed ? '' : hours('off_peak', flat ? "Heures de chauffe de l'eau" : 'Heures creuses')}${
+                kind === 'super' ? hours('super_peak', 'Heures super creuses') : ''
+              }${
+                kind === 'week' || kind === 'weekhc'
+                  ? selc('config.week_day', 'Autre jour au prix du week-end', [
+                      ['none', 'Aucun'],
+                      ['1', 'Lundi'],
+                      ['2', 'Mardi'],
+                      ['3', 'Mercredi'],
+                      ['4', 'Jeudi'],
+                      ['5', 'Vendredi'],
+                    ])
+                  : ''
+              }${flat ? '' : chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}${
+                fixed
+                  ? num(
+                      'config.dear_drop',
+                      kind === 'tempo'
+                        ? 'Jour rouge, heures pleines : baisser le chauffage de'
+                        : 'Heures de pointe : baisser le chauffage de',
+                      '°C',
+                      0,
+                      5,
+                      0.5,
+                    )
+                  : ''
+              }<b>Prix, facultatif</b>${sheetOf.prices
+                .map(([k, l]) =>
+                  euro(
+                    k,
+                    l,
+                    `id="config.${k}" data-s="config.${k}" data-num data-free value="${conf(k) || ''}"`,
+                  ),
+                )
+                .join('')}<small>${
+                set === sheetOf.prices.length
+                  ? "Ces prix servent à choisir l'heure de relance la moins chère."
+                  : set
+                    ? 'Il manque un prix : Thermopilote compte avec des prix moyens en attendant.'
+                    : 'Sans tes prix, Thermopilote compte avec des prix moyens.'
+              }</small>${
+                t.next
+                  ? `<div class="note"><b>Nouveaux prix à partir du ${new Date(t.next.from + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</b><ul class="calc">${sheetOf.prices.map(([k, l]) => `<li><span>${l}</span><b>${String(t.next.prices[k]).replace('.', ',')} €</b></li>`).join('')}</ul></div><div>${btn('nonext', 'Annuler ces nouveaux prix')}</div>`
+                  : next
+                    ? `<div class="st"><b>Nouveaux prix</b><label class="f">À partir du<input type="date" id="next-from" data-next="from" value="${next.from ?? ''}"></label>${sheetOf.prices.map(([k, l]) => euro(k, l, `id="next-${k}" data-next="${k}" value="${next[k] ?? ''}"`)).join('')}<div class="row">${btn('savenext', 'Enregistrer', null, 'hot')}${btn('next', 'Annuler')}</div></div>`
+                    : `<div>${btn('next', 'Prévoir un changement de prix')}</div>`
+              }`;
+            };
           const list = (k) =>
               slots(k)
                 .map(([a, b]) => `${a} à ${b}`)
@@ -1841,13 +1982,7 @@
                 S.tanks.length ? `${S.tanks.length + 1} chauffe-eau` : mode[conf('wh_mode')],
                 () => tank(null, -1) + S.tanks.map(tank).join(''),
               ],
-              [
-                'hours',
-                'Heures creuses',
-                list('off_peak'),
-                () =>
-                  `${hours('off_peak', 'Heures creuses')}${chk('config.off_peak_boost', 'Chauffer 1 °C de plus avant la fin des heures creuses')}`,
-              ],
+              ['hours', "Contrat d'électricité", contractNow(), contract],
               ['night', 'Nuit', list('night'), () => hours('night', 'Horaires de nuit')],
               [
                 'heat',
@@ -2057,6 +2192,9 @@
         'cfg',
         'lost',
         'part',
+        'next',
+        'nonext',
+        'savenext',
         'addslot',
         'rmslot',
         'tab',
@@ -2109,6 +2247,15 @@
         },
         rmtank: (k) => S.tanks.splice(+k, 1),
         cfg: (v) => saveCfg(...v.split(':')),
+        next: () => (V.next = V.next ? null : {}),
+        nonext: () => saveCfg('next_prices', ''),
+        savenext: () => {
+          const { from, ...typed } = V.next,
+            list = D.tariff.order.map((k) => +typed[k]);
+          if (!from || !list.every((v) => v > 0)) return (status = 'Il manque la date ou un prix');
+          saveCfg('next_prices', [from, ...list].join(' '));
+          V.next = null;
+        },
         winter: () => saveCfg('summer', false),
         alert: () => {
           status = "Envoi de l'essai…";
@@ -2503,7 +2650,8 @@
         }
         let v = t.type === 'checkbox' ? t.checked : t.value;
         if ('num' in t.dataset) {
-          if (v === '') return;
+          // Un prix effacé n'est plus renseigné.
+          if (v === '' && !('free' in t.dataset)) return;
           v = Math.min(+t.max, Math.max(+t.min, +v));
         }
         saveCfg(k, v);
@@ -2532,6 +2680,9 @@
         if (!t.value && /\.h\.\d+\.\d$/.test(t.dataset.s)) return;
         if (t.value !== get(t.dataset.s)) store(t);
       };
+      document.addEventListener('input', ({ target: t }) => {
+        if (t.dataset.next && V.next) V.next[t.dataset.next] = t.value;
+      });
       document.addEventListener('change', (e) => {
         const t = e.target;
         if (!t.dataset.s) return;
