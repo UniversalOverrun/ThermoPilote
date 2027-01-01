@@ -116,10 +116,11 @@ const pending = (snapshot) => ({
       text: snapshot.error
         ? T(cut(snapshot.error, 300), 'Gladys cannot be read. Open Thermopilote.')
         : T(
-            'Ouvre Thermopilote (onglet Supervision) pour relier Gladys et dessiner ta maison.',
-            'Open Thermopilote (Supervision tab) to link Gladys and draw your home.',
+            'À faire : relier Gladys et dessiner ta maison, dans l’interface. Son adresse est dans l’onglet Configuration de Thermopilote.',
+            'To do: link Gladys and draw your home, in the interface. Its address is in the Configuration tab of Thermopilote.',
           ),
     },
+    ...(snapshot.site ? [openButton(snapshot.site)] : []),
   ],
 });
 const stale = (snapshot) => snapshot.now - snapshot.live.at > 5 * 60e3;

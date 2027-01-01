@@ -112,6 +112,17 @@ before(async () => {
     await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
   );
   gladys = createFakeGladys({
+    // Une imprimante et Gladys s'annoncent sur le réseau.
+    scanResults: {
+      mdns: [
+        { name: 'Imprimante', addresses: ['10.0.0.7'], txt: ['product=x'] },
+        {
+          name: 'Gladys',
+          addresses: ['10.0.0.9', 'fe80::1'],
+          txt: ['product=gladys', 'name=gladys'],
+        },
+      ],
+    },
     containers: [{ name: 'interface', ports: [{ container_port: 8080, host_port: 33113 }] }],
     config: Object.fromEntries(
       manifest.config_schema.filter((f) => f.default !== undefined).map((f) => [f.key, f.default]),
@@ -183,6 +194,24 @@ test('un mot de passe est créé, et rien ne s’ouvre sans lui', async () => {
     200,
   );
   assert.equal((await api('GET', '/api/state')).body.linked, false);
+});
+
+test('avant la liaison : l’adresse est trouvée sur le réseau, sinon la page dit quoi taper', async () => {
+  const shown = () => gladys.fake.connectionStatus;
+  const until = async (pattern) => {
+    for (let i = 0; i < 100 && !pattern.test(shown()?.message.fr); i += 1)
+      await new Promise((r) => setTimeout(r, 10));
+    assert.match(shown().message.fr, pattern);
+    assert.equal(shown().connected, false);
+  };
+  await until(/http:\/\/10\.0\.0\.9:33113$/);
+  const { data } = await gladys.fake.widgetGet('maison', { settings: {} });
+  assert.match(JSON.stringify(data), /10\.0\.0\.9:33113/);
+  // Aucune réponse du réseau : le port est donné quand même.
+  app.observer.setNear(null);
+  await app.observer.refresh();
+  await until(/IP de ta Gladys suivie de :33113/);
+  app.observer.setNear('10.0.0.9');
 });
 
 test('cartes avant la liaison : elles expliquent quoi faire', async () => {

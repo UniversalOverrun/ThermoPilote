@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- L'adresse de l'interface est écrite en haut de la Configuration dès l'installation, avant de relier Gladys. Pour la
+  trouver, l'intégration demande à Gladys de chercher sur le réseau local (autorisation affichée à l'installation). Sans
+  réponse, la page dit quoi taper.
+
 ### Fixed
 
 - Relevés : un par quart d'heure, même quand des réglages sont changés entre-temps.

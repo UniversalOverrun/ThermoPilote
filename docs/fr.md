@@ -23,13 +23,16 @@ Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ### 1. Trouver le mot de passe et ouvrir l'interface
 
-![Pages Gladys : onglet Configuration, mot de passe, bouton Ouvrir, adresse de l'interface](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
+![Pages Gladys : onglet Configuration, mot de passe, adresse de l'interface](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
 
 1. Ouvre l'onglet **Configuration** de l'intégration.
 2. Un mot de passe d'interface a été créé : note-le ou change-le.
-3. Dans l'onglet **Supervision**, clique sur **Ouvrir**. Tu dois être sur le réseau de la maison et avoir ouvert
-   Gladys par son adresse locale. Depuis Gladys Plus, ce bouton mène à une mauvaise adresse.
-4. Une fois Gladys reliée, la bonne adresse est écrite en haut de la Configuration.
+3. L'adresse de l'interface est écrite en haut de cette page, dès l'installation. Ouvre-la depuis le réseau de la maison.
+4. Si l'adresse complète n'y est pas, tape l'adresse IP de ta Gladys suivie du numéro indiqué. Tu la trouves dans Gladys :
+   **Paramètres**, **Système**, « IP Hôte ».
+
+Le bouton **Ouvrir** de l'onglet Supervision marche seulement si tu as ouvert Gladys par son adresse locale. Depuis Gladys
+Plus, il mène à une mauvaise adresse.
 
 ### 2. Se connecter
 

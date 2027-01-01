@@ -210,6 +210,7 @@ export function createObserver({
   let quarter = null; // quart d'heure du dernier relevé
   let weather = { at: -Infinity, t: null };
   let port = null;
+  let near = null;
   let fresh = true; // aucun plan sur cette machine
   let copied = null; // dernière copie envoyée à Gladys : { at, plan }
   let host = { at: -Infinity, ip: null };
@@ -2064,6 +2065,10 @@ export function createObserver({
     setPort(found) {
       port = found;
     },
+    /** Adresse annoncée par Gladys sur le réseau : sert avant la liaison, ou si Gladys ne donne pas la sienne. */
+    setNear(found) {
+      near = found;
+    },
     snapshot() {
       const { ui_password: _hidden, ...shown } = config;
       for (const key of [
@@ -2114,7 +2119,8 @@ export function createObserver({
         ),
         linked: Boolean(access),
         // Adresse de l'interface sur le réseau de la maison, une fois l'adresse et le port connus.
-        site: host.ip && port ? `${host.ip}:${port}` : null,
+        site: (host.ip ?? near) && port ? `${host.ip ?? near}:${port}` : null,
+        port,
         account: access?.account ?? null,
         error,
         live: live && {

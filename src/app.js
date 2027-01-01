@@ -117,9 +117,29 @@ export async function createApp({
     observer.setPort(found.find((c) => c.name === 'interface')?.ports?.[0]?.host_port ?? null);
   }
 
+  /**
+   * L'adresse de la maison avant la liaison : Gladys s'annonce elle-même sur le réseau (mDNS), et fait la
+   * recherche à notre place. Plusieurs Gladys, ou aucune réponse : on ne devine pas.
+   */
+  const search = { at: -Infinity, tries: 0 };
+  async function findHome() {
+    if (observer.snapshot().site || search.tries >= 6 || Date.now() - search.at < 10 * 60e3) return;
+    search.at = Date.now();
+    search.tries += 1;
+    const found = await gladys.scanNetwork('mdns', { timeoutSeconds: 4 }).catch(() => []);
+    const homes = new Set(
+      (Array.isArray(found) ? found : [])
+        .filter((s) => s.txt?.includes('product=gladys'))
+        .flatMap((s) => (s.addresses ?? []).filter((a) => /^\d{1,3}(\.\d{1,3}){3}$/.test(a))),
+    );
+    if (homes.size !== 1) return;
+    observer.setNear([...homes][0]);
+    await status();
+  }
+
   async function status() {
     if (!gladys.connected) return;
-    if (!observer.snapshot().site) await findPort();
+    if (!observer.snapshot().port) await findPort();
     const s = observer.snapshot();
     const ok = s.linked && !s.error;
     const state = ok
@@ -132,15 +152,20 @@ export async function createApp({
       : s.linked
         ? { fr: s.error, en: 'Gladys cannot be read' }
         : {
-            fr: 'Ouvre l’interface (onglet Supervision) pour relier Gladys',
-            en: 'Open the interface (Supervision tab) to link Gladys',
+            fr: 'À faire : relier Gladys, dans l’interface',
+            en: 'To do: link Gladys, in the interface',
           };
     // Écrite ici parce que le bouton « Ouvrir » de Gladys se trompe depuis Gladys Plus.
-    const message =
-      ok && s.site
+    // Avant la liaison aussi : c'est là qu'on en a le plus besoin.
+    const message = s.site
+      ? {
+          fr: `${state.fr}.\nInterface, sur le réseau de la maison : http://${s.site}`,
+          en: `${state.en}.\nInterface, on your home network: http://${s.site}`,
+        }
+      : s.port
         ? {
-            fr: `${state.fr}.\nInterface, sur le réseau de la maison : http://${s.site}`,
-            en: `${state.en}.\nInterface, on your home network: http://${s.site}`,
+            fr: `${state.fr}.\nSur le réseau de la maison, tape l’adresse IP de ta Gladys suivie de :${s.port}. Elle est dans Gladys : Paramètres, Système, « IP Hôte ». Tu peux aussi essayer http://gladys.local:${s.port}`,
+            en: `${state.en}.\nOn your home network, type the IP address of your Gladys followed by :${s.port}. It is in Gladys: Settings, System. You can also try http://gladys.local:${s.port}`,
           }
         : state;
     const key = `${ok}${message.fr}`;
@@ -171,7 +196,11 @@ export async function createApp({
       .backUp((copie) => gladys.setConfig({ copie }))
       .catch((e) => log.warn(`Copie non gardée dans Gladys : ${e.message}`));
   });
-  observer.onChange(() => status().catch((e) => log.warn(`État non envoyé : ${e.message}`)));
+  observer.onChange(() =>
+    status()
+      .then(findHome)
+      .catch((e) => log.warn(`État non envoyé : ${e.message}`)),
+  );
 
   async function applyConfig(raw) {
     const before = observer.config.ui_password;
@@ -207,6 +236,8 @@ export async function createApp({
         relayReady = true;
       }
       await status();
+      // Sans attendre : la recherche dure quelques secondes.
+      findHome().catch((e) => log.warn(`Adresse de la maison pas trouvée : ${e.message}`));
     } catch (error) {
       log.error(`Mise en route incomplète : ${error.message}`);
     }

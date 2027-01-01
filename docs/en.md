@@ -36,13 +36,17 @@ Follow the numbers on each picture. The home shown is an example. The interface 
 
 ### 1. Find the password and open the interface
 
-![Gladys pages: Configuration tab, password, Open button, address](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
+![Gladys pages: Configuration tab, password, address](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/ouvrir.png)
 
 1. Open the **Configuration** tab of the integration.
 2. An interface password has been created: write it down or change it.
-3. In the **Supervision** tab, click **Open**. You must be on your home network and have opened Gladys through its
-   local address. Through Gladys Plus, this button leads to a wrong address.
-4. Once Gladys is linked, the right address is shown at the top of the Configuration tab.
+3. The address of the interface is shown at the top of this page, right after the installation. Open it from your home
+   network.
+4. If the full address is missing, type the IP address of your Gladys followed by the number shown. It is in Gladys:
+   **Settings**, **System**.
+
+The **Open** button of the Supervision tab only works if you opened Gladys through its local address. Through Gladys Plus,
+it leads to a wrong address.
 
 ### 2. Sign in
 

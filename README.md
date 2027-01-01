@@ -114,8 +114,8 @@ consigne, fenêtre, et les moments où il a chauffé depuis 24 h.
 Il faut Gladys 5.3 ou plus récent.
 
 1. Dans Gladys, page Intégrations, cherche « Thermopilote » et installe-le.
-2. Ouvre l'interface depuis l'onglet Supervision, sur le réseau de la maison. Son mot de passe est dans
-   la Configuration.
+2. Ouvre l'interface depuis le réseau de la maison. Son adresse et son mot de passe sont dans l'onglet
+   Configuration.
 3. Relie Gladys, dessine ta maison et choisis l'appareil de chaque radiateur et de chaque capteur.
 4. Laisse-la observer quelques jours.
 5. Désactive tes anciennes scènes de chauffage, puis coche « Commander les appareils ».
