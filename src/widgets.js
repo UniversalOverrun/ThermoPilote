@@ -664,7 +664,7 @@ const direct = (s) => {
         : [
             {
               type: 'value',
-              label: T('Reste maison', 'Rest of home'),
+              label: T('Autres usages', 'Other uses'),
               value: `≈ ${watts(power.other).slice(0, -2)}`,
               unit: 'W',
             },

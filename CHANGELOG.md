@@ -6,6 +6,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Carte « En direct » : « Reste maison » devient « Autres usages ».
+
 ## [0.1.39] - 2027-01-01
 
 ### Added
