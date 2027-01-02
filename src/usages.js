@@ -11,6 +11,8 @@ export const ACTIVITIES = {
   work: { label: 'Travailler', mode: 'Confort', auto: '08:30-12:00, 13:30-18:00', days: 'week' },
   wash: { label: 'Se laver', mode: 'Confort', auto: '06:30-09:00, 18:30-22:00' },
 };
+/** Modes qu'une plage peut demander, à leur place dans les températures d'une pièce. */
+export const SLOT_MODES = ['Confort', 'Nuit', 'Éco'];
 export const DAYS = ['all', 'week', 'end'];
 const STEP = 5 * MIN;
 const LONGEST = 240; // minutes d'avance au plus
@@ -22,7 +24,7 @@ const PAUSE = { man: 180, auto: 360 }; // minutes
 /** Plages et jours d'une activité. Dormir suit l'horaire de nuit, vivre le reste du temps. */
 export function hoursOf(use, nightRanges) {
   if (use.how === 'man') {
-    const ranges = parseRanges(use.h.map((slot) => slot.join('-')).join(','));
+    const ranges = parseRanges(use.h.map(([from, to]) => `${from}-${to}`).join(','));
     if (ranges.length) return { ranges, days: use.days };
   }
   const known = ACTIVITIES[use.act];
@@ -34,6 +36,21 @@ export function hoursOf(use, nightRanges) {
     ranges: sorted.map((r, i) => ({ from: r.to, to: sorted[(i + 1) % sorted.length].from })),
     days: 'all',
   };
+}
+
+/**
+ * Une activité dont les plages ne demandent pas toutes le même mode : une part par mode, avec ses seules plages.
+ * Les autres restent entières.
+ */
+function byMode(use) {
+  const usual = ACTIVITIES[use.act].mode;
+  const own = use.how === 'man' ? use.h.filter(([a, b]) => parseRanges(`${a}-${b}`).length) : [];
+  const modes = [...new Set(own.map((slot) => slot[2] ?? usual))];
+  if (!modes.length) return [{ part: use, mode: usual }];
+  return modes.map((mode) => ({
+    mode,
+    part: { ...use, h: own.filter((slot) => (slot[2] ?? usual) === mode) },
+  }));
 }
 
 /** Heures estimées de chaque activité, pour les afficher et servir de départ à un choix manuel. */
@@ -137,7 +154,7 @@ export function learnWords(rooms, words) {
 }
 
 /** Nombre de lettres à changer pour passer d'un mot à l'autre. */
-function distance(a, b) {
+export function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i += 1) {
     const next = [i];
@@ -261,10 +278,11 @@ export function roomMode({
   let anyone = false;
   const known = [];
   const missing = new Map();
-  for (const [index, use] of uses.entries()) {
-    const { label, mode } = ACTIVITIES[use.act];
+  const parts = uses.flatMap((use, index) => byMode(use).map((own) => ({ ...own, index })));
+  for (const { index, mode, part: use } of parts) {
+    const { label } = ACTIVITIES[use.act];
     const hours = hoursOf(use, config.nightRanges);
-    const target = use.t ?? room.t[mode === 'Nuit' ? 1 : 0];
+    const target = use.t ?? room.t[SLOT_MODES.indexOf(mode)];
     const own = { mode, act: use.act, use: index, t: use.t ?? null, target };
     const who = use.who.length ? people.filter((p) => use.who.includes(p.id)) : people;
     const here = who.filter((p) => p.in);
@@ -297,7 +315,8 @@ export function roomMode({
         : Math.min(LONGEST, Math.max(5, temp == null ? 30 : ((target - temp) / rate) * 60));
     // Une chauffe lancée en avance va jusqu'au bout : la pièce monte, l'avance nécessaire diminue, et le
     // radiateur s'arrêterait puis repartirait plusieurs fois.
-    const kept = started?.use === index ? (started.at + MOVES - now) / MIN : 0;
+    const same = started?.use === index && (started.mode ?? mode) === mode;
+    const kept = same ? (started.at + MOVES - now) / MIN : 0;
     const ahead = Math.max(lead, kept);
     // Heure de départ choisie d'après les prix : elle vaut pour ce qui sert dès l'arrivée.
     const first = !present && early ? early.at + 15 * MIN : -Infinity;
@@ -312,7 +331,7 @@ export function roomMode({
         ...own,
         why: `${label} vers ${clock(start)} : chauffage lancé en avance`,
         early: true,
-        started: { use: index, at: start },
+        started: { use: index, mode, at: start },
       });
       break;
     }

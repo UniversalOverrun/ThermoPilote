@@ -1,6 +1,8 @@
 // Cartes du tableau de bord. Boutons de mode visibles seulement en gestion manuelle.
 import { money } from './argent.js';
 import { placeName } from './cartes.js';
+import { pieceOf } from './appareil.js';
+import { distance } from './usages.js';
 import { restartWhy } from './absence.js';
 import { SURPRISES, surpriseStart } from './imprevu.js';
 import { holdable, untilText } from './consigne.js';
@@ -1202,18 +1204,33 @@ const tankCard = (house, card) => {
   const tank = card === 'wh' ? { id: 'wh', ...house.wh } : house.tanks?.find((t) => t.id === card);
   return tank && { id: tank.id, name: tank.name ?? WATER_CARD.name };
 };
-export function cardRoom(house, { card = '1', room: name } = {}) {
+/** La pièce ou le chauffe-eau qui porte ce nom, même abrégé ou avec une petite faute. */
+const named = (house, name) => {
+  const wanted = plain(name);
+  const all = [
+    ...house.rooms,
+    ...['wh', ...(house.tanks ?? []).map((t) => t.id)].map((id) => tankCard(house, id)),
+  ].map((r) => ({ r, text: plain(typeof r.name === 'string' ? r.name : r.name.fr) }));
+  const only = (list) => (list.length === 1 ? list[0].r : undefined);
+  const near = (limit) => all.filter(({ text }) => distance(text, wanted) <= limit);
+  return (
+    all.find(({ text }) => text === wanted)?.r ??
+    only(all.filter(({ text }) => text.startsWith(wanted))) ??
+    only(near(1)) ??
+    (wanted.length >= 6 ? only(near(2)) : undefined)
+  );
+};
+export function cardRoom(house, { card = '1', room: name, device } = {}) {
+  const piece = pieceOf(device);
+  if (piece)
+    return /^wh\d?$/.test(piece) ? tankCard(house, piece) : house.rooms.find((r) => r.id === piece);
   if (/^wh\d?$/.test(house.cards[card] ?? '')) return tankCard(house, house.cards[card]);
   const chosen = house.rooms.find((r) => r.id === house.cards[card]);
   if (chosen) return chosen;
   const wanted = plain(name);
   if (!CARDS.includes(card) && !wanted)
     return /^wh\d?$/.test(card) ? tankCard(house, card) : house.rooms.find((r) => r.place === card);
-  if (wanted) {
-    const same = house.rooms.find((r) => plain(r.name) === wanted);
-    const close = house.rooms.filter((r) => plain(r.name).startsWith(wanted));
-    return same ?? (close.length === 1 ? close[0] : undefined);
-  }
+  if (wanted) return named(house, name);
   const heated = house.rooms.filter((r) => itemsOf(house, r, 'heater').length);
   const rest = house.rooms.filter((r) => !heated.includes(r));
   return [...heated, ...rest][Number(card) - 1];
@@ -2118,6 +2135,27 @@ const room = withLive((s, { settings }, observer) => {
         ? settings.card
         : '1';
   const found = cardRoom(s.house, { ...settings, card });
+  const typed = pieceOf(settings?.device) ? '' : (settings?.room ?? '').trim();
+  const list = s.house.rooms.map((r) => r.name).join(', ');
+  if (!found && s.house.rooms.length && (settings?.device || typed))
+    return {
+      components: [
+        {
+          type: 'text',
+          variant: 'body',
+          text: T(
+            cut(
+              `${typed ? `Aucune pièce « ${typed} »` : 'Cette pièce n’existe plus'}. Modifie la carte et choisis : ${list}.`,
+              300,
+            ),
+            cut(
+              `${typed ? `No room "${typed}"` : 'This room is gone'}. Edit the card: ${list}.`,
+              300,
+            ),
+          ),
+        },
+      ],
+    };
   const place = placeName(card);
   if (!found && /^wh\d$/.test(card))
     return {

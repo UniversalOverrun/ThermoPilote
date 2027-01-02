@@ -1279,7 +1279,7 @@
                   .map((q) => esc(q.name))
                   .join(' ni ')
               : ''
-          }</small>${D.places?.[r.id] ? `<small>Sur les cartes de Gladys : <b>${esc(D.places[r.id])}</b></small>` : ''}${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
+          }</small>${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
  <div class="st t"><b>Température</b>${
    e.t == null
      ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>'
@@ -1413,19 +1413,26 @@
       };
       const use = (r, k, u, j) => {
         const p = `rooms.${k}.uses.${j}.`,
-          at = k + ':' + j;
+          at = k + ':' + j,
+          usual = u.act === 'sleep' ? 'Nuit' : 'Confort',
+          modes = [...new Set(u.how === 'man' ? u.h.map((slot) => slot[2] ?? usual) : [usual])],
+          // Une seule température à rappeler si toutes les plages ont le même mode.
+          empty =
+            modes.length === 1
+              ? { t: r.t[MODES.indexOf(modes[0])], text: `celle du mode ${modes[0]}` }
+              : { t: '', text: 'celle du mode de chaque plage' };
         return `<div class="st t" style="padding-bottom:12px;border-bottom:1px solid var(--line)"><div class="row"><select id="${p}act" data-s="${p}act" aria-label="Activité, ${esc(r.name)}">${Object.entries(
           ACTS,
         )
           .map(([v, [l]]) => `<option value="${v}" ${u.act === v ? 'selected' : ''}>${l}</option>`)
           .join(
             '',
-          )}</select>${btn('rmuse:' + at, 'Retirer')}</div><div class="row" role="group" aria-label="Qui">${btn('who:' + at + ':', 'Tout le monde', !u.who.length)}${S.people.map((q) => btn('who:' + at + ':' + q.id, esc(q.name), u.who.includes(q.id))).join('')}</div><div class="row">${btn('uhow:' + at + ':auto', 'Horaires estimés', u.how === 'auto')}${btn('uhow:' + at + ':man', 'Horaires choisis', u.how === 'man')}</div>${r.fix ? '' : `<label class="row">Température<input type="number" style="width:90px" id="${p}t" data-s="${p}t" data-num data-none min="5" max="25" step="0.5" placeholder="${r.t[u.act === 'sleep' ? 1 : 0]}" value="${u.t ?? ''}">°C<small>Vide : celle du mode ${u.act === 'sleep' ? 'Nuit' : 'Confort'}</small></label>`}${
+          )}</select>${btn('rmuse:' + at, 'Retirer')}</div><div class="row" role="group" aria-label="Qui">${btn('who:' + at + ':', 'Tout le monde', !u.who.length)}${S.people.map((q) => btn('who:' + at + ':' + q.id, esc(q.name), u.who.includes(q.id))).join('')}</div><div class="row">${btn('uhow:' + at + ':auto', 'Horaires estimés', u.how === 'auto')}${btn('uhow:' + at + ':man', 'Horaires choisis', u.how === 'man')}</div>${r.fix ? '' : `<label class="row">Température<input type="number" style="width:90px" id="${p}t" data-s="${p}t" data-num data-none min="5" max="25" step="0.5" placeholder="${empty.t}" value="${u.t ?? ''}">°C<small>${u.t == null ? `Vide : ${empty.text}` : 'Passe avant la température du mode'}</small></label>`}${
           u.how === 'man'
             ? `${u.h
                 .map(
-                  ([a, b], n) =>
-                    `<div class="row"><input type="time" aria-label="Début ${n + 1}" id="${p}h.${n}.0" data-s="${p}h.${n}.0" value="${a}">à<input type="time" aria-label="Fin ${n + 1}" id="${p}h.${n}.1" data-s="${p}h.${n}.1" value="${b}">${btn(`udel:${at}:${n}`, 'Retirer')}${a === b ? '<small>Début et fin identiques : plage ignorée</small>' : ''}</div>`,
+                  ([a, b, mode = usual], n) =>
+                    `<div class="row"><input type="time" aria-label="Début ${n + 1}" id="${p}h.${n}.0" data-s="${p}h.${n}.0" value="${a}">à<input type="time" aria-label="Fin ${n + 1}" id="${p}h.${n}.1" data-s="${p}h.${n}.1" value="${b}">${r.fix ? '' : `<select id="${p}h.${n}.2" data-s="${p}h.${n}.2" aria-label="Mode de la plage ${n + 1}">${['Confort', 'Éco', 'Nuit'].map((m) => `<option ${m === mode ? 'selected' : ''}>${m}</option>`).join('')}</select>`}${btn(`udel:${at}:${n}`, 'Retirer')}${a === b ? '<small>Début et fin identiques : plage ignorée</small>' : ''}</div>`,
                 )
                 .join(
                   '',
@@ -1438,7 +1445,9 @@
                   ([v, l]) =>
                     `<option value="${v}" ${u.days === v ? 'selected' : ''}>${l}</option>`,
                 )
-                .join('')}</select></div>`
+                .join(
+                  '',
+                )}</select></div>${modes.length > 1 ? '<small>Si deux plages se recouvrent, le Confort passe devant, puis la plus chaude.</small>' : ''}`
             : `<small>Estimation : ${ACTS[u.act][1]}, quand la personne est à la maison. Pour changer ces heures, touche « Horaires choisis ».</small>`
         }</div>`;
       };

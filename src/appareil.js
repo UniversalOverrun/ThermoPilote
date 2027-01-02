@@ -31,6 +31,29 @@ export function describeDevice(gladys) {
   };
 }
 
+/**
+ * Un appareil par pièce et par chauffe-eau, sans mesure : Gladys ne sait proposer de vrais noms dans les réglages
+ * d'une carte qu'à partir des appareils de l'intégration. L'utilisateur les ajoute s'il veut.
+ */
+const PIECE = `${ID}:piece:`;
+export const describeRooms = (gladys, house) =>
+  [
+    ...house.rooms.map((r) => ({ id: r.id, name: r.name })),
+    { id: 'wh', name: house.wh?.name ?? 'Chauffe-eau' },
+    ...(house.tanks ?? []).map((t) => ({ id: t.id, name: t.name })),
+  ].map(({ id, name }) => ({
+    name,
+    external_id: gladys.externalId(`${PIECE}${id}`),
+    model: 'Pour les cartes du tableau de bord',
+    features: [],
+  }));
+/** Pièce choisie dans une carte, d'après son appareil. null : aucune, ou l'appareil général. */
+export const pieceOf = (device) => {
+  const text = String(device ?? '');
+  const at = text.indexOf(`:${PIECE}`);
+  return at < 0 ? null : text.slice(at + PIECE.length + 1);
+};
+
 /** Par où passent les lectures, et si quelque chose empêche de bien décider. */
 export function connection(snapshot) {
   const { linked, error, live, now } = snapshot;
@@ -54,19 +77,30 @@ export function connection(snapshot) {
   };
 }
 
-export function createDevice(gladys) {
+export function createDevice(gladys, house) {
   let last = '';
+  let listed = '';
+  const list = async () => {
+    const all = [describeDevice(gladys), ...describeRooms(gladys, house())];
+    const key = JSON.stringify(all);
+    if (key === listed) return;
+    await gladys.publishDiscoveredDevices(all);
+    listed = key;
+  };
   return {
     /** À chaque connexion, et quand l’utilisateur crée l'appareil : tout renvoyer. */
     async announce() {
       last = '';
-      await gladys.publishDiscoveredDevices([describeDevice(gladys)]);
+      listed = '';
+      await list();
     },
     forget() {
       last = '';
     },
     async publish(snapshot) {
       const external_id = gladys.externalId(ID);
+      // Une pièce ajoutée ou renommée.
+      if (gladys.connected && listed) await list();
       if (!gladys.connected || !gladys.devices.some((d) => d.external_id === external_id)) return;
       const badge = connection(snapshot);
       const key = JSON.stringify(badge);

@@ -174,7 +174,8 @@ absences. Les rayures sont la préchauffe. « Demain » montre le jour suivant. 
 
 En dessous, dis à quoi sert chaque pièce : dormir, se laver, cuisiner, travailler…
 
-- Les **horaires** sont estimés. « Horaires choisis » part de ces heures, que tu peux changer, avec jusqu'à 6 plages.
+- Les **horaires** sont estimés. « Horaires choisis » part de ces heures, que tu peux changer, avec jusqu'à 6 plages. Chaque
+  plage a son mode : Confort, Éco ou Nuit. Si deux plages se recouvrent, le Confort passe devant, puis la plus chaude.
 - Une activité peut avoir **sa propre température**. Vide, celle du mode s'applique.
 - **Mode fixe** : la pièce reste en Confort, Nuit, Éco ou Hors-gel tant que quelqu'un est là. Sinon elle passe en
   Absence.
@@ -284,8 +285,12 @@ Cette page contient trois fois la carte **Une pièce ou le chauffe-eau**, régl�
 Il y a aussi **Au fil du temps**, **Anneau heures creuses et pleines** et **Trois anneaux du jour**. Le coût s'affiche si
 tes prix sont saisis.
 
-Si tu as plusieurs chambres ou toilettes, l'onglet **Réglages** de l'interface dit laquelle est « Chambre 1 »,
-« Chambre 2 »… Ce nom ne change pas quand tu ajoutes ou renommes une pièce.
+Pour choisir la pièce, deux façons au choix dans la roue dentée de la carte :
+
+- **Pièce à afficher** : la liste de tes vraies pièces. À faire une fois avant : dans Gladys, ouvre Thermopilote, page **Découverte**, et ajoute chaque pièce. Elle devient un petit appareil sans mesure, à son nom ;
+- **Ou écris son nom** : rien à préparer, et les petites fautes sont acceptées.
+
+Les cartes posées avant la version 0.1.61 continuent de marcher sans rien changer.
 
 ### Exemple : une page de consommation
 

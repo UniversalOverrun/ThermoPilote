@@ -582,6 +582,42 @@ test('mode par pièce : occupants, activité et horaires', () => {
       minute,
     );
   assert.equal(run('2026-12-30T08:30', work('all'), { temps }).salon.mode, 'Éco');
+  // Un mode par plage : sans choix, celui de l'activité. Deux plages en même temps : le Confort passe devant.
+  const mixed = (over = {}) => ({
+    salon: [
+      use('live', {
+        how: 'man',
+        h: [
+          ['08:00', '12:00'],
+          ['11:00', '15:00', 'Éco'],
+          ['15:00', '18:00', 'Nuit'],
+          ['18:00', '20:00', 'Confort'],
+        ],
+        ...over,
+      }),
+    ],
+  });
+  const warm = { temps: { salon: { t: 19 }, cuisine: { t: 18 }, chambre: { t: 18 } } };
+  const modeAt = (time) => run(`2026-12-30T${time}`, mixed(), warm).salon.mode;
+  assert.deepEqual(['09:00', '11:30', '13:00', '16:00', '19:00'].map(modeAt), [
+    'Confort',
+    'Confort',
+    'Éco',
+    'Nuit',
+    'Confort',
+  ]);
+  // La plage Confort du soir est chauffée en avance, pendant la plage Nuit.
+  const ahead = run('2026-12-30T17:10', mixed(), { temps }).salon;
+  assert.equal(ahead.mode, 'Confort');
+  assert.match(ahead.why, /vers 18h00/);
+  // Une température tapée passe avant celle du mode.
+  assert.equal(run('2026-12-30T13:00', mixed({ t: 20 }), warm).salon.t, 20);
+  const kept = normalizeHouse({
+    ...maison(),
+    rooms: [{ ...maison().rooms[0], ...{ uses: mixed().salon } }],
+  });
+  assert.deepEqual(kept.rooms[0].uses[0].h[1], ['11:00', '15:00', 'Éco']);
+  assert.deepEqual(kept.rooms[0].uses[0].h[0], ['08:00', '12:00']);
   // Une nuit de semaine commencée le vendredi continue le samedi matin.
   const sleep = { chambre: [use('sleep', { how: 'man', h: [['22:00', '07:00']], days: 'week' })] };
   assert.equal(run('2027-01-02T03:00', sleep).chambre.mode, 'Nuit');

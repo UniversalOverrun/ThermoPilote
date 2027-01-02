@@ -21,10 +21,14 @@ Les changements visibles de Thermopilote. Le format suit
 - Carte d'une pièce : température à taper, avec le bouton « Température ou mode ».
 - Consommation d'une pièce : boutons « Jour précédent », « Jour suivant », « 7 jours » et « 30 jours ». La carte revient seule
   à aujourd'hui au bout d'une heure.
+- Activités d'une pièce : Confort, Éco ou Nuit pour chaque plage horaire. Sans choix, rien ne change.
 - Habitudes de présence : la grille de toute la maison ou celle d'une seule personne, chacune avec sa couleur. Toucher une
   case donne son détail, et une légende explique les couleurs.
 
 ### Changed
+
+- Carte d'une pièce : la liste « Chambre 1, Chambre 2… » laisse la place à tes vraies pièces, ajoutées une fois dans la page
+  Découverte, ou à leur nom écrit à la main. Les cartes déjà posées ne changent pas.
 
 - Chauffe-eau : ses phrases, « Signaler un imprévu » et ses réglages ne sont plus que sur sa carte.
 - Chauffe-eau : « Automatique » ou « Manuel » pour le temps de chauffe et la puissance, à la place de « 0 = automatique ». La

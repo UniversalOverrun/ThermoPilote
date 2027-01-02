@@ -136,7 +136,7 @@ heating ahead of time. "Demain" shows tomorrow. An open window or a change by ha
 means Thermopilote was stopped.
 
 Below, say what each room is for: sleeping, washing, cooking, working… The hours are estimated, or replaced by your own, up to
-6 time slots. Each activity can have its own temperature. A room can also keep the same mode while someone is home; it
+6 time slots, each in Comfort, Eco or Night mode. If two slots overlap, Comfort wins, then the warmest. Each activity can have its own temperature. A room can also keep the same mode while someone is home; it
 switches to away when everyone leaves.
 
 ### Températures
@@ -218,7 +218,7 @@ This page holds the **One room or the water heater** card three times, set to th
    days, or show the last 7 or 30 days;
 3. type **energy use** with bars over 14 days.
 
-With several bedrooms, the **Réglages** tab of the interface tells which one is "Bedroom 1", "Bedroom 2"…
+To pick the room, open the card settings and use either **Room to show** (add each room once from the Discovery page of Thermopilote in Gladys: it becomes a small device with no measurements) or **Or type its name**, which accepts small typos. Cards placed before version 0.1.61 keep working.
 
 ### Example: an energy page
 

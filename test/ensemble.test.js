@@ -321,6 +321,14 @@ test('carte « Une pièce » : la pièce se choisit dans une liste sur la carte'
   assert.equal((await card({ card: 'kitchen1' })).title, 'Cuisine');
   assert.equal((await card({ card: 'kitchen1' })).list, undefined);
   assert.equal((await card({ card: 'bedroom1', room: 'CUIS' })).title, 'Cuisine');
+  // La liste de Gladys donne l'appareil de la pièce. Elle passe devant le nom, qui accepte une petite faute.
+  const piece = (id) => `ext:gladys:thermopilote:piece:${id}`;
+  assert.equal((await card({ device: piece('chambre'), room: 'Salon' })).title, 'Chambre');
+  assert.equal((await card({ device: piece('wh') })).title, 'Chauffe-eau');
+  assert.match((await card({ device: piece('grenier') })).text, /n’existe plus.*Salon, Cuisine/s);
+  assert.equal((await card({ room: 'Cuisne' })).title, 'Cuisine');
+  assert.equal((await card({ room: 'chauffe eau' })).title, 'Chauffe-eau');
+  assert.match((await card({ room: 'Grenier' })).text, /Aucune pièce « Grenier »/);
   assert.match(
     (await card({ card: 'bedroom7' })).text,
     /Aucune pièce « Chambre 7 »\.\n.*Chambre 1 = /,
@@ -549,8 +557,11 @@ test('panne de Gladys : la dernière photo reste, avec une erreur visible', asyn
 });
 
 test('appareil Thermopilote : mesures et badge', async () => {
-  const [device] = gladys.fake.discoveredDevices;
+  const [device, ...rooms] = gladys.fake.discoveredDevices;
   assert.equal(device.name, 'Thermopilote');
+  // Un appareil sans mesure par pièce, pour la liste des cartes.
+  assert.ok(rooms.some((d) => /:piece:salon$/.test(d.external_id) && d.name === 'Salon'));
+  assert.ok(rooms.every((d) => d.features.length === 0));
   assert.equal(gladys.fake.transports.length, 0);
   await gladys.fake.deviceCreated(device);
   const badge = () => gladys.fake.transports.at(-1);

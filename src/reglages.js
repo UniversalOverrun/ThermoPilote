@@ -5,7 +5,7 @@ import { formatRanges, parseRanges } from './temps.js';
 import { givePlaces } from './cartes.js';
 import { SUN_USES } from './soleil.js';
 import { LOOKS } from './styles.js';
-import { ACTIVITIES, DAYS, ROOM_TYPES } from './usages.js';
+import { ACTIVITIES, DAYS, ROOM_TYPES, SLOT_MODES } from './usages.js';
 
 export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
 export const FIXED = ['', 'Confort', 'Nuit', 'Éco', 'Hors-gel'];
@@ -165,10 +165,17 @@ function slots({ h, a, b, how }) {
     : how === 'man' || a !== '18:00' || b !== '22:00'
       ? [[a, b]]
       : [];
-  return all
-    .slice(0, 6)
-    .map((slot) => [hour(slot?.[0], null), hour(slot?.[1], null)])
-    .filter(([from, to]) => from && to);
+  return (
+    all
+      .slice(0, 6)
+      // Le mode de la plage, s'il est choisi. Sans lui, celui de l'activité.
+      .map((slot) => [
+        hour(slot?.[0], null),
+        hour(slot?.[1], null),
+        ...(SLOT_MODES.includes(slot?.[2]) ? [slot[2]] : []),
+      ])
+      .filter(([from, to]) => from && to)
+  );
 }
 
 export const emptyHouse = () => ({

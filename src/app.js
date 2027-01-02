@@ -186,7 +186,7 @@ export async function createApp({
     status.last = key;
     await gladys.setConnectionStatus(ok, message);
   }
-  const device = createDevice(gladys);
+  const device = createDevice(gladys, () => observer.house);
   const badge = () =>
     device
       .publish(observer.snapshot())
