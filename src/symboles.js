@@ -2,9 +2,18 @@
 const r1 = (v) => Math.round(v * 10) / 10;
 
 const FLAME = 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z';
-/** Flamme pleine et orange : ça chauffe. Vide et grise : éteint. (x, y) : coin en haut à gauche. */
-export const flame = (on, x, y, size) =>
-  `<g data-flame="${on ? 'on' : 'off'}" transform="translate(${r1(x)} ${r1(y)}) scale(${r1((size / 24) * 100) / 100})"><path d="${FLAME}" fill="${on ? '#ff7a1a' : 'none'}" stroke="${on ? '#e85d04' : '#84909a'}" stroke-width="${on ? 1.4 : 2.2}" stroke-linejoin="round"/></g>`;
+// État de la flamme : [remplissage, contour, épaisseur].
+const FLAMES = {
+  on: ['#ff7a1a', '#e85d04', 1.4],
+  wait: ['none', '#ff7a1a', 2.6],
+  off: ['none', '#84909a', 2.2],
+};
+/**
+ * Pleine et orange (`on`) : ça chauffe. Contour orange (`wait`) : allumé, mais aucune consommation mesurée.
+ * Contour gris (`off`) : éteint. (x, y) : coin en haut à gauche.
+ */
+export const flame = (state, x, y, size) =>
+  `<g data-flame="${state}" transform="translate(${r1(x)} ${r1(y)}) scale(${r1((size / 24) * 100) / 100})"><path d="${FLAME}" fill="${FLAMES[state][0]}" stroke="${FLAMES[state][1]}" stroke-width="${FLAMES[state][2]}" stroke-linejoin="round"/></g>`;
 
 // Par ordre d'importance : [couleur, dessin au trait dans un carré de 24, épaisseur, sens].
 export const SIGNS = {

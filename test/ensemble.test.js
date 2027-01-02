@@ -475,8 +475,11 @@ test('changer d’onglet sur une carte ne fait pas redessiner les autres, un ré
   const asked = new Set();
   gladys.requestWidgetRefresh = (key) => asked.add(key);
   try {
-    await new Promise((r) => setTimeout(r, 3200));
-    asked.clear();
+    // Les essais d'avant lisent des cartes sans demander leur image : Thermopilote les redonne quelques fois.
+    do {
+      asked.clear();
+      await new Promise((r) => setTimeout(r, 3200));
+    } while (asked.size);
     const press = (key, values) =>
       gladys.fake.widgetAction('reglages', key, {}, { values }).then((r) => r.success);
     assert.equal(await press('onglet', { tab: 'energie' }), true);

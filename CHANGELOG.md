@@ -6,7 +6,15 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
-### Corrigé
+### Changed
+
+- Troisième flamme, seulement le contour en orange : le chauffage est allumé, mais aucune consommation n'est encore mesurée.
+  Avant, la flamme restait grise, comme éteinte. Même symbole sur le cadran et sur la maison.
+
+### Fixed
+
+- Boutons et températures des cartes : la réponse part tout de suite, sans attendre la lecture de Gladys ni l'ordre au
+  contacteur, qui suit aussitôt.
 
 - Une image refusée par Gladys revient toute seule en quelques secondes, quelle que soit la cause. Avant, le cadre
   restait vide jusqu'au prochain changement.

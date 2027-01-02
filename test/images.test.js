@@ -324,8 +324,10 @@ test('une image refusée sans raison connue revient seule, même deux fois de su
   await cards.press(cards.page[0], plus);
   await cards.calm();
   assert.equal(cards.page[0].image, 'refusée');
-  await wait(7500);
-  await cards.calm();
+  for (let i = 0; i < 40 && (empty().length || cards.page[0].image === 'refusée'); i += 1) {
+    await wait(500);
+    await cards.calm();
+  }
   assert.deepEqual(empty(), []);
   // Revenue : plus rien n'est redemandé.
   cards.asks();

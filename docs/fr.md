@@ -159,6 +159,7 @@ Les symboles sont les mêmes ici, sur la carte Maison et sur la carte de la piè
 | Symbole                  | Ce qu'il veut dire                                                                   |
 | ------------------------ | ------------------------------------------------------------------------------------ |
 | Flamme orange            | Le radiateur chauffe vraiment.                                                       |
+| Contour orange, vide     | Allumé, mais rien n'est consommé : la mesure n'est pas encore là, ou il s'est coupé. |
 | Flamme grise, vide       | Le radiateur est éteint.                                                             |
 | Rond rouge, « ! »        | Chauffage à vérifier : regarde l'onglet **Journal**.                                 |
 | Rond bleu, fenêtre       | Fenêtre ouverte : la pièce ne chauffe pas.                                           |
@@ -167,6 +168,9 @@ Les symboles sont les mêmes ici, sur la carte Maison et sur la carte de la piè
 | Rond orange foncé, pile  | Pile du capteur faible.                                                              |
 | Rond violet, trois ondes | Autre chose chauffe la pièce : appoint, sèche-linge, soleil. L'apprentissage attend. |
 | Rond orange, flèche      | Préchauffe avant une arrivée.                                                        |
+
+Un radiateur sans aucune mesure de puissance garde la flamme pleine tant que son contacteur est allumé : c'est tout ce que
+Thermopilote peut savoir.
 
 Tu peux changer la température de trois façons :
 
@@ -406,7 +410,7 @@ tes prix sont saisis.
 
 ![Six cartes d'une chambre, avec des symboles différents](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-symboles.jpg)
 
-Ils sont à droite du cadran, et les mêmes que sur la maison : flamme orange, flamme grise, fenêtre ouverte, autre chaleur,
+Ils sont à droite du cadran, et les mêmes que sur la maison : flamme orange, contour orange, flamme grise, fenêtre ouverte, autre chaleur,
 préchauffe, arrêt forcé, chauffage à vérifier, capteur muet, pile faible. Le tableau complet est dans la partie 5, onglet
 **Maison**.
 
