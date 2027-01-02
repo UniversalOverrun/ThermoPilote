@@ -140,6 +140,11 @@ Tick « Bouche de VMC » for rooms with an air extraction vent: the estimated te
 
 #### Power measurement
 
+![Devices tab: the switch (1), and the clamp that measures (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/mesure-separee.png)
+
+1. First pick the device that **drives** the heater.
+2. In **Mesure de puissance**, pick the one that **measures**. Leave it empty for automatic.
+
 Under each heater, **Mesure de puissance** is set to « Automatique »: when the driving device also measures, they are linked.
 You can pick **another device** instead (a clamp, a breaker, a separate module), or **Aucune mesure** (none) when the reading
 is wrong. One measurement serves one device only.
@@ -158,10 +163,21 @@ A plain contactor is enough. Type the power of the heater, written on its label,
 
 #### Measure a device without controlling it
 
+![Measured only devices: name (1), measurement (2), add (3)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/mesure-seulement.png)
+
+1. Name the device.
+2. Pick the plug or breaker that measures it.
+3. Add another one with **Ajouter un appareil à mesurer**.
+
 At the bottom of the tab, **Appareils à mesurer seulement**: a computer, a fridge, a washing machine on a measuring plug. Its
 power and energy use show in the **Énergie** tab. Thermopilote never switches it. Up to 20 devices.
 
 #### A pilot wire
+
+![Energy tab, pilot wire heater: who sets the temperature (1), when it must not heat (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/fil-pilote.png)
+
+1. Choose who sets the temperature.
+2. Choose the order sent when it must not heat.
 
 Pick the pilot wire module instead of a switch, then choose in the **Énergie** tab who sets the temperature:
 
@@ -173,6 +189,11 @@ Pick the pilot wire module instead of a switch, then choose in the **Énergie** 
 
 #### A smart thermostat
 
+![Energy tab, smart thermostat: manual power (1), watts (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/thermostat-connecte.png)
+
+1. With no power measurement, set **Puissance** to Manuelle.
+2. Type the watts of the heater, written on its label.
+
 Pick the thermostat instead of a switch. Thermopilote sends it the temperature of the room, to the half degree, and lowers it
 to 5 °C when it must not heat.
 
@@ -181,6 +202,8 @@ to 5 °C when it must not heat.
 - Set to « cool » (air conditioner), it is left alone.
 - **Smart valve on a hot water radiator**, such as shared heating: in the **Énergie** tab, set its power to Manuelle and type
   **0 W**. It then counts neither in the limit nor in the costs. With cold water, a « room does not warm up » alert may show.
+
+![Valve on a hot water radiator: manual power (1), 0 W (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/vanne-eau.png)
 
 > Pilot wires and smart thermostats were tested in simulation with the common Gladys format, not yet on real devices. Watch the
 > first days, and tell us if something is wrong.
