@@ -980,6 +980,8 @@ export function decide(given) {
             drive: reading.drive,
             raw: reading.raw,
             rest,
+            // Il se règle seul, et il est assez chaud pour lui : allumé, mais en pause.
+            paused: Boolean(h.soft && reading.on && !heats && (reading.idle || calm(h))),
             set: orderOf({
               reading,
               item: h.item,

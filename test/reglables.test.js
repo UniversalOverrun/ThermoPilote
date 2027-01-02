@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import { at, maison } from './aide.js';
 import { createObserver } from '../src/observateur.js';
 import { watchUnheated } from '../src/defauts.js';
+import { graphSvg } from '../src/dessins.js';
 import { indexDevices } from '../src/lectures.js';
-import { orderOf, readDrive } from '../src/reglables.js';
+import { allowed, driveOf, orderOf, readDrive, valueFor } from '../src/reglables.js';
 import { normalizeConfig, normalizeHouse } from '../src/reglages.js';
 import { keepKnown, refsOf } from '../src/partage.js';
-import { WIDGETS } from '../src/widgets.js';
+import { roomFacts } from '../src/vue.js';
+import { thermostatOf } from '../src/widgets.js';
 import { HOUR, MIN } from '../src/temps.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
@@ -112,7 +114,14 @@ async function home({
       }
       return json({ success: true });
     }
-    if (path === '/api/v1/device') return json(devices());
+    if (path === '/api/v1/device') {
+      // Gladys ne rend que les appareils demandés.
+      const asked = new URL(url).searchParams.get('device_feature_selectors')?.split(',');
+      const all = devices().map((d) => ({ ...d, selector: d.name }));
+      return json(
+        asked ? all.filter((d) => d.features.some((f) => asked.includes(f.selector))) : all,
+      );
+    }
     return json([]);
   };
   const data = {};
@@ -154,7 +163,7 @@ async function home({
   };
   return Object.assign(w, {
     observer,
-    heater: (id) => observer.state().live.decision.heaters.find((h) => h.id === id),
+    heater: (id) => observer.snapshot().live.decision.heaters.find((h) => h.id === id),
   });
 }
 const near = (w, aim, gap = 0.9) => {
@@ -173,3 +182,182 @@ for (const kind of ['switch', 'pilot', 'target'])
       const last = w.sent.filter(([, , t]) => t > w.now - 2 * HOUR).length;
       assert.ok(last <= 30, `${last} ordres en deux heures`);
     });
+
+test('fil pilote réglé par le radiateur : Confort, Éco ou Hors-gel suivant la pièce, sans ordres répétés', async () => {
+  const each = Object.fromEntries(Object.keys(ROOMS).map((id) => [id, { by: 'rad', lo: 'off' }]));
+  const w = await home({
+    kinds: { h1: 'pilot', h2: 'pilot', h3: 'pilot' },
+    house: { each },
+    settings: { max_power: 9000 },
+  });
+  await w.run(4 * 60);
+  // « Confort » du radiateur est réglé à 22 °C dans cette fausse maison : il s'arrête tout seul, pas Thermopilote.
+  assert.deepEqual(Object.values(w.raw), [5, 5, 5]);
+  const { length } = w.sent;
+  for (const room of Object.values(ROOMS))
+    await w.observer.setMode(room, { mode: 'Éco', how: 'hours', hours: 12 });
+  await w.run(6 * 60);
+  for (const id of Object.keys(ROOMS))
+    assert.ok([0, 2].includes(w.raw[id]), `${id} : ${w.raw[id]}`);
+  assert.ok(Object.values(w.raw).includes(2));
+  assert.ok(w.sent.length - length <= 12, `${w.sent.length - length} ordres`);
+  assert.deepEqual(w.observer.snapshot().live.faults, []);
+});
+
+test('un réglage changé à la main sur le thermostat vaut jusqu’au prochain changement de mode', async () => {
+  const w = await home({ kinds: { h1: 'target', h2: 'target', h3: 'target' }, power: true });
+  await w.run(90);
+  w.raw.h1 = 20.5;
+  w.since['c-h1'] = w.now + 1;
+  await w.run(10);
+  const room = w.observer.snapshot().live.decision.rooms.salon;
+  assert.equal(room.hold?.t, 20.5);
+  assert.equal(w.raw.h1, 20.5);
+  await w.observer.setTemperature('salon', { how: 'normal' });
+  await w.run(5);
+  assert.equal(w.raw.h1, 19);
+});
+
+test('mesure donnée par un autre appareil, ou refusée ; l’automatique reste par défaut', async () => {
+  const more = (w, feature) => [
+    { name: 'Pince', features: [feature('pince', 'energy-sensor', 'power', 1234)] },
+  ];
+  const w = await home({ kinds: { h1: 'switch', h2: 'switch' }, power: true, more });
+  await w.run(1);
+  assert.equal(w.heater('h1').realPower, 0);
+  await w.observer.setHouse({ ...w.observer.house, gauges: { 'c-h1': 'pince', 'c-h2': 'none' } });
+  await w.run(1);
+  assert.equal(w.heater('h1').realPower, 1234);
+  assert.equal(w.heater('h2').realPower, null);
+  const devices = [{ name: 'A', features: [] }];
+  assert.deepEqual(indexDevices(devices).choices.heater, []);
+  // La mesure choisie a disparu de Gladys : aucune mesure, pas celle d'à côté.
+  await w.observer.setHouse({ ...w.observer.house, gauges: { 'c-h1': 'partie' } });
+  await w.run(1);
+  assert.equal(w.heater('h1').realPower, null);
+});
+
+test('appareil seulement mesuré : compté dans la maison, jamais commandé', async () => {
+  const more = (w, feature) => [
+    {
+      name: 'Ordinateur',
+      features: [
+        feature('pc-on', 'switch', 'binary', 1),
+        feature('pc-w', 'switch', 'power', w.plug),
+      ],
+    },
+  ];
+  const plugs = [{ id: 'pl1', name: 'Ordinateur', dev: 'pc-w' }];
+  const w = await home({ kinds: { h1: 'switch' }, more, house: { plugs } });
+  w.plug = 400;
+  await w.run(60);
+  const { live } = w.observer.snapshot();
+  assert.equal(live.plugs.pl1.power, 400);
+  w.plug = 250; // relu à chaque passage, pas seulement à la lecture complète
+  await w.run(1);
+  const s = w.observer.snapshot();
+  assert.equal(s.live.plugs.pl1.power, 250);
+  assert.match(graphSvg(s, 'pl1', 'cadran'), />Marche aujourd’hui</);
+  assert.ok(live.decision.power.other >= 400);
+  assert.ok(w.sent.every(([dev]) => dev.startsWith('c-')));
+});
+
+test('sans compteur : la place gardée au reste de la maison se choisit', async () => {
+  const limit = async (settings) => {
+    const w = await home({ kinds: { h1: 'switch' }, settings });
+    await w.run(1);
+    return w.observer.snapshot().live.decision.power.limit;
+  };
+  assert.equal(await limit({}), 3500);
+  assert.equal(await limit({ reserve_mode: 'man', reserve: 1500 }), 2300);
+  assert.equal(normalizeConfig({}).reserve_mode, 'auto');
+});
+
+test('aucune mesure : un radiateur allumé des heures sans réchauffer la pièce est signalé', async () => {
+  const w = await home({ kinds: { h1: 'switch', h2: 'switch', h3: 'switch' } });
+  await w.run(5);
+  assert.deepEqual(w.observer.snapshot().live.faults, []);
+  const memory = {};
+  let now = at('2026-12-30T10:00');
+  for (let i = 0; i < 200; i++)
+    watchUnheated(memory, { dev: 'a', on: true, t: 15, closed: true, now: (now += MIN) });
+  assert.ok(memory.a.min >= 180);
+  watchUnheated(memory, { dev: 'a', on: true, t: 15.4, closed: true, now: (now += MIN) });
+  assert.equal(memory.a.min, 0);
+  watchUnheated(memory, { dev: 'a', on: true, t: 15.4, closed: false, now: now + MIN });
+  assert.equal(memory.a, undefined);
+});
+
+test('lecture et ordres : fil pilote, thermostat, degrés Fahrenheit, mode froid', () => {
+  const target = { category: 'thermostat', type: 'target-temperature' };
+  assert.equal(driveOf(target), 'target');
+  assert.equal(driveOf({ ...target, read_only: true }), null);
+  const index = { m: { value: 0 }, s: { value: 0 } };
+  const read = (more) => readDrive({ drive: 'target', value: 20, min: 7, max: 28, ...more }, index);
+  assert.equal(read({}).on, true);
+  assert.equal(read({ value: 7 }).on, false);
+  assert.equal(read({ value: null }).on, null);
+  assert.deepEqual([read({ mode: 'm' }).on, read({ mode: 'm' }).modeDev], [false, 'm']);
+  assert.equal(readDrive({ drive: 'target', value: 20, mode: 'm' }, { m: { value: 2 } }).on, null);
+  assert.equal(read({ state: 's' }).idle, true);
+  const us = read({ value: 68, min: 45, max: 86, unit: 'fahrenheit' });
+  assert.equal(Math.round(us.raw), 20);
+  const room = { t: [19, 17, 17, 16, 7] };
+  const order = (reading, more) =>
+    orderOf({ reading, item: {}, room, on: true, stop: false, target: 19.3, ...more });
+  assert.equal(order(read({})), 19.5);
+  assert.equal(order(read({}), { on: false }), 7);
+  assert.equal(order(read({}), { target: 40 }), 28);
+  assert.equal(valueFor({ on: true, set: 20, fahrenheit: true }), 68);
+  assert.equal(valueFor({ on: true, set: null }), 1);
+  const pilot = { drive: 'pilot' };
+  const rad = (target) => order(pilot, { item: { by: 'rad' }, target });
+  assert.deepEqual([rad(19), rad(17), rad(7)], [5, 2, 1]);
+  assert.equal(order(pilot, { on: false, item: { lo: 'frost' } }), 1);
+  assert.equal(order(pilot, { on: false, stop: true, item: { lo: 'eco' } }), 0);
+  const eco = { drive: 'pilot', raw: 2, on: false };
+  assert.equal(allowed(eco, { by: 'tp' }), false);
+  assert.equal(allowed(eco, { by: 'rad' }), true);
+  assert.equal(allowed(eco, { by: 'rad', lo: 'eco' }, { want: false, set: 2 }), false);
+});
+
+test('un thermostat assez chaud pour lui est « En pause », avec la flamme grise', async () => {
+  const w = await home({ kinds: { h1: 'target' }, state: true });
+  await w.run(5 * 60);
+  w.t.salon = 21;
+  await w.run(2);
+  const s = {
+    ...w.observer.snapshot(),
+    config: w.observer.config,
+    house: w.observer.house,
+    now: w.now,
+  };
+  const room = s.house.rooms.find((r) => r.id === 'salon');
+  assert.equal(roomFacts(s, room).flame, 'off');
+  assert.equal(thermostatOf(s, room).state.label, 'En pause');
+  w.t.salon = 17;
+  await w.run(3);
+  const cold = { ...s, ...w.observer.snapshot() };
+  assert.equal(roomFacts(cold, room).flame, 'on');
+  assert.equal(thermostatOf(cold, room).state.label, 'Chauffe');
+});
+
+test('plan enregistré, partagé et repris : mesures choisies et appareils mesurés', () => {
+  const house = normalizeHouse({
+    ...maison(),
+    gauges: { 'c-salon': 'pince', 'c-cuisine': 'pince', 'c-chambre': 'none', 'c-eau': 'compteur' },
+    plugs: [
+      { id: 'pl1', name: 'Ordinateur', dev: 'pc' },
+      { id: 'pl1', name: 'Deux fois', dev: 'x' },
+    ],
+  });
+  // Une mesure ne sert qu'une fois, et jamais le compteur général.
+  assert.deepEqual(house.gauges, { 'c-salon': 'pince', 'c-chambre': 'none' });
+  assert.equal(house.plugs.length, 1);
+  for (const ref of ['pince', 'pc', 'c-salon']) assert.ok(refsOf(house).includes(ref));
+  assert.ok(!refsOf(house).includes('none'));
+  const kept = keepKnown(house, new Set(['c-salon', 'pc', 'c-chambre']));
+  const own = kept.house ?? kept;
+  assert.deepEqual(own.gauges, { 'c-chambre': 'none' });
+  assert.equal(own.plugs[0].dev, 'pc');
+});

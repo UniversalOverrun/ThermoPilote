@@ -67,5 +67,9 @@ export function graphSvg(state, id, kind, narrow = false) {
   }
   if (name && kind === 'etat') return use[id] ? stateSvg(state, { id, name }) : '';
   if (!name || !Object.hasOwn(GRAPHS, kind)) return null;
-  return (use[id] && drawGraph(kind, { use: use[id], name, ranges, now, look, sign })) || '';
+  const svg = (use[id] && drawGraph(kind, { use: use[id], name, ranges, now, look, sign })) || '';
+  // Un ordinateur ne chauffe pas : il marche.
+  return house.plugs.some((p) => p.id === id)
+    ? svg.replace(/>Chauffe /g, '>Marche ').replace(/>de chauffe/g, '>de marche')
+    : svg;
 }

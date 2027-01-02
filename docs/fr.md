@@ -26,8 +26,10 @@ appareils ».
 Il te faut :
 
 - Gladys 5.3 ou plus récent, et un **compte administrateur** de Gladys ;
-- des chauffages et un chauffe-eau que Gladys sait déjà allumer et éteindre : contacteurs, prises ou disjoncteurs ;
-- si possible, un capteur de température par pièce, et des contacteurs qui mesurent la puissance.
+- des chauffages et un chauffe-eau que Gladys sait déjà commander : contacteurs, prises, disjoncteurs, modules fil pilote ou
+  thermostats connectés ;
+- si possible, un capteur de température par pièce, et une mesure de la puissance. Sans mesure, tout marche, avec des
+  consommations estimées : voir « Sans mesure de puissance ».
 
 **Si Thermopilote ou Gladys s'arrête, chaque appareil reste dans son dernier état.** Un radiateur allumé reste allumé.
 Garde donc le thermostat de chaque radiateur réglé à une température raisonnable. Thermopilote ne remplace pas la
@@ -119,10 +121,69 @@ Coche « Bouche de VMC » pour les pièces qui en ont une : la température esti
 
 1. Ouvre l'onglet **Appareils**.
 2. Choisis le capteur de température de chaque pièce. Tape quelques lettres pour chercher.
-3. Choisis le contacteur de chaque chauffage. Sa mesure de puissance est trouvée toute seule.
+3. Choisis l'appareil qui commande chaque chauffage : contacteur, fil pilote ou thermostat connecté.
 
-Un appareil sans mesure de puissance marche aussi : donne sa puissance dans l'onglet **Énergie**. Pour un autre
-chauffe-eau, clique sur **Ajouter un chauffe-eau**, jusqu'à quatre.
+Pour un autre chauffe-eau, clique sur **Ajouter un chauffe-eau**, jusqu'à quatre.
+
+#### La mesure de puissance
+
+Sous chaque chauffage, **Mesure de puissance** est sur « Automatique » : si l'appareil qui commande mesure aussi, c'est
+relié tout seul. Tu peux choisir autre chose :
+
+- **un autre appareil**, quand ce n'est pas le contacteur qui mesure : une pince, un disjoncteur, un module séparé ;
+- **Aucune mesure**, si la valeur donnée est fausse.
+
+Une mesure ne sert qu'à un seul appareil, sinon la même puissance serait comptée deux fois.
+
+#### Sans mesure de puissance
+
+Un contacteur classique suffit. Donne alors la puissance du radiateur, écrite sur son étiquette, dans l'onglet
+**Énergie**. Ce qui change :
+
+| Ce que Thermopilote sait faire  | Sans mesure                                                               |
+| ------------------------------- | ------------------------------------------------------------------------- |
+| Chauffer à la bonne température | Pareil : seul le capteur de température compte.                           |
+| Partager la puissance           | Avec les watts que tu as donnés.                                          |
+| Consommation et coût            | Estimés, avec « ≈ » : watts donnés × temps allumé.                        |
+| Voir une panne                  | Plus lent : alerte si la pièce ne se réchauffe pas après 3 h de chauffe.  |
+| Réarmer un radiateur en défaut  | Impossible.                                                               |
+| Chauffe-eau                     | Chauffe pendant la durée prévue, sans savoir quand il est vraiment chaud. |
+
+**Sans compteur général non plus**, le four ou les plaques restent invisibles. Thermopilote leur garde une place : deux fois
+la marge de sécurité, 500 W au moins. Pour en garder plus, mets « Puissance gardée pour le reste de la maison » sur
+Manuel, dans **Réglages**. La limite n'est alors pas garantie : ton disjoncteur reste la vraie protection.
+
+#### Mesurer un appareil sans le commander
+
+En bas de l'onglet, **Appareils à mesurer seulement** : ordinateur, frigo, lave-linge, sur une prise ou un disjoncteur qui
+mesure. Sa puissance et sa consommation se voient dans l'onglet **Énergie**, à part du reste de la maison. Thermopilote ne
+l'allume et ne l'éteint jamais. Jusqu'à 20 appareils.
+
+#### Un fil pilote
+
+Choisis le module fil pilote à la place du contacteur, puis, dans l'onglet **Énergie**, **qui règle la température** :
+
+- **Thermopilote, avec le capteur de la pièce** (au départ). Il envoie « Confort » pour chauffer, et l'ordre d'arrêt dès que
+  la pièce est assez chaude. Règle le Confort du radiateur 2 °C plus haut que la température voulue, sinon il s'arrête
+  avant.
+- **Le radiateur**. Thermopilote envoie Confort, Éco ou Hors-gel suivant le mode de la pièce, et chaque température se règle
+  sur le radiateur. Il ne le coupe que si la puissance manque.
+
+**Quand il ne doit pas chauffer** : Arrêt, Hors-gel ou Éco. En Éco, il peut encore chauffer : la puissance maximale est moins
+sûre.
+
+#### Un thermostat connecté
+
+Choisis le thermostat à la place du contacteur. Thermopilote lui envoie la température de la pièce, au demi-degré, et la
+baisse à 5 °C quand il ne doit pas chauffer.
+
+- **Arrête sa propre programmation**, et toute autre commande dans Gladys : sinon les deux se contredisent.
+- Une température changée sur le thermostat est gardée jusqu'au prochain changement de mode, comme avec − et +.
+- Il mesure avec son propre capteur. Un capteur de la pièce, dans Gladys, aide Thermopilote à mieux choisir qui chauffe.
+- Réglé sur « froid » (climatiseur), il n'est pas touché.
+
+> Fil pilote et thermostats connectés ont été essayés en simulation, avec le format commun de Gladys, pas encore sur de vrais
+> appareils. Surveille les premiers jours, et écris-nous si quelque chose ne va pas.
 
 ### Dire qui est là
 
@@ -160,7 +221,7 @@ Les symboles sont les mêmes ici, sur la carte Maison et sur la carte de la piè
 | ------------------------ | ------------------------------------------------------------------------------------ |
 | Flamme orange            | Le radiateur chauffe vraiment.                                                       |
 | Contour orange, vide     | Allumé, mais rien n'est consommé : la mesure n'est pas encore là, ou il s'est coupé. |
-| Flamme grise, vide       | Le radiateur est éteint.                                                             |
+| Flamme grise, vide       | Le radiateur est éteint, ou son thermostat est en pause : il a assez chaud.          |
 | Rond rouge, « ! »        | Chauffage à vérifier : regarde l'onglet **Journal**.                                 |
 | Rond bleu, fenêtre       | Fenêtre ouverte : la pièce ne chauffe pas.                                           |
 | Rond gris, marche/arrêt  | Arrêt forcé, jusqu'à « Réactiver ».                                                  |
@@ -198,9 +259,10 @@ Sur le **Cadran 24 h**, chaque pièce a son anneau. Le dernier, gris, est **Autr
 commande pas, comme le four ou la télévision. Plus il est foncé, plus la consommation était forte, et l'heure la plus forte est
 écrite dessous. Il lui faut un compteur général dans Gladys, et 24 heures pour se remplir.
 
-Plus bas, les réglages de chaque appareil : puissance mesurée ou donnée, priorité, arrêt forcé, radiateur à réarmer.
+Plus bas, les réglages de chaque appareil : puissance mesurée ou donnée, priorité, fil pilote, arrêt forcé, radiateur à
+réarmer. « ≈ » devant une valeur : elle est estimée, faute de mesure.
 
-La consommation est calculée avec la puissance mesurée par chaque contacteur. L'historique gardé par Gladys est relu une
+La consommation est calculée avec la puissance mesurée de chaque appareil. L'historique gardé par Gladys est relu une
 fois, sur 30 jours au plus.
 
 **Bilan** (« 30 derniers jours », « Ce mois-ci » et « Mois dernier ») : les kWh et le coût de chaque pièce, du chauffe-eau et du reste de
@@ -694,7 +756,7 @@ Un appoint électrique compte dans la puissance de la maison, si Gladys connaît
 
 Certains radiateurs ne chauffent plus tant qu'on n'a pas coupé puis remis le
 courant. Coche la case de ce chauffage, onglet **Énergie** : allumé à 0 W depuis 30 min dans une pièce trop froide,
-il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un contacteur qui mesure la puissance.
+il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un contacteur et une mesure de puissance.
 « Réarmer maintenant » le fait tout de suite. Un radiateur souvent en défaut doit être vérifié ou remplacé.
 
 ### Arrêter un appareil pour une maintenance
@@ -849,6 +911,8 @@ Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appa
 **Électricité et eau chaude**
 
 - **Puissance maximale** : 6 000 W au départ, à mettre selon ton abonnement. **Marge de sécurité** : 200 W.
+- **Puissance gardée pour le reste de la maison** : sert seulement sans compteur général. Automatique : deux fois la marge,
+  500 W au moins.
 - **Retard du compteur** : automatique. Un nouveau chauffage attend que la place soit sûre : 5 min au moins, ou 1 à 2 min
   si ton compteur envoie une vraie mesure toutes les quelques secondes. S'il ralentit, l'attente remonte toute seule.
   Il est lu toutes les 5 à 10 secondes : si un four fait dépasser la puissance, un chauffage est coupé dès que le
@@ -876,5 +940,4 @@ Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appa
 
 - Les habitudes demandent quelques semaines avant de servir.
 - L'interface ne s'ouvre pas à travers Gladys Plus. Les cartes, si.
-- Thermopilote allume et éteint. Il ne règle ni le fil pilote, ni la température d'un thermostat connecté.
 - L'interface est en français.

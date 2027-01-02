@@ -52,6 +52,17 @@ export const isSoft = (reading, item) =>
   reading?.drive === 'target' || (reading?.drive === 'pilot' && item?.by === 'rad');
 
 /**
+ * Radiateur à fil pilote qui se règle seul : en Éco ou en Hors-gel, il a le droit de chauffer si c'est la température
+ * voulue, et pas si c'est son repos. Seul le dernier ordre le dit.
+ */
+export const allowed = (reading, item, order) =>
+  reading.drive !== 'pilot' || item.by !== 'rad' || reading.raw === null || reading.raw >= 3
+    ? reading.on
+    : order?.want !== undefined && order.set === reading.raw
+      ? order.want
+      : reading.raw >= PILOT.eco;
+
+/**
  * Valeur à envoyer. `stop` : arrêt complet voulu (maintenance, été), et pas seulement un manque de place.
  */
 export function orderOf({ reading, item, room, on, stop, target }) {

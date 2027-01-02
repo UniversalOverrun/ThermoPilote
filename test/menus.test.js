@@ -106,7 +106,10 @@ test('carte Réglages : enregistrer sans rien changer ne change rien, et tous le
   for (const menu of [...MENU_KEYS, 'wh2'])
     for (const { action } of await o.buttons(menu))
       for (const { key } of action.fields)
-        assert.ok(!['wh_power', 'wh_max_hours', 'meter_delay', 'reserve', 'window_drop'].includes(key), key);
+        assert.ok(
+          !['wh_power', 'wh_max_hours', 'meter_delay', 'reserve', 'window_drop'].includes(key),
+          key,
+        );
   // `next_prices` : un changement de prix prévu se prépare dans l'interface.
   const missing = Object.keys(normalizeConfig()).filter(
     (key) => !seen.has(key) && !/anges$/.test(key) && key !== 'next_prices',

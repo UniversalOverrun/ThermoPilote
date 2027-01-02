@@ -25,7 +25,7 @@ import { tripDone } from './absence.js';
 import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
-import { isSet, isSoft, orderText, valueFor } from './reglables.js';
+import { allowed, isSet, isSoft, orderText, valueFor } from './reglables.js';
 import { findFaults, watchUnheated } from './defauts.js';
 import { lasting } from './graphes.js';
 import {
@@ -337,6 +337,9 @@ export function createObserver({
         ...Object.values(house.rates),
         ...house.tanks.map((t) => t.dev),
         ...house.items.map((i) => i.dev),
+        // Mesures données par un autre appareil que le contacteur, et appareils seulement mesurés.
+        ...Object.values(house.gauges),
+        ...house.plugs.map((p) => p.dev),
       ]
         .concat(house.people.map((p) => p.ref))
         .filter(Boolean),
@@ -418,7 +421,7 @@ export function createObserver({
     const readings = {};
     for (const item of house.items) {
       if (item.k === 'heater' && item.dev && roomOf(house, item))
-        readings[item.id] = guessIdle(readHeater(index, item.dev), item);
+        readings[item.id] = guessIdle(readOne(index, item), item);
     }
     const tanks = tanksOf(house, config).map((tank) => ({
       ...tank,
@@ -1468,6 +1471,11 @@ export function createObserver({
     }
   }
 
+  const readOne = (index, item) => {
+    const reading = readHeater(index, item.dev);
+    return { ...reading, on: allowed(reading, item, memory.orders[item.dev]) };
+  };
+
   /** Se règle seul et ne dit pas s'il chauffe : au-dessus de sa température, il attend. */
   function guessIdle(reading, item) {
     if (!isSoft(reading, item) || reading.power !== null || reading.idle !== undefined)
@@ -1477,14 +1485,15 @@ export function createObserver({
       reading.drive === 'target'
         ? reading.raw
         : (live?.decision.heaters.find((h) => h.ids.includes(item.id))?.target ?? null);
-    return t === null || aim === null ? reading : { ...reading, idle: t > aim + 0.1 };
+    return t === null || aim === null ? reading : { ...reading, idle: t >= aim };
   }
 
   /** Radiateur allumé mais en défaut : le courant est coupé un instant, avant les ordres du passage. */
   function rearm(decision, temps, readings, now) {
     for (const h of decision.heaters) {
       const dev = house.items.find((i) => i.id === h.id)?.dev;
-      if (!dev || h.forced) continue;
+      // Un fil pilote ou un thermostat ne coupe pas le courant.
+      if (!dev || h.forced || h.drive) continue;
       const rule = ruleOf(house, dev);
       const room = house.rooms.find((r) => r.id === h.room);
       const need =
@@ -2534,6 +2543,7 @@ export function createObserver({
       if (running) await running;
       const { heaters = [] } = live?.decision ?? {};
       const own = heaters.find((h) => h.ids.includes(id));
+      if (own?.drive) throw refuse('Cet appareil ne coupe pas le courant du radiateur');
       if (!own?.real) throw refuse('Ce chauffage est déjà éteint : rien à couper');
       const now = clock();
       cutPower(memory.resets, item.dev, { minutes, now, counted: false });

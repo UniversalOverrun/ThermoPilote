@@ -305,7 +305,7 @@ export function roomFacts({ house, live }, room) {
     target: targets.length ? Math.max(...targets) : null,
     heated: heaters.length > 0,
     heating,
-    flame: heating ? 'on' : heaters.some((h) => h.real) ? 'wait' : 'off',
+    flame: heating ? 'on' : heaters.some((h) => h.real && !h.paused) ? 'wait' : 'off',
     window: Boolean(live?.windows?.[room.id]),
     other: Boolean(live?.others?.[room.id]),
     alert: wrong.some((kind) => !/^(capteur|temperature|fenetre)$/.test(kind)),

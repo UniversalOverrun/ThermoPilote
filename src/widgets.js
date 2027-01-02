@@ -1643,10 +1643,14 @@ const stateImage = (s, found, soon, wanted) => {
 const realState = (list) => {
   const seen = list.filter((h) => h.real != null);
   if (!seen.length) return { value: T('Inconnu', 'Unknown'), color: 'warning', power: null };
-  const on = seen.filter((h) => h.real);
+  const on = seen.filter((h) => h.real && !h.paused);
   const measured = seen.filter((h) => h.realPower != null);
   return {
-    value: on.length ? T('Allumé', 'On') : T('Éteint', 'Off'),
+    value: on.length
+      ? T('Allumé', 'On')
+      : seen.some((h) => h.paused)
+        ? T('En pause', 'Paused')
+        : T('Éteint', 'Off'),
     color: on.length ? 'success' : 'neutral',
     power: measured.length ? measured.reduce((sum, h) => sum + h.realPower, 0) : null,
   };
@@ -1689,7 +1693,7 @@ export const thermostatOf = (s, room) => {
   const own = s.live.decision.rooms[room.id];
   const temp = s.live.temps[room.id];
   const seen = heaters.filter((h) => h.real != null);
-  const on = seen.some((h) => h.real);
+  const on = seen.some((h) => h.real && !h.paused);
   const facts = roomFacts(s, room);
   return {
     name: room.name,
@@ -1718,7 +1722,9 @@ export const thermostatOf = (s, room) => {
                 ? 'Chauffe'
                 : on
                   ? 'Allumé'
-                  : 'Éteint',
+                  : seen.some((h) => h.paused)
+                    ? 'En pause'
+                    : 'Éteint',
     },
   };
 };

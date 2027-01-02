@@ -6,6 +6,17 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Fil pilote : Thermopilote envoie Confort, Éco, Hors-gel ou Arrêt, en réglant lui-même la température ou en laissant faire le
+  radiateur.
+- Thermostat connecté : Thermopilote lui envoie la température de la pièce. Une température changée sur le thermostat est
+  gardée jusqu'au prochain changement de mode.
+- Mesure de puissance au choix pour chaque appareil : automatique, donnée par un autre appareil, ou aucune.
+- Maison sans aucune mesure : consommations et coûts marqués « ≈ », alerte quand une pièce ne se réchauffe pas après 3 h de
+  chauffe, et puissance gardée pour le reste de la maison, automatique ou choisie.
+- Appareils à mesurer seulement, comme un ordinateur : puissance et consommation, jamais commandés.
+
 ### Changed
 
 - Troisième flamme, seulement le contour en orange : le chauffage est allumé, mais aucune consommation n'est encore mesurée.
@@ -15,7 +26,6 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Boutons et températures des cartes : la réponse part tout de suite, sans attendre la lecture de Gladys ni l'ordre au
   contacteur, qui suit aussitôt.
-
 - Une image refusée par Gladys revient toute seule en quelques secondes, quelle que soit la cause. Avant, le cadre
   restait vide jusqu'au prochain changement.
 - Boutons « − 0,5 °C » et « + 0,5 °C » : des appuis rapprochés s'ajoutent, à partir de la dernière température demandée.

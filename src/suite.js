@@ -36,6 +36,7 @@ export const FATE = {
     nearby: 'attente près d’un appoint : comptée de nouveau',
     settling: 'capteur de retour qui se stabilise : observé de nouveau',
     breaks: 'dernière pause de l’apprentissage : affichage seulement',
+    unheated: 'chauffe sans effet en cours de mesure : comptée de nouveau',
     pauses: 'pause du thermostat d’un radiateur : observée de nouveau en quelques minutes',
     orders: 'ordres déjà envoyés : l’état réel des contacteurs est relu',
     started: 'chauffe lancée en avance : relancée au premier passage si elle sert encore',

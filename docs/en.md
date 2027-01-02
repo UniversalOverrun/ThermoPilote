@@ -117,9 +117,53 @@ Tick « Bouche de VMC » for rooms with an air extraction vent: the estimated te
 
 1. Open the **Appareils** tab.
 2. Pick the temperature sensor of each room. Type a few letters to search.
-3. Pick the switch of each heater. Its power measurement is found automatically.
+3. Pick the device that drives each heater: switch, pilot wire or smart thermostat.
 
-Without a power measurement, type the power of the heater in the **Énergie** tab.
+#### Power measurement
+
+Under each heater, **Mesure de puissance** is set to « Automatique »: when the driving device also measures, they are linked.
+You can pick **another device** instead (a clamp, a breaker, a separate module), or **Aucune mesure** (none) when the reading
+is wrong. One measurement serves one device only.
+
+#### With no power measurement
+
+A plain contactor is enough. Type the power of the heater, written on its label, in the **Énergie** tab.
+
+- Heating works the same: only the temperature sensor matters. Power is shared with the watts you typed.
+- Energy use and cost are estimated, marked « ≈ »: typed watts × time on.
+- A fault takes longer to show: you are warned when a room does not warm up after 3 h of heating. A tripped heater cannot be
+  reset automatically.
+- The water heater runs for its planned time; Thermopilote cannot tell when it is really hot.
+
+**With no main meter either**, the oven stays invisible. Thermopilote keeps room for it: twice the safety margin, 500 W at
+least, or what you set in **Réglages**. The limit is then not guaranteed: your breaker remains the real protection.
+
+#### Measure a device without controlling it
+
+At the bottom of the tab, **Appareils à mesurer seulement**: a computer, a fridge, a washing machine on a measuring plug. Its
+power and energy use show in the **Énergie** tab. Thermopilote never switches it. Up to 20 devices.
+
+#### A pilot wire
+
+Pick the pilot wire module instead of a switch, then choose in the **Énergie** tab who sets the temperature:
+
+- **Thermopilote, with the room sensor** (default): it sends Comfort to heat, and the stop order once the room is warm enough.
+  Set the heater's own Comfort 2 °C above the temperature you want, or it stops too early.
+- **The heater**: Thermopilote sends Comfort, Eco or Frost protection, and each temperature is set on the heater itself.
+
+**When it must not heat**: off, frost protection or Eco. In Eco it may still heat, so the power limit is less certain.
+
+#### A smart thermostat
+
+Pick the thermostat instead of a switch. Thermopilote sends it the temperature of the room, to the half degree, and lowers it
+to 5 °C when it must not heat.
+
+- **Turn off its own schedule** and anything else in Gladys that drives it.
+- A temperature changed on the thermostat is kept until the next mode change, as with − and +.
+- Set to « cool » (air conditioner), it is left alone.
+
+> Pilot wires and smart thermostats were tested in simulation with the common Gladys format, not yet on real devices. Watch the
+> first days, and tell us if something is wrong.
 
 ### Say who is home
 
@@ -149,7 +193,7 @@ Symbols are the same here, on the Home card and on the room card:
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | Orange flame            | The heater really is heating.                                                       |
 | Orange outline, empty   | On, but no power measured: the reading is not in yet, or the heater cut itself off. |
-| Grey, empty flame       | The heater is off.                                                                  |
+| Grey, empty flame       | The heater is off, or its thermostat is paused: warm enough.                        |
 | Red dot, "!"            | Heater to check: see the **Journal** tab.                                           |
 | Blue dot, window        | Window open: the room is not heated.                                                |
 | Grey dot, power sign    | Forced off, until you turn it back on.                                              |
@@ -620,6 +664,7 @@ General settings are in two places: the Gladys **Configuration** tab and the **R
 one side shows on the other. Those of a room or a device are only in the interface.
 
 - **Maximum power**: 6,000 W by default; set it to match your contract. **Safety margin**: 200 W.
+- **Power kept for the rest of the home**: used only without a main meter. Automatic: twice the margin, 500 W at least.
 - **Meter delay**: automatic: 5 min at least, or 1 to 2 min when the meter sends a real reading every few seconds. If it slows down,
   the delay goes back up by itself. It is read every 5 to 10 seconds: when an oven goes over
   the limit, a heater is cut as soon as the meter says so. Between two readings the oven stays invisible: keep a margin.
@@ -636,4 +681,3 @@ one side shows on the other. Those of a room or a device are only in the interfa
 ## 14. Good to know
 
 - Habits need a few weeks before they are used.
-- Thermopilote switches devices on and off. It does not drive a pilot wire or the temperature of a smart thermostat.

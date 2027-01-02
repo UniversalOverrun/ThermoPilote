@@ -1465,7 +1465,7 @@
       };
       const gauge = (dev) =>
         dev
-          ? `<label class="f">Mesure de puissance${pick('gauges.' + dev, 'gauge', 'Mesure de puissance')}</label>${measured(dev) ? '' : '<small>Aucune mesure : la consommation et les coûts sont estimés (≈) avec les watts saisis.</small>'}`
+          ? `<label class="f">Mesure de puissance${pick('gauges.' + dev, 'gauge', 'Mesure de puissance')}</label>${measured(dev) ? '' : '<small>Aucune mesure : consommation estimée (≈).</small>'}`
           : '';
       const pick = (p, list, label) => {
         const v = get(p) || '',
@@ -1889,12 +1889,21 @@
             : h.state === 'Assez chaud'
               ? 'good'
               : '';
+      // Fil pilote ou thermostat : ce qu'il a reçu. Mêmes noms que dans src/reglables.js.
+      const setText = (h) =>
+        h.drive === 'pilot'
+          ? `fil pilote : ${['Arrêt', 'Hors-gel', 'Éco', 'Confort −1 °C', 'Confort −2 °C', 'Confort'][h.raw] ?? '?'}`
+          : `réglé à ${n1(h.raw)} °C`;
       const real = (h) =>
         h.real == null
           ? 'état réel inconnu'
-          : h.real
-            ? `allumé en vrai${h.realPower == null ? '' : h.realPower < 50 ? ', en pause (0 W)' : ', ' + W(h.realPower)}`
-            : 'éteint en vrai';
+          : h.drive
+            ? [setText(h), h.paused ? 'en pause' : '', h.realPower >= 50 ? W(h.realPower) : '']
+                .filter(Boolean)
+                .join(', ')
+            : h.real
+              ? `allumé en vrai${h.realPower == null ? '' : h.realPower < 50 ? ', en pause (0 W)' : ', ' + W(h.realPower)}`
+              : 'éteint en vrai';
       const lasts = (m) =>
         m < 60
           ? `${Math.round(m)} min`
@@ -2155,7 +2164,10 @@
         return `<div class="row">${btn('day:jour', "Aujourd'hui", V.day === 'jour')}${btn('day:demain', 'Demain', V.day === 'demain')}</div><div id="programme"><div class="graph" data-graph="programme" style="max-width:900px;aspect-ratio:auto">${V.graphs?.programme ?? LOADING}</div></div>${next.length ? `<ul class="calc" style="max-width:900px">${next.map((e) => `<li><span>${esc(e.text)}</span><b>${e.at}</b></li>`).join('')}</ul>` : ''}${p.sure ? '' : '<small>Habitudes pas encore apprises : calculé comme si la présence ne changeait pas.</small>'}`;
       };
       V.graph = GRAPHS.some(([k]) => k === kept()) ? kept() : 'cadran';
-      const loadGraph = async (of, kind = V.graph) => {
+      // Un appareil seulement mesuré n'a ni température, ni heures de chauffe.
+      const graphsOf = (of) => (S.plugs.some((q) => q.id === of) ? GRAPHS.slice(2) : GRAPHS);
+      const graphOf = (of) => (graphsOf(of).some(([g]) => g === V.graph) ? V.graph : 'cadran');
+      const loadGraph = async (of, kind = graphOf(of)) => {
         try {
           const { svg } = await api(
             'GET',
@@ -2183,9 +2195,11 @@
         const k = (v) => (v < 10 ? n1(v) : Math.round(v)) + ' kWh';
         const line = (label, p) =>
           `<li><span>${label}</span><b>${p.reading ? 'Lecture en cours…' : [k(p.kwh), p.cost == null ? '' : price(p.cost), lasts(p.hours * 60)].filter(Boolean).join(', ')}</b></li>`;
-        return `<div class="row">${GRAPHS.map(([g, l]) => btn('graph:' + g, l, V.graph === g)).join(
-          '',
-        )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] ?? LOADING}</div><ul class="calc">${line("Aujourd'hui", u.today)}${line('Hier', u.days.at(-2))}${line('7 jours', u.week)}${line('30 jours', u.month)}</ul><small>${u.month.cost == null ? '' : 'Coûts hors abonnement. '}${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée du contacteur. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
+        return `<div class="row">${graphsOf(id)
+          .map(([g, l]) => btn('graph:' + g, l, graphOf(id) === g))
+          .join(
+            '',
+          )}</div><div class="graph" data-graph="${id}">${V.graphs?.[id] ?? LOADING}</div><ul class="calc">${line("Aujourd'hui", u.today)}${line('Hier', u.days.at(-2))}${line('7 jours', u.week)}${line('30 jours', u.month)}</ul><small>${u.month.cost == null ? '' : 'Coûts hors abonnement. '}${u.guessed ? 'Cet appareil ne donne pas sa puissance : la consommation est estimée avec la valeur saisie. ' : 'Calculé avec la puissance mesurée. '}${u.reading ? "Lecture de l'historique de Gladys en cours." : `Depuis le ${new Date(u.since).toLocaleDateString('fr-FR')}.`}</small>`;
       };
       // Contrats d'électricité : nom, explication, prix à remplir.
       const CONTRACTS = {
@@ -2478,7 +2492,7 @@
           () => `${D.linked ? '' : link()}<div class="st"><h2>Dessine ta maison</h2><div class="sub">${S.levels.map((l, i) => btn('lv:' + i, esc(l), V.level === i)).join('')}${btn('addlv', 'Ajouter un niveau')}</div><div class="row"><label class="f">Nom du niveau<input id="levels.${V.level}" data-s="levels.${V.level}" value="${esc(S.levels[V.level])}" maxlength="40"></label>${S.levels.length > 1 && !S.rooms.some((r) => r.l === V.level) ? btn('dellv', 'Supprimer ce niveau') : ''}</div><div class="sub" role="group" aria-label="Outils">${TOOLS.map((t) => btn('tool:' + t[0], t[1], V.tool === t[0])).join('')}${btn('undo', 'Annuler')}${V.level ? btn('ghost', `Voir en dessous : ${esc(S.levels[V.level - 1])}`, V.ghost !== false) : ''}</div></div>
 <div class="two"><div class="st t"><svg id="plan" class="${V.tool}" viewBox="0 0 ${GW * U} ${GH * U}" tabindex="0" role="application" aria-label="Plan de la maison">${planSvg()}</svg>${traceBar()}${wallBar()}<small>1 grand carreau = 1 m. Bleu : frais, orange : chaud. ≈ : température estimée.</small></div><div class="side st" id="info">${info()}</div></div>`,
         appareils:
-          () => `<div class="st"><h2>Choisis les appareils de chaque pièce</h2><p>Seuls les appareils choisis ici sont utilisés. La mesure de puissance est reliée automatiquement quand elle vient du même contacteur. Sinon, choisis l'appareil qui mesure.</p></div>${
+          () => `<div class="st"><h2>Choisis les appareils de chaque pièce</h2><p>Seuls les appareils choisis ici sont utilisés. La mesure de puissance est reliée automatiquement quand elle vient du même appareil. Sinon, choisis celui qui mesure.</p></div>${
             S.rooms.length
               ? `<ul>${S.rooms
                   .map(
@@ -2499,7 +2513,7 @@
                               })
                               .join(
                                 '',
-                              )}<div>${btn('addi:' + t + ':' + k, t === 'sensor' ? 'Ajouter un capteur' : 'Ajouter un contacteur')}</div></div>`,
+                              )}<div>${btn('addi:' + t + ':' + k, t === 'sensor' ? 'Ajouter un capteur' : 'Ajouter un chauffage')}</div></div>`,
                         )
                         .join('')}</li>`,
                   )
@@ -2546,7 +2560,12 @@
             sum = own.reduce((t, s) => t + s.w, 0),
             plugged = Object.values(D.live.plugs ?? {}).reduce((t, q) => t + (q.power ?? 0), 0),
             now = P.meter ?? Math.max(0, P.other - plugged) + sum,
-            rest = { name: 'Reste de la maison', color: '#8f9a9d', w: Math.max(0, now - sum) },
+            rest = {
+              name: 'Reste de la maison',
+              color: '#8f9a9d',
+              w: Math.max(0, now - sum),
+              idle: P.meter == null ? 'pas mesuré' : undefined,
+            },
             // Compteur en retard sur les appareils : la barre garde la longueur de la grande valeur.
             fit = sum > now ? now / sum : 1,
             wide = Math.max(P.max, now),

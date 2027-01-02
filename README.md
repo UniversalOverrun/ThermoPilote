@@ -161,7 +161,7 @@ Le mode d’emploi en images, avec des flèches, est dans [docs/fr.md](docs/fr.m
   reste allumé. Garde le thermostat de chaque radiateur réglé à une température raisonnable.
 - Elle ne remplace pas la protection de ton tableau électrique. Un four allumé entre deux mesures du
   compteur reste invisible jusqu'à la suivante : garde une marge.
-- Elle allume et éteint. Elle ne règle ni le fil pilote, ni la température d'un thermostat connecté.
+- Fil pilote et thermostats connectés : essayés en simulation, pas encore sur de vrais appareils.
 - L'interface marche sur le réseau de la maison, pas à travers Gladys Plus. Les cartes, si.
 - L'interface est en français.
 - Le plan, les appareils et les horaires sont copiés dans la sauvegarde de Gladys. Après une restauration sur
@@ -179,7 +179,7 @@ L'interface est en `http` sur le réseau de la maison, comme Gladys par son adre
 internet.
 
 Gladys ne propose pas de clé en lecture seule. La seule commande que le code sait
-envoyer est d'allumer ou d'éteindre un contacteur choisi dans l'interface, et des
+envoyer règle un appareil choisi dans l'interface : marche, arrêt, fil pilote ou température. Des
 tests vérifient que rien ne part tant que « Commander les appareils » est décoché.
 
 ## Développement
