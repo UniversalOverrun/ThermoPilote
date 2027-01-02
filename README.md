@@ -12,8 +12,8 @@ based on presence, off-peak hours and habits. See [docs/en.md](docs/en.md). The 
 > **Elle observe d'abord.** Au départ, Thermopilote lit Gladys et montre ce qu'elle ferait. Elle
 > n'allume et n'éteint les appareils que si tu coches « Commander les appareils ».
 
-> **Thermopilote n'envoie tes données à aucun serveur.** Tout est calculé sur ta Gladys : pas de serveur sur internet, pas de
-> compte à créer, pas de statistiques. [Tous les détails](docs/fr.md#tes-données-restent-chez-toi)
+> **Tout est calculé en local, sur ta machine Gladys.** Thermopilote n'envoie tes données à aucun serveur : pas de serveur sur
+> internet, pas de compte à créer, pas de statistiques. [Tous les détails](docs/fr.md#tes-données-restent-chez-toi)
 
 ## Pour qui ?
 

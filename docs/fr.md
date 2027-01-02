@@ -23,9 +23,9 @@ appareils ».
 
 ### Tes données restent chez toi
 
-**Thermopilote n'envoie tes données à aucun serveur.** Il n'a pas de serveur sur internet, pas de compte à créer et pas de
-statistiques. Tout est calculé sur ta Gladys : ton plan, tes appareils, tes présences, tes habitudes, tes horaires et tout ce
-qu'il apprend restent sur cette machine.
+**Tout est calculé en local, sur ta machine Gladys. Thermopilote n'envoie tes données à aucun serveur** : ton plan, tes
+appareils, tes présences, tes habitudes, tes horaires et ta consommation restent chez toi. Il n'a pas de serveur sur internet,
+pas de compte à créer et pas de statistiques.
 
 Une seule lecture sur internet est possible : avec un contrat **Tempo** ou **EJP** en couleur automatique, si Gladys n'a pas son
 calendrier, il lit la couleur du jour sur selectra.info. Il n'envoie rien sur toi ni sur ta maison. Comme pour toute page web,

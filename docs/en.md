@@ -23,9 +23,9 @@ going over the limit you choose. It follows presence, off-peak hours and habits,
 
 ### Your data stays at home
 
-**Thermopilote sends your data to no server.** It has no server on the internet, no account to create and no statistics.
-Everything is computed on your Gladys: your plan, devices, presence, habits, schedules and everything it learns stay on that
-machine.
+**Everything is computed locally, on your Gladys machine. Thermopilote sends your data to no server**: your plan, devices,
+presence, habits, schedules and energy use stay at home. It has no server on the internet, no account to create and no
+statistics.
 
 Only one thing may be read from the internet: with a French **Tempo** or **EJP** contract set to automatic colours, when Gladys
 has no calendar for it, it reads the colour of the day on selectra.info. It sends nothing about you or your home. As with any
