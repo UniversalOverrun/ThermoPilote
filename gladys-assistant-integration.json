@@ -230,8 +230,8 @@
         {
           "value": "auto",
           "label": {
-            "en": "Automatic: twice the safety margin, 500 W at least",
-            "fr": "Automatique : deux fois la marge de sécurité, 500 W au moins"
+            "en": "Automatic: 1,500 W, less for a small contract",
+            "fr": "Automatique : 1 500 W, moins pour un petit abonnement"
           }
         },
         {

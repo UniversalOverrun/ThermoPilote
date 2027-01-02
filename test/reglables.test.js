@@ -174,7 +174,8 @@ const near = (w, aim, gap = 0.9) => {
 for (const kind of ['switch', 'pilot', 'target'])
   for (const kit of [{}, { power: true }, { meter: true }, { power: true, meter: true }])
     test(`${kind}, ${Object.keys(kit).join(' et ') || 'aucune mesure'} : les pièces chauffent, sans dépasser la limite`, async () => {
-      const w = await home({ kinds: { h1: kind, h2: kind, h3: kind }, ...kit });
+      const settings = { reserve_mode: 'man', reserve: 300 };
+      const w = await home({ kinds: { h1: kind, h2: kind, h3: kind }, settings, ...kit });
       await w.run(8 * 60);
       near(w, 19);
       // 4000 W moins la marge et ce qui est gardé : deux chauffages de 1500 W au plus.
@@ -205,7 +206,11 @@ test('fil pilote réglé par le radiateur : Confort, Éco ou Hors-gel suivant la
 });
 
 test('un réglage changé à la main sur le thermostat vaut jusqu’au prochain changement de mode', async () => {
-  const w = await home({ kinds: { h1: 'target', h2: 'target', h3: 'target' }, power: true });
+  const w = await home({
+    kinds: { h1: 'target', h2: 'target', h3: 'target' },
+    power: true,
+    settings: { max_power: 9000 },
+  });
   await w.run(90);
   w.raw.h1 = 20.5;
   w.since['c-h1'] = w.now + 1;
@@ -268,9 +273,31 @@ test('sans compteur : la place gardée au reste de la maison se choisit', async 
     await w.run(1);
     return w.observer.snapshot().live.decision.power.limit;
   };
-  assert.equal(await limit({}), 3500);
+  // 1 500 W et la marge, dès 6 000 W ; le quart de la puissance au-dessous.
+  assert.equal(await limit({ max_power: 6000 }), 4300);
+  assert.equal(await limit({ max_power: 9000 }), 7300);
+  assert.equal(await limit({ max_power: 4000 }), 2800);
+  // Petit abonnement : le plus gros appareil (1 500 W) peut toujours démarrer, mais 500 W restent gardés.
+  assert.equal(await limit({ max_power: 2200 }), 1500);
+  assert.equal(await limit({ max_power: 1800 }), 1300);
   assert.equal(await limit({ reserve_mode: 'man', reserve: 1500 }), 2300);
   assert.equal(normalizeConfig({}).reserve_mode, 'auto');
+});
+
+test('petit abonnement sans compteur, avec un ordinateur : les chauffages démarrent, chacun son tour', async () => {
+  const more = (w, feature) => [
+    { name: 'Ordinateur', features: [feature('pc-w', 'switch', 'power', 200)] },
+  ];
+  const w = await home({
+    kinds: { h1: 'switch', h2: 'switch', h3: 'switch' },
+    more,
+    settings: { max_power: 2400 },
+    house: { plugs: [{ id: 'pl1', name: 'Ordinateur', dev: 'pc-w' }] },
+  });
+  await w.run(3 * 60);
+  const started = new Set(w.sent.filter(([, value]) => value).map(([dev]) => dev));
+  assert.equal(started.size, 3);
+  assert.ok(w.most <= 1500, `${w.most} W`);
 });
 
 test('aucune mesure : un radiateur allumé des heures sans réchauffer la pièce est signalé', async () => {
@@ -322,7 +349,7 @@ test('lecture et ordres : fil pilote, thermostat, degrés Fahrenheit, mode froid
 });
 
 test('un thermostat assez chaud pour lui est « En pause », avec la flamme grise', async () => {
-  const w = await home({ kinds: { h1: 'target' }, state: true });
+  const w = await home({ kinds: { h1: 'target' }, state: true, settings: { max_power: 9000 } });
   await w.run(5 * 60);
   w.t.salon = 21;
   await w.run(2);

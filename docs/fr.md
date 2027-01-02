@@ -3,7 +3,7 @@
 > **En essai.** Thermopilote est récent : laisse-le observer plusieurs jours avant de le laisser commander, et
 > signale tout problème dans les [tickets GitHub](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-Ce mode d'emploi décrit la version 0.1.63. Sur chaque image, suis les numéros. La maison montrée est un exemple.
+Ce mode d'emploi décrit la version 0.1.64. Sur chaque image, suis les numéros. La maison montrée est un exemple.
 
 ## 1. En bref
 
@@ -149,8 +149,9 @@ Un contacteur classique suffit. Donne alors la puissance du radiateur, écrite s
 | Réarmer un radiateur en défaut  | Impossible.                                                               |
 | Chauffe-eau                     | Chauffe pendant la durée prévue, sans savoir quand il est vraiment chaud. |
 
-**Sans compteur général non plus**, le four ou les plaques restent invisibles. Thermopilote leur garde une place : deux fois
-la marge de sécurité, 500 W au moins. Pour en garder plus, mets « Puissance gardée pour le reste de la maison » sur
+**Sans compteur général non plus**, le four ou les plaques restent invisibles. Thermopilote leur garde une place : 1 500 W, en
+plus de la marge de sécurité. C'est moins avec un petit abonnement : le quart de ta puissance maximale au plus, et toujours
+assez pour que ton appareil le plus puissant démarre. Pour choisir toi-même, mets « Puissance gardée pour le reste de la maison » sur
 Manuel, dans **Réglages**. La limite n'est alors pas garantie : ton disjoncteur reste la vraie protection.
 
 #### Mesurer un appareil sans le commander
@@ -911,8 +912,8 @@ Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appa
 **Électricité et eau chaude**
 
 - **Puissance maximale** : 6 000 W au départ, à mettre selon ton abonnement. **Marge de sécurité** : 200 W.
-- **Puissance gardée pour le reste de la maison** : sert seulement sans compteur général. Automatique : deux fois la marge,
-  500 W au moins.
+- **Puissance gardée pour le reste de la maison** : sert seulement sans compteur général. Automatique : 1 500 W, moins
+  avec un petit abonnement.
 - **Retard du compteur** : automatique. Un nouveau chauffage attend que la place soit sûre : 5 min au moins, ou 1 à 2 min
   si ton compteur envoie une vraie mesure toutes les quelques secondes. S'il ralentit, l'attente remonte toute seule.
   Il est lu toutes les 5 à 10 secondes : si un four fait dépasser la puissance, un chauffage est coupé dès que le

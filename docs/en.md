@@ -3,7 +3,7 @@
 > **On trial.** Thermopilote is recent: let it watch for several days before it controls anything, and report
 > problems in the [GitHub issues](https://github.com/UniversalOverrun/ThermoPilote/issues).
 
-This guide describes version 0.1.63. Follow the numbers on each picture. The home shown is an example. The interface is in
+This guide describes version 0.1.64. Follow the numbers on each picture. The home shown is an example. The interface is in
 French; the configuration form and the dashboard cards are partly translated.
 
 ## 1. In short
@@ -135,8 +135,7 @@ A plain contactor is enough. Type the power of the heater, written on its label,
   reset automatically.
 - The water heater runs for its planned time; Thermopilote cannot tell when it is really hot.
 
-**With no main meter either**, the oven stays invisible. Thermopilote keeps room for it: twice the safety margin, 500 W at
-least, or what you set in **Réglages**. The limit is then not guaranteed: your breaker remains the real protection.
+**With no main meter either**, the oven stays invisible. Thermopilote keeps room for it: 1,500 W on top of the safety margin, less with a small contract (a quarter of your maximum power at most, and always enough for your largest device to start), or what you set in **Réglages**. The limit is then not guaranteed: your breaker remains the real protection.
 
 #### Measure a device without controlling it
 
@@ -664,7 +663,7 @@ General settings are in two places: the Gladys **Configuration** tab and the **R
 one side shows on the other. Those of a room or a device are only in the interface.
 
 - **Maximum power**: 6,000 W by default; set it to match your contract. **Safety margin**: 200 W.
-- **Power kept for the rest of the home**: used only without a main meter. Automatic: twice the margin, 500 W at least.
+- **Power kept for the rest of the home**: used only without a main meter. Automatic: 1,500 W, less with a small contract.
 - **Meter delay**: automatic: 5 min at least, or 1 to 2 min when the meter sends a real reading every few seconds. If it slows down,
   the delay goes back up by itself. It is read every 5 to 10 seconds: when an oven goes over
   the limit, a heater is cut as soon as the meter says so. Between two readings the oven stays invisible: keep a margin.

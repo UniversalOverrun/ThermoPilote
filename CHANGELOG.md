@@ -14,7 +14,8 @@ Les changements visibles de Thermopilote. Le format suit
   gardée jusqu'au prochain changement de mode.
 - Mesure de puissance au choix pour chaque appareil : automatique, donnée par un autre appareil, ou aucune.
 - Maison sans aucune mesure : consommations et coûts marqués « ≈ », alerte quand une pièce ne se réchauffe pas après 3 h de
-  chauffe, et puissance gardée pour le reste de la maison, automatique ou choisie.
+  chauffe, et puissance gardée pour le reste de la maison : 1 500 W, moins avec un petit
+  abonnement, ou ton choix.
 - Appareils à mesurer seulement, comme un ordinateur : puissance et consommation, jamais commandés.
 
 ### Changed

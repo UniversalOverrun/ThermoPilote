@@ -39,6 +39,7 @@ import { DEFAULT_DELAY, houseRest } from './puissance.js';
 // sinon deux pièces proches se passeraient la main toutes les 5 minutes.
 const KEEP = 3; // demi-degrés
 const REST = 500; // W gardés pour le reste de la maison
+const BLIND_REST = 1500; // W gardés pour lui quand aucun compteur ne le mesure
 const COLD = 1.5; // °C sous la consigne : les chauffages passent avant un second chauffe-eau
 const LEAVES = 'Attend : la puissance va aux chauffages';
 const OCCUPIED = 3; // demi-degrés
@@ -111,7 +112,8 @@ export const heatPower = (house, items, learned = {}) =>
 export function waterTurns({ house, config, learned = {} }, tanks) {
   const free = (dev) => dev && !house.stops?.[dev];
   const heaters = house.items.filter((i) => i.k === 'heater' && free(i.dev));
-  const room = config.max_power - config.margin - REST - heatPower(house, heaters, learned.power);
+  const room =
+    config.max_power - aside(house, config, learned) - heatPower(house, heaters, learned.power);
   let turn = 0;
   let sum = 0;
   return tanks.map((tank) => {
@@ -126,9 +128,41 @@ export function waterTurns({ house, config, learned = {} }, tanks) {
   });
 }
 
-/** Sans compteur général, le reste de la maison n'est pas mesuré : une place lui est gardée. */
-const blindMargin = (config) =>
-  config.reserve_mode === 'man' ? config.margin + config.reserve : Math.max(config.margin * 2, 500);
+/** Un seul appareil commandé, le plus puissant, en W. */
+const biggest = (house, config, learned) => {
+  const heaters = house.items.filter((i) => i.k === 'heater' && i.dev);
+  return Math.max(
+    0,
+    ...tanksOf(house, config)
+      .filter((t) => t.dev)
+      .map((t) => tankPowerOf(t, learned)),
+    ...heaters.map((i) =>
+      circuitPower(
+        heaters.filter((o) => o.dev === i.dev),
+        learned.power ?? {},
+      ),
+    ),
+  );
+};
+
+/**
+ * Marge, avec la place gardée pour le reste de la maison quand aucun compteur ne le mesure. En automatique, moins pour
+ * un petit abonnement : le quart de sa puissance au plus, et jamais au point d'empêcher l'appareil le plus puissant de
+ * démarrer. `taken` : ce qui est déjà pris par les appareils seulement mesurés.
+ */
+function blindMargin(house, config, learned, taken = 0) {
+  if (config.reserve_mode === 'man') return config.margin + config.reserve;
+  const least = Math.max(config.margin * 2, REST);
+  // Compteur choisi, mais muet un moment : il reviendra, rien ne change pour si peu.
+  if (house.meter) return least;
+  const wanted = config.margin + Math.min(BLIND_REST, config.max_power / 4);
+  const room = config.max_power - taken - biggest(house, config, learned);
+  return Math.max(least, Math.min(wanted, room));
+}
+
+/** Ce qu'une prévision laisse de côté : la marge et le reste de la maison. */
+const aside = (house, config, learned) =>
+  house.meter ? config.margin + REST : blindMargin(house, config, learned);
 
 const tankPowerOf = ({ id, config }, learned) =>
   (config.wh_power_mode === 'auto' && learned.power?.[id]) || config.wh_power;
@@ -151,7 +185,11 @@ function thermalHome({ house, config, temps, learned, outside }, goal = null) {
     })
     .filter((r) => r.heated);
   // Le reste de la maison garde un peu de place.
-  return { rooms, outside, limit: Math.max(1, (config.max_power - config.margin - REST) / 1000) };
+  return {
+    rooms,
+    outside,
+    limit: Math.max(1, (config.max_power - aside(house, config, learned)) / 1000),
+  };
 }
 
 /**
@@ -713,7 +751,7 @@ export function decide(given) {
       ? Object.values(input.plugs ?? {}).reduce((sum, p) => sum + (p.power ?? 0), 0)
       : 0;
   const other = rest.keep + plugs;
-  const margin = meter === null ? blindMargin(config) : config.margin;
+  const margin = meter === null ? blindMargin(house, config, learned, other) : config.margin;
   // Appareil injoignable ou resté allumé sans mesure : sa puissance est considérée comme prise.
   const limit = config.max_power - margin;
   let left = limit - other - (water.needs && !water.sun ? water.power : 0);
