@@ -99,30 +99,34 @@ test('chaque onglet de la page a son image, acceptée par Gladys, dans le même 
 test('un texte ne sort pas de l’image et n’est jamais coupé', async () => {
   const o = await vrai();
   const state = o.snapshot();
-  const [width, height] = [1280, 720];
-  for (const [tab] of tabs()) {
-    const first = screen(state, { view: { tab } });
-    assert.match(first.svg, new RegExp(`viewBox="0 0 ${width} ${height}"`));
-    for (let page = 0; page < first.pages; page += 1) {
-      const { svg } = screen(state, { view: { tab }, page });
-      assert.ok(!/undefined|NaN|\[object/.test(svg), `${tab} ${page}`);
-      // Une zone découpée sur tout l'écran faisait échouer l'image, avec certains textes.
-      assert.ok(!svg.includes('id="page"'));
-      const [, edge, down] = /<g transform="translate\((\d+) ([-\d.]+)\)">/.exec(svg);
-      const own = svg
-        .slice(svg.indexOf('<g transform="translate('), svg.lastIndexOf('</g><rect'))
-        .replace(/<svg[\s\S]*?<\/svg>/g, '');
-      for (const [, x, y, fs, bold, text] of own.matchAll(
-        /<text x="([-\d.]+)" y="([-\d.]+)" font-size="([\d.]+)"( font-weight="700")?[^>]*>([^<]*)</g,
-      )) {
-        const plain = text.replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c));
-        const right = Number(x) + Number(edge) + textWidth(plain, Number(fs), Boolean(bold));
-        const base = Number(y) + Number(down);
-        assert.ok(right <= width + 1, `${tab} ${page} trop large : ${plain}`);
-        assert.ok(base <= height + 1, `${tab} ${page} trop bas : ${plain}`);
+  for (const [size, width, height] of [
+    ['normal', 1280, 720],
+    ['grand', 720, 405],
+    ['suite', 560, 315],
+  ])
+    for (const [tab] of tabs()) {
+      const first = screen(state, { view: { tab }, size });
+      assert.match(first.svg, new RegExp(`viewBox="0 0 ${width} ${height}"`));
+      for (let page = 0; page < first.pages; page += 1) {
+        const { svg } = screen(state, { view: { tab }, page, size });
+        assert.ok(!/undefined|NaN|\[object/.test(svg), `${tab} ${page}`);
+        // Une zone découpée sur tout l'écran faisait échouer l'image, avec certains textes.
+        assert.ok(!svg.includes('id="page"'));
+        const [, edge, down] = /<g transform="translate\((\d+) ([-\d.]+)\)">/.exec(svg);
+        const own = svg
+          .slice(svg.indexOf('<g transform="translate('), svg.lastIndexOf('</g><rect'))
+          .replace(/<svg[\s\S]*?<\/svg>/g, '');
+        for (const [, x, y, fs, bold, text] of own.matchAll(
+          /<text x="([-\d.]+)" y="([-\d.]+)" font-size="([\d.]+)"( font-weight="700")?[^>]*>([^<]*)</g,
+        )) {
+          const plain = text.replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c));
+          const right = Number(x) + Number(edge) + textWidth(plain, Number(fs), Boolean(bold));
+          const base = Number(y) + Number(down);
+          assert.ok(right <= width + 1, `${size} ${tab} ${page} trop large : ${plain}`);
+          assert.ok(base <= height + 1, `${size} ${tab} ${page} trop bas : ${plain}`);
+        }
       }
     }
-  }
 });
 
 test('découpe en écrans : jamais au milieu d’un élément, et rien n’est perdu', () => {
@@ -195,6 +199,54 @@ test('boutons : ils changent vraiment la maison, avec les mêmes règles que les
   await press(o, 'onglet', { tab: 'absences' });
   assert.ok(find(await card(o), 'absence'));
   await assert.rejects(press(o, 'chauffe', { room: 'x', t: '20', how: '2' }), /Action inconnue/);
+});
+
+test('gros texte : le titre va dans l’en-tête, et aucune pièce ne manque', async () => {
+  const o = await vrai();
+  const view = { tab: 'temp' };
+  const big = screen(o.snapshot(), { view, size: 'grand' });
+  assert.match(textOf(big), /Températures par pièce onglet 7 sur 11/);
+  for (const room of o.house.rooms.filter((r) => r.id !== 'couloir'))
+    if (textOf(screen(o.snapshot(), { view })).includes(room.name))
+      assert.ok(textOf(big).includes(room.name), room.name);
+  // Le dessin vient en premier, sans les boutons déjà sous l'image.
+  assert.doesNotMatch(
+    textOf(screen(o.snapshot(), { view: { tab: 'vue' }, size: 'grand' })),
+    /Tourner/,
+  );
+});
+
+test('plusieurs cartes : la page se suit, la première a les boutons, la dernière la suite', async () => {
+  const o = await vrai();
+  const all = async (n) => {
+    const list = [];
+    for (let i = 1; i <= n; i += 1) list.push(await card(o, `suite_${i}`));
+    return list;
+  };
+  await press(o, 'onglet', { tab: 'reglages' });
+  await all(3);
+  const first = await all(3);
+  const keys = (c) => c.components.filter((x) => x.type === 'button').map((b) => b.action.key);
+  for (const c of first) assert.deepEqual(validateWidgetContent(c), []);
+  assert.ok(keys(first[0]).includes('onglet') && !keys(first[0]).includes('suite'));
+  assert.deepEqual(keys(first[1]), []);
+  assert.deepEqual(keys(first[2]), ['suite']);
+  const images = first.map((c) => c.components[0].key);
+  assert.equal(new Set(images).size, 3);
+  const { params } = first[2].components.at(-1).action;
+  assert.deepEqual(params, { page: 3, many: 1 });
+  await WIDGETS.reglages.action(o, 'suite', params);
+  const second = await all(3);
+  assert.ok(second.every((c) => !images.includes(c.components[0].key)));
+  // Une carte retirée : la dernière qui reste reprend le bouton.
+  await all(2);
+  await all(2);
+  assert.ok(keys((await all(2))[1]).includes('suite'));
+  // Un onglet court : les cartes de trop le disent, sans image.
+  await press(o, 'onglet', { tab: 'temp' });
+  const last = await card(o, 'suite_6');
+  assert.deepEqual(validateWidgetContent(last), []);
+  assert.match(last.components[0].text.fr, /Fin de la page/);
 });
 
 test('les dessins vont avec la carte : sombres dans une carte sombre, clairs dans une claire', async () => {

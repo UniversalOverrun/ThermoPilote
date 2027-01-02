@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/integration-sdk';
 import { rowOf } from '../src/archive.js';
 import { decide } from '../src/decision.js';
-import { drawProgramme } from '../src/dessin-programme.js';
+import { drawBig, drawProgramme } from '../src/dessin-programme.js';
 import { midnight, programme } from '../src/programme.js';
 import { drawPeopleDay } from '../src/dessin-personnes.js';
 import { fillDay, slotOf } from '../src/presence.js';
@@ -213,9 +213,11 @@ test('carte : choix de la carte Maison, image et boutons acceptés, l’ancienne
   state.live.at = state.now;
   assert.deepEqual(key(await get()).params, { day: 1 });
 
-  // Une carte restée sur l'ancien choix « gros texte » montre la version normale.
-  const old = await WIDGETS.maison.get(observer, { settings: { card: 'programme_grand' } });
-  assert.deepEqual(old, await get());
+  // Très gros texte : rien n'est retiré.
+  const big = await WIDGETS.maison.get(observer, { settings: { card: 'programme_grand' } });
+  assert.deepEqual(validateWidgetContent(big), []);
+  assert.deepEqual(validateWidgetImage(await imageOf(big.components[0].key)), []);
+  assert.deepEqual(big.components.slice(1), (await get()).components.slice(1));
 });
 
 test('présence prévue de chacun : connue avec des horaires, absente sinon', () => {
@@ -332,4 +334,24 @@ test('journée de chacun : le passé d’avant la première image vient des rele
     now: time,
   });
   assert.ok(!/NaN|null/.test(svg));
+});
+
+test('très gros texte : toutes les lignes, dans le cadre, même avec douze pièces ou de longs noms', () => {
+  const plan = programme(given(), []);
+  const day = plan.days[0];
+  const room = day.lines.find((l) => !l.water);
+  const water = day.lines.find((l) => l.water);
+  for (const count of [1, 5, 11]) {
+    const names = Array.from({ length: count }, (_, i) =>
+      i ? `Pièce ${i}` : 'Salon et salle à manger',
+    );
+    const lines = [...names.map((name) => ({ ...room, name })), water];
+    const svg = drawBig({ ...plan, days: [{ ...day, lines }, day] });
+    const bars = [...svg.matchAll(/<rect x="226" y="([\d.]+)" width="720" height="([\d.]+)"/g)];
+    assert.equal(bars.length, count + 1);
+    for (const [, y, h] of bars) assert.ok(Number(y) + Number(h) <= 490);
+    for (const name of names.slice(1)) assert.ok(svg.includes(`>${name}<`), name);
+    assert.ok(svg.includes(`>${water.name}<`));
+    assert.ok(!/NaN|undefined/.test(svg));
+  }
 });

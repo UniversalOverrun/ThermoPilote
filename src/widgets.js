@@ -9,7 +9,7 @@ import { itemsOf, roomOf } from './maison.js';
 import { menuAction, menuCard } from './menus.js';
 import { PAGE_VIEWS, dayButton, dayOf, pageAction, pageCard, sharp, viewOf } from './carte-page.js';
 import { dayPages, drawFaces, drawPeopleDay, facePages } from './dessin-personnes.js';
-import { drawProgramme } from './dessin-programme.js';
+import { drawBig, drawProgramme } from './dessin-programme.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { drawDay, drawTank, heatings } from './eau.js';
 import { drawThermostat } from './thermostat.js';
@@ -218,23 +218,36 @@ const SOON = 5 * MIN;
 const LATER = 15 * MIN;
 const drawings = new Map(); // clé → { svg, png }
 const shown = new Map(); // nom → dernier dessin donné à Gladys
+let round = { card: '', turn: 0 };
+/** Lit une carte. `turn` change quand l'image d'avant a pu se perdre : elle est alors donnée sous une autre clé. */
+export const reading = (card, turn, get) => {
+  round = { card, turn };
+  return get();
+};
 export function picture(name, svg, { now: urgent, soon = null }, at, make = toPng) {
   const [must, may] = [JSON.stringify(urgent), JSON.stringify(soon)];
-  const last = shown.get(name);
+  const { card, turn } = round;
+  const last = shown.get(`${card}|${name}`);
   const age = last ? at - last.at : Infinity;
   const keep =
     last &&
+    last.turn === turn &&
     drawings.has(last.key) &&
     (last.svg === svg ||
       (last.must === must && age >= 0 && age < (last.may === may ? LATER : SOON)));
   const key = keep
     ? last.key
-    : `${name}-${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`;
-  const drawing = drawings.get(key) ?? { svg, make };
-  if (!keep) shown.set(name, { key, svg, must, may, at });
+    : `${name}-${createHash('sha256')
+        .update(turn ? `${turn}${svg}` : svg)
+        .digest('hex')
+        .slice(0, 16)}`;
+  // Même dessin sous une autre clé : l'image est déjà faite.
+  const same = last?.svg === svg ? drawings.get(last.key) : null;
+  const drawing = drawings.get(key) ?? same ?? { svg, make };
+  if (!keep) shown.set(`${card}|${name}`, { key, svg, must, may, at, turn });
   drawings.delete(key);
   drawings.set(key, drawing);
-  if (drawings.size > 60) drawings.delete(drawings.keys().next().value);
+  if (drawings.size > 100) drawings.delete(drawings.keys().next().value);
   return key;
 }
 /** L'image est faite avant d'annoncer sa clé : le cadre reste vide le moins longtemps possible. */
@@ -1617,9 +1630,7 @@ const thermostatCard = (s, found) => {
                   ? [resume(found.id)]
                   : []),
             ]
-          : own && own.usual !== null
-            ? [...heatButtons(own, found, own.usual), force(found.id)]
-            : [force(found.id)]),
+          : [force(found.id)]),
     ].slice(0, stale(s) ? 7 : 8),
   };
 };
@@ -1694,7 +1705,7 @@ const stateCard = (s, found, graph) => {
         : []),
       ...(stop.all
         ? [resume(found.id)]
-        : own && own.usual !== null && heaters.length
+        : own && own.usual !== null && heaters.length && holdable(own)
           ? heatButtons(own, found, own.hold?.t ?? own.usual)
           : []),
     ].slice(0, stale(s) ? 7 : 8),
@@ -1961,13 +1972,13 @@ const waterState = (s, found, graph) => {
   };
 };
 
+// « Définitif » se règle seulement dans la page web.
 const DURATIONS = [
   ['change', T('Jusqu’au prochain changement de mode', 'Until the next mode change')],
   ...[1, 2, 3, 4, 6, 8, 12, 24].map((h) => [
     String(h),
     T(`Pendant ${h} h`, `For ${h} ${h > 1 ? 'hours' : 'hour'}`),
   ]),
-  ['always', T('Définitif', 'For good')],
 ];
 const HEATS = Array.from({ length: 31 }, (_, i) => {
   const value = String(10 + i / 2);
@@ -1991,8 +2002,8 @@ const heatButtons = (own, found, target) => [
         type: 'select',
         required: true,
         label: T('Durée', 'Duration'),
-        default: holdable(own) ? 'change' : 'always',
-        options: options(holdable(own) ? DURATIONS : DURATIONS.slice(-1)),
+        default: 'change',
+        options: options(DURATIONS),
       },
     ],
   }),
@@ -2253,17 +2264,20 @@ const roomField = (rooms, wanted) => ({
 });
 const settings = withLive((s, request, observer) => {
   const { menu, theme } = request?.settings ?? {};
-  // « page_grand » : l'ancien choix « gros texte », retiré. Sa carte montre la version normale.
-  if (menu !== 'page' && menu !== 'page_grand')
+  const n = Number(/^suite_([1-6])$/.exec(menu ?? '')?.[1] ?? 0);
+  if (!n && menu !== 'page' && menu !== 'page_grand')
     return menuCard(s, menu, { button, open: openButton }) ?? quick(s);
+  const size = n ? 'suite' : menu === 'page' ? 'normal' : 'grand';
   return pageCard(s, observer, {
+    size,
+    n,
     theme,
     button,
     open: s.site ? openButton(s.site) : null,
     forms: pageForms(s),
     show: (svg, now) =>
       picture(
-        `page-${theme ?? 'sombre'}`,
+        `page-${size}${n || ''}-${theme ?? 'sombre'}`,
         svg,
         { now: [now, s.rev, s.config], soon: moodOf(s) },
         s.now,
@@ -2327,13 +2341,14 @@ const schedule = withLive((s, request, observer) => {
   const day = dayOf(at, s.now);
   const { look } = s.config;
   const rows = plan.next[day];
+  const big = request?.settings?.card === 'programme_grand';
   return {
     components: [
       {
         type: 'image',
         key: picture(
-          `programme${day}`,
-          drawProgramme(plan, { day, look }),
+          `programme${big ? '-grand' : ''}${day}`,
+          (big ? drawBig : drawProgramme)(plan, { day, look }),
           {
             now: [look, localDay(s.now), s.rev],
             soon: [rows, Math.floor(s.now / SOON)],

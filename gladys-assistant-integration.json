@@ -1183,6 +1183,13 @@
                 "en": "Today's schedule, room by room",
                 "fr": "Programme du jour, pièce par pièce"
               }
+            },
+            {
+              "value": "programme_grand",
+              "label": {
+                "en": "Today's schedule, very large text",
+                "fr": "Programme du jour, très gros texte"
+              }
             }
           ]
         },
@@ -1910,6 +1917,55 @@
               "label": {
                 "en": "Whole interface, very large card",
                 "fr": "Toute l’interface, très grande carte"
+              }
+            },
+            {
+              "value": "page_grand",
+              "label": {
+                "en": "Whole interface, large text",
+                "fr": "Toute l’interface, gros texte"
+              }
+            },
+            {
+              "value": "suite_1",
+              "label": {
+                "en": "Whole interface over several cards, card 1",
+                "fr": "Toute l’interface en plusieurs cartes, n° 1"
+              }
+            },
+            {
+              "value": "suite_2",
+              "label": {
+                "en": "Whole interface over several cards, card 2",
+                "fr": "Toute l’interface en plusieurs cartes, n° 2"
+              }
+            },
+            {
+              "value": "suite_3",
+              "label": {
+                "en": "Whole interface over several cards, card 3",
+                "fr": "Toute l’interface en plusieurs cartes, n° 3"
+              }
+            },
+            {
+              "value": "suite_4",
+              "label": {
+                "en": "Whole interface over several cards, card 4",
+                "fr": "Toute l’interface en plusieurs cartes, n° 4"
+              }
+            },
+            {
+              "value": "suite_5",
+              "label": {
+                "en": "Whole interface over several cards, card 5",
+                "fr": "Toute l’interface en plusieurs cartes, n° 5"
+              }
+            },
+            {
+              "value": "suite_6",
+              "label": {
+                "en": "Whole interface over several cards, card 6",
+                "fr": "Toute l’interface en plusieurs cartes, n° 6"
               }
             },
             {

@@ -115,7 +115,7 @@ An order without effect is sent again, then reported. A switch changed several t
 
 The picture is the same as on the **Maison** dashboard card. Touch a room or its name to see its temperature, mode, reason and energy use. « Cible » is the target. A full flame means that the
 heater really is heating. You can change the temperature until the next mode change, for a few hours, or for good
-(« Définitif »). An open window or an empty home still comes first.
+(« Définitif »). On dashboard cards a change always ends: « Définitif » is only on this page. An open window or an empty home still comes first.
 
 ### Énergie (energy)
 
@@ -176,7 +176,7 @@ The pictures in this part come from a real Gladys dashboard, in French, filled w
 Thermopilote adds five cards to Gladys:
 
 - **Home**: the drawing of your home, each room's temperature and target, off-peak or peak hours, and the mode.
-  Or “Today's schedule”: the day of each room and the next changes.
+  Or “Today's schedule”: the day of each room and the next changes. “Very large text” keeps every line, for a phone.
 - **Energy and water heater**: power right now, power still available, and the state of each room
   or a chart.
 - **Absence**: departure, return, restart time and frost protection. Or "Who is home", and since when: a
@@ -185,7 +185,8 @@ Thermopilote adds five cards to Gladys:
 - **Settings**: quick settings (automatic or manual, summer, maximum power, faults), or the menus of the Settings page:
   one fixed menu, or "All menus" with a **Change menu** button. Anyone who sees the dashboard can change them.
   “Whole interface” shows the 11 tabs of the web page as pictures, with buttons below to change tab, move on and edit. Give
-  this card the full width. The plan can be seen there but not drawn. Anyone who sees the dashboard can use these buttons.
+  this card the full width. On a phone, pick “large text”, or “over several cards”: place cards 1, 2, 3… under each other, six at
+  most. The page flows through them, the first one has the buttons and the last one moves on. The plan can be seen there but not drawn. Anyone who sees the dashboard can use these buttons.
 
 "≈" in front of a value means it is estimated, for example in a room without a sensor.
 

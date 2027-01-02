@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- « Programme du jour, très gros texte » : toutes les pièces et l'eau chaude, écrites presque deux fois plus grand.
+- « Toute l'interface, gros texte » : texte presque deux fois plus grand, sans rien retirer.
+- « Toute l'interface en plusieurs cartes » : la page se suit sur deux à six cartes posées l'une sous l'autre.
+
 ### Changed
 
 - « Programme du jour » : pendant une chauffe de l'eau, sa ligne reste dans la liste, avec l'heure de la fin.
@@ -13,11 +19,14 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Removed
 
-- Choix « gros texte (mobile) » de « Programme du jour » et de « Toute l'interface ». Une carte réglée dessus montre la version
-  normale.
+- Durée « Définitif » sur les cartes du tableau de bord. Elle reste dans la page web, et les réglages définitifs déjà faits ne
+  changent pas.
+- Ancien « gros texte (mobile) », trop zoomé : remplacé par les choix ci-dessus.
 
 ### Fixed
 
+- Image vide après un bouton, par exemple « − 0,5 °C » : Gladys refusait l'image quand la carte était actualisée au même
+  moment, et l'écran ne la redemandait pas.
 - « Personnes présentes : journée de chacun » : la journée déjà passée est remplie dès l'installation, au quart d'heure près
   quand elle est connue, et l'image suit l'heure toutes les 5 minutes.
 - « Toute l'interface » : certains écrans pouvaient rester sans image.

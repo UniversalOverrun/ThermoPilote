@@ -56,6 +56,7 @@ const partsOf = (s) => [
 ];
 
 const START = {
+  spot: 'view', // gros texte : l'écran s'ouvre sur le dessin, ou sur la pièce choisie
   tab: 'vue',
   room: '',
   floor: '',
@@ -239,10 +240,28 @@ function own(s, at, { button, open, forms }) {
 }
 const EMPTY = T('', '');
 
-/** Contenu de la carte, avec l'image donnée par `show(svg)`. */
-export function pageCard(s, observer, { theme, button, open, forms, show }) {
+/**
+ * Combien de cartes se suivent sur le tableau de bord. Gladys les relit toutes à chaque tour : une carte relue sans que
+ * les suivantes l'aient été montre qu'elles ont été retirées.
+ */
+function cardsOf(at, n) {
+  at.round ??= new Set();
+  if (at.round.has(n)) {
+    at.cards = Math.max(...at.round);
+    at.round.clear();
+  }
+  at.round.add(n);
+  return Math.max(at.cards ?? 1, ...at.round);
+}
+
+/**
+ * Contenu de la carte, avec l'image donnée par `show(svg)`. `n` : numéro de la carte, quand la page se suit sur
+ * plusieurs cartes. La première a les boutons, la dernière passe à la suite.
+ */
+export function pageCard(s, observer, { size, n = 0, theme, button, open, forms, show }) {
   const at = viewOf(observer);
   const part = at.tab === 'reglages' ? partsOf(s).find(([key]) => key === at.part)?.[2] : null;
+  const cards = n ? cardsOf(at, n) : 1;
   const { svg, page, pages } = screen(s, {
     view: {
       tab: at.tab,
@@ -256,32 +275,45 @@ export function pageCard(s, observer, { theme, button, open, forms, show }) {
       alerts: at.alerts,
       part,
     },
-    page: at.page,
-    part: part ? `part-${part}` : null,
+    page: n ? (at.many ?? null) : at.page,
+    part: part ? `part-${part}` : size !== 'normal' && at.tab === 'vue' ? at.spot : null,
+    skip: n ? n - 1 : 0,
+    size,
     theme,
   });
   const list = tabs().map(([key, name]) => [key, T(name, EN[key] ?? name)]);
+  const turn = (to, label) =>
+    button(label, 'suite', { params: { page: to, ...(n && { many: 1 }) } });
+  const after = page + 1;
+  const top = T('Revenir en haut', 'Back to top');
+  const follow =
+    n && n < cards
+      ? []
+      : after < pages
+        ? [turn(after, T(`Suite (${after + 1} sur ${pages})`, `Next (${after + 1} of ${pages})`))]
+        : page - n > 0 || (!n && pages > 1)
+          ? [turn(0, top)]
+          : [];
   const buttons = [
-    button(T('Changer d’onglet', 'Change tab'), 'onglet', {
-      style: 'primary',
-      fields: [select('tab', T('Onglet', 'Tab'), at.tab, list)],
-    }),
-    ...(pages > 1
-      ? [
-          page + 1 < pages
-            ? button(
-                T(`Suite (${page + 2} sur ${pages})`, `Next (${page + 2} of ${pages})`),
-                'suite',
-                {
-                  params: { page: page + 1 },
-                },
-              )
-            : button(T('Revenir en haut', 'Back to top'), 'suite', { params: { page: 0 } }),
-        ]
-      : []),
-    ...own(s, at, { button, open: null, forms }).filter(Boolean),
-    ...(open ? [open] : []),
+    ...(n > 1
+      ? follow
+      : [
+          button(T('Changer d’onglet', 'Change tab'), 'onglet', {
+            style: 'primary',
+            fields: [select('tab', T('Onglet', 'Tab'), at.tab, list)],
+          }),
+          ...follow,
+          ...own(s, at, { button, open: null, forms }).filter(Boolean),
+          ...(open ? [open] : []),
+        ]),
   ].slice(0, 4);
+  if (!svg)
+    return {
+      components: [
+        { type: 'text', variant: 'caption', text: T('Fin de la page.', 'End of the page.') },
+        ...buttons,
+      ],
+    };
   return {
     components: [
       {
@@ -322,7 +354,8 @@ export function pageAction(observer, key, params, values) {
   } else if (key === 'suite') {
     const page = Number(params?.page);
     check(Number.isInteger(page) && page >= 0 && page < 500);
-    at.page = page;
+    if (params.many) at.many = page;
+    else at.page = page;
   } else if (key === 'voir' && values) {
     const floor = values.floor ?? 'tous';
     check(values.room === 'aucune' || house.rooms.some((r) => r.id === values.room));
@@ -331,6 +364,7 @@ export function pageAction(observer, key, params, values) {
     Object.assign(at, {
       room: values.room,
       floor,
+      spot: values.room === 'aucune' || values.spin !== '0' ? 'view' : 'sheet',
       turns: (at.turns + Number(values.spin)) % 4,
       page: null,
     });
@@ -349,6 +383,7 @@ export function pageAction(observer, key, params, values) {
     check(partsOf({ house, config }).some(([k]) => k === values?.part));
     Object.assign(at, { part: values.part, page: null });
   } else return false;
+  if (!['suite', 'courbes'].includes(key)) at.many = null;
   return true;
 }
 export { sharp };

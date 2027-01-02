@@ -129,7 +129,8 @@ C'est la même image que sur la carte **Maison** du tableau de bord. Touche une 
 demandée. Une flamme pleine veut dire que le radiateur chauffe vraiment.
 
 Tu peux changer la température **jusqu'au prochain changement de mode**, **pendant** quelques heures, ou pour de bon avec
-**Définitif**. Une fenêtre ouverte ou le départ de tout le monde passe avant.
+**Définitif**. Sur les cartes du tableau de bord, un changement a toujours une fin : « Définitif » n'est que dans cette
+page. Une fenêtre ouverte ou le départ de tout le monde passe avant.
 
 ### Plan et Appareils
 
@@ -227,7 +228,8 @@ Thermopilote ajoute cinq cartes à Gladys :
 
 - **Maison** : le dessin de ta maison, la température de chaque pièce et la température demandée (« Cible »), heures
   creuses ou pleines, et le mode. Les boutons de mode apparaissent en gestion manuelle. Dans les réglages de la carte,
-  « Programme du jour » montre à la place la journée de chaque pièce et les prochains changements.
+  « Programme du jour » montre à la place la journée de chaque pièce et les prochains changements. « Très gros texte »
+  garde toutes les lignes, pour un téléphone.
 - **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque
   pièce ou un graphique.
 - **Absence** : départ, retour, heure de relance et choix du hors-gel. Dans les réglages de la carte, « Personnes présentes »
@@ -239,7 +241,9 @@ Thermopilote ajoute cinq cartes à Gladys :
   menu** passe de l'un à l'autre, pour tout le monde. Une personne qui voit ce tableau de bord peut changer ces réglages.
   Le plan, le choix des appareils, l'export et la connexion restent dans l'interface.
   « Toute l'interface » montre les 11 onglets de la page web en images, avec des boutons dessous pour changer d'onglet,
-  avancer et modifier. Mets cette carte sur toute la largeur. Le plan s'y regarde mais ne s'y dessine pas. Toute personne qui
+  avancer et modifier. Mets cette carte sur toute la largeur. Sur un
+  téléphone, choisis « gros texte », ou « en plusieurs cartes » : pose les cartes n° 1, 2, 3… l'une sous l'autre, six au plus. La
+  page s'y suit, la première a les boutons et la dernière passe à la suite. Le plan s'y regarde mais ne s'y dessine pas. Toute personne qui
   voit le tableau de bord peut utiliser ces boutons.
 
 « ≈ » devant une valeur veut dire qu'elle est estimée, par exemple dans une pièce sans capteur.

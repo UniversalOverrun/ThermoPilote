@@ -483,6 +483,60 @@ test('changer d’onglet sur une carte ne fait pas redessiner les autres, un ré
   }
 });
 
+test('un bouton puis un changement de page : aucune image ne reste vide', async () => {
+  // Comme Gladys : une image n'est servie que si une carte en mémoire l'annonce, et l'écran ne redemande pas une image
+  // refusée tant que sa clé est la même.
+  const send = gladys.requestWidgetRefresh;
+  const cached = new Map();
+  let screen = [];
+  let turn = 0;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const load = async (box) => {
+    const own = (box.asked = (box.asked ?? 0) + 1);
+    await wait(150); // la route entre l'écran et Gladys
+    const before = turn;
+    const { data } = await gladys.fake.widgetGet('piece', { settings: box.settings });
+    const key = (data.content ?? data).components.find((c) => c.type === 'image').key;
+    if (before === turn) cached.set(box, key);
+    if (own !== box.asked || key === box.key) return;
+    Object.assign(box, { key, image: null });
+    await wait(150);
+    const declared = [...cached.values()].includes(key);
+    if (box.key === key) box.image = declared ? 'bonne' : 'refusée';
+  };
+  const forget = () => {
+    turn += 1;
+    cached.clear();
+    for (const box of screen) load(box);
+  };
+  gladys.requestWidgetRefresh = (key) => key === 'piece' && forget();
+  const open = (...list) => {
+    screen = list.map((settings) => ({ settings }));
+    return Promise.all(screen.map(load));
+  };
+  try {
+    for (const [pause, action] of [0, 200].flatMap((ms) => [
+      [ms, 'plus'],
+      [ms, 'normal'],
+    ])) {
+      await open({ card: '1', room: 'salon', view: 'etat' });
+      // La page change pendant que Gladys traite encore le bouton : elle oublie les cartes un peu après.
+      open({ card: '1', room: 'chambre', view: 'etat' }, { card: '1', room: 'chambre' });
+      await wait(pause);
+      await gladys.fake.widgetAction('piece', action, { room: 'salon' });
+      forget();
+      await wait(1500);
+      assert.deepEqual(
+        screen.map((b) => b.image),
+        ['bonne', 'bonne'],
+        `${action}, ${pause} ms`,
+      );
+    }
+  } finally {
+    gladys.requestWidgetRefresh = send;
+  }
+});
+
 test('panne de Gladys : la dernière photo reste, avec une erreur visible', async () => {
   state.down = true;
   await app.observer.refresh();
@@ -624,17 +678,26 @@ test('carte thermostat : − et +, changement de mode, retour au réglage normal
   await act('normal');
   assert.equal(room().hold, null);
 
-  await act('mode', { mode: 'Éco', how: 'always' });
-  assert.equal(app.observer.house.rooms.find((r) => r.id === 'salon').fix, 'Éco');
-  await act('mode', { mode: 'auto', how: 'always' });
+  // « Définitif » se règle dans la page web. La carte ne le propose pas, le refuse, et n'y touche pas.
+  const fix = () => app.observer.house.rooms.find((r) => r.id === 'salon').fix;
+  await app.observer.setMode('salon', { mode: 'Éco', how: 'always' });
+  assert.equal(fix(), 'Éco');
+  assert.doesNotMatch(JSON.stringify(await card()), /Définitif|always/);
+  await act('mode', { mode: 'Confort', how: '1' });
+  assert.equal(room().hold.mode, 'Confort');
+  await act('mode', { mode: 'auto', how: 'change' });
+  assert.equal(room().hold, null);
+  assert.equal(room().mode, 'Éco');
+  assert.equal(fix(), 'Éco');
+  await app.observer.setMode('salon', { mode: 'auto', how: 'always' });
   assert.equal(room().mode, mode);
   const never = await gladys.fake.widgetAction(
     'piece',
     'mode',
     { room: 'salon' },
-    { values: { mode: 'Arrêt', how: 'always' } },
+    { values: { mode: 'Éco', how: 'always' } },
   );
-  assert.equal(never.success, false); // un arrêt a toujours une fin
+  assert.equal(never.success, false);
   assert.match((await api('GET', '/api/graph?of=salon&kind=thermostat')).body.svg, /Thermostat/);
 });
 
