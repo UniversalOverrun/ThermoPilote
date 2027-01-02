@@ -96,34 +96,33 @@ test('chaque onglet de la page a son image, acceptée par Gladys, dans le même 
   }
 });
 
-test('un texte ne sort pas de l’image et n’est jamais coupé, en normal comme en gros', async () => {
+test('un texte ne sort pas de l’image et n’est jamais coupé', async () => {
   const o = await vrai();
   const state = o.snapshot();
-  for (const [size, width, height] of [
-    ['normal', 1280, 720],
-    ['grand', 380, 214],
-  ])
-    for (const [tab] of tabs()) {
-      const first = screen(state, { view: { tab }, size });
-      assert.match(first.svg, new RegExp(`viewBox="0 0 ${width} ${height}"`));
-      for (let page = 0; page < first.pages; page += 1) {
-        const { svg } = screen(state, { view: { tab }, size, page });
-        assert.ok(!/undefined|NaN|\[object/.test(svg), `${tab} ${page}`);
-        const [, edge, down] = /<g transform="translate\((\d+) ([-\d.]+)\)">/.exec(svg);
-        const own = svg
-          .slice(svg.indexOf('<g clip-path="url(#page)">'), svg.lastIndexOf('</g></g>'))
-          .replace(/<svg[\s\S]*?<\/svg>/g, '');
-        for (const [, x, y, fs, bold, text] of own.matchAll(
-          /<text x="([-\d.]+)" y="([-\d.]+)" font-size="([\d.]+)"( font-weight="700")?[^>]*>([^<]*)</g,
-        )) {
-          const plain = text.replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c));
-          const right = Number(x) + Number(edge) + textWidth(plain, Number(fs), Boolean(bold));
-          const base = Number(y) + Number(down);
-          assert.ok(right <= width + 1, `${size} ${tab} ${page} trop large : ${plain}`);
-          assert.ok(base <= height + 1, `${size} ${tab} ${page} trop bas : ${plain}`);
-        }
+  const [width, height] = [1280, 720];
+  for (const [tab] of tabs()) {
+    const first = screen(state, { view: { tab } });
+    assert.match(first.svg, new RegExp(`viewBox="0 0 ${width} ${height}"`));
+    for (let page = 0; page < first.pages; page += 1) {
+      const { svg } = screen(state, { view: { tab }, page });
+      assert.ok(!/undefined|NaN|\[object/.test(svg), `${tab} ${page}`);
+      // Une zone découpée sur tout l'écran faisait échouer l'image, avec certains textes.
+      assert.ok(!svg.includes('id="page"'));
+      const [, edge, down] = /<g transform="translate\((\d+) ([-\d.]+)\)">/.exec(svg);
+      const own = svg
+        .slice(svg.indexOf('<g transform="translate('), svg.lastIndexOf('</g><rect'))
+        .replace(/<svg[\s\S]*?<\/svg>/g, '');
+      for (const [, x, y, fs, bold, text] of own.matchAll(
+        /<text x="([-\d.]+)" y="([-\d.]+)" font-size="([\d.]+)"( font-weight="700")?[^>]*>([^<]*)</g,
+      )) {
+        const plain = text.replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c));
+        const right = Number(x) + Number(edge) + textWidth(plain, Number(fs), Boolean(bold));
+        const base = Number(y) + Number(down);
+        assert.ok(right <= width + 1, `${tab} ${page} trop large : ${plain}`);
+        assert.ok(base <= height + 1, `${tab} ${page} trop bas : ${plain}`);
       }
     }
+  }
 });
 
 test('découpe en écrans : jamais au milieu d’un élément, et rien n’est perdu', () => {
@@ -196,15 +195,6 @@ test('boutons : ils changent vraiment la maison, avec les mêmes règles que les
   await press(o, 'onglet', { tab: 'absences' });
   assert.ok(find(await card(o), 'absence'));
   await assert.rejects(press(o, 'chauffe', { room: 'x', t: '20', how: '2' }), /Action inconnue/);
-});
-
-test('gros texte : lisible sur un téléphone, avec l’onglet ouvert et son numéro en haut', async () => {
-  const o = await vrai();
-  const made = screen(o.snapshot(), { view: { tab: 'temp' }, size: 'grand' });
-  assert.match(textOf(made), /Températures onglet 7 sur 11/);
-  // Sur 330 points de large, aucun texte sous 9 points.
-  for (const [, size] of made.svg.matchAll(/font-size="([\d.]+)"/g))
-    assert.ok((Number(size) * 330) / 380 > 8.7, size);
 });
 
 test('les dessins vont avec la carte : sombres dans une carte sombre, clairs dans une claire', async () => {

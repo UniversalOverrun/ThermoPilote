@@ -1,6 +1,6 @@
 // Programme du jour : ce que chaque pièce a fait depuis minuit, et ce qui est prévu jusqu'à demain soir. L'avenir vient
 // de `decide`, la vraie décision, rejouée toutes les 5 minutes avec l'heure avancée : aucune règle n'est refaite ici.
-import { trackWater, waterPlan } from './ballon.js';
+import { currentRange, trackWater, waterPlan } from './ballon.js';
 import { holdOver } from './consigne.js';
 import { decide } from './decision.js';
 import { itemsOf } from './maison.js';
@@ -100,6 +100,31 @@ function crowd({ people, house, peopleHabits, now }) {
   };
 }
 
+/** Minutes du jour où une plage commence ou finit : le programme y coupe ses pas, pour donner l'heure exacte. */
+const edgesOf = (lists) => [
+  ...new Set(lists.flatMap((ranges) => (ranges ?? []).flatMap((r) => [r.from, r.to]))),
+];
+function cutAt(edges, t, end) {
+  const date = new Date(t);
+  const minute = date.getHours() * 60 + date.getMinutes();
+  const start = Math.floor(t / MIN) * MIN;
+  const cuts = edges.map((e) => start + ((e - minute + 1440) % 1440) * MIN);
+  return Math.min(end, ...cuts.filter((c) => c > t));
+}
+
+/**
+ * Le ballon allumé consomme-t-il encore ? Jusqu'au temps prévu au plus, ou à l'arrêt annoncé sur sa carte. Eau chaude depuis une plage d'avant : seulement de quoi remplacer l'eau utilisée depuis.
+ */
+function stillHeats({ hours, stopAt }, memory, ranges, t) {
+  const { day } = memory;
+  const range = currentRange(ranges, t);
+  const hotAt = Math.max(memory.restAt ?? 0, memory.fullAt ?? 0);
+  if (!day?.hot || !range) return !day?.hot && (stopAt > t || (day?.used ?? 0) < hours - 1 / 120);
+  if (hotAt >= range.start) return false;
+  const again = (hours / 1.1) * Math.min(1, (range.start - hotAt) / (24 * HOUR));
+  return (day.part?.slot === range.end ? day.part.h : 0) < Math.max(0.25, again);
+}
+
 /** Ce qui est prévu de `given.now` à `until`. `given` : ce que la vraie décision vient de recevoir. */
 function nextOf(given, until) {
   const { config, learned } = given;
@@ -124,8 +149,10 @@ function nextOf(given, until) {
   let trip = null;
   let empty = given.emptyHours ?? 0;
   let { started, early, tripLock } = given;
-  for (let t = given.now; t < until; t = Math.floor(t / STEP) * STEP + STEP) {
-    const end = Math.min(until, Math.floor(t / STEP) * STEP + STEP);
+  const edges = edgesOf([config.nightRanges, ...tanks.map((x) => x.config.ranges)]);
+  let end;
+  for (let t = given.now; t < until; t = end) {
+    end = cutAt(edges, t, Math.min(until, Math.floor(t / STEP) * STEP + STEP));
     const people = t === given.now ? given.people : who.at(t, trip);
     const home = people.some((p) => p.in) || !people.length;
     for (const p of people)
@@ -158,6 +185,8 @@ function nextOf(given, until) {
       early,
       tripLock,
     });
+    // Une chauffe qui commence entre deux pas : même heure que « Prochaine chauffe » du chauffe-eau.
+    end = Math.min(end, ...plan.waters.map((w) => w.next).filter((x) => x > t));
     ({ trip, started, tripLock } = plan);
     early = plan.ahead.early;
     empty = home ? 0 : empty + (end - t) / HOUR;
@@ -199,15 +228,15 @@ function nextOf(given, until) {
       memory.run = tank.on ? (tank.run ?? null) : null;
       if (!tank.dev) continue;
       const before = readings[tank.id];
-      // Le thermostat du ballon coupe une fois l'eau chaude : le temps prévu compte déjà 10 % de marge.
-      const warm = tank.on && (memory.day?.used ?? 0) * 1.1 < tank.hours && !memory.day?.hot;
+      const warm = tank.on && stillHeats(tank, memory, own.config.ranges, t);
       if (warm) push(heats[tank.id], { from: t, end, mode: 'eau', target: null, early: false });
       readings[tank.id] = {
         ...before,
         on: tank.on,
         power: warm ? tank.power : 0,
         powerAt: end,
-        changedAt: before?.on === tank.on ? before.changedAt : t,
+        // État inconnu au départ : pas un changement, donc pas de repos à attendre.
+        changedAt: before && before.on !== tank.on ? t : (before?.changedAt ?? 0),
       };
       trackWater(memory, {
         ranges: own.config.ranges,
@@ -216,6 +245,13 @@ function nextOf(given, until) {
         people: people.filter((p) => p.in).length,
         now: end,
       });
+      // La plage finit après une chauffe assez longue : l'eau est chaude, la nuit n'a rien à compléter.
+      const range = currentRange(own.config.ranges, t);
+      const { day } = memory;
+      if (range && end >= range.end && !day.hot && day.used * 1.1 >= tank.hours) {
+        day.hot = true;
+        memory.fullAt = memory.restAt = end;
+      }
     }
   }
   return { rooms, waters: heats, people: folk, sure: who.sure };
@@ -272,6 +308,9 @@ function eventsOf(lines, now) {
   const rooms = lines.filter((l) => !l.water);
   for (const line of lines)
     line.parts.forEach((part, i) => {
+      // L'eau chauffe en ce moment : sa ligne reste dans la liste, avec l'heure de la fin.
+      if (line.water && part.from <= now && part.end > now)
+        found.set(`${part.end}|${line.id}`, { at: part.end, what: 'fin', names: [line.name] });
       if (part.from <= now) return;
       const before = line.parts[i - 1];
       // La chauffe en avance est finie, la pièce garde la même température : rien ne change.
@@ -298,9 +337,11 @@ function eventsOf(lines, now) {
         text:
           what === 'eau'
             ? `${names.join(' et ')} : chauffe`
-            : what === 'avance'
-              ? `${who} : préchauffe`
-              : `${who} : ${what}`,
+            : what === 'fin'
+              ? `${who} : fin de la chauffe`
+              : what === 'avance'
+                ? `${who} : préchauffe`
+                : `${who} : ${what}`,
       };
     });
 }

@@ -227,8 +227,7 @@ Thermopilote ajoute cinq cartes à Gladys :
 
 - **Maison** : le dessin de ta maison, la température de chaque pièce et la température demandée (« Cible »), heures
   creuses ou pleines, et le mode. Les boutons de mode apparaissent en gestion manuelle. Dans les réglages de la carte,
-  « Programme du jour » montre à la place la journée de chaque pièce et les prochains changements. Le
-  choix « gros texte (mobile) » montre trois pièces à la fois, lisibles sur un téléphone.
+  « Programme du jour » montre à la place la journée de chaque pièce et les prochains changements.
 - **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque
   pièce ou un graphique.
 - **Absence** : départ, retour, heure de relance et choix du hors-gel. Dans les réglages de la carte, « Personnes présentes »
@@ -240,7 +239,7 @@ Thermopilote ajoute cinq cartes à Gladys :
   menu** passe de l'un à l'autre, pour tout le monde. Une personne qui voit ce tableau de bord peut changer ces réglages.
   Le plan, le choix des appareils, l'export et la connexion restent dans l'interface.
   « Toute l'interface » montre les 11 onglets de la page web en images, avec des boutons dessous pour changer d'onglet,
-  avancer et modifier. Mets cette carte sur toute la largeur, ou choisis « gros texte (mobile) » pour un téléphone. Le plan s'y regarde mais ne s'y dessine pas. Toute personne qui
+  avancer et modifier. Mets cette carte sur toute la largeur. Le plan s'y regarde mais ne s'y dessine pas. Toute personne qui
   voit le tableau de bord peut utiliser ces boutons.
 
 « ≈ » devant une valeur veut dire qu'elle est estimée, par exemple dans une pièce sans capteur.

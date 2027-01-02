@@ -110,17 +110,11 @@ const move = (ops, dx, dy) => ops.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy }
 const empty = { w: 0, h: 0, ops: [] };
 
 /** Mesure et place tout. Rend { w, h, ops } : chaque op a sa place, sa hauteur et son dessin. */
-export function layout(
-  tree,
-  width,
-  { theme, scale = 0.92, tall = Infinity, plan = tall, small = false } = {},
-) {
+export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan = tall } = {}) {
   const C = colorsOf(theme);
-  // Sur un petit écran : boutons, champs et vides moins hauts, pour garder de la place au texte.
-  const H = small ? 30 : 44;
+  const H = 44;
   const INK = (H - 24) / 2;
-  const SIDE = small ? 10 : 18;
-  const tight = (v) => (small ? Math.round(v * 0.55) : v);
+  const SIDE = 18;
   const base = { size: 16, bold: false, color: C.ink, in: null };
   const box = (x, y, w, h, { fill = 'none', line = null, round = 8, solid = true, id } = {}) => ({
     x,
@@ -154,9 +148,8 @@ export function layout(
   const inherit = (n, css) => {
     const next = { ...css, in: n };
     if (n.tag === 'b' || n.tag === 'th') next.bold = true;
-    if (n.tag === 'th' && small) next.size = 11;
-    if (n.tag === 'h2') Object.assign(next, { size: small ? 20 : 28, bold: true });
-    if (n.tag === 'h3') Object.assign(next, { size: small ? 16 : 18, bold: true });
+    if (n.tag === 'h2') Object.assign(next, { size: 28, bold: true });
+    if (n.tag === 'h3') Object.assign(next, { size: 18, bold: true });
     if (n.tag === 'small') Object.assign(next, { size: 14, color: C.mut });
     if (has(n, 'mut')) Object.assign(next, { size: 14, color: C.mut });
     if (has(n, 'err')) Object.assign(next, { color: C.err, bold: true });
@@ -168,7 +161,7 @@ export function layout(
   const field = (text, w, css, { chevron = false } = {}) => {
     const size = 16;
     let shown = text;
-    const edge = small ? 5 : 10;
+    const edge = 10;
     const room = w - 2 * edge - (chevron ? 24 : 0);
     while (shown.length > 1 && textWidth(shown, size * scale) > room)
       shown = `${shown.replace(/…$/, '').slice(0, -1)}…`;
@@ -203,13 +196,13 @@ export function layout(
       const color = on || hot ? '#ffffff' : C.ink;
       const label = word(plainText(n).trim(), { ...css, size: 16, bold: false, color });
       const fill = hot ? C.hotbg : on ? C.top : C.card;
-      const w = label.w + (small ? 18 : 30);
+      const w = label.w + 30;
       return {
         w,
         h: H,
         ops: [
           box(0, 0, w, H, { fill, line: hot ? fill : on ? C.top : C.line }),
-          ...move(label.ops, small ? 9 : 15, INK),
+          ...move(label.ops, 15, INK),
         ],
       };
     }
@@ -553,8 +546,7 @@ export function layout(
       .flatMap((k) => (k.tag === 'tr' ? [k] : (k.kids ?? [])))
       .filter((k) => k.tag);
     const count = Math.max(1, ...rows.map((r) => r.kids.filter((k) => k.tag).length));
-    // Petit écran : les noms gardent assez de place, à côté de colonnes de chiffres étroites.
-    const first = small ? Math.max(80, max / count) : max / count;
+    const first = max / count;
     const wide = (k) => (k ? (max - first) / (count - 1) : first);
     const left = (k) => (k ? first + (k - 1) * wide(k) : 0);
     let y = 0;
@@ -562,12 +554,7 @@ export function layout(
     for (const line of rows) {
       const cells = line.kids.filter((k) => k.tag);
       const made = cells.map((c) =>
-        stack(
-          pieces(c),
-          inherit(c, { ...css, in: c, size: small ? 13 : css.size }),
-          wide(cells.indexOf(c)) - 12,
-          0,
-        ),
+        stack(pieces(c), inherit(c, { ...css, in: c }), wide(cells.indexOf(c)) - 12, 0),
       );
       const h = Math.max(...made.map((b) => b.h)) + 16;
       made.forEach((b, k) => ops.push(...move(b.ops, left(k) + 6, y + (h - b.h) / 2)));
@@ -650,13 +637,6 @@ export function layout(
   };
 
   function block(n, from, max) {
-    const b = draw(n, from, max);
-    // Repère pour ouvrir l'écran à cet endroit.
-    return ['view', 'sheet', 'programme'].includes(n.attrs.id)
-      ? { ...b, ops: [{ x: 0, y: 0, h: b.h, id: n.attrs.id, draw: () => '' }, ...b.ops] }
-      : b;
-  }
-  function draw(n, from, max) {
     if (hidden(n)) return empty;
     if (n.svg) {
       const b = picture(n.svg, max);
@@ -697,7 +677,7 @@ export function layout(
     // Un titre reste avec le début de ce qu'il annonce ; un paragraphe ne se coupe pas.
     if (/^(h2|h3|p)$/.test(n.tag)) {
       const b = stack(parts, css, n.tag === 'p' ? Math.min(max, 640) : max, 0);
-      return whole(b, n.tag === 'p' ? b.h : b.h + (small ? 44 : 90));
+      return whole(b, n.tag === 'p' ? b.h : b.h + 90);
     }
     // Ce que fait chaque appareil : l'explication va à la ligne.
     if (n.tag === 'span' && from.now)
@@ -750,7 +730,7 @@ export function layout(
     }
     if (n.in === 'calc') {
       const line = row(n, css, max, { wrap: false, spread: true, top: true });
-      return under({ ...pad(line, [tight(8), 0], max) }, max, 0);
+      return under({ ...pad(line, [8, 0], max) }, max, 0);
     }
     if (n.tag === 'li' && has(n, 'l')) {
       const top = n.style['align-items'] === 'start';
@@ -759,18 +739,18 @@ export function layout(
         top,
         wrap: n.in !== 'now',
       });
-      return whole(under(pad(line, [tight(10), 0], max), max));
+      return whole(under(pad(line, [10, 0], max), max));
     }
     if (n.tag === 'button' || isRow(n)) {
       const b = row(n, css, max, {
-        gap: has(n, 'sub') ? 6 : has(n, 'unit') ? 8 : n.tag === 'label' ? 10 : small ? 6 : 12,
+        gap: has(n, 'sub') ? 6 : has(n, 'unit') ? 8 : n.tag === 'label' ? 10 : 12,
         wrap: !has(n, 'unit') && n.tag !== 'label' && n.style['flex-wrap'] !== 'nowrap',
         spread: has(n, 'sp'),
       });
       const tall = n.tag === 'label' ? Math.max(H, b.h) : b.h;
       return { ...b, h: tall, ops: move(b.ops, 0, (tall - b.h) / 2) };
     }
-    const gap = tight(
+    const gap =
       has(n, 'st') || n.tag === 'form'
         ? has(n, 't')
           ? 6
@@ -781,8 +761,7 @@ export function layout(
             ? 4
             : has(n, 'folds')
               ? 10
-              : 0,
-    );
+              : 0;
     // Dans un `.st`, chaque élément a sa ligne ; ailleurs, le texte se suit.
     const each =
       gap && n.tag !== 'root' ? own.length && n.kids.every((k) => k.tag || !k.text.trim()) : false;
@@ -793,7 +772,7 @@ export function layout(
         round: 10,
       });
     if (has(n, 'note'))
-      return pad(stack(list, css, max - 2 * SIDE, gap), [tight(14), SIDE], max, {
+      return pad(stack(list, css, max - 2 * SIDE, gap), [14, SIDE], max, {
         fill: C.soft,
         round: 10,
       });

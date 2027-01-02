@@ -6,6 +6,26 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- « Programme du jour » : pendant une chauffe de l'eau, sa ligne reste dans la liste, avec l'heure de la fin.
+- « Programme du jour » : températures, heures et noms des pièces plus gros.
+
+### Removed
+
+- Choix « gros texte (mobile) » de « Programme du jour » et de « Toute l'interface ». Une carte réglée dessus montre la version
+  normale.
+
+### Fixed
+
+- « Personnes présentes : journée de chacun » : la journée déjà passée est remplie dès l'installation, au quart d'heure près
+  quand elle est connue, et l'image suit l'heure toutes les 5 minutes.
+- « Toute l'interface » : certains écrans pouvaient rester sans image.
+- « Prochaine chauffe » de l'eau : dans la minute avant les heures creuses, leur début était sauté et la chauffe suivante
+  annoncée à la place.
+- « Programme du jour » : l'heure de chauffe de l'eau est la même, à la minute près, que sur la carte « Eau chaude ».
+- « Prochaine chauffe » n'annonce plus une heure où la maison sera vide depuis trop longtemps pour chauffer l'eau.
+
 ## [0.1.60] - 2027-01-02
 
 ### Added

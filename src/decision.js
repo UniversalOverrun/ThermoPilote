@@ -331,8 +331,12 @@ export function nextHeatOf({ now, phaseAt, ...input }) {
       water: range && t < range.end ? water : cooled,
       emptyHours: input.home ? 0 : input.emptyHours + (t - now) / HOUR,
     });
-    const at = then.on ? t : then.startAt;
-    if (at > now) return at;
+    if (then.on && t > now) return t;
+    // Départ calculé plus tard dans la plage : vérifié à cette heure-là, la maison peut être vide depuis trop longtemps.
+    if (then.startAt > t) {
+      t = then.startAt;
+      continue;
+    }
     const later = [nextStart(ranges, t), ...extra].filter((x) => x > t);
     if (!later.length) return null;
     t = Math.min(...later);

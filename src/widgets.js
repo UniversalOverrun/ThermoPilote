@@ -9,7 +9,7 @@ import { itemsOf, roomOf } from './maison.js';
 import { menuAction, menuCard } from './menus.js';
 import { PAGE_VIEWS, dayButton, dayOf, pageAction, pageCard, sharp, viewOf } from './carte-page.js';
 import { dayPages, drawFaces, drawPeopleDay, facePages } from './dessin-personnes.js';
-import { drawMini, drawProgramme, miniPages } from './dessin-programme.js';
+import { drawProgramme } from './dessin-programme.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { drawDay, drawTank, heatings } from './eau.js';
 import { drawThermostat } from './thermostat.js';
@@ -916,7 +916,11 @@ function people(s, observer, daily) {
         key: picture(
           `${daily ? 'journees' : 'presents'}-${page}`,
           svg,
-          { now: [look, localDay(s.now), all.map((p) => [p.id, p.name, p.in, p.at])] },
+          {
+            now: [look, localDay(s.now), all.map((p) => [p.id, p.name, p.in, p.at])],
+            // La journée avance : sa ligne de l'heure aussi.
+            soon: daily ? Math.floor(s.now / SOON) : null,
+          },
           s.now,
           (drawing) => toPng(drawing, 3),
         ),
@@ -2249,18 +2253,17 @@ const roomField = (rooms, wanted) => ({
 });
 const settings = withLive((s, request, observer) => {
   const { menu, theme } = request?.settings ?? {};
+  // « page_grand » : l'ancien choix « gros texte », retiré. Sa carte montre la version normale.
   if (menu !== 'page' && menu !== 'page_grand')
     return menuCard(s, menu, { button, open: openButton }) ?? quick(s);
-  const size = menu === 'page' ? 'normal' : 'grand';
   return pageCard(s, observer, {
-    size,
     theme,
     button,
     open: s.site ? openButton(s.site) : null,
     forms: pageForms(s),
     show: (svg, now) =>
       picture(
-        `page-${size}-${theme ?? 'sombre'}`,
+        `page-${theme ?? 'sombre'}`,
         svg,
         { now: [now, s.rev, s.config], soon: moodOf(s) },
         s.now,
@@ -2324,23 +2327,18 @@ const schedule = withLive((s, request, observer) => {
   const day = dayOf(at, s.now);
   const { look } = s.config;
   const rows = plan.next[day];
-  // Gros texte : trois pièces à la fois, lisibles sur un téléphone.
-  const mini = request?.settings?.card === 'programme_grand';
-  const pages = mini ? miniPages(plan) : 1;
-  const page = (at.rows ?? 0) % pages;
   return {
     components: [
       {
         type: 'image',
         key: picture(
-          mini ? `programme${day}-${page}` : `programme${day}`,
-          mini ? drawMini(plan, { day, page, look }) : drawProgramme(plan, { day, look }),
+          `programme${day}`,
+          drawProgramme(plan, { day, look }),
           {
             now: [look, localDay(s.now), s.rev],
-            soon: rows,
+            soon: [rows, Math.floor(s.now / SOON)],
           },
           s.now,
-          mini ? (svg) => toPng(svg, 3) : undefined,
         ),
         fit: 'contain',
         alt: T(
@@ -2373,13 +2371,6 @@ const schedule = withLive((s, request, observer) => {
             },
           ]),
       dayButton(at, s.now, button),
-      ...(pages > 1
-        ? [
-            button(T('Autres pièces', 'Other rooms'), 'suivantes', {
-              params: { page: (page + 1) % pages },
-            }),
-          ]
-        : []),
     ],
   };
 });
@@ -2389,7 +2380,7 @@ export const WIDGETS = {
     get: (observer, request) =>
       (/^programme/.test(request?.settings?.card ?? '') ? schedule : house)(observer, request),
     async action(observer, key, params) {
-      if (key === 'jour' || key === 'suivantes') {
+      if (key === 'jour') {
         pageAction(observer, key, params);
         return DONE;
       }

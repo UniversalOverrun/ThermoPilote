@@ -148,7 +148,7 @@ export function drawPeopleDay({ people, now, next = {} }, { page = 0, look } = {
     const log = p.log ?? [];
     log.forEach(([t, home], k) => {
       const until = Math.min(log[k + 1]?.[0] ?? now, now);
-      if (until > from) out.push(bar(t, until, home ? C.home : C.gone));
+      if (until > from && home !== null) out.push(bar(t, until, home ? C.home : C.gone));
     });
     for (const part of next[p.id] ?? []) {
       if (part.from >= end || part.end <= now) continue;

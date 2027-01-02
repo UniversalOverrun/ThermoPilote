@@ -6,6 +6,8 @@ import { rowOf } from '../src/archive.js';
 import { decide } from '../src/decision.js';
 import { drawProgramme } from '../src/dessin-programme.js';
 import { midnight, programme } from '../src/programme.js';
+import { drawPeopleDay } from '../src/dessin-personnes.js';
+import { fillDay, slotOf } from '../src/presence.js';
 import { clock } from '../src/temps.js';
 import { WIDGETS, imageOf } from '../src/widgets.js';
 import { at, config, entree, maison } from './aide.js';
@@ -211,16 +213,9 @@ test('carte : choix de la carte Maison, image et boutons acceptés, l’ancienne
   state.live.at = state.now;
   assert.deepEqual(key(await get()).params, { day: 1 });
 
-  // Gros texte pour le téléphone : trois pièces par image, le chauffe-eau sur la suivante.
-  const big = () => WIDGETS.maison.get(observer, { settings: { card: 'programme_grand' } });
-  const first = await big();
-  assert.deepEqual(validateWidgetContent(first), []);
-  const more = key(first);
-  assert.equal(more.key, 'suivantes');
-  await WIDGETS.maison.action(observer, more.key, more.params);
-  const second = await big();
-  assert.notEqual(second.components[0].key, first.components[0].key);
-  assert.deepEqual(key(second).params, { page: 0 });
+  // Une carte restée sur l'ancien choix « gros texte » montre la version normale.
+  const old = await WIDGETS.maison.get(observer, { settings: { card: 'programme_grand' } });
+  assert.deepEqual(old, await get());
 });
 
 test('présence prévue de chacun : connue avec des horaires, absente sinon', () => {
@@ -233,4 +228,108 @@ test('présence prévue de chacun : connue avec des horaires, absente sinon', ()
   const free = { id: 'b', name: 'Sam', how: 'button', in: true };
   const other = programme(given({ house: { people: [free], habit: 'auto' }, people: [free] }), []);
   assert.deepEqual(other.people.b, []);
+});
+
+test('l’eau : même heure exacte sur sa carte et dans le programme, jusqu’à la dernière minute', () => {
+  const free = { id: 'a', name: 'Adulte', how: 'button', in: true };
+  const ranges = [
+    { from: 3 * 60 + 7, to: 7 * 60 + 7 },
+    { from: 14 * 60 + 7, to: 17 * 60 + 7 },
+  ];
+  const own = { ...config(), ranges, waterRanges: ranges, wh_use: 'evening', wh_time: 'auto' };
+  for (const [hour, next] of [
+    ['14:04:00', '14h07'],
+    ['14:06:00', '14h07'],
+    ['14:06:20', '14h07'],
+    ['14:06:59', '14h07'],
+  ]) {
+    const time = at(`2026-12-30T${hour}`);
+    const start = entree({
+      now: time,
+      config: own,
+      people: [free],
+      house: maison({ people: [free] }),
+      learned: {
+        water: {
+          seen: time,
+          fullAt: time - 23 * HOUR,
+          day: { key: at('2026-12-29T14:07'), used: 2, hot: true },
+        },
+      },
+    });
+    assert.equal(clock(decide(start).waters[0].next), next, hour);
+    const plan = programme(start, []);
+    assert.equal(clock(line(plan, 'wh').parts[0].from), next, hour);
+    // Une seule chauffe par jour, entière : rien la nuit qui suit.
+    assert.deepEqual(
+      [0, 1].map((d) => line(plan, 'wh', d).parts.map((p) => `${clock(p.from)}-${clock(p.end)}`)),
+      [['14h07-17h07'], ['14h07-17h07']],
+    );
+    assert.ok(plan.next[0].some((e) => e.at === next && / : chauffe$/.test(e.text)));
+    // Une fois partie, sa ligne reste, avec l'heure de la fin.
+    const later = programme({ ...start, now: at('2026-12-30T14:15'), learned: { water: {} } }, []);
+    assert.ok(later.next[0].some((e) => e.at === '17h07' && /fin de la chauffe/.test(e.text)));
+  }
+});
+
+test('l’eau : pas annoncée à une heure où la maison sera vide depuis trop longtemps', () => {
+  const away = { id: 'a', name: 'Adulte', how: 'button', in: false };
+  const own = { ...config(), wh_use: 'evening', wh_time: 'man', wh_max_hours: 2 };
+  const time = at('2026-12-30T14:30');
+  const water = {
+    seen: time,
+    fullAt: time,
+    day: { key: at('2026-12-30T14:00'), used: 1, hot: true },
+  };
+  const start = entree({
+    now: time,
+    config: own,
+    people: [away],
+    emptyHours: own.wh_empty_hours - 24,
+    house: maison({ people: [away] }),
+    learned: { water },
+  });
+  assert.equal(decide(start).waters[0].next, null);
+});
+
+test('journée de chacun : le passé d’avant la première image vient des relevés et des quarts d’heure vus', () => {
+  const t = (text) => at(`2026-12-30T${text}`);
+  const from = midnight(now);
+  const time = t('13:50');
+  const rows = [];
+  // Relevés : deux personnes là jusqu'à 8 h, personne jusqu'à 10 h, une seule ensuite.
+  for (let q = from; q < time; q += 15 * MIN)
+    rows.push({ t: q + 2 * MIN, home: q < t('08:00') ? 2 : q < t('10:00') ? 0 : 1 });
+  const seen = { log: [[time, true]] };
+  fillDay(seen, { habits: {}, rows, count: 2, from, now: time });
+  assert.deepEqual(seen.log, [
+    [from, true],
+    [t('08:00'), false],
+    [t('10:00'), null],
+    [time, true],
+  ]);
+  // Ses propres quarts d'heure, vus une seule fois, disent laquelle était là.
+  const slots = {};
+  for (let q = t('10:00'); q < time; q += 15 * MIN)
+    slots[slotOf(q)] = { n: 1, p: q < t('12:30') ? 0 : 1 };
+  const own = { log: [[time, true]] };
+  const habits = { since: time - 48 * HOUR, slots };
+  fillDay(own, { habits, rows, count: 2, from, now: time });
+  assert.deepEqual(own.log, [
+    [from, true],
+    [t('08:00'), false],
+    [t('12:30'), true],
+  ]);
+  // Une seule fois, et rien d'inventé sans relevé.
+  const before = structuredClone(own);
+  fillDay(own, { habits, rows, count: 2, from, now: time + HOUR });
+  assert.deepEqual(own, before);
+  const none = { log: [[time, true]] };
+  fillDay(none, { habits: {}, rows: [], count: 2, from, now: time });
+  assert.deepEqual(none.log.at(-1), [time, true]);
+  const svg = drawPeopleDay({
+    people: [{ id: 'a', name: 'A', in: true, log: none.log }],
+    now: time,
+  });
+  assert.ok(!/NaN|null/.test(svg));
 });

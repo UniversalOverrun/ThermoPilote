@@ -44,10 +44,10 @@ export function minutesToEnd(ranges, time) {
 
 /** Début de la prochaine plage, ou null s'il n'y en a pas dans les 24 heures. */
 export function nextStart(ranges, time) {
-  const first = Math.ceil(time / MIN) * MIN;
-  for (let m = 1; m <= 1440; m += 1)
-    if (inRanges(ranges, first + m * MIN) && !inRanges(ranges, first + (m - 1) * MIN))
-      return first + m * MIN;
+  // La minute qui suit compte aussi : une plage de 14:00 est bien la prochaine à 13:59:30.
+  const first = Math.floor(time / MIN) * MIN + MIN;
+  for (let t = first; t <= first + 1440 * MIN; t += MIN)
+    if (inRanges(ranges, t) && !inRanges(ranges, t - MIN)) return t;
   return null;
 }
 

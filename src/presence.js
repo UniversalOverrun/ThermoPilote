@@ -50,6 +50,30 @@ export function confirmPresence(people, memory, now, delay) {
   });
 }
 
+/**
+ * Complète la journée d'avant la première version qui la dessine, au quart d'heure près. `slots` : habitudes de cette
+ * personne ; un quart d'heure vu une seule fois dit exactement ce qui s'est passé. `rows` : les relevés, avec le nombre
+ * de présents. null : pas connu, rien n'est dessiné.
+ */
+export function fillDay(seen, { habits, rows, count, from, now }) {
+  const first = seen.log?.[0];
+  if (!first || seen.filled) return;
+  seen.filled = true;
+  if (first[0] <= from) return;
+  const fresh = habits?.since && now - habits.since < 6 * 24 * HOUR;
+  const homes = new Map(rows.map((r) => [Math.floor(r.t / QUARTER), r.home]));
+  const past = [];
+  for (let t = Math.floor(from / QUARTER) * QUARTER; t < first[0]; t += QUARTER) {
+    const slot = fresh && t >= habits.since - QUARTER ? habits.slots?.[slotOf(t)] : null;
+    const home = homes.get(t / QUARTER);
+    const was =
+      slot?.n === 1 ? slot.p === 1 : home === 0 ? false : count && home === count ? true : null;
+    if (!past.length || past.at(-1)[1] !== was) past.push([t, was]);
+  }
+  if (past.at(-1)?.[1] === first[1]) seen.log.shift();
+  seen.log.unshift(...past);
+}
+
 export const slotOf = (time) => {
   const date = new Date(time);
   return `${date.getDay()}-${date.getHours() * 4 + Math.floor(date.getMinutes() / 15)}`;

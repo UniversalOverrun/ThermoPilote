@@ -56,8 +56,6 @@ const partsOf = (s) => [
 ];
 
 const START = {
-  spot: 'view', // en gros texte, l'écran s'ouvre sur le dessin, ou sur la pièce choisie
-
   tab: 'vue',
   room: '',
   floor: '',
@@ -242,7 +240,7 @@ function own(s, at, { button, open, forms }) {
 const EMPTY = T('', '');
 
 /** Contenu de la carte, avec l'image donnée par `show(svg)`. */
-export function pageCard(s, observer, { size, theme, button, open, forms, show }) {
+export function pageCard(s, observer, { theme, button, open, forms, show }) {
   const at = viewOf(observer);
   const part = at.tab === 'reglages' ? partsOf(s).find(([key]) => key === at.part)?.[2] : null;
   const { svg, page, pages } = screen(s, {
@@ -259,12 +257,7 @@ export function pageCard(s, observer, { size, theme, button, open, forms, show }
       part,
     },
     page: at.page,
-    part: part
-      ? `part-${part}`
-      : size === 'grand'
-        ? ({ vue: at.spot, usages: 'programme' }[at.tab] ?? null)
-        : null,
-    size,
+    part: part ? `part-${part}` : null,
     theme,
   });
   const list = tabs().map(([key, name]) => [key, T(name, EN[key] ?? name)]);
@@ -338,16 +331,11 @@ export function pageAction(observer, key, params, values) {
     Object.assign(at, {
       room: values.room,
       floor,
-      spot: values.room === 'aucune' || values.spin !== '0' ? 'view' : 'sheet',
       turns: (at.turns + Number(values.spin)) % 4,
       page: null,
     });
   } else if (key === 'jour') {
     Object.assign(at, { day: params?.day ? 1 : 0, dayAt: Date.now(), page: null });
-  } else if (key === 'suivantes') {
-    const rows = Number(params?.page);
-    check(Number.isInteger(rows) && rows >= 0 && rows < 100);
-    at.rows = rows;
   } else if (key === 'niveau') {
     check(house.levels[Number(values?.level)] !== undefined);
     Object.assign(at, { level: Number(values.level), page: null });

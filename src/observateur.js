@@ -56,7 +56,7 @@ import {
   readTemperature,
   trackChanges,
 } from './lectures.js';
-import { confirmPresence, habitsReady, learnPresence, readPeople } from './presence.js';
+import { confirmPresence, fillDay, habitsReady, learnPresence, readPeople } from './presence.js';
 import {
   agree,
   calmRate,
@@ -746,7 +746,18 @@ export function createObserver({
     const known = new Set(present.map((p) => p.id));
     for (const id of Object.keys(memory.people)) if (!known.has(id)) delete memory.people[id];
     counted = present.length ? present.filter((p) => p.in).length : null;
-    for (const p of present) learnPresence((memory.people[p.id] ??= {}), p.in, now);
+    const from = midnight(now);
+    for (const p of present) {
+      const habits = (memory.people[p.id] ??= {});
+      fillDay(memory.presence[p.id], {
+        habits,
+        rows: archive.since(from),
+        count: present.length,
+        from,
+        now,
+      });
+      learnPresence(habits, p.in, now);
+    }
     memory.emptySince = home || !present.length ? null : (memory.emptySince ?? now);
 
     const byDev = Object.fromEntries(

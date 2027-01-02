@@ -1183,13 +1183,6 @@
                 "en": "Today's schedule, room by room",
                 "fr": "Programme du jour, pièce par pièce"
               }
-            },
-            {
-              "value": "programme_grand",
-              "label": {
-                "en": "Today's schedule, large text (phone)",
-                "fr": "Programme du jour, gros texte (mobile)"
-              }
             }
           ]
         },
@@ -1917,13 +1910,6 @@
               "label": {
                 "en": "Whole interface, very large card",
                 "fr": "Toute l’interface, très grande carte"
-              }
-            },
-            {
-              "value": "page_grand",
-              "label": {
-                "en": "Whole interface, large text (phone)",
-                "fr": "Toute l’interface, gros texte (mobile)"
               }
             },
             {
