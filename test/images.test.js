@@ -294,7 +294,12 @@ test('mise à jour toute seule, puis changement de page pendant un bouton : rien
   assert.deepEqual(empty(), []);
   const plus = buttonsOf(cards.page[0]).find((b) => b.action.key === 'plus');
   const pressed = cards.press(cards.page[0], plus);
-  cards.open(PAGE.slice(1));
+  // Des cartes que Gladys n'a pas encore en mémoire : elle nous les demande, on peut donc les suivre.
+  cards.open([
+    ['piece', { room: 'cuisine', view: 'etat', graph: 'thermostat' }],
+    ['piece', { room: 'cuisine', view: 'conso', graph: 'auto' }],
+    ['energie', { graph: 'jours' }],
+  ]);
   await pressed;
   await wait(3500);
   await cards.calm();

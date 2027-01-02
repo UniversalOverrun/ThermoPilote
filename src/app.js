@@ -143,9 +143,15 @@ export async function createApp({
       }, wait);
     } else if (gladys.connected) {
       own.busy = true;
+      const since = readings.lastForgotten(key);
       (cards ? differs(cards) : Promise.resolve(true))
         .then((yes) => {
           if (!yes || !gladys.connected) return;
+          // Un bouton a déjà fait relire ces cartes pendant ce calcul : on regardera de nouveau après.
+          if (readings.lastForgotten(key) !== since) {
+            own.more = true;
+            return;
+          }
           own.at = Date.now();
           readings.forgotten(key);
           gladys.requestWidgetRefresh(key);

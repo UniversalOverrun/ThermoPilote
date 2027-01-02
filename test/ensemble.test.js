@@ -484,7 +484,7 @@ test('changer d’onglet sur une carte ne fait pas redessiner les autres, un ré
     assert.deepEqual([...asked], []);
     const house = structuredClone(app.observer.house);
     await gladys.fake.widgetAction('absence', 'hors_gel', {}, { values: { how: 'frost' } });
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 2500)); // Gladys vient peut-être d'oublier ces cartes : la demande attend
     assert.ok(asked.has('maison') && asked.has('reglages'));
     await app.observer.setHouse(house);
   } finally {

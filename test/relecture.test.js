@@ -62,6 +62,31 @@ test('carte oubliée pendant que son image est en route : nouvelle clé ; sinon 
   assert.notEqual(again, early);
   time += 300;
   assert.equal(pull('salon', svg), again);
+  // Même chose pour une page qui s'ouvre pendant un bouton, avec une image déjà donnée et inchangée.
+  readings.served(again);
+  time += 60e3;
+  readings.forgotten('piece');
+  time += 300;
+  assert.equal(pull('salon', svg), again);
+  time += 60e3;
+  readings.forgotten('piece');
+  time += 20;
+  assert.equal(pull('salon', svg), again);
+  time += 30;
+  const opened = pull('salon', svg);
+  assert.notEqual(opened, again);
+  // Une page qui s'ouvre peu après une actualisation, puis un bouton : son image a pu être refusée.
+  readings.served(opened);
+  time += 60e3;
+  readings.forgotten('piece');
+  time += 150;
+  assert.equal(pull('salon', svg), opened);
+  time += 1500;
+  assert.equal(pull('salon', svg), opened);
+  time += 30;
+  readings.forgotten('piece');
+  time += 50;
+  assert.notEqual(pull('salon', svg), opened);
 });
 
 test('30 lectures par minute au plus : les demandes d’actualisation laissent la place aux boutons', () => {
