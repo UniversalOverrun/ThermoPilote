@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.60] - 2027-01-02
+
 ### Added
 
 - Carte « Programme du jour », choix « gros texte (mobile) » : trois pièces à la fois, lisibles sur un téléphone.
@@ -894,7 +896,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.59...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.60...HEAD
+[0.1.60]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.59...v0.1.60
 [0.1.59]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.58...v0.1.59
 [0.1.58]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.57...v0.1.58
 [0.1.57]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.56...v0.1.57
