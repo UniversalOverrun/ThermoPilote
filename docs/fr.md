@@ -191,15 +191,20 @@ Manuel, dans **Réglages**. La limite n'est alors pas garantie : ton disjoncteur
 
 #### Mesurer un appareil sans le commander
 
-![Appareils à mesurer seulement : nom (1), mesure (2), ajouter (3)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/mesure-seulement.png)
+![Appareils à mesurer seulement : nom (1), mesure (2), afficher dans les statistiques (3), ajouter (4)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/mesure-seulement.png)
 
 1. Donne un nom à l'appareil.
 2. Choisis la prise ou le disjoncteur qui le mesure.
-3. Recommence avec **Ajouter un appareil à mesurer**.
+3. **Afficher dans les statistiques de consommation** : décoche si tu ne veux pas le voir dans les graphiques et les bilans.
+4. Recommence avec **Ajouter un appareil à mesurer**.
 
 Onglet **Appareils**, partie **Appareils à mesurer seulement** : ordinateur, frigo, lave-linge, sur une prise ou un disjoncteur qui
 mesure. Sa puissance et sa consommation se voient dans l'onglet **Énergie**, à part du reste de la maison. Thermopilote ne
 l'allume et ne l'éteint jamais. Jusqu'à 20 appareils.
+
+**Décoché**, il est toujours mesuré et compte toujours dans la limite de puissance. Avec un compteur général, sa consommation passe
+dans « Autre consommation » : le total de la maison ne change pas. Sans compteur général, il n'est plus compté dans le total.
+Recoche la case, et il revient avec son historique.
 
 #### Un fil pilote
 

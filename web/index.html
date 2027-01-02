@@ -2014,14 +2014,12 @@
         '#eb6263',
       ];
       const shade = (id) => {
-        const used = (r) => Boolean(D.use?.[r.id]);
-        const list = [...S.rooms].sort((a, b) => used(b) - used(a));
-        const k = list.findIndex((r) => r.id === id);
-        const plug = S.plugs.findIndex((q) => q.id === id);
-        if (plug >= 0) return SHADES[(list.length + 1 + S.tanks.length + plug) % SHADES.length];
-        return SHADES[
-          (k >= 0 ? k + 1 : id === 'wh' ? 0 : list.length + Number(id.slice(2)) - 1) % SHADES.length
-        ];
+        // Le même ordre que les dessins (slotsOf, src/graphes.js) : deux lignes n'ont jamais la même couleur.
+        const ids = (list) => list.map((r) => r.id),
+          known = (list) => ids(list).filter((k) => D.use?.[k]),
+          extra = [...S.tanks, ...S.plugs.filter((q) => q.show !== false)],
+          order = ['wh', ...known(S.rooms), ...known(extra), ...ids(S.rooms), ...ids(extra)];
+        return SHADES[[...new Set(order)].indexOf(id) % SHADES.length];
       };
       const LOADING = '<p class="mut" role="status">Chargement…</p>';
       const noRoom = () =>
@@ -2668,13 +2666,15 @@
             'Appareils à mesurer seulement',
             S.plugs.map((q) => esc(q.name || 'Sans nom')).join(', ') || 'Aucun',
             () =>
-              `<p>Une prise ou un disjoncteur qui mesure sa puissance : ordinateur, frigo, lave-linge. Thermopilote affiche sa puissance et sa consommation, et en tient compte. Il ne l'allume et ne l'éteint jamais.</p>${S.plugs.map((q, k) => `<div class="row">${nameOf(`plugs.${k}.name`)}<label class="f" style="flex:3 1 240px">Mesure de puissance${pick(`plugs.${k}.dev`, 'plug', 'Appareil à mesurer ' + (k + 1))}</label>${btn('rmplug:' + k, 'Retirer')}</div>`).join('')}${S.plugs.length < 20 ? `<div>${btn('addplug', 'Ajouter un appareil à mesurer')}</div>` : ''}`,
+              `<p>Une prise ou un disjoncteur qui mesure sa puissance : ordinateur, frigo, lave-linge. Thermopilote affiche sa puissance et sa consommation, et en tient compte. Il ne l'allume et ne l'éteint jamais.</p>${S.plugs.map((q, k) => `<div class="row">${nameOf(`plugs.${k}.name`)}<label class="f" style="flex:3 1 240px">Mesure de puissance${pick(`plugs.${k}.dev`, 'plug', 'Appareil à mesurer ' + (k + 1))}</label>${btn('rmplug:' + k, 'Retirer')}</div>${chk(`plugs.${k}.show`, 'Afficher dans les statistiques de consommation')}${q.show === false ? `<small>${S.meter ? 'Toujours mesuré, et compté dans « Autre consommation ».' : 'Toujours mesuré, mais pas compté dans le total : il n’y a pas de compteur général.'}</small>` : ''}`).join('')}${S.plugs.length < 20 ? `<div>${btn('addplug', 'Ajouter un appareil à mesurer')}</div>` : ''}`,
           )}${fold('a-mute', 'Capteurs muets', `Prévenir après ${conf('sensor_hours')} h sans nouvelles`, () => num('config.sensor_hours', 'Capteur considéré muet après', 'heures', 1, 72))}</div>${S.wh.dev && S.tanks.length < 3 ? `<div>${btn('addtank', 'Ajouter un chauffe-eau')}</div>` : ''}</div>`;
         },
         energie: () => {
           const d = D.live?.decision;
           if (!d) return wait;
-          const P = d.power,
+          // Appareils mesurés seulement, sauf ceux qu'on ne veut pas voir ici.
+          const seen = S.plugs.filter((q) => q.show !== false && D.live.plugs?.[q.id]),
+            P = d.power,
             // Toujours le même ordre : trier par état ferait changer les lignes de place.
             rank = (h) =>
               Math.min(...S.rooms.filter((r) => h.rooms.includes(r.id)).map((r) => r.rk)),
@@ -2698,17 +2698,15 @@
                 .filter((w) => w.dev)
                 .map((w) => ({ name: esc(w.name), color: shade(w.id), ...drawn(w) })),
               ...H.map((h) => ({ name: nm(h), color: shade(h.room), ...drawn(h) })),
-              ...S.plugs
-                .filter((q) => D.live.plugs?.[q.id])
-                .map((q) => ({
-                  name: esc(q.name || 'Appareil mesuré'),
-                  color: shade(q.id),
-                  w: D.live.plugs[q.id].power ?? 0,
-                  idle: D.live.plugs[q.id].power == null ? 'pas de mesure' : undefined,
-                })),
+              ...seen.map((q) => ({
+                name: esc(q.name || 'Appareil mesuré'),
+                color: shade(q.id),
+                w: D.live.plugs[q.id].power ?? 0,
+                idle: D.live.plugs[q.id].power == null ? 'pas de mesure' : undefined,
+              })),
             ],
             sum = own.reduce((t, s) => t + s.w, 0),
-            plugged = Object.values(D.live.plugs ?? {}).reduce((t, q) => t + (q.power ?? 0), 0),
+            plugged = seen.reduce((t, q) => t + (D.live.plugs[q.id].power ?? 0), 0),
             now = P.meter ?? Math.max(0, P.other - plugged) + sum,
             rest = {
               name: 'Reste de la maison',
@@ -2740,8 +2738,7 @@
      (w) =>
        `<div class="side st" style="max-width:760px"><h3>${esc(w.name)}</h3><p><b>${W(w.power)}</b>${(w.id === 'wh' ? D.config : S.tanks.find((t) => t.id === w.id))?.wh_power_mode === 'auto' && D.learned.power[w.id] ? ', mesurés' : ''}${w.id === 'wh' && D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p>${useOf(w.id)}</div>`,
    )
-   .join('')}${S.plugs
-   .filter((q) => D.live.plugs?.[q.id])
+   .join('')}${seen
    .map(
      (q) =>
        `<div class="side st" style="max-width:760px"><h3>${esc(q.name || 'Appareil mesuré')}</h3><p><b>${D.live.plugs[q.id].power == null ? 'pas de mesure' : W(D.live.plugs[q.id].power)}</b>, mesuré seulement</p>${useOf(q.id)}</div>`,
@@ -3655,7 +3652,7 @@
         addplug: () => {
           if (S.plugs.length >= 20) return;
           const n = Math.max(0, ...S.plugs.map((q) => +q.id.slice(2))) + 1;
-          S.plugs.push({ id: 'pl' + n, name: '', dev: '' });
+          S.plugs.push({ id: 'pl' + n, name: '', dev: '', show: true });
         },
         rmplug: (k) => S.plugs.splice(+k, 1),
         cfg: (v) => saveCfg(...v.split(':')),

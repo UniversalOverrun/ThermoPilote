@@ -252,7 +252,8 @@ test('appareil seulement mesuré : compté dans la maison, jamais commandé', as
       ],
     },
   ];
-  const plugs = [{ id: 'pl1', name: 'Ordinateur', dev: 'pc-w' }];
+  // Caché des statistiques, il reste compté dans la limite de puissance.
+  const plugs = [{ id: 'pl1', name: 'Ordinateur', dev: 'pc-w', show: false }];
   const w = await home({ kinds: { h1: 'switch' }, more, house: { plugs } });
   w.plug = 400;
   await w.run(60);

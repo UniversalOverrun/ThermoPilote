@@ -1235,3 +1235,43 @@ test('autre consommation : puissance de chaque demi-heure et moment le plus fort
   const svg = drawHouseGraph('cadran', { rows, temps: [], ranges: [], now: noon });
   assert.match(svg, /au plus fort vers 10h00/);
 });
+
+test('appareil mesuré seulement : caché, il passe dans « Autre consommation » ; couleurs toutes différentes', () => {
+  const part = (kwh, cost) => ({ hc: kwh, hp: 0, kwh, hours: 1, cost, costHc: cost, costHp: 0 });
+  const of = (kwh, cost) => ({
+    today: part(kwh, cost),
+    week: part(kwh, cost),
+    month: part(kwh, cost),
+    days: [{ day: '2027-01-02', slots: {}, ...part(kwh, cost) }],
+    dial: [],
+    watts: [],
+  });
+  const rooms = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, name: id }));
+  // La pièce f n'a pas de chauffage ; pl2 n'a rien consommé : son prix n'est pas connu, il vaut zéro.
+  const use = Object.fromEntries(['wh', 'a', 'b', 'c', 'd', 'e'].map((id) => [id, of(1, 0.2)]));
+  Object.assign(use, { f: null, pl1: of(2, 0.4), pl2: of(0, null) });
+  const rowsOf = (show, whole = of(10, 2)) =>
+    houseRows({
+      house: {
+        rooms,
+        wh: {},
+        tanks: [],
+        plugs: [
+          { id: 'pl1', name: 'Ordinateur', show },
+          { id: 'pl2', name: 'Frigo', show: true },
+        ],
+      },
+      use,
+      history: {},
+      whole,
+    }).rows;
+  const total = (rows) => Math.round(rows.reduce((s, r) => s + r.use.today.kwh, 0) * 100) / 100;
+  const [all, less] = [rowsOf(true), rowsOf(false)];
+  const slots = all.filter((r) => !r.other).map((r) => r.slot % 8);
+  assert.equal(new Set(slots).size, slots.length);
+  assert.equal(all.find((r) => r.id === 'pl2').use.today.cost, 0);
+  assert.ok(!less.some((r) => r.id === 'pl1'));
+  assert.deepEqual([all.at(-1).use.today.kwh, less.at(-1).use.today.kwh], [2, 4]);
+  assert.deepEqual([total(all), total(less)], [10, 10]);
+  assert.deepEqual([total(rowsOf(true, null)), total(rowsOf(false, null))], [8, 6]);
+});

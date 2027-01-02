@@ -1051,27 +1051,60 @@ function otherUse(whole, uses) {
   };
 }
 
+/** Appareils mesurés seulement, montrés dans la consommation. Les autres restent dans « Autre consommation ». */
+export const shownPlugs = (house) => (house.plugs ?? []).filter((p) => p.show !== false);
+
+/**
+ * Numéro de couleur de chacun, le même sur tous les graphiques : chauffe-eau, pièces qui consomment, autres chauffe-eau,
+ * appareils mesurés, puis les pièces sans chauffage. Ainsi, deux lignes n'ont jamais la même couleur.
+ */
+export function slotsOf(house, use) {
+  const ids = (list) => list.map((r) => r.id);
+  const known = (list) => ids(list).filter((id) => use[id]);
+  const extra = [...(house.tanks ?? []), ...shownPlugs(house)];
+  const order = ['wh', ...known(house.rooms), ...known(extra), ...ids(house.rooms), ...ids(extra)];
+  return Object.fromEntries([...new Set(order)].map((id, i) => [id, i]));
+}
+
+/** Une consommation presque nulle ne coûte rien, si les autres ont un prix. */
+function priced(rows) {
+  const free = (k, part) =>
+    part?.cost === null &&
+    !part.reading &&
+    part.kwh < 0.001 &&
+    rows.some((r) => r.use[k].cost != null)
+      ? { ...part, cost: 0 }
+      : part;
+  return rows.map((r) => ({
+    ...r,
+    use: {
+      ...r.use,
+      ...Object.fromEntries(['today', 'week', 'month'].map((k) => [k, free(k, r.use[k])])),
+    },
+  }));
+}
+
 export function houseRows({ house, use, history, whole = null }) {
-  // Une pièce garde sa couleur d'un graphique à l'autre : la première est celle du chauffe-eau.
+  const slots = slotsOf(house, use);
   const rooms = [...house.rooms]
     .sort((a, b) => Boolean(use[b.id]) - Boolean(use[a.id]))
-    .map((r, i) => ({ id: r.id, name: r.name, slot: i + 1 }));
+    .map((r) => ({ id: r.id, name: r.name, slot: slots[r.id] }));
   const rows = [
     ...[{ id: 'wh', ...house.wh }, ...(house.tanks ?? [])]
       .filter((t) => use[t.id])
       .map((t) => ({
         id: t.id,
         name: t.name ?? 'Chauffe-eau',
-        slot: t.id === 'wh' ? 0 : rooms.length + Number(t.id.slice(2)) - 1,
+        slot: slots[t.id],
         use: use[t.id],
       })),
     ...rooms.filter((r) => use[r.id]).map((r) => ({ ...r, use: use[r.id] })),
-    // Appareils seulement mesurés : leurs couleurs suivent celles des pièces et des chauffe-eau.
-    ...(house.plugs ?? [])
-      .map((p, i) => ({
+    // Appareils seulement mesurés.
+    ...shownPlugs(house)
+      .map((p) => ({
         id: p.id,
         name: p.name || 'Appareil mesuré',
-        slot: rooms.length + 1 + (house.tanks?.length ?? 0) + i,
+        slot: slots[p.id],
         plug: true,
         use: use[p.id],
       }))
@@ -1089,7 +1122,7 @@ export function houseRows({ house, use, history, whole = null }) {
       ),
     });
   return {
-    rows,
+    rows: priced(rows),
     temps: rooms
       .filter((r) => (history[r.id] ?? []).length > 1)
       .map((r) => ({ ...r, points: history[r.id] })),

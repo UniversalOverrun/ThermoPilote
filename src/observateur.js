@@ -36,7 +36,7 @@ import {
 } from './reglables.js';
 import { SEEN, isFree, paceOf, startRate } from './types.js';
 import { findFaults, watchUnheated } from './defauts.js';
-import { lasting } from './graphes.js';
+import { lasting, shownPlugs } from './graphes.js';
 import {
   ENOUGH,
   FACTORS,
@@ -1346,7 +1346,7 @@ export function createObserver({
       circuits,
       ids: itemsOf(house, r, 'heater').map((i) => i.id),
     })),
-    ...['wh', ...TANKS, ...house.plugs.map((p) => p.id)].map((id) => ({
+    ...['wh', ...TANKS, ...shownPlugs(house).map((p) => p.id)].map((id) => ({
       id,
       heats: false,
       circuits,

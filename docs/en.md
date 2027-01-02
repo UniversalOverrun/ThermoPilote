@@ -173,14 +173,20 @@ A plain contactor is enough. Type the power of the heater, written on its label,
 
 #### Measure a device without controlling it
 
-![Measured only devices: name (1), measurement (2), add (3)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/mesure-seulement.png)
+![Measured only devices: name (1), measurement (2), show in the statistics (3), add (4)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/mesure-seulement.png)
 
 1. Name the device.
 2. Pick the plug or breaker that measures it.
-3. Add another one with **Ajouter un appareil à mesurer**.
+3. **Afficher dans les statistiques de consommation** (show in the energy statistics): untick it to leave it out of the charts and
+   reports.
+4. Add another one with **Ajouter un appareil à mesurer**.
 
 **Appareils** tab, section **Appareils à mesurer seulement**: a computer, a fridge, a washing machine on a measuring plug. Its
 power and energy use show in the **Énergie** tab. Thermopilote never switches it. Up to 20 devices.
+
+**Unticked**, it is still measured and still counts in the power limit. With a main meter, its energy moves to "Autre
+consommation" (other): the total of the home stays the same. With no main meter, it leaves the total. Tick it again and it comes
+back with its history.
 
 #### A pilot wire
 

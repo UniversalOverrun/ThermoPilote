@@ -15,6 +15,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Poêles à granulés : marche et arrêt minimaux, allumages par jour limités, pièces qu'ils chauffent aussi. Ils s'éteignent par leur
   mode, jamais en coupant leur courant.
 - Radiateurs à eau : leur vanne ne compte ni dans la limite de puissance, ni dans les coûts. Un seul message si l'eau est froide.
+- Appareils à mesurer seulement : une case « Afficher dans les statistiques de consommation ». Décochée, l'appareil reste mesuré et
+  passe dans « Autre consommation ».
 - Chaque pièce apprend de combien elle monte encore après l'arrêt du chauffage, et coupe d'autant plus tôt.
 
 ### Changed
@@ -29,6 +31,7 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Fixed
 
+- Graphiques de consommation : deux appareils pouvaient avoir la même couleur, et un appareil à 0 kWh n'affichait pas « 0 ct ».
 - Carte « Toute l'interface » étalée sur plusieurs cartes : une image identique n'est plus rechargée quand un texte s'ajoute plus haut.
 - L'image d'un thermostat pouvait rester vide une dizaine de secondes après − ou +. L'actualisation des autres cartes attend
   maintenant que la carte touchée soit affichée.

@@ -38,6 +38,8 @@ import {
   monthName,
   REPORTS,
   monthRows,
+  shownPlugs,
+  slotsOf,
   STATE_GRAPHS,
   drawState,
   drawStateGraph,
@@ -782,15 +784,16 @@ const waterRow = (water) => {
 /** Consommation en direct : les chauffe-eau, puis chaque pièce chauffée, avec sa couleur habituelle. */
 export const liveRows = (s) => {
   const { waters, heaters } = s.live.decision;
+  const slots = slotsOf(s.house, s.use);
   const rooms = [...s.house.rooms]
     .sort((a, b) => Boolean(s.use[b.id]) - Boolean(s.use[a.id]))
-    .map((room, i) => ({ room, name: room.name, slot: i + 1 }));
+    .map((room) => ({ room, name: room.name, slot: slots[room.id] }));
   return [
     ...waters
       .filter((w) => w.dev)
       .map((w) => ({
         name: w.name,
-        slot: w.id === 'wh' ? 0 : rooms.length + Number(w.id.slice(2)) - 1,
+        slot: slots[w.id],
         list: [{ ...w, changedAt: w.reading?.changedAt ?? w.changedAt }],
       })),
     ...rooms.map((r) => {
@@ -808,13 +811,13 @@ export const liveRows = (s) => {
       };
     }),
     // Appareils seulement mesurés : Thermopilote ne sait pas s'ils sont allumés, seulement ce qu'ils prennent.
-    ...(s.house.plugs ?? []).flatMap((p, i) => {
+    ...shownPlugs(s.house).flatMap((p) => {
       const seen = s.live.plugs?.[p.id];
       return seen
         ? [
             {
               name: p.name || 'Appareil mesuré',
-              slot: rooms.length + 1 + (s.house.tanks?.length ?? 0) + i,
+              slot: slots[p.id],
               list: [{ realPower: seen.power, readAt: seen.powerAt }],
             },
           ]
@@ -828,9 +831,9 @@ export const liveRows = (s) => {
       return { name, slot, value, estimated, idle };
     });
 };
-/** Ce que prennent les appareils seulement mesurés : ils ont leur propre ligne. */
+/** Ce que prennent les appareils mesurés qui ont leur propre ligne. */
 const pluggedIn = (s) =>
-  Object.values(s.live.plugs ?? {}).reduce((sum, p) => sum + (p.power ?? 0), 0);
+  shownPlugs(s.house).reduce((sum, p) => sum + (s.live.plugs?.[p.id]?.power ?? 0), 0);
 /** Carte Énergie, présentation « En direct » : ce que chaque pièce consomme maintenant. */
 const direct = (s) => {
   const rows = liveRows(s);

@@ -457,6 +457,8 @@ export function normalizeHouse(raw = {}) {
         id: /^pl\d{1,3}$/.test(plug?.id) ? plug.id : `pl${i + 1}`,
         name: text(plug?.name, 24),
         dev: text(plug?.dev, 200),
+        // Décoché : mesuré comme avant, mais compté dans « Autre consommation ».
+        show: plug?.show !== false,
       }))
       .filter((plug, i, all) => all.findIndex((o) => o.id === plug.id) === i),
     // Arrêts forcés (maintenance) : { [contacteur]: depuis quand }.
