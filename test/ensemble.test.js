@@ -687,6 +687,9 @@ test('carte thermostat : − et +, changement de mode, retour au réglage normal
     assert.ok(content.components.length <= 8);
     return content.components;
   };
+  // L'essai d'avant finit par un bouton : relue dans le même dixième de seconde, la carte change exprès de clé
+  // une fois (src/relecture.js). Ici, on regarde une carte au repos.
+  await new Promise((resolve) => setTimeout(resolve, 150));
   const before = await card();
   const image = (c) => c.find((x) => x.type === 'image');
   assert.match(image(before).key, /^thermostat-salon/);
