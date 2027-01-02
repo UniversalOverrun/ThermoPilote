@@ -72,22 +72,39 @@ while you sign in. Only sign in from a network you trust, and never open this po
 
 ### Draw your home
 
-![Plan tab: room, sensor and heater tools, settings panel](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
+![Plan tab: room, trace, sensor and heater tools, settings panel](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
-1. Pick **Pièce** (room), then draw a rectangle. For any other shape, pick **Tracer** (trace), then touch each corner;
-   touch the first point to close the room.
-2. Pick **Capteur** (sensor), then touch the place where it is.
-3. Do the same with **Chauffage** (heater), doors, windows and stairs.
-4. Touch anything on the plan to see its settings here.
+1. **Pièce** (room): draw a rectangle.
+2. **Tracer** (trace): for any other shape, touch each corner, then touch the first one to close the room.
+3. **Capteur** (sensor): touch the place where it is.
+4. **Chauffage** (heater): same thing, as for doors, windows and stairs.
+5. Touch anything on the plan to see its settings here.
 
-To change a room, touch it:
+« Annuler » (undo) goes back one step.
 
-- the orange squares resize it, one at each corner;
-- **Changer la forme** (change shape): drag a corner or a wall, add a corner, or turn the room with the blue dot. Walls snap
-  to right angles or 45°; « N'importe quel angle » (any angle) frees them;
-- **Retracer cette pièce** (redraw) gives it a new outline. It keeps its devices, settings and everything it learned, which
-  deleting it would lose;
-- **Verrouiller** (lock), next to its name, prevents moving or resizing it by accident.
+#### Change the shape of a room
+
+![A kitchen with a slanted wall: corners, walls and buttons to change its shape](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/forme.png)
+
+Touch the room. If it is a rectangle, the orange squares resize it, and **Changer la forme** (change shape) gives it corners and
+walls to move. Then drag:
+
+- an **orange dot** to move a corner;
+- a **white bar** to move a whole wall;
+- the **blue dot** to turn the room.
+
+The buttons:
+
+1. **Ajouter un coin** (add a corner): touch a wall where the new corner goes, then drag it. To remove one, touch it, then
+   **Retirer ce coin**.
+2. **N'importe quel angle** (any angle): walls normally snap to right angles or 45°. This button frees them.
+3. **Retracer cette pièce** (redraw): draw its whole outline again. It keeps its devices, settings and everything it learned,
+   which deleting it would lose.
+4. **Verrouiller** (lock): the room can no longer be moved or reshaped by accident. Its settings can still be changed.
+
+**Revenir à un rectangle** goes back to a rectangle. The 3D home follows the same shape, slanted walls included.
+
+#### Air extraction vents
 
 Tick « Bouche de VMC » for rooms with an air extraction vent: the estimated temperature is then more accurate.
 
@@ -102,8 +119,6 @@ Tick « Bouche de VMC » for rooms with an air extraction vent: the estimated te
 Without a power measurement, type the power of the heater in the **Énergie** tab.
 
 ### Say who is home
-
-![People tab: presence, habits and early start](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
 
 In **Personnes**, add each person and choose how their presence is known: Gladys presence, set hours, or a button. With
 nobody listed, the home counts as occupied.
@@ -122,10 +137,26 @@ An order without effect is sent again, then reported. A switch changed several t
 
 ![Home tab: the 3D home and the selected room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/maison.png)
 
-The picture is the same as on the **Maison** dashboard card. Touch a room or its name to see its temperature, mode, reason and energy use. « Cible » is the target. A full flame means that the
-heater really is heating, a grey one that it is off. Badges: blue, window open; purple, heated by something else; red, heater
-to check; grey, forced off; dark orange, silent sensor (?) or weak battery; orange arrow, warming up before someone arrives. You can change the temperature until the next mode change, for a few hours, or for good
-(« Définitif »). On dashboard cards a change always ends: « Définitif » is only on this page. An open window or an empty home still comes first.
+The picture is the same as on the **Maison** dashboard card. Touch a room or its name to see its temperature, mode, reason and
+energy use. « Cible » is the target.
+
+Symbols are the same here, on the Home card and on the room card:
+
+| Symbol                  | Meaning                                                                             |
+| ----------------------- | ----------------------------------------------------------------------------------- |
+| Orange flame            | The heater really is heating.                                                       |
+| Grey, empty flame       | The heater is off.                                                                  |
+| Red dot, "!"            | Heater to check: see the **Journal** tab.                                           |
+| Blue dot, window        | Window open: the room is not heated.                                                |
+| Grey dot, power sign    | Forced off, until you turn it back on.                                              |
+| Dark orange dot, "?"    | Silent or broken sensor. The temperature is then estimated.                         |
+| Dark orange, battery    | Weak sensor battery.                                                                |
+| Purple dot, three waves | Something else heats the room: extra heater, tumble dryer, sun. Learning is paused. |
+| Orange dot, arrow       | Warming up before someone arrives.                                                  |
+
+You can change the temperature in three ways: until the next mode change, for the number of hours you type, or for good
+(« Définitif »). « Définitif » is only on this page: on dashboard cards, a change always ends. An open window or an empty home
+still comes first.
 
 ### Énergie (energy)
 
@@ -134,6 +165,27 @@ to check; grey, forced off; dark orange, silent sensor (?) or weak battery; oran
 Planned power against your limit, then a chart of your choice for the whole home and for each room. Costs are shown when your
 prices are known. Below: the power, priority and forced stop of each device. Energy use comes from the power measured by each
 switch. The history kept by Gladys is read once, up to 30 days.
+
+On the **Cadran 24 h** (24 h dial), each room has its ring. The last one, in grey, is **Autre consommation** (other use):
+everything Thermopilote does not control, such as the oven or the TV. The darker it is, the higher the use, and the time of the
+highest use is written below. It needs a main meter in Gladys, and 24 hours to fill up.
+
+**Report** (30 days, this month, last month): kWh and cost of each room, the water heater and the rest of the home, against the
+period before, for as many days and the same cold outside (needs the weather in Gladys). A dash shows when a comparison would
+mislead. Monthly totals are kept for ten years.
+
+### Personnes (people)
+
+![People tab: pick a person, touch a cell, read the detail](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
+
+Presence habits are learned over four weeks, or replaced by set hours (**Horaires fixes**).
+
+1. Pick **Tout le monde** (everyone) or one person. Each has a colour.
+2. Touch a cell: one day and one hour.
+3. Read the detail: how often that person was home, and over how many weeks.
+
+A bright colour means "always home", a dark one "never home", and a grey cell "not measured yet". The grid shows **a typical
+week**, not the last one: each cell is the average of all weeks for that day and hour, and recent weeks count more.
 
 ### Programme (schedule)
 
@@ -144,9 +196,20 @@ time right now. Before it, what happened; after it, what is **planned** from you
 heating ahead of time. "Demain" shows tomorrow. An open window or a change by hand alters what follows. A gap in the past
 means Thermopilote was stopped.
 
-Below, say what each room is for: sleeping, washing, cooking, working… The hours are estimated, or replaced by your own, up to
-6 time slots, each in Comfort, Eco or Night mode. If two slots overlap, Comfort wins, then the warmest. Each activity can have its own temperature. A room can also keep the same mode while someone is home; it
-switches to away when everyone leaves.
+Below, say what each room is for: sleeping, washing, cooking, working… Each activity can have its own temperature. A room can
+also keep the same mode while someone is home; it switches to away when everyone leaves.
+
+#### Pick the hours and the mode of each slot
+
+![An activity: chosen hours, mode of the slot, add a slot](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plages.png)
+
+1. Press **Horaires choisis** (chosen hours): you start from the estimated hours.
+2. Change the hours, then pick the mode of that slot: **Confort**, **Éco** or **Nuit** (night).
+3. **Ajouter une plage** adds a slot, up to 6. Also pick the days: every day, weekdays or the weekend.
+
+For example, an office in Comfort from 8:30 to 18:00, then in Eco until 22:00. If two slots overlap, Comfort wins, then the
+warmest. If you type a temperature for the activity, it comes before the one of the mode. **Reprendre les heures estimées**
+clears your choices.
 
 ### Températures
 
@@ -179,27 +242,21 @@ At the top, what needs your attention. Below, each decision with its reason. One
 
 ## 6. Dashboards
 
-The pictures in this part come from a real Gladys dashboard, in French, filled with an example home.
+The pictures in this part show the cards in Gladys, in French, with an example home.
 
 ![A Gladys dashboard with the five Thermopilote cards](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-maison.jpg)
 
 Thermopilote adds five cards to Gladys:
 
-- **Home**: the drawing of your home, each room's temperature and target, off-peak or peak hours, and the mode.
-  Or “Today's schedule”: the day of each room and the next changes. “Very large text” keeps every line, for a phone.
-- **Energy and water heater**: power right now, power still available, and the state of each room
-  or a chart.
-- **Absence**: departure, return, restart time and frost protection. Or "Who is home", and since when: a
-  portrait for each person, or the day of each person, with the expected hours in stripes. An empty part is not known yet.
-  Photos come from Gladys accounts.
-- **One room or the water heater**: pick which one in the card settings.
-- **Settings**: quick settings (automatic or manual, summer, maximum power, faults), or the menus of the Settings page:
-  one fixed menu, or "All menus" with a **Change menu** button. Anyone who sees the dashboard can change them.
-  “Whole interface” shows the 11 tabs of the web page as pictures, with buttons below to change tab, move on and edit. Give
-  this card the full width. On a phone, pick “large text”, or “over several cards”: place cards 1, 2, 3… under each other, six at
-  most. The page flows through them, the first one has the buttons and the last one moves on. The plan can be seen there but not drawn. Anyone who sees the dashboard can use these buttons.
+- **Home**: the drawing of your home, each room's temperature and target, off-peak or peak hours, and the mode. Or **today's
+  schedule**.
+- **Energy and water heater**: power right now, power still available, and the state of each room, a chart or the **report**.
+- **Absence**: departure, return, restart time and frost protection. Or **who is home**.
+- **One room or the water heater**: its state, or its energy use.
+- **Settings**: quick settings, menus of the Settings page, or the **whole interface**.
 
-"≈" in front of a value means it is estimated, for example in a room without a sensor.
+Each card has its settings behind its gear. "≈" in front of a value means it is estimated, for example in a room without a
+sensor.
 
 ### Add a card
 
@@ -211,9 +268,42 @@ Thermopilote adds five cards to Gladys:
 
 To create a new page, use the **+** next to the names of your dashboards. To change a card, press its gear.
 
-![The settings of the room card](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-carte.jpg)
+You can add the same card several times with different settings. The title at the top of a card is its widget name.
 
-You can add the same card several times with different settings.
+### Pick the room of a card
+
+There are two ways. The first one needs a short preparation, once.
+
+#### 1. From the list: add your rooms on the Discovery page
+
+![Gladys, page of Thermopilote: Discovery tab, Add to Gladys button](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/decouverte.jpg)
+
+First draw your rooms in the **Plan** tab of the interface. Then, in Gladys:
+
+1. **Integrations** page, open **Thermopilote Thermostat**, then the **Discovery** tab (1), between "Devices" and
+   "Configuration". Your rooms and water heater are already in the list: no need to scan.
+2. Press **Add to Gladys** (2) under a room, and **wait for the green "Already added" badge** before the next one. Too fast,
+   Gladys may miss one without telling you: press its button again.
+
+Gladys creates a small device named after the room. "No feature" is normal: it measures nothing and controls nothing, it only
+fills the list of the cards.
+
+Then, on your dashboard:
+
+![The card settings: Room to show, Or type its name](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-carte.jpg)
+
+1. Press the pencil, then the gear of the card. In **Room to show** (1), pick the room.
+2. Pick the **card type**: heating state, or energy use. Then save.
+
+- **Do not delete these devices in Gladys**: the cards use them to know their room.
+- A room drawn later shows up on the Discovery page by itself: you only have to add it to Gladys the same way.
+
+#### 2. By typing its name
+
+In **Or type its name** (2), type the name of the room. Nothing to prepare, and small typos are accepted. If a room is also
+picked in the list, the list wins.
+
+**Former choice (leave empty)** is only for cards placed before version 0.1.61. They keep working without any change.
 
 ### Example: one page per room
 
@@ -223,11 +313,26 @@ This page holds the **One room or the water heater** card three times, set to th
 
 1. type **heating state**: a thermostat dial with target, temperature, humidity and mode. The sensor's battery and signal
    are at the top left, in red when weak;
-2. type **energy use** with the 24 h dial: when the room was heated. Its buttons go back one day at a time, up to 30
-   days, or show the last 7 or 30 days;
+2. type **energy use** with the 24 h dial: when the room was heated;
 3. type **energy use** with bars over 14 days.
 
-To pick the room, open the card settings and use either **Room to show** (add each room once from the Discovery page of Thermopilote in Gladys: it becomes a small device with no measurements) or **Or type its name**, which accepts small typos. Cards placed before version 0.1.61 keep working.
+### The symbols of a room
+
+![Six cards of a bedroom, with different symbols](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-symboles.jpg)
+
+They are on the right of the dial, the same as on the home: see the table in part 5, **Maison** tab.
+
+### Look back at earlier days
+
+![The energy use of a bedroom: an earlier day, 7 days and 30 days](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-jours.jpg)
+
+Under the **energy use** card of a room:
+
+- **‹ Previous day** and **Next day ›**: one day at a time, up to 30 days back;
+- **7 days** and **30 days**: one bar per day, with the total and the cost;
+- **Today**: back to today. The card also goes back by itself after an hour.
+
+Days before the 0.1.61 update have their energy use, but not always their heating hours.
 
 ### Example: an energy page
 
@@ -235,8 +340,18 @@ To pick the room, open the card settings and use either **Room to show** (add ea
 
 This is the **Energy and water heater** card, added three times with a different chart: total of the home with its cost,
 share of each room over 7 days, and temperatures over 24 h. You can also pick the list of rooms, live watts, a 24 h dial,
-rings, bars over 14 days, or the report of the last 30 days (buttons go back month by month, to one year, or compare years): kWh and cost per room against the period before, for as many days and the
-same cold outside (needs the weather in Gladys). A dash shows when a comparison would mislead.
+rings, bars over 14 days, or the report.
+
+### The report: 30 days, months and years
+
+![The report of the last 30 days, of a year, and two years compared](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-bilan.jpg)
+
+**Energy and water heater** card, chart **Last 30 days**: kWh and cost of each room, the water heater and the rest of the home,
+with the difference. The buttons:
+
+- **‹ December**, for example: goes back month by month;
+- **Choose period**: a month, a year, or the years side by side;
+- **Last 30 days**: back to the start.
 
 ### How rooms are named on the drawing
 
@@ -245,6 +360,39 @@ same cold outside (needs the weather in Gladys). A dash shows when a comparison 
 The **Home** card settings offer four choices: names on the sides (first picture of this part), numbers, temperatures
 only, or bubbles.
 
+### Today's schedule
+
+**Home** card, setting "Card": the day of each room and of the water heater, with the next changes below. A button shows
+tomorrow. **Very large text** shows the same lines, almost twice as big. No room is left out.
+
+### Who is home
+
+![Portraits, and the day of each person](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-personnes.jpg)
+
+**Absence** card, setting "Card": **portraits** (who is home, and since when) or the **day of each person**, from midnight to
+midnight, with the expected hours in stripes. An empty part is not known yet.
+
+The photo is the one of the person's **Gladys account**, found by the account or the same first name. A new photo shows up within
+the hour. Without a photo, the card shows the first letter.
+
+### The whole interface in a card
+
+![Schedule in very large text, interface in large text, and over several cards](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-gros-texte.jpg)
+
+**Settings** card, setting "Menu to show":
+
+- **quick settings**: automatic or manual, summer, maximum power, early start, faults;
+- **one fixed menu**, or **all menus** with a **Change menu** button;
+- **whole interface, very large card**: the 11 tabs of the web page as pictures, with buttons below to change tab, move on and
+  edit. Give this card the full width;
+- **whole interface, large text**: the same, almost twice as big, with nothing left out. The page is longer and moves on with the
+  buttons;
+- **whole interface over several cards**: place cards 1, 2, 3… under each other, six at most. The page flows through them. The
+  first one has the buttons, the last one moves on.
+
+Colours can be dark or light. The plan can be seen there but not drawn; picking devices, exporting and signing in stay in the
+interface. **Anyone who sees the dashboard can use these buttons**, and a menu or tab changed is changed for everyone.
+
 ### Control from the cards
 
 ![The "change mode" and "plan an absence" forms opened in the cards](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-boutons.jpg)
@@ -252,7 +400,9 @@ only, or bubbles.
 Drawings do not react to touch: use the buttons.
 
 - **+ 0.5 °C** and **− 0.5 °C** change the room temperature.
-- **Temperature or mode**: type a temperature, or pick a mode or a forced stop, and how long it lasts.
+- **Temperature or mode**: type a temperature, for example 20.5, and leave "Keep the mode, change temperature". Or pick another
+  mode, or the forced stop. Then pick how long it lasts and send. A change always ends at the next mode change or after the time
+  you chose; a forced stop lasts until you turn the device back on.
 - **Plan an absence** asks for departure and return.
 - **Something unusual**, on the water heater card: no hot water left, a lot of water used, or guests tonight. It ends by itself once
   the water is hot, and does not change what has been learned.
@@ -274,7 +424,16 @@ In automatic mode there is nothing to do.
 - The tank's own thermostat stops it when the water is hot. Once a week, it heats until that stop.
 - With more off-peak hours during the day, it tops up the water used.
 
-On its card, **Duration and power** offers automatic or manual. Save “Manual”, then open it again to type the value.
+### Its settings on its card
+
+![The water heater card, with the duration and power form](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-eau.jpg)
+
+The water heater buttons are only on **its** card: **One room or the water heater**, with the water heater as the room.
+
+- **Something unusual**: see below.
+- **Duration and power**, on the **energy use** type: automatic or manual, for the heating time per day and for the power. The time
+  can also be unlimited. Send "Manual", then open it again to type the value.
+- **Settings**: the mode, the off-peak hours and when hot water is used.
 
 Five modes: automatic, off-peak if someone is home, off-peak even when away, always on, off.
 

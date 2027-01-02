@@ -33,7 +33,7 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 
 - Cinq modes : Confort, Nuit, Éco, Absence et Hors-gel, avec une température par pièce et par mode.
 - Suit les activités de chaque pièce : dormir, se laver, travailler, cuisiner… Les horaires sont
-  estimés, ou choisis par toi.
+  estimés, ou choisis par toi, avec Confort, Éco ou Nuit pour chaque plage.
 - Une pièce peut rester toujours dans le même mode tant que quelqu'un est là.
 - Apprend la vitesse de chauffe, sur un an de chauffes, et démarre en avance pour être prête à l'heure.
 - Change une température pour de bon, pour quelques heures ou jusqu'au prochain changement.
@@ -55,7 +55,7 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 ### Présence et absences
 
 - Suit plusieurs personnes, avec la présence de Gladys ou des horaires.
-- Apprend les heures de retour après quelques semaines.
+- Apprend les heures de retour après quelques semaines, et montre la semaine type de chacun.
 - Une absence se saisit avec ses dates et ses heures. La maison est en Éco au retour, puis en Confort quand
   quelqu'un rentre. Ou déjà en Confort, au choix.
 - Relance le chauffage à l'heure la moins chère, et dit pourquoi.
@@ -64,10 +64,11 @@ compteur saute. Thermopilote fait passer chacun à son tour.
 
 - Suit les heures creuses, le week-end, les heures super creuses, Tempo et EJP, ou le contrat déjà créé dans Gladys.
 - Montre les coûts en euros ou en centimes, si tu donnes tes prix.
+- Fait le bilan des 30 derniers jours ou d'un mois à froid égal, et met les années côte à côte.
 
 ### Maison dessinée
 
-- Tu dessines tes étages, pièces, portes, fenêtres, escaliers, capteurs et radiateurs.
+- Tu dessines tes étages, tes pièces de toutes formes, portes, fenêtres, escaliers, capteurs et radiateurs.
 - La maison s'affiche en 3D avec la température de chaque pièce et celle demandée, sur la page web et sur le tableau de
   bord, dans quatre styles.
 - Une pièce sans capteur a une température estimée d'après les pièces voisines, marquée « ≈ ».
@@ -122,7 +123,8 @@ _Images d'une maison d'essai._
 Cinq cartes, avec leurs boutons : **Maison**, **Énergie et chauffe-eau**, **Absence**, **Une pièce ou
 le chauffe-eau** et **Réglages**. La carte Énergie
 peut montrer toute la maison, avec une couleur par pièce. La carte d'une pièce montre l'état du chauffage, avec un cadran de
-thermostat et des boutons, ou sa consommation, avec le graphique de ton choix.
+thermostat et des boutons, ou sa consommation, avec le graphique de ton choix et les 30 jours d'avant. D'autres choix : le
+programme du jour, les personnes présentes, le bilan, ou toute l'interface dans une carte.
 
 ![Un tableau de bord Gladys avec les cinq cartes, maison d'exemple](docs/images/guide/tableau-maison.jpg)
 

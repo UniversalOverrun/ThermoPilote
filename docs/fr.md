@@ -74,25 +74,41 @@ internet.
 
 ### Dessiner la maison
 
-![Onglet Plan : outils Pièce, Capteur et Chauffage, et panneau de réglages](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
+![Onglet Plan : outils Pièce, Tracer, Capteur et Chauffage, et panneau de réglages](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
-1. Choisis **Pièce**, puis trace un rectangle. Pour une pièce d'une autre forme, choisis **Tracer**, puis touche chaque
-   coin ; touche le premier point pour la fermer.
-2. Choisis **Capteur**, puis touche l'endroit où il se trouve.
-3. Fais pareil avec **Chauffage**, et avec les portes, fenêtres et escaliers.
-4. Touche un élément du plan : ses réglages s'affichent ici.
+1. **Pièce** : trace un rectangle.
+2. **Tracer** : pour une pièce d'une autre forme, touche chaque coin, puis touche le premier pour la fermer.
+3. **Capteur** : touche l'endroit où il se trouve.
+4. **Chauffage** : pareil, comme pour les portes, les fenêtres et les escaliers.
+5. Touche un élément du plan : ses réglages s'affichent ici.
 
-Pour corriger une pièce, touche-la :
+« Annuler » revient en arrière.
 
-- les carrés orange l'agrandissent, à chaque coin ;
-- **Changer la forme** : tire un coin ou un mur, ajoute un coin, ou tourne la pièce avec le rond bleu. Les murs se placent
-  à angle droit ou à 45° ; « N'importe quel angle » les libère ;
-- **Retracer cette pièce** refait son contour. Elle garde ses appareils, ses réglages et ce qu'elle a appris, alors que la
-  supprimer les ferait perdre ;
-- **Verrouiller**, à côté de son nom, évite de la déplacer ou de la redimensionner par accident.
+#### Changer la forme d'une pièce
 
-Coche « Bouche de VMC » pour les pièces qui en ont une : la température estimée sera plus juste. « Annuler » revient en
-arrière.
+![Une cuisine avec un mur en biais : coins, murs et boutons pour changer sa forme](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/forme.png)
+
+Touche la pièce. Si c'est un rectangle, les carrés orange l'agrandissent, et **Changer la forme** donne des coins et des murs à
+déplacer. Tire alors :
+
+- un **rond orange** pour déplacer un coin ;
+- une **barre blanche** pour déplacer un mur entier ;
+- le **rond bleu** pour tourner la pièce.
+
+Les boutons :
+
+1. **Ajouter un coin** : touche un mur à l'endroit du nouveau coin, puis tire-le. Pour en enlever un, touche-le, puis
+   **Retirer ce coin**.
+2. **N'importe quel angle** : les murs se placent normalement à angle droit ou à 45°. Ce bouton les libère.
+3. **Retracer cette pièce** : refais son contour en entier. Elle garde ses appareils, ses réglages et ce qu'elle a appris. La
+   supprimer les ferait perdre.
+4. **Verrouiller** : sa place et sa forme ne bougent plus par accident. Ses réglages restent modifiables.
+
+**Revenir à un rectangle** annule la forme libre. La maison en 3D suit la même forme, murs en biais compris.
+
+#### Les bouches de VMC
+
+Coche « Bouche de VMC » pour les pièces qui en ont une : la température estimée sera plus juste.
 
 ### Choisir les appareils
 
@@ -106,8 +122,6 @@ Un appareil sans mesure de puissance marche aussi : donne sa puissance dans l'on
 chauffe-eau, clique sur **Ajouter un chauffe-eau**, jusqu'à quatre.
 
 ### Dire qui est là
-
-![Onglet Personnes : présence, habitudes et avance](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
 
 Onglet **Personnes** : ajoute chaque personne, puis choisis comment sa présence est connue. Le plus simple est la présence
 de Gladys. Tu peux aussi donner des horaires, ou un bouton. Sans personne, la maison est considérée comme occupée.
@@ -134,15 +148,31 @@ de Gladys. Tu peux aussi donner des horaires, ou un bouton. Sans personne, la ma
 
 ![Onglet Maison : la maison en 3D et la pièce choisie](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/maison.png)
 
-C'est la même image que sur la carte **Maison** du tableau de bord. Touche une pièce ou son nom : tu vois sa température, son mode, la raison et sa consommation. « Cible » est la température
-demandée. Une flamme pleine veut dire que le radiateur chauffe vraiment, une flamme grise qu'il est éteint. Une pastille s'ajoute par
-état : **bleue**, fenêtre ouverte ; **violette**, chauffée par autre chose ; **rouge**, chauffage à vérifier ; **grise**,
-arrêt forcé ; **orange foncé**, capteur muet (?) ou pile faible ; **flèche orange**, préchauffe avant une arrivée. Les mêmes
-symboles sont sur la carte de la pièce.
+C'est la même image que sur la carte **Maison** du tableau de bord. Touche une pièce ou son nom : tu vois sa température, son
+mode, la raison et sa consommation. « Cible » est la température demandée.
 
-Tu peux changer la température **jusqu'au prochain changement de mode**, **pendant** quelques heures, ou pour de bon avec
-**Définitif**. Sur les cartes du tableau de bord, un changement a toujours une fin : « Définitif » n'est que dans cette
-page. Une fenêtre ouverte ou le départ de tout le monde passe avant.
+Les symboles sont les mêmes ici, sur la carte Maison et sur la carte de la pièce :
+
+| Symbole                  | Ce qu'il veut dire                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------ |
+| Flamme orange            | Le radiateur chauffe vraiment.                                                       |
+| Flamme grise, vide       | Le radiateur est éteint.                                                             |
+| Rond rouge, « ! »        | Chauffage à vérifier : regarde l'onglet **Journal**.                                 |
+| Rond bleu, fenêtre       | Fenêtre ouverte : la pièce ne chauffe pas.                                           |
+| Rond gris, marche/arrêt  | Arrêt forcé, jusqu'à « Réactiver ».                                                  |
+| Rond orange foncé, « ? » | Capteur muet ou en panne. La température est alors estimée.                          |
+| Rond orange foncé, pile  | Pile du capteur faible.                                                              |
+| Rond violet, trois ondes | Autre chose chauffe la pièce : appoint, sèche-linge, soleil. L'apprentissage attend. |
+| Rond orange, flèche      | Préchauffe avant une arrivée.                                                        |
+
+Tu peux changer la température de trois façons :
+
+- **Jusqu'au prochain changement de mode** ;
+- **Pendant** le nombre d'heures que tu tapes ;
+- **Définitif** : change pour de bon la température de ce mode dans cette pièce. Ce bouton n'existe que dans cette page : sur
+  les cartes du tableau de bord, un changement a toujours une fin.
+
+Une fenêtre ouverte ou le départ de tout le monde passe avant.
 
 ### Plan et Appareils
 
@@ -157,6 +187,10 @@ la puissance gardée pour un chauffage qui démarre, ou qui fait une courte paus
 pièce : watts en direct, cadran de 24 h, heures creuses et pleines, anneaux, 14 jours, températures, bilan du mois. Le coût s'affiche si
 tes prix sont saisis.
 
+Sur le **Cadran 24 h**, chaque pièce a son anneau. Le dernier, gris, est **Autre consommation** : tout ce que Thermopilote ne
+commande pas, comme le four ou la télévision. Plus il est foncé, plus la consommation était forte, et l'heure la plus forte est
+écrite dessous. Il lui faut un compteur général dans Gladys, et 24 heures pour se remplir.
+
 Plus bas, les réglages de chaque appareil : puissance mesurée ou donnée, priorité, arrêt forcé, radiateur à réarmer.
 
 La consommation est calculée avec la puissance mesurée par chaque contacteur. L'historique gardé par Gladys est relu une
@@ -169,8 +203,19 @@ de 7 jours avant, météo inconnue, ou temps trop doux. Les totaux par mois sont
 
 ### Personnes
 
+![Onglet Personnes : choisir une personne, toucher une case, lire le détail](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
+
 Qui est là, tes habitudes de présence et l'avance de chauffe. Les habitudes s'apprennent en quatre semaines, ou se
-remplacent par des horaires fixes. La grille est une semaine type : chaque case fait la moyenne de toutes les semaines, et les récentes comptent plus. Au-dessus, choisis tout le monde ou une seule personne. Touche une case pour lire son détail.
+remplacent par des **Horaires fixes**.
+
+1. Choisis **Tout le monde**, ou une seule personne. Chacune a sa couleur.
+2. Touche une case : un jour et une heure.
+3. Lis le détail : la part du temps où la personne était là, et sur combien de semaines.
+
+Une couleur vive veut dire « toujours là », une couleur sombre « jamais là », et une case grise « pas encore mesuré ».
+
+La grille montre **une semaine type**, pas la dernière semaine : chaque case fait la moyenne de toutes les semaines pour ce
+jour et cette heure, et les semaines récentes comptent plus.
 
 ### Programme
 
@@ -183,11 +228,22 @@ absences. Les rayures sont la préchauffe. « Demain » montre le jour suivant. 
 
 En dessous, dis à quoi sert chaque pièce : dormir, se laver, cuisiner, travailler…
 
-- Les **horaires** sont estimés. « Horaires choisis » part de ces heures, que tu peux changer, avec jusqu'à 6 plages. Chaque
-  plage a son mode : Confort, Éco ou Nuit. Si deux plages se recouvrent, le Confort passe devant, puis la plus chaude.
+- Les **horaires** sont estimés, d'après la présence. Pour les choisir, voir juste en dessous.
 - Une activité peut avoir **sa propre température**. Vide, celle du mode s'applique.
 - **Mode fixe** : la pièce reste en Confort, Nuit, Éco ou Hors-gel tant que quelqu'un est là. Sinon elle passe en
   Absence.
+
+#### Choisir les heures et le mode de chaque plage
+
+![Une activité : Horaires choisis, mode de la plage, Ajouter une plage](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plages.png)
+
+1. Touche **Horaires choisis** : tu pars des heures estimées.
+2. Change les heures, puis choisis le mode de cette plage : **Confort**, **Éco** ou **Nuit**.
+3. **Ajouter une plage** en crée une autre, jusqu'à 6. Choisis aussi les jours : tous, la semaine ou le week-end.
+
+Par exemple, un bureau en Confort de 8h30 à 18h, puis en Éco jusqu'à 22h. Si deux plages se recouvrent, le Confort passe
+devant, puis la plus chaude. Si tu tapes une **Température** pour l'activité, elle passe avant celle du mode. **Reprendre les
+heures estimées** efface tes choix.
 
 ### Températures
 
@@ -233,35 +289,22 @@ Appuie sur une partie pour l'ouvrir. Chaque réglage est expliqué à la fin de 
 
 ## 6. Les tableaux de bord
 
-Les images de cette partie viennent d'un vrai tableau de bord Gladys, rempli avec une maison d'exemple.
+Les images de cette partie montrent les cartes dans Gladys, avec une maison d'exemple.
 
 ![Un tableau de bord Gladys avec les cinq cartes Thermopilote](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-maison.jpg)
 
 Thermopilote ajoute cinq cartes à Gladys :
 
-- **Maison** : le dessin de ta maison, la température de chaque pièce et la température demandée (« Cible »), heures
-  creuses ou pleines, et le mode. Les boutons de mode apparaissent en gestion manuelle. Dans les réglages de la carte,
-  « Programme du jour » montre à la place la journée de chaque pièce et les prochains changements. « Très gros texte »
-  garde toutes les lignes, pour un téléphone.
-- **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque
-  pièce ou un graphique. Le bilan s'ouvre sur les 30 derniers jours : ses boutons remontent les mois un par un, et
-  « Choisir la période » montre un mois, une année, ou compare les années.
-- **Absence** : départ, retour, heure de relance et choix du hors-gel. Dans les réglages de la carte, « Personnes présentes »
-  montre à la place qui est à la maison et depuis quand : un **portrait** par personne, ou la **journée de chacun**, de
-  minuit à minuit, avec en rayures les heures prévues. Une partie vide veut dire « pas encore connu ».
-  La photo est celle du compte Gladys, retrouvée par le compte ou le même prénom ; sans photo, c'est la première lettre.
-- **Une pièce ou le chauffe-eau** : tu choisis laquelle dans les réglages de la carte.
-- **Réglages** : réglages rapides (gestion automatique ou manuelle, été, puissance maximale, avance, défauts), ou les menus
-  de la page Réglages. Dans les réglages de la carte, choisis un menu fixe, ou « Tous les menus » : le bouton **Changer de
-  menu** passe de l'un à l'autre, pour tout le monde. Une personne qui voit ce tableau de bord peut changer ces réglages.
-  Le plan, le choix des appareils, l'export et la connexion restent dans l'interface.
-  « Toute l'interface » montre les 11 onglets de la page web en images, avec des boutons dessous pour changer d'onglet,
-  avancer et modifier. Mets cette carte sur toute la largeur. Sur un
-  téléphone, choisis « gros texte », ou « en plusieurs cartes » : pose les cartes n° 1, 2, 3… l'une sous l'autre, six au plus. La
-  page s'y suit, la première a les boutons et la dernière passe à la suite. Le plan s'y regarde mais ne s'y dessine pas. Toute personne qui
-  voit le tableau de bord peut utiliser ces boutons.
+- **Maison** : le dessin de ta maison, la température de chaque pièce et celle demandée (« Cible »), heures creuses ou pleines,
+  et le mode. Ou, au choix, le **programme du jour**.
+- **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque pièce, un graphique
+  ou le **bilan**.
+- **Absence** : départ, retour, heure de relance et choix du hors-gel. Ou, au choix, les **personnes présentes**.
+- **Une pièce ou le chauffe-eau** : son état, ou sa consommation.
+- **Réglages** : réglages rapides, menus de la page Réglages, ou **toute l'interface**.
 
-« ≈ » devant une valeur veut dire qu'elle est estimée, par exemple dans une pièce sans capteur.
+Chaque carte se règle avec sa roue dentée. « ≈ » devant une valeur veut dire qu'elle est estimée, par exemple dans une pièce
+sans capteur.
 
 ### Ajouter une carte
 
@@ -274,9 +317,45 @@ Thermopilote ajoute cinq cartes à Gladys :
 Pour créer une nouvelle page, utilise le **+** à côté du nom de tes tableaux de bord. Pour modifier une carte déjà
 posée, touche sa roue dentée.
 
-![Les réglages de la carte d'une pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-carte.jpg)
+Tu peux poser la même carte plusieurs fois, avec des réglages différents. Le titre écrit en haut de la carte se change dans
+**Nom du widget**.
 
-Tu peux poser la même carte plusieurs fois, avec des réglages différents.
+### Choisir la pièce d'une carte
+
+Il y a deux façons. La première demande une petite préparation, à faire une seule fois.
+
+#### 1. Dans la liste : ajouter tes pièces dans Découverte
+
+![Gladys, page de Thermopilote : onglet Découverte, bouton Ajouter à Gladys](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/decouverte.jpg)
+
+Dessine d'abord tes pièces dans l'onglet **Plan** de l'interface. Ensuite, dans Gladys :
+
+1. Page **Intégrations**, ouvre **Thermopilote Thermostat**, puis l'onglet **Découverte**, entre « Appareils » et
+   « Configuration ». Tes pièces et ton chauffe-eau sont déjà dans la liste « Appareils découverts » : pas besoin de
+   **Scanner**.
+2. Appuie sur **Ajouter à Gladys** sous une pièce, et **attends le badge vert « Déjà ajouté »** avant de passer à la
+   suivante. Trop vite, Gladys peut en oublier une sans le dire : appuie alors de nouveau sur son bouton.
+
+Gladys crée un petit appareil au nom de la pièce. « Aucune fonctionnalité » est normal : il ne mesure rien et ne commande rien,
+il sert seulement à remplir la liste des cartes.
+
+Puis, sur ton tableau de bord :
+
+![Les réglages de la carte : Pièce à afficher, Ou écris son nom](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-carte.jpg)
+
+1. Touche le crayon, puis la roue dentée de la carte. Dans **Pièce à afficher** (1), choisis la pièce.
+2. Choisis le **Type de carte** : État du chauffage, ou Consommation. Puis enregistre.
+
+- **Ne supprime pas ces appareils dans Gladys** : les cartes s'en servent pour connaître leur pièce.
+- Une pièce dessinée plus tard s'ajoute toute seule à la liste de Découverte : il reste à l'ajouter à Gladys de la même façon.
+
+#### 2. En écrivant son nom
+
+Dans **Ou écris son nom** (2), tape le nom de la pièce. Il n'y a rien à préparer, et les petites fautes sont acceptées :
+« chanbre » trouve « Chambre ». Si une pièce est aussi choisie dans la liste, c'est la liste qui compte.
+
+**Ancien choix (laisse vide)** sert seulement aux cartes posées avant la version 0.1.61. Elles continuent de marcher sans rien
+changer.
 
 ### Exemple : une page par pièce
 
@@ -287,19 +366,32 @@ Cette page contient trois fois la carte **Une pièce ou le chauffe-eau**, régl�
 1. type **État du chauffage** : un thermostat avec la température demandée, la température mesurée, l'humidité et le
    mode. La pile et le signal du capteur sont en haut à gauche, en rouge s'ils sont faibles. « muet 3 j » signale un
    capteur qui ne répond plus ;
-2. type **Consommation**, graphique **Cadran 24 h** : à quelles heures la pièce a chauffé. Les boutons
-   remontent les jours un par un, sur 30 jours, ou montrent les 7 ou 30 derniers jours ;
+2. type **Consommation**, graphique **Cadran 24 h** : à quelles heures la pièce a chauffé ;
 3. type **Consommation**, graphique **Barres sur 14 jours**.
 
 Il y a aussi **Au fil du temps**, **Anneau heures creuses et pleines** et **Trois anneaux du jour**. Le coût s'affiche si
 tes prix sont saisis.
 
-Pour choisir la pièce, deux façons au choix dans la roue dentée de la carte :
+### Les symboles d'une pièce
 
-- **Pièce à afficher** : la liste de tes vraies pièces. À faire une fois avant : dans Gladys, ouvre Thermopilote, page **Découverte**, et ajoute chaque pièce. Elle devient un petit appareil sans mesure, à son nom ;
-- **Ou écris son nom** : rien à préparer, et les petites fautes sont acceptées.
+![Six cartes d'une chambre, avec des symboles différents](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-symboles.jpg)
 
-Les cartes posées avant la version 0.1.61 continuent de marcher sans rien changer.
+Ils sont à droite du cadran, et les mêmes que sur la maison : flamme orange, flamme grise, fenêtre ouverte, autre chaleur,
+préchauffe, arrêt forcé, chauffage à vérifier, capteur muet, pile faible. Le tableau complet est dans la partie 5, onglet
+**Maison**.
+
+### Revoir les jours d'avant
+
+![La consommation d'une chambre : un jour d'avant, 7 jours et 30 jours](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-jours.jpg)
+
+Sous la carte **Consommation** d'une pièce :
+
+- **‹ Jour précédent** et **Jour suivant ›** : un jour à la fois, jusqu'à 30 jours en arrière ;
+- **7 jours** et **30 jours** : une barre par jour, avec le total et le coût ;
+- **Aujourd'hui** : revient au jour même. La carte y revient aussi toute seule au bout d'une heure.
+
+Les jours d'avant la mise à jour 0.1.61 ont leur consommation, mais pas toujours leurs heures de chauffe : la carte écrit alors
+« Heures de chauffe non gardées ».
 
 ### Exemple : une page de consommation
 
@@ -312,7 +404,21 @@ Ici, c'est la carte **Énergie et chauffe-eau**, posée trois fois avec un graph
 - **Températures des pièces**, sur 24 h.
 
 Les autres choix : la liste des pièces, **En direct** (les watts de chacun en ce moment), le cadran 24 h, les anneaux et
-les barres sur 14 jours, et le bilan du mois face au mois d'avant. Au-delà de huit pièces, les dernières sont réunies.
+les barres sur 14 jours, et le bilan. Au-delà de huit pièces, les dernières sont réunies.
+
+### Le bilan : 30 jours, mois et années
+
+![Le bilan des 30 derniers jours, d'une année, et deux années comparées](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-bilan.jpg)
+
+Carte **Énergie et chauffe-eau**, graphique **30 derniers jours, face aux 30 d'avant**. Elle montre les kWh et le coût de chaque
+pièce, du chauffe-eau et du reste de la maison, avec la différence. Les boutons :
+
+- **‹ Décembre**, par exemple : remonte les mois un par un ;
+- **Choisir la période** : un mois, une année, ou les années côte à côte ;
+- **30 derniers jours** : revient au départ.
+
+Le calcul est expliqué dans la partie 5, onglet **Énergie**. Les totaux par mois sont gardés dix ans : les années se
+remplissent donc petit à petit.
 
 ### Choisir comment nommer les pièces sur le dessin
 
@@ -321,6 +427,48 @@ les barres sur 14 jours, et le bilan du mois face au mois d'avant. Au-delà de h
 Dans les réglages de la carte **Maison**, tu as quatre choix : les noms sur les côtés (première image de cette partie),
 des numéros repris dans la liste, les températures seules, ou des bulles sur la maison.
 
+### Le programme du jour
+
+Carte **Maison**, réglage « Carte » :
+
+- **Programme du jour, pièce par pièce** : la journée de chaque pièce et du chauffe-eau, puis les prochains changements écrits
+  dessous. Un bouton montre demain ;
+- **Programme du jour, très gros texte** : les mêmes lignes, écrites presque deux fois plus grand. Aucune pièce n'est retirée.
+
+Les couleurs sont expliquées dans la partie 5, onglet **Programme**.
+
+### Les personnes présentes
+
+![Portraits, et journée de chacun](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-personnes.jpg)
+
+Carte **Absence**, réglage « Carte » :
+
+- **Portraits** : qui est là, et depuis quand ;
+- **Journée de chacun** : de minuit à minuit, avec en rayures les heures prévues. Une partie vide veut dire « pas encore
+  connu ».
+
+La photo est celle du **compte Gladys** de la personne, retrouvée par le compte ou par le même prénom. Une nouvelle photo arrive
+dans l'heure. Sans photo, c'est la première lettre du prénom.
+
+### Toute l'interface dans une carte
+
+![Programme en très gros texte, interface en gros texte, et interface en plusieurs cartes](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-gros-texte.jpg)
+
+Carte **Réglages**, réglage « Menu à afficher » :
+
+- **Réglages rapides** : gestion automatique ou manuelle, été, puissance maximale, avance, défauts ;
+- **un menu fixe**, ou **Tous les menus** : le bouton **Changer de menu** passe de l'un à l'autre ;
+- **Toute l'interface, très grande carte** : les 11 onglets de la page web en images, avec des boutons dessous pour changer
+  d'onglet, avancer et modifier. Mets cette carte sur toute la largeur ;
+- **Toute l'interface, gros texte** : pareil, écrit presque deux fois plus grand, sans rien enlever. La page est donc plus
+  longue, et avance avec les boutons ;
+- **Toute l'interface en plusieurs cartes** : pose les cartes n° 1, 2, 3… l'une sous l'autre, six au plus. La page s'y suit. La
+  première a les boutons, et la dernière passe à la suite.
+
+Les couleurs peuvent être sombres ou claires. Le plan s'y regarde mais ne s'y dessine pas ; le choix des appareils, l'export et
+la connexion restent dans l'interface. **Toute personne qui voit ce tableau de bord peut utiliser ces boutons**, et un menu ou
+un onglet changé l'est pour tout le monde.
+
 ### Commander depuis les cartes
 
 ![Les formulaires « Température ou mode » et « Prévoir une absence » ouverts dans les cartes](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-boutons.jpg)
@@ -328,8 +476,9 @@ des numéros repris dans la liste, les températures seules, ou des bulles sur l
 Les dessins ne réagissent pas au toucher : utilise les boutons.
 
 - **+ 0,5 °C** et **− 0,5 °C** changent la température de la pièce.
-- **Température ou mode** : tape la température voulue, ou choisis un mode ou l'arrêt forcé, avec sa durée. Un changement tient jusqu'au prochain changement de
-  mode, ou le temps que tu choisis. L'arrêt forcé dure jusqu'à « Réactiver ».
+- **Température ou mode** : tape la température voulue, par exemple 20,5, et laisse « Garder le mode, changer la température ».
+  Ou choisis un autre mode, ou l'arrêt forcé. Puis choisis la durée et touche **Envoyer**. Un changement tient jusqu'au prochain
+  changement de mode, ou le temps choisi. L'arrêt forcé dure jusqu'à « Réactiver ».
 - **Prévoir une absence** demande le départ et le retour.
 - **Signaler un imprévu** et les réglages de l'eau chaude sont sur la carte du chauffe-eau : voir la partie 7.
 - **Ouvrir l'interface** mène à l'interface, même depuis Gladys Plus, si tu as accès au réseau de la maison.
@@ -356,8 +505,18 @@ Tu n'as rien à faire : en automatique, Thermopilote choisit quand et combien de
 
 **Prochaine chauffe**, sur la carte, est l'heure où le ballon s'allumera vraiment.
 
-Sur sa carte, **Durée et puissance** propose « Automatique » ou « Manuel » pour le temps de chauffe de l'eau par jour et pour la
-puissance du chauffe-eau. Après avoir enregistré « Manuel », rouvre ce bouton : la valeur à saisir est là.
+### Ses réglages sur sa carte
+
+![La carte du chauffe-eau, avec le formulaire Durée et puissance](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-eau.jpg)
+
+Les boutons du chauffe-eau sont seulement sur **sa** carte : carte **Une pièce ou le chauffe-eau**, avec « Chauffe-eau » comme
+pièce.
+
+- **Signaler un imprévu** : voir plus bas.
+- **Durée et puissance**, sur le type **Consommation** : « Automatique » ou « Manuel » pour le temps de chauffe de l'eau par jour
+  et pour la puissance du chauffe-eau. Le temps peut aussi être « Sans limite ». Après avoir envoyé « Manuel », rouvre ce
+  bouton : la valeur à taper est là.
+- **Réglages** : le fonctionnement, les heures creuses et le moment où l'eau sert.
 
 ### Les cinq fonctionnements
 
