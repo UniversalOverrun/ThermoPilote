@@ -2667,8 +2667,7 @@ export const WIDGETS = {
         return DONE;
       }
       if (Object.hasOwn(STEPS, key)) {
-        const own = observer.snapshot().live?.decision.rooms[params.room];
-        const t = own?.hold?.t ?? own?.usual;
+        const t = observer.wantedNow(params.room);
         if (t == null) throw new Error('Le chauffage est sur Arrêt : change d’abord de mode');
         const said = await observer.setTemperature(params.room, {
           t: t + STEPS[key],

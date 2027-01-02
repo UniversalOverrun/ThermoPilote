@@ -75,7 +75,7 @@ export async function createApp({
   });
   await new Promise((resolve, reject) => web.server.once('error', reject).listen(port, resolve));
 
-  const readings = createReadings(Date.now, pulls);
+  const readings = createReadings(Date.now, pulls, (key) => nudge(key));
   watchImages(readings.missing);
   const draw = (key, request) => WIDGETS[key].get(observer, request ?? {});
   const imageIn = (content) => content?.components?.find((c) => c.type === 'image')?.key;

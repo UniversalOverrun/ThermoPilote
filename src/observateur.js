@@ -2478,6 +2478,16 @@ export function createObserver({
       return text;
     },
     /**
+     * Température demandée en ce moment, même si le calcul qui la prend en compte n'est pas fini : deux appuis
+     * rapprochés s'ajoutent. null à l'arrêt.
+     */
+    wantedNow(id) {
+      const own = live?.decision.rooms[id];
+      const hold = memory.holds[id];
+      if (!own) return null;
+      return hold && !holdOver(hold, own, clock()) ? hold.t : own.usual;
+    },
+    /**
      * Change la température d'une pièce : `how` vaut 'hours' (pendant `hours`), 'change' (jusqu'au
      * prochain changement de mode), 'always' (pour de bon) ou 'normal' (annule).
      */

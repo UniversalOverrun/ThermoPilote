@@ -6,6 +6,13 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Corrigé
+
+- Une image refusée par Gladys revient toute seule en quelques secondes, quelle que soit la cause. Avant, le cadre
+  restait vide jusqu'au prochain changement.
+- Boutons « − 0,5 °C » et « + 0,5 °C » : des appuis rapprochés s'ajoutent, à partir de la dernière température demandée.
+  Un appui pouvait enlever 1 °C, ou ne rien changer.
+
 ## [0.1.63] - 2027-01-02
 
 ### Added
