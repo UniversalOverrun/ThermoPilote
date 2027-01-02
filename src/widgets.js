@@ -2663,7 +2663,7 @@ export const WIDGETS = {
       }
       if (key === 'marche') return T(cut(await observer.setStop(params.id, false), 200), 'Back on');
       if (key === 'normal') {
-        await observer.setTemperature(params.room, { how: 'normal' });
+        await observer.setTemperature(params.room, { how: 'normal', soon: true });
         return DONE;
       }
       if (Object.hasOwn(STEPS, key)) {
@@ -2672,6 +2672,7 @@ export const WIDGETS = {
         const said = await observer.setTemperature(params.room, {
           t: t + STEPS[key],
           how: 'change',
+          soon: true,
         });
         return T(cut(said, 200), 'Saved');
       }
@@ -2689,6 +2690,7 @@ export const WIDGETS = {
           mode: known(ROOM_MODES, values.mode),
           how: Number(how) ? 'hours' : how,
           hours: Number(how) || null,
+          soon: true,
         });
         return T(cut(said, 200), 'Saved');
       }
@@ -2698,6 +2700,7 @@ export const WIDGETS = {
           t: Number(values.t),
           how: Number(how) ? 'hours' : how,
           hours: Number(how) || null,
+          soon: true,
         });
         return T(cut(said, 200), 'Saved');
       }

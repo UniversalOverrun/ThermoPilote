@@ -25,6 +25,7 @@ let app;
 let gladys;
 let cards;
 let salon = 17;
+let plain; // réglages de départ : les boutons essayés avant en ont changé
 
 const feature = (selector, category, type, last_value) => ({
   name: type,
@@ -121,6 +122,7 @@ before(async () => {
   );
   await app.observer.refresh();
   cards = createCards(gladys);
+  plain = app.observer.config;
 });
 
 after(async () => {
@@ -306,10 +308,17 @@ test('mise à jour toute seule, puis changement de page pendant un bouton : rien
   assert.deepEqual(empty(), []);
 });
 
+/** Réglages de départ, sans température choisie à la main. */
+const reset = async () => {
+  await app.observer.setConfig(plain);
+  await app.observer.setTemperature('salon', { how: 'normal' });
+  await app.observer.refresh();
+};
+
 test('une image refusée sans raison connue revient seule, même deux fois de suite', async () => {
   await cards.open([['piece', { room: 'salon', view: 'etat', graph: 'thermostat' }]]);
   await wait(2700);
-  await app.observer.setTemperature('salon', { how: 'normal' });
+  await reset();
   const plus = buttonsOf(cards.page[0]).find((b) => b.action.key === 'plus');
   cards.refuse(2);
   await cards.press(cards.page[0], plus);
@@ -329,7 +338,7 @@ test('appuis très rapprochés sur − et + : chacun compte, à partir de la der
   const [minus, plus] = ['moins', 'plus'].map((k) =>
     buttonsOf(cards.page[0]).find((b) => b.action.key === k),
   );
-  await app.observer.setTemperature('salon', { how: 'normal' });
+  await reset();
   const now = () => app.observer.wantedNow('salon');
   const start = now();
   const press = (button) => cards.press(cards.page[0], button);
@@ -338,4 +347,44 @@ test('appuis très rapprochés sur − et + : chacun compte, à partir de la der
   await Promise.all([press(plus), press(plus)]);
   assert.equal(now(), start + 0.5);
   assert.equal(app.observer.snapshot().live.decision.rooms.salon.hold.t, start + 0.5);
+});
+
+test('deux appuis qui se chevauchent, et la fin du second jamais annoncée à l’écran : pas de cadre vide', async () => {
+  // Relevé dans une vraie maison, par Gladys Plus : la carte est relue entre les deux fins, puis plus rien.
+  const { setTemperature } = app.observer;
+  await reset();
+  await cards.open([['piece', { room: 'salon', view: 'etat', graph: 'thermostat' }]]);
+  await wait(2700);
+  const [minus, plus] = ['moins', 'plus'].map((k) =>
+    buttonsOf(cards.page[0]).find((b) => b.action.key === k),
+  );
+  const before = cards.page[0].image;
+  for (const slow of [30, 150, 400]) {
+    let late = 0;
+    app.observer.setTemperature = async (...list) => {
+      const said = await setTemperature(...list);
+      await wait((late += slow));
+      return said;
+    };
+    try {
+      const first = cards.press(cards.page[0], minus);
+      const second = cards.press(cards.page[0], plus, undefined, false);
+      const third = wait(5).then(() => cards.press(cards.page[0], minus, undefined, false));
+      await Promise.all([first, second, third]);
+      await cards.calm();
+      assert.notEqual(cards.page[0].image, 'refusée', `écart de ${slow} ms`);
+    } finally {
+      app.observer.setTemperature = setTemperature;
+    }
+    await wait(4500);
+    await cards.calm();
+    assert.deepEqual(empty(), []);
+    const { content } = cards.page[0];
+    const fresh = await gladys.fake.widgetGet('piece', { settings: cards.page[0].settings });
+    assert.deepEqual(content, fresh.data.content ?? fresh.data, 'la carte finit à jour');
+    await setTemperature('salon', { how: 'normal' });
+    await wait(2700);
+    await cards.calm();
+  }
+  assert.ok(before);
 });
