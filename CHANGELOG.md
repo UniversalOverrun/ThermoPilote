@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Plan : toucher un mur affiche sa longueur, et une case pour taper la dimension exacte, au centimètre. Les longueurs
+  s'affichent aussi pendant qu'on trace une pièce ou qu'on change sa forme.
+- Plan : une dimension tapée n'est plus arrondie à 0,25 m quand on déplace la pièce.
+
 ### Fixed
 
 - Absence prévue, pas encore commencée : « Prochaine chauffe de l'eau » donnait celle du retour, alors que l'eau chauffe aussi

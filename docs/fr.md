@@ -104,6 +104,9 @@ Les boutons :
    supprimer les ferait perdre.
 4. **Verrouiller** : sa place et sa forme ne bougent plus par accident. Ses réglages restent modifiables.
 
+**Longueur d'un mur** : touche le mur. Il devient bleu et sa longueur s'affiche sous le plan. Tape la nouvelle, par exemple
+1,80, puis **Valider** : elle est gardée au centimètre. Le bout entouré bouge ; **Bouger l'autre bout** choisit l'autre côté.
+
 **Revenir à un rectangle** annule la forme libre. La maison en 3D suit la même forme, murs en biais compris.
 
 #### Les bouches de VMC

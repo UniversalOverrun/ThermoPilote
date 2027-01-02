@@ -1087,7 +1087,8 @@
               len: e.len,
               deg: (Math.atan2(e.u[1], e.u[0]) * 180) / Math.PI,
             }))
-            .filter((h) => h.len > 4.2 * R),
+            // Trop court pour une barre : il se touche quand même, entre ses deux coins.
+            .map((h) => ({ ...h, hidden: h.len <= 4.2 * R })),
           ...p.map(([x, y], n) => ({ m: 'pt', n, x, y })),
         ];
       };
@@ -1102,6 +1103,7 @@
         const R = Math.max(13, 9 * unit()),
           Q = Math.max(18, 9 * unit());
         return handles(r)
+          .filter((h) => !h.hidden)
           .map((h) => {
             const x = h.x * U,
               y = h.y * U,
@@ -1116,12 +1118,131 @@
           })
           .join('');
       };
+      const metres = (v) => String(Math.round(v * 100) / 100).replace('.', ',') + ' m';
+      /**
+       * Longueur de chaque mur, écrite à côté de lui, dehors ou dedans : la place la plus dégagée.
+       * `busy` : ce qu'il ne faut pas cacher, { x, y, w, h } autour du centre, en unités du plan.
+       */
+      const lengthsSvg = (walls, turn, busy = []) => {
+        const size = Math.max(16, 11 * unit()),
+          taken = [...busy],
+          covers = (a, b) =>
+            Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) *
+            Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y));
+        return walls
+          .map((e) => {
+            const text = metres(e.len),
+              w = text.length * size * 0.56 + size * 0.7,
+              h = size * 1.45,
+              n = [e.u[1] * turn, -e.u[0] * turn],
+              gap = (Math.abs(n[0]) * w + Math.abs(n[1]) * h) / 2 + 7,
+              places = [1, -1].flatMap((way) =>
+                [0.5, 0.35, 0.65, 0.2, 0.8].map((t, k) => {
+                  const o = {
+                    x: (e.a[0] + e.u[0] * e.len * t) * U + n[0] * gap * way,
+                    y: (e.a[1] + e.u[1] * e.len * t) * U + n[1] * gap * way,
+                    w,
+                    h,
+                  };
+                  o.x = Math.max(w / 2, Math.min(GW * U - w / 2, o.x));
+                  o.y = Math.max(h / 2, Math.min(GH * U - h / 2, o.y));
+                  const cost = taken.reduce((sum, b) => sum + covers(o, b), 0);
+                  return { ...o, cost: cost + k * 12 + (way < 0 ? 40 : 0) };
+                }),
+              ),
+              best = places.reduce((a, b) => (b.cost < a.cost ? b : a));
+            taken.push(best);
+            return `<g data-length pointer-events="none"><rect x="${best.x - w / 2}" y="${best.y - h / 2}" width="${w}" height="${h}" rx="${h / 3}" fill="#08252c" fill-opacity=".9"/><text x="${best.x}" y="${best.y + size * 0.35}" text-anchor="middle" fill="#fff" font-size="${size}" font-weight="600">${text}</text></g>`;
+          })
+          .join('');
+      };
+      /** Numéro du mur touché dans cette pièce, ou null. */
+      const chosen = (r) =>
+        V.wall && V.wall.id === r?.id && V.wall.n < outline(r).length ? V.wall.n : null;
+      const newLength = () => {
+        const v = parseFloat(String(V.wall?.text ?? '').replace(',', '.'));
+        return v >= 0.1 && v <= 30 ? Math.round(v * 1000) / 1000 : null;
+      };
+      /**
+       * Contour quand le mur `n` prend cette longueur. Un seul bout bouge (`back` : le premier), et le mur d'à
+       * côté glisse avec lui sans tourner : les angles ne changent pas.
+       */
+      const stretch = (r, n, back, len) => {
+        const pts = outline(r).map((p) => [...p]),
+          walls = ring(pts),
+          L = pts.length,
+          at = (k) => (k + L) % L,
+          e = walls[n],
+          d = (len - e.len) * (back ? -1 : 1),
+          by = [e.u[0] * d, e.u[1] * d],
+          end = back ? n : at(n + 1),
+          far = back ? at(n - 1) : at(n + 2),
+          slides = walls[back ? at(n - 1) : at(n + 1)],
+          next = walls[back ? at(n - 2) : at(n + 2)],
+          N = [-slides.u[1], slides.u[0]],
+          s = by[0] * N[0] + by[1] * N[1],
+          c = next.u[0] * N[0] + next.u[1] * N[1];
+        pts[end] = [pts[end][0] + by[0], pts[end][1] + by[1]];
+        // Un mur dans le prolongement de celui-ci ne glisse pas : il s'allonge ou se raccourcit.
+        if (Math.abs(e.u[0] * N[0] + e.u[1] * N[1]) > 0.05) {
+          const go = Math.abs(c) < 0.05 ? by : [(next.u[0] * s) / c, (next.u[1] * s) / c];
+          pts[far] = [pts[far][0] + go[0], pts[far][1] + go[1]];
+        }
+        return pts.map((p) => p.map((v) => Math.round(v * 1000) / 1000));
+      };
+      /** Mur touché en bleu, le bout qui bougera, et en pointillé la forme que donne la longueur tapée. */
+      const wallSvg = (r) => {
+        const n = chosen(r);
+        if (n === null || drag) return '';
+        const e = ring(outline(r))[n],
+          end = V.wall.back ? e.a : e.b,
+          len = newLength(),
+          line = (p) => p.map(([x, y]) => `${x * U},${y * U}`).join(' '),
+          ghost =
+            !r.lock && len && Math.abs(len - e.len) > 0.004
+              ? `<polygon data-ghost points="${line(stretch(r, n, V.wall.back, len))}" fill="none" stroke="#7fe3ff" stroke-width="4" stroke-dasharray="10 7"/>`
+              : '';
+        return `<g pointer-events="none">${ghost}<polyline data-wall points="${line([e.a, e.b])}" stroke="#12a5c9" stroke-width="12" stroke-linecap="round"/>${r.lock ? '' : `<circle cx="${end[0] * U}" cy="${end[1] * U}" r="${Math.max(18, 12 * unit())}" fill="none" stroke="#12a5c9" stroke-width="5"/>`}</g>`;
+      };
+      /** Longueurs de la pièce touchée, à l'écart de ses poignées, des objets et des noms. */
+      const roomLengths = (r) => {
+        const R = Math.max(18, 9 * unit()) * 2.2,
+          at = (x, y, w, h = w) => ({ x: x * U, y: y * U, w, h }),
+          names = S.rooms
+            .filter((q) => q.l === r.l)
+            .map((q) => {
+              const f = free(q);
+              return at(f.x + f.w / 2, f.y + f.h / 2 + 0.1, Math.max(75, q.name.length * 11), 50);
+            });
+        // Seulement le mur touché, ou tous pendant qu'on change la forme.
+        const all = ['size', 'pt', 'edge'].includes(drag?.m);
+        const walls = ring(outline(r)).filter((_, n) => all || n === chosen(r));
+        return lengthsSvg(walls, signedArea(outline(r)) > 0 ? 1 : -1, [
+          ...handles(r)
+            .filter((h) => !h.hidden)
+            .map((h) => at(h.x, h.y, R)),
+          ...S.items.filter((i) => i.l === r.l).map((i) => at(i.x, i.y, 48)),
+          ...names,
+          ...(drag?.tag
+            ? [at(drag.tag[0], drag.tag[1], 110 * Math.max(1, unit() * 0.75), 40)]
+            : []),
+        ]);
+      };
       /** Contour en cours de tracé, avec ses points numérotés. */
       const lineSvg = () => {
         const p = V.line ?? [];
         if (V.tool !== 'trace' || !p.length) return '';
         const R = Math.max(13, 9 * unit());
-        return `<g pointer-events="none"><path d="M${p.map(([x, y]) => `${x * U} ${y * U}`).join('L')}" fill="none" stroke="var(--hot)" stroke-width="7" stroke-linejoin="round"/>${p.length > 2 ? `<path d="M${p.at(-1)[0] * U} ${p.at(-1)[1] * U}L${p[0][0] * U} ${p[0][1] * U}" stroke="var(--hot)" stroke-width="3" stroke-dasharray="9 8"/>` : ''}${p.map(([x, y], n) => `<circle cx="${x * U}" cy="${y * U}" r="${n ? R : R * 1.3}" fill="var(--hot)" stroke="#fff" stroke-width="3"/><text x="${x * U}" y="${y * U + R * 0.42}" text-anchor="middle" font-size="${R * 1.25}" font-weight="700" fill="#10262c">${n + 1}</text>`).join('')}</g>`;
+        return `<g pointer-events="none"><path d="M${p.map(([x, y]) => `${x * U} ${y * U}`).join('L')}" fill="none" stroke="var(--hot)" stroke-width="7" stroke-linejoin="round"/>${p.length > 2 ? `<path d="M${p.at(-1)[0] * U} ${p.at(-1)[1] * U}L${p[0][0] * U} ${p[0][1] * U}" stroke="var(--hot)" stroke-width="3" stroke-dasharray="9 8"/>` : ''}${p.map(([x, y], n) => `<circle cx="${x * U}" cy="${y * U}" r="${n ? R : R * 1.3}" fill="var(--hot)" stroke="#fff" stroke-width="3"/><text x="${x * U}" y="${y * U + R * 0.42}" text-anchor="middle" font-size="${R * 1.25}" font-weight="700" fill="#10262c">${n + 1}</text>`).join('')}</g>${lengthsSvg(
+          ring(p)
+            .slice(0, -1)
+            .filter((e) => e.len > 0.1),
+          signedArea(p) < 0 ? -1 : 1,
+          [
+            ...p.map(([x, y]) => ({ x: x * U, y: y * U, w: R * 2.4, h: R * 2.4 })),
+            ...(drag?.tag ? [{ x: drag.tag[0] * U, y: drag.tag[1] * U, w: 110, h: 40 }] : []),
+          ],
+        )}`;
       };
       const turned = (i, x, y) =>
         i.a != null ? `rotate(${i.a} ${x} ${y})` : i.v ? `rotate(90 ${x} ${y})` : '';
@@ -1147,7 +1268,7 @@
             cx = (f.x + f.w / 2) * U,
             cy = (f.y + f.h / 2) * U;
           s += `<g data-r="${k}">${r.pts ? `<polygon points="${poly(r)}" stroke-linejoin="round"` : `<rect x="${r.x * U}" y="${r.y * U}" width="${r.w * U}" height="${r.h * U}"`} fill="${col(e.t)}" stroke="var(--ink)" stroke-width="${q ? 9 : 6}"/>${r.lock && (q || w > 120) ? `<g data-lock transform="translate(${cx} ${cy - 46})" fill="none" stroke="#fff" stroke-width="3"><path d="M-6 -1v-5a6 6 0 0 1 12 0v5"/><rect x="-9" y="-1" width="18" height="13" rx="3" fill="#fff"/></g>` : ''}<text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="${w < 150 ? 17 : 22}" font-weight="600">${esc(r.name)}</text><text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="#fff" font-size="20">${e.t == null ? '?' : (e.estimated ? '≈ ' : '') + n1(e.t) + ' °C'}</text>${D.live?.windows?.[r.id] ? `<text x="${cx}" y="${cy + 44}" text-anchor="middle" fill="#ffd9a8" font-size="16" font-weight="600">${D.live.windows[r.id].by === 'chute' ? 'Fenêtre ouverte ?' : 'Fenêtre ouverte'}</text>` : ''}</g>`;
-          if (q) grip = gripSvg(r);
+          if (q) grip = wallSvg(r) + gripSvg(r) + roomLengths(r);
         });
         // L'étage du dessous, en transparence, pour aligner les murs et l'escalier.
         if (l && V.ghost !== false) {
@@ -1228,6 +1349,15 @@
         const n = V.line?.length ?? 0,
           r = S.rooms.find((q) => q.id === V.redo);
         return `<div class="st t" id="trace"><b>${r ? `Nouveau contour : ${esc(r.name)}` : 'Nouvelle pièce'}</b><span>${n < 3 ? 'Touche chaque coin de la pièce, un par un.' : 'Touche le point 1 pour fermer la pièce.'}</span>${V.hint ? `<span class="err" role="alert">${esc(V.hint)}</span>` : ''}<div class="row">${n > 2 ? btn('close', 'Fermer la pièce', null, 'hot') : ''}${n ? btn('back', 'Retirer le dernier point') : ''}${anyAngle()}${btn('tool:select', 'Abandonner')}</div></div>`;
+      };
+      const wallBar = () => {
+        const r = V.sel?.t === 'r' ? S.rooms[V.sel.i] : null,
+          n = chosen(r);
+        if (n === null || V.tool !== 'select') return '';
+        const now = metres(ring(outline(r))[n].len);
+        if (r.lock)
+          return `<div class="st t" id="wall"><b>Mur choisi : ${now}</b><small>Décoche « Verrouiller » pour changer cette longueur.</small></div>`;
+        return `<div class="st t" id="wall"><b>Mur choisi : ${now}</b>${V.hint ? `<span class="err" role="alert">${esc(V.hint)}</span>` : ''}<div class="row"><label class="f">Nouvelle longueur, en mètres<input id="wall-len" inputmode="decimal" autocomplete="off" maxlength="6" value="${esc(V.wall.text ?? now.slice(0, -2))}"></label>${btn('setlen', 'Valider', null, 'hot')}${btn('flip', "Bouger l'autre bout")}</div><small>Au centimètre près. Le bout entouré en bleu bouge, avec le mur d'à côté.</small></div>`;
       };
       const shapeBar = (r) => {
         if (r.lock)
@@ -1507,7 +1637,7 @@
                 };
               })
               .filter((o) => o.k);
-          return `<div class="row"><h3>${esc(r.name)}</h3>${chk(p + 'lock', 'Verrouiller')}</div><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${r.pts ? `${r.pts.length} coins` : `${n1(r.w)} × ${n1(r.h)} m`}, soit ${n1(seen(r))} m²${
+          return `<div class="row"><h3>${esc(r.name)}</h3>${chk(p + 'lock', 'Verrouiller')}</div><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${r.pts ? `${r.pts.length} coins` : `${metres(r.w).slice(0, -2)} × ${metres(r.h)}`}, soit ${n1(seen(r))} m²${
             front(r).length
               ? ', sans ' +
                 front(r)
@@ -1540,7 +1670,7 @@
             a = i.k === 'sensor' || i.k === 'heater';
           return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' || i.k === 'door' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + rearm(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
-        return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire un carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce : « Pièce », puis trace un rectangle. Ou « Tracer », puis touche chaque coin : toutes les formes sont possibles.</p>';
+        return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire un carré orange pour agrandir une pièce.</p><p>Touche un mur pour lire sa longueur, ou la changer.</p><p>Pour ajouter une pièce : « Pièce », puis trace un rectangle. Ou « Tracer », puis touche chaque coin : toutes les formes sont possibles.</p>';
       };
       const ACTS = {
         sleep: ['Dormir', 'pendant ton horaire de nuit'],
@@ -2218,7 +2348,7 @@
         },
         maison:
           () => `${D.linked ? '' : link()}<div class="st"><h2>Dessine ta maison</h2><div class="sub">${S.levels.map((l, i) => btn('lv:' + i, esc(l), V.level === i)).join('')}${btn('addlv', 'Ajouter un niveau')}</div><div class="row"><label class="f">Nom du niveau<input id="levels.${V.level}" data-s="levels.${V.level}" value="${esc(S.levels[V.level])}" maxlength="40"></label>${S.levels.length > 1 && !S.rooms.some((r) => r.l === V.level) ? btn('dellv', 'Supprimer ce niveau') : ''}</div><div class="sub" role="group" aria-label="Outils">${TOOLS.map((t) => btn('tool:' + t[0], t[1], V.tool === t[0])).join('')}${btn('undo', 'Annuler')}${V.level ? btn('ghost', `Voir en dessous : ${esc(S.levels[V.level - 1])}`, V.ghost !== false) : ''}</div></div>
-<div class="two"><div class="st t"><svg id="plan" class="${V.tool}" viewBox="0 0 ${GW * U} ${GH * U}" tabindex="0" role="application" aria-label="Plan de la maison">${planSvg()}</svg>${traceBar()}<small>1 grand carreau = 1 m. Bleu : frais, orange : chaud. ≈ : température estimée.</small></div><div class="side st" id="info">${info()}</div></div>`,
+<div class="two"><div class="st t"><svg id="plan" class="${V.tool}" viewBox="0 0 ${GW * U} ${GH * U}" tabindex="0" role="application" aria-label="Plan de la maison">${planSvg()}</svg>${traceBar()}${wallBar()}<small>1 grand carreau = 1 m. Bleu : frais, orange : chaud. ≈ : température estimée.</small></div><div class="side st" id="info">${info()}</div></div>`,
         appareils:
           () => `<div class="st"><h2>Choisis les appareils de chaque pièce</h2><p>Seuls les appareils choisis ici sont utilisés. La mesure de puissance est reliée automatiquement quand elle vient du même contacteur.</p></div>${
             S.rooms.length
@@ -3084,6 +3214,8 @@
       };
       const quiet = new Set([
         'angle',
+        'flip',
+        'setlen',
         'shape',
         'addc',
         'redo',
@@ -3243,6 +3375,41 @@
           V.line = V.redo = V.hint = null;
         },
         angle: () => (V.any = !V.any),
+        flip: () => {
+          V.wall.back = !V.wall.back;
+          V.hint = null;
+        },
+        setlen: () => {
+          const r = S.rooms[V.sel?.i],
+            n = chosen(r),
+            len = newLength() ?? (V.wall?.text == null ? ring(outline(r))[n].len : null);
+          if (n === null || r.lock) return;
+          if (!len) return (V.hint = 'Tape une longueur entre 0,1 et 30, par exemple 1,80.');
+          const pts = stretch(r, n, V.wall.back, len),
+            box = shapeOf(pts);
+          if (pts.some(([x, y]) => x < 0 || y < 0 || x > GW || y > GH))
+            return (V.hint = "La pièce sortirait du plan. Essaie « Bouger l'autre bout ».");
+          if (!isShape(pts) || box.w < 0.5 || box.h < 0.5)
+            return (V.hint =
+              "Cette longueur ne va pas avec les autres murs. Essaie « Bouger l'autre bout ».");
+          mark();
+          const on = holding(r),
+            had = S.items.filter((i) => !isW(i) && roomOf(i) === r),
+            walls = ring(pts),
+            e = walls[n];
+          reshape(r, pts);
+          on.forEach(({ i, n: k }) => {
+            const at = onEdge(walls[k], i.x, i.y);
+            i.x = fine(at.x);
+            i.y = fine(at.y);
+          });
+          keepIn(r, had);
+          // Redevenue un rectangle, la pièce peut compter ses murs à partir d'un autre coin.
+          const mid = (w) => [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
+          V.wall.n = ring(outline(r)).findIndex((w) => isAt(mid(w), mid(e), 0.01));
+          V.wall.text = V.hint = V.pt = null;
+          save();
+        },
         shape: () => {
           const r = S.rooms[V.sel.i];
           V.shape = V.shape === r.id ? null : r.id;
@@ -3299,7 +3466,7 @@
         },
         undo: () => {
           if (V.line?.length) return V.line.pop();
-          V.pt = V.hint = null;
+          V.pt = V.hint = V.wall = null;
           const u = undo.pop();
           if (u) {
             [S.rooms, S.items] = JSON.parse(u);
@@ -3874,7 +4041,10 @@
         settle();
       });
       const snap = (v) => Math.round(v * 4) / 4,
-        clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        clamp = (v, a, b) => Math.max(a, Math.min(b, v)),
+        // Une dimension tapée n'est pas sur la grille : tant que la souris ne s'en éloigne pas, elle reste.
+        hold = (moved, was, v) => (Math.abs(moved) < 0.125 ? was : v),
+        off = (v) => Math.abs(snap(v) - v) > 2e-3;
       const pos = (e) => {
         const b = $('#plan').getBoundingClientRect();
         return [((e.clientX - b.left) / b.width) * GW, ((e.clientY - b.top) / b.height) * GH];
@@ -4004,7 +4174,8 @@
           V.pt = hit.k + 1;
           return begin(r, i, { m: 'pt', n: hit.k + 1, x, y, on, snapshot });
         }
-        if (!m && e.pointerType === 'touch' && !e.target.closest('[data-i]')) {
+        // Poignées serrées : la plus proche, pas celle dessinée par-dessus.
+        if (m || (e.pointerType === 'touch' && !e.target.closest('[data-i]'))) {
           const most = Math.min((18 * unit()) / U, Math.min(r.w, r.h) / 3);
           const h = handles(r)
             .map((h) => ({ ...h, d: Math.hypot(h.x - x, h.y - y) }))
@@ -4054,8 +4225,16 @@
           const [ox, oy] = from[(n + 2) % 4],
             right = n === 1 || n === 2,
             low = n > 1,
-            X = right ? ox + clamp(snap(x - ox), 1, GW - ox) : clamp(snap(x), 0, ox - 1),
-            Y = low ? oy + clamp(snap(y - oy), 1, GH - oy) : clamp(snap(y), 0, oy - 1);
+            X = hold(
+              x - drag.x,
+              from[n][0],
+              right ? ox + clamp(snap(x - ox), 1, GW - ox) : clamp(snap(x), 0, ox - 1),
+            ),
+            Y = hold(
+              y - drag.y,
+              from[n][1],
+              low ? oy + clamp(snap(y - oy), 1, GH - oy) : clamp(snap(y), 0, oy - 1),
+            );
           pts = outline({
             x: Math.min(ox, X),
             y: Math.min(oy, Y),
@@ -4065,7 +4244,12 @@
         }
         if (drag.m === 'pt') {
           const [a, b] = [from[(n + last - 1) % last], from[(n + 1) % last]];
-          pts[n] = aim(r, [a, b], x, y);
+          const still = [x - drag.x, y - drag.y].map(
+            (d, k) => off(from[n][k]) && Math.abs(d) < 0.125,
+          );
+          pts[n] = still.some(Boolean)
+            ? [x, y].map((v, k) => (still[k] ? from[n][k] : clamp(snap(v), 0, k ? GH : GW)))
+            : aim(r, [a, b], x, y);
           tag = [pts[n][0], pts[n][1] - 0.9, `${slope(a, pts[n])} · ${slope(pts[n], b)}`];
         }
         if (drag.m === 'edge') {
@@ -4076,14 +4260,14 @@
             dot = (p) => p[0] * N[0] + p[1] * N[1],
             straight = Math.abs(e.u[0] * e.u[1]) < 1e-3,
             s0 = (x - drag.x) * N[0] + (y - drag.y) * N[1];
-          let s = straight ? snap(dot(e.a) + s0) - dot(e.a) : snap(s0);
+          let s = Math.abs(s0) < 0.125 ? 0 : straight ? snap(dot(e.a) + s0) - dot(e.a) : snap(s0);
           const line = neighboursOf(r)
             .flatMap(edgesOf)
             .filter((f) => Math.abs(f.u[0] * e.u[1] - f.u[1] * e.u[0]) < 0.02)
             .map((f) => dot(f.a) - dot(e.a) - s)
             .filter((d) => Math.abs(d) < 0.2)
             .sort((a, b) => Math.abs(a) - Math.abs(b))[0];
-          s += line ?? 0;
+          if (s) s += line ?? 0;
           // Les murs d'à côté s'allongent. Dans le même alignement, ils restent et un nouveau mur les relie.
           const meet = (p, w) => {
             const c = w.u[0] * N[0] + w.u[1] * N[1];
@@ -4146,20 +4330,46 @@
         const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
         return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c];
       };
-      /** Une pièce déplacée s'accroche au coin d'une voisine quand l'une des deux a une forme libre. */
+      /**
+       * Une pièce déplacée s'accroche au coin, sinon au mur d'une voisine, quand la grille ne suffit pas : mur
+       * incliné ou dimension tapée.
+       */
       const dock = (r, x, y) => {
-        const near = neighboursOf(r).filter((q) => r.pts || q.pts);
+        const near = neighboursOf(r),
+          fits = (X, Y) => X >= 0 && Y >= 0 && X + r.w <= GW && Y + r.h <= GH;
         let best = { d: 0.3, x, y };
         outline(r).forEach((p) =>
           near.flatMap(outline).forEach((q) => {
             const [dx, dy] = [q[0] - (p[0] - r.x + x), q[1] - (p[1] - r.y + y)],
               d = Math.hypot(dx, dy),
               to = { d, x: fine(x + dx), y: fine(y + dy) };
-            if (d < best.d && to.x >= 0 && to.y >= 0 && to.x + r.w <= GW && to.y + r.h <= GH)
-              best = to;
+            if (d < best.d && (off(dx) || off(dy)) && fits(to.x, to.y)) best = to;
           }),
         );
-        return [best.x, best.y];
+        if (best.d < 0.3) return [best.x, best.y];
+        // Murs droits face à face : `k` est l'axe qu'ils bloquent.
+        const moved = [x, y].map((v, k) => {
+          const o = 1 - k,
+            way = [x - r.x, y - r.y],
+            gaps = edgesOf(r)
+              .filter((e) => Math.abs(e.u[k]) < 1e-3)
+              .flatMap((e) => {
+                const mine = [e.a[o] + way[o], e.b[o] + way[o]];
+                return near
+                  .flatMap(edgesOf)
+                  .filter(
+                    (f) =>
+                      Math.abs(f.u[k]) < 1e-3 &&
+                      Math.min(...mine) < Math.max(f.a[o], f.b[o]) &&
+                      Math.max(...mine) > Math.min(f.a[o], f.b[o]),
+                  )
+                  .map((f) => f.a[k] - (e.a[k] + way[k]));
+              })
+              .filter((d) => Math.abs(d) < 0.2 && off(d))
+              .sort((a, b) => Math.abs(a) - Math.abs(b));
+          return fine(v + (gaps[0] ?? 0));
+        });
+        return fits(...moved) ? moved : [x, y];
       };
       /** Capteurs, chauffages et escaliers de la pièce restés dehors : remis à l'intérieur, près du mur. */
       const keepIn = (r, list, all = false) =>
@@ -4248,6 +4458,29 @@
         redraw = () => {
           $('#plan').innerHTML = planSvg();
         };
+      let tapped = null;
+      /** Mur touché : sa barre blanche, ou un point tout près de lui. */
+      const pickWall = (e, x, y) => {
+        const r = V.sel?.t === 'r' ? S.rooms[V.sel.i] : null;
+        if (!r || r.l !== V.level || V.addc) return null;
+        if (drag?.m === 'edge') return { id: r.id, n: drag.n };
+        if (drag && drag.m !== 'room') return null;
+        const reach = e.pointerType === 'touch' ? Math.min(0.4, (14 * unit()) / U) : 0.15;
+        const hit = ring(outline(r))
+          .map((w, n) => ({ n, d: onEdge(w, x, y).d }))
+          .reduce((a, b) => (b.d < a.d ? b : a));
+        return hit.d <= reach ? { id: r.id, n: hit.n } : null;
+      };
+      document.addEventListener('input', (e) => {
+        if (e.target.id !== 'wall-len' || !V.wall) return;
+        V.wall.text = e.target.value;
+        redraw();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.target.id !== 'wall-len' || e.key !== 'Enter') return;
+        act.setlen();
+        render();
+      });
       document.addEventListener('pointerdown', (e) => {
         const pl = e.target.closest('#plan');
         if (!pl) return;
@@ -4289,12 +4522,13 @@
         } else {
           const z = grabbed(e, x, y),
             i = e.target.closest('[data-i]'),
-            r = e.target.closest('[data-r]');
+            on = !z && !i && V.sel?.t === 'r' && pickWall(e, x, y),
+            r = on ? $(`#plan [data-r="${V.sel.i}"]`) : e.target.closest('[data-r]');
           if (z) drag = z;
           else if (i) {
             V.sel = { t: 'i', i: +i.dataset.i };
             const o = S.items[V.sel.i];
-            drag = { m: 'item', i: V.sel.i, dx: x - o.x, dy: y - o.y };
+            drag = { m: 'item', i: V.sel.i, dx: x - o.x, dy: y - o.y, was: [o.x, o.y] };
           } else if (r) {
             if (V.sel?.t !== 'r' || V.sel.i !== +r.dataset.r) V.pt = V.addc = null;
             V.sel = { t: 'r', i: +r.dataset.r };
@@ -4306,10 +4540,17 @@
                 i: V.sel.i,
                 dx: x - o.x,
                 dy: y - o.y,
+                was: [o.x, o.y],
                 in: S.items.filter((q) => q.k !== 'door' && q.k !== 'open' && roomOf(q) === o),
               };
           } else V.sel = null;
           if (drag) drag.snapshot ??= JSON.stringify([S.rooms, S.items]);
+        }
+        if (V.tool === 'select') {
+          const was = V.wall;
+          V.wall = pickWall(e, x, y);
+          if (was && V.wall?.id === was.id && V.wall.n === was.n) V.wall = was;
+          tapped = e.pointerType;
         }
         pl.setPointerCapture(e.pointerId);
         redraw();
@@ -4321,8 +4562,11 @@
         if (['size', 'pt', 'edge', 'spin', 'line'].includes(drag.m)) pull(x, y);
         if (drag.m === 'item') {
           const i = S.items[drag.i];
-          i.x = clamp(snap(x - drag.dx), 0, GW);
-          i.y = clamp(snap(y - drag.dy), 0, GH);
+          const [ox, oy] = drag.was,
+            [X, Y] = [x - drag.dx, y - drag.dy],
+            near = Math.hypot(X - ox, Y - oy) < 0.125;
+          i.x = near ? ox : clamp(snap(X), 0, GW);
+          i.y = near ? oy : clamp(snap(Y), 0, GH);
           if (isW(i)) wall(i);
           else if (i.k === 'heater' && (i.a != null || roomOf(i)?.pts)) along(i);
         }
@@ -4330,8 +4574,8 @@
           const r = S.rooms[drag.i],
             [nx, ny] = dock(
               r,
-              clamp(snap(x - drag.dx), 0, GW - r.w),
-              clamp(snap(y - drag.dy), 0, GH - r.h),
+              hold(x - drag.dx - drag.was[0], drag.was[0], clamp(snap(x - drag.dx), 0, GW - r.w)),
+              hold(y - drag.dy - drag.was[1], drag.was[1], clamp(snap(y - drag.dy), 0, GH - r.h)),
             );
           drag.in.forEach((q) => {
             q.x += nx - r.x;
@@ -4344,7 +4588,15 @@
         redraw();
       });
       const end = () => {
-        if (!drag) return;
+        // Un mur touché : sa case est prête à être remplie. Au doigt, le clavier ne s'ouvre pas tout seul.
+        const ready = tapped === 'mouse' && V.wall,
+          here = tapped;
+        tapped = null;
+        if (!drag) {
+          // Pièce verrouillée : rien ne bouge, mais la longueur se lit.
+          if (here) render();
+          return;
+        }
         if (drag.m === 'line') {
           const { shut } = drag;
           drag = null;
@@ -4357,9 +4609,12 @@
         // Toucher sans rien déplacer n'est pas une modification.
         const moved = drag.add || drag.snapshot !== JSON.stringify([S.rooms, S.items]);
         if (drag.add) V.tool = 'select';
+        // Déplacer n'est pas choisir un mur, et un mur tiré peut avoir changé de numéro.
+        if (moved) V.wall = null;
         drag = null;
         if (moved) save();
         render();
+        if (ready && !moved) $('#wall-len')?.select();
       };
       document.addEventListener('pointerup', end);
       document.addEventListener('pointercancel', end);

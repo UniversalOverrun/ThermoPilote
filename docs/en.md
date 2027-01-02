@@ -102,6 +102,9 @@ The buttons:
    which deleting it would lose.
 4. **Verrouiller** (lock): the room can no longer be moved or reshaped by accident. Its settings can still be changed.
 
+**Wall length**: touch the wall. It turns blue and its length shows under the plan. Type a new one, such as 1,80, then
+**Valider** (confirm): it is kept to the centimetre. The circled end moves; **Bouger l'autre bout** picks the other end.
+
 **Revenir à un rectangle** goes back to a rectangle. The 3D home follows the same shape, slanted walls included.
 
 #### Air extraction vents
