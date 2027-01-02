@@ -182,6 +182,9 @@ baisse à 5 °C quand il ne doit pas chauffer.
 - Une température changée sur le thermostat est gardée jusqu'au prochain changement de mode, comme avec − et +.
 - Il mesure avec son propre capteur. Un capteur de la pièce, dans Gladys, aide Thermopilote à mieux choisir qui chauffe.
 - Réglé sur « froid » (climatiseur), il n'est pas touché.
+- **Vanne connectée sur un radiateur à eau**, par exemple en chauffage collectif : dans l'onglet **Énergie**, mets sa puissance
+  sur Manuelle et tape **0 W**. Elle ne compte alors ni dans la limite, ni dans les coûts. Si l'eau est froide, une alerte
+  « la pièce ne se réchauffe pas » est possible : l'été, coche « Été ».
 
 > Fil pilote et thermostats connectés ont été essayés en simulation, avec le format commun de Gladys, pas encore sur de vrais
 > appareils. Surveille les premiers jours, et écris-nous si quelque chose ne va pas.

@@ -160,6 +160,8 @@ to 5 °C when it must not heat.
 - **Turn off its own schedule** and anything else in Gladys that drives it.
 - A temperature changed on the thermostat is kept until the next mode change, as with − and +.
 - Set to « cool » (air conditioner), it is left alone.
+- **Smart valve on a hot water radiator**, such as shared heating: in the **Énergie** tab, set its power to Manuelle and type
+  **0 W**. It then counts neither in the limit nor in the costs. With cold water, a « room does not warm up » alert may show.
 
 > Pilot wires and smart thermostats were tested in simulation with the common Gladys format, not yet on real devices. Watch the
 > first days, and tell us if something is wrong.
