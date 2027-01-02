@@ -148,6 +148,7 @@ Symbols are the same here, on the Home card and on the room card:
 | Symbol                  | Meaning                                                                             |
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | Orange flame            | The heater really is heating.                                                       |
+| Orange outline, empty   | On, but no power measured: the reading is not in yet, or the heater cut itself off. |
 | Grey, empty flame       | The heater is off.                                                                  |
 | Red dot, "!"            | Heater to check: see the **Journal** tab.                                           |
 | Blue dot, window        | Window open: the room is not heated.                                                |
@@ -156,6 +157,8 @@ Symbols are the same here, on the Home card and on the room card:
 | Dark orange, battery    | Weak sensor battery.                                                                |
 | Purple dot, three waves | Something else heats the room: extra heater, tumble dryer, sun. Learning is paused. |
 | Orange dot, arrow       | Warming up before someone arrives.                                                  |
+
+A heater with no power reading at all keeps the full flame while its contactor is on: that is all Thermopilote can know.
 
 You can change the temperature in three ways: until the next mode change, for the number of hours you type, or for good
 (« Définitif »). « Définitif » is only on this page: on dashboard cards, a change always ends. An open window or an empty home

@@ -15,6 +15,7 @@ export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
   const forgets = new Map(); // modèle → heure du dernier oubli
   const asked = new Map(); // image → heure de la dernière demande
   const lost = new Set(); // images à redonner sous une autre clé
+  const pressed = new Map(); // modèle → boutons en cours
   let pulls = []; // heures des lectures de la dernière minute
   const of = (model) => [...cards.values()].filter((c) => c.model === model);
   const trim = (map, size) => {
@@ -31,13 +32,14 @@ export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
    * L'écran demande une nouvelle image aussitôt. Sinon Gladys l'a refusée, quelle qu'en soit la raison, et le cadre
    * resterait vide jusqu'au prochain changement.
    */
-  const watch = (card, image) => {
+  const watch = (card, image, tries = TRIES) => {
     setTimeout(() => {
       if (card.image !== image || card.busy || card.sure || asked.has(image)) return;
-      if ((card.missed ?? 0) >= TRIES) return;
+      if (!tries || (card.missed ?? 0) >= TRIES) return;
       card.missed = (card.missed ?? 0) + 1;
       lost.add(image);
       onLost(card.model);
+      watch(card, image, tries - 1); // la demande d'actualisation peut se perdre aussi
     }, ROAD + BLUR).unref?.();
   };
   return {
@@ -67,6 +69,18 @@ export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
         if (card.cut && !card.sure && image) lost.add(image);
         if (image && !card.sure && !asked.has(image)) watch(card, image);
       };
+    },
+    /** Un bouton de ce modèle commence (1) ou finit (-1). */
+    press: (model, step) => pressed.set(model, (pressed.get(model) ?? 0) + step),
+    /**
+     * Image à annoncer. Un bouton vient de finir, ou finira bientôt : Gladys oublie cette lecture, et refuserait une
+     * nouvelle image. La carte garde donc celle qui est à l'écran ; la nouvelle vient à la lecture suivante.
+     */
+    safe(model, request, image) {
+      const card = cards.get(`${model}|${JSON.stringify(request ?? {})}`);
+      const old = card?.image;
+      if (!image || !old || old === image || lost.has(old) || !asked.has(old)) return image;
+      return card.cut || pressed.get(model) > 0 ? old : image;
     },
     /** Cette carte change pour une image déjà donnée : Gladys ne nous la redemandera pas, on ne saurait pas si elle arrive. */
     again(model, request, image) {

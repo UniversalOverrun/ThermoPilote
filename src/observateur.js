@@ -242,6 +242,8 @@ export function createObserver({
   let reread = null;
   const tries = new Map(); // lectures d'historique sans réponse : { n, next }
   let importing = null; // import en cours : { done, total }
+  let wishes = 0; // températures et modes choisis à la main, depuis le démarrage
+  let following = null; // passage demandé après un choix fait sur une carte
   let given = null; // ce que la dernière décision a reçu, pour prévoir la suite
   let programmeNow = { key: null, value: null };
   let preparing = null; // programme en cours de calcul
@@ -840,6 +842,7 @@ export function createObserver({
       virtual: memory.virtual,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
     };
+    const wished = wishes;
     const decision = decide(given);
     memory.virtual = decision.virtual;
     memory.trip = decision.tripLock;
@@ -1023,6 +1026,8 @@ export function createObserver({
       decision,
       faults,
     };
+    // Choisi pendant ce passage : le suivant enverra les ordres, mais les cartes le montrent déjà.
+    if (wished !== wishes) redecide();
     if (now - saved >= 15 * MIN) await persist(now);
     // À part : un réglage changé enregistre aussi, et repousserait sinon le relevé.
     const slot = slotOf(now);
@@ -1959,6 +1964,37 @@ export function createObserver({
    * Un seul passage à la fois ; une panne de Gladys garde la dernière photo et son heure.
    * `quick` : après un réglage changé ici, la dernière lecture suffit, la réponse est immédiate.
    */
+  /** Refait la décision avec ce qui vient d'être choisi, sans rien relire ni commander. */
+  function redecide() {
+    if (!live || !given) return;
+    try {
+      const decision = decide({ ...given, holds: memory.holds, now: clock() });
+      live = { ...live, decision };
+    } catch (e) {
+      log.warn(`Décision pas refaite tout de suite : ${e.message}`);
+    }
+  }
+  /**
+   * Après un choix fait à la main. Sur une carte (`soon`), la réponse part tout de suite : la décision est déjà à jour,
+   * et les ordres suivent sans faire attendre l'écran. Plusieurs choix rapprochés ne font qu'un passage.
+   */
+  async function follow(soon, now) {
+    wishes += 1;
+    if (!soon) {
+      await persist(now);
+      if (running) await running;
+      await refresh(true);
+      return;
+    }
+    redecide();
+    following ??= (async () => {
+      await null;
+      if (running) await running;
+      following = null;
+      await refresh(true);
+      await persist();
+    })().catch((e) => log.warn(`Choix pas encore enregistré : ${e.message}`));
+  }
   let joining = Promise.resolve();
   async function join(created) {
     const old = access;
@@ -2511,13 +2547,13 @@ export function createObserver({
      * Change le mode d'une pièce : pendant quelques heures, jusqu'au prochain changement, ou pour de
      * bon. `mode` vaut 'auto' pour revenir au fonctionnement habituel.
      */
-    async setMode(id, { mode, how, hours }) {
+    async setMode(id, { mode, how, hours, soon = false }) {
       const refuse = (text) => Object.assign(new Error(text), { status: 400 });
       const room = house.rooms.find((r) => r.id === id);
       const own = live?.decision.rooms[id];
       if (!room || !own) throw refuse('Pièce inconnue, ou pas encore de décision');
       if (mode === 'auto' && !(how === 'always' && room.fix))
-        return observer.setTemperature(id, { how: 'normal' });
+        return observer.setTemperature(id, { how: 'normal', soon });
       if (mode !== 'auto' && mode !== 'Arrêt' && !MODES.includes(mode))
         throw refuse('Mode inconnu');
       const now = clock();
@@ -2552,9 +2588,7 @@ export function createObserver({
       const text = `${mode} ${untilText(memory.holds[id].until, now)}`;
       previous[`t:${id}`] = null;
       note(now, `t:${id}`, `${room.name} : ${text}`);
-      await persist(now);
-      if (running) await running;
-      await refresh(true);
+      await follow(soon, now);
       return text;
     },
     /**
@@ -2571,7 +2605,7 @@ export function createObserver({
      * Change la température d'une pièce : `how` vaut 'hours' (pendant `hours`), 'change' (jusqu'au
      * prochain changement de mode), 'always' (pour de bon) ou 'normal' (annule).
      */
-    async setTemperature(id, { t, how, hours }) {
+    async setTemperature(id, { t, how, hours, soon = false }) {
       const refuse = (text) => Object.assign(new Error(text), { status: 400 });
       const room = house.rooms.find((r) => r.id === id);
       const own = live?.decision.rooms[id];
@@ -2618,9 +2652,7 @@ export function createObserver({
       }
       previous[`t:${id}`] = null;
       note(now, `t:${id}`, `${room.name} : ${text}`);
-      await persist(now);
-      if (running) await running;
-      await refresh(true);
+      await follow(soon, now);
       return text;
     },
     /** Relie Gladys avec ce compte, administrateur ou non. */

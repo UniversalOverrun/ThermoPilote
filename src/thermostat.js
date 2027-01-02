@@ -130,7 +130,7 @@ export function drawThermostat({
   const icons = (facts.heated ? 1 : 0) + count;
   const begin = CY - (icons - 1) * 26;
   const side =
-    (facts.heated ? flame(facts.heating, SIDE - 29, begin - 30, 58) : '') +
+    (facts.heated ? flame(facts.flame, SIDE - 29, begin - 30, 58) : '') +
     signs(facts, SIDE, begin + (facts.heated ? 56 : 0), 23, { down: true });
 
   const [left, top, step] = [600, 42, 78];

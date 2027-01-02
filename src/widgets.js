@@ -521,7 +521,7 @@ const house = withLive((s, { settings }) => {
       s.live.openings?.filter((o) => o.ok && o.open).map((o) => o.id),
       ['bulles', 'cotes'].includes(names) && facts.map((f) => f.target), // « Cible 17° » y est écrit
     ],
-    soon: facts.map((f) => [f.heating, f.target, f.alert]),
+    soon: facts.map((f) => [f.flame, f.target, f.alert]),
   };
   return {
     components: [
@@ -1690,14 +1690,14 @@ export const thermostatOf = (s, room) => {
   const temp = s.live.temps[room.id];
   const seen = heaters.filter((h) => h.real != null);
   const on = seen.some((h) => h.real);
-  const heats = seen.some((h) => h.real && (h.realPower == null || h.realPower >= 50));
+  const facts = roomFacts(s, room);
   return {
     name: room.name,
     t: temp?.t ?? null,
     estimated: Boolean(temp?.estimated),
     humidity: s.live.humidity?.[room.id] ?? null,
     health: s.live.health?.[room.id] ?? null,
-    facts: roomFacts(s, room),
+    facts,
     target: heaters.find((h) => !h.forced)?.target ?? null,
     mode:
       heaters.length && heaters.every((h) => h.forced)
@@ -1714,7 +1714,7 @@ export const thermostatOf = (s, room) => {
             ? 'Fenêtre ouverte'
             : !seen.length
               ? 'État inconnu'
-              : heats
+              : facts.heating
                 ? 'Chauffe'
                 : on
                   ? 'Allumé'
@@ -2687,7 +2687,7 @@ export const WIDGETS = {
       }
       if (key === 'marche') return T(cut(await observer.setStop(params.id, false), 200), 'Back on');
       if (key === 'normal') {
-        await observer.setTemperature(params.room, { how: 'normal' });
+        await observer.setTemperature(params.room, { how: 'normal', soon: true });
         return DONE;
       }
       if (Object.hasOwn(STEPS, key)) {
@@ -2696,6 +2696,7 @@ export const WIDGETS = {
         const said = await observer.setTemperature(params.room, {
           t: t + STEPS[key],
           how: 'change',
+          soon: true,
         });
         return T(cut(said, 200), 'Saved');
       }
@@ -2713,6 +2714,7 @@ export const WIDGETS = {
           mode: known(ROOM_MODES, values.mode),
           how: Number(how) ? 'hours' : how,
           hours: Number(how) || null,
+          soon: true,
         });
         return T(cut(said, 200), 'Saved');
       }
@@ -2722,6 +2724,7 @@ export const WIDGETS = {
           t: Number(values.t),
           how: Number(how) ? 'hours' : how,
           hours: Number(how) || null,
+          soon: true,
         });
         return T(cut(said, 200), 'Saved');
       }

@@ -86,6 +86,12 @@ export async function createApp({
       try {
         content = await draw(key, request);
         if (readings.again(key, request, imageIn(content))) content = await draw(key, request);
+        const image = content?.components?.find((c) => c.type === 'image');
+        const safe = readings.safe(key, request, image?.key);
+        if (image && safe !== image.key) {
+          image.key = safe;
+          nudge(key);
+        }
         return content;
       } finally {
         done({ image: imageIn(content), ttl: content?.ttl_seconds, mark: JSON.stringify(content) });
@@ -93,13 +99,19 @@ export async function createApp({
     });
     if (widget.action) {
       gladys.onWidgetAction(key, async (action, params, extra) => {
-        const message = await widget.action(
-          observer,
-          action,
-          params ?? {},
-          extra?.values,
-          extra?.settings,
-        );
+        readings.press(key, 1);
+        let message;
+        try {
+          message = await widget.action(
+            observer,
+            action,
+            params ?? {},
+            extra?.values,
+            extra?.settings,
+          );
+        } finally {
+          readings.press(key, -1);
+        }
         readings.forgotten(key); // Gladys oublie les cartes de ce modèle dès cette réponse
         // Gladys relit déjà la carte touchée. Changer d'onglet ou de page ne regarde qu'elle : redessiner toutes
         // les autres retarderait son image.

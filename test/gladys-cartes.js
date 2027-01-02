@@ -59,10 +59,10 @@ export function createCards(gladys, { road = 5 } = {}) {
     job.finally(() => jobs.delete(job));
     return job;
   };
-  const forget = (model) => {
+  const forget = (model, told = true) => {
     turns[model] = (turns[model] ?? 0) + 1;
     for (const [id, c] of contents) if (c.model === model) contents.delete(id);
-    for (const box of page) if (box.model === model) load(box);
+    if (told) for (const box of page) if (box.model === model) load(box);
   };
   gladys.requestWidgetRefresh = (model) => {
     asks.push(model);
@@ -82,14 +82,14 @@ export function createCards(gladys, { road = 5 } = {}) {
       page = list.map(([model, settings = {}]) => ({ model, settings }));
       await Promise.all(page.map(load));
     },
-    async press(box, button, values) {
+    async press(box, button, values, told = true) {
       const { success } = await gladys.fake.widgetAction(
         box.model,
         button.action.key,
         button.action.params ?? {},
         { settings: box.settings, ...(button.action.fields ? { values } : {}) },
       );
-      forget(box.model);
+      forget(box.model, told);
       return success;
     },
     /** Attend que plus rien ne charge. */

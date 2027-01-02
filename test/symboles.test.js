@@ -53,8 +53,26 @@ test('chaque état a sa pastille, la même sur la maison et sur le cadran', asyn
   }
 });
 
+test('trois flammes : chauffe, allumé sans consommation mesurée, éteint', () => {
+  const cases = [
+    [{ real: true, realPower: 900 }, {}, 'on'],
+    [{ real: true, realPower: 0 }, {}, 'wait'],
+    [{ real: true, realPower: 0 }, { warming: { x: true } }, 'on'], // courte pause d'un radiateur qui chauffe
+    [{ real: true, realPower: null }, {}, 'on'], // contacteur sans aucune mesure : allumé, c'est tout ce que l'on sait
+    [{ real: false, realPower: 0 }, {}, 'off'],
+  ];
+  for (const [heater, live, wanted] of cases) {
+    const s = state({ heater, live });
+    const facts = roomFacts(s, s.house.rooms[0]);
+    assert.equal(facts.flame, wanted);
+    const dial = drawThermostat({ name: 'Salon', t: 18, target: 19, state: { label: 'x' }, facts });
+    for (const svg of [dial, ...['cotes', 'bulles'].map((names) => drawHouse(s, { names }))])
+      assert.match(svg, new RegExp(`data-flame="${wanted}"`));
+  }
+});
+
 test('tous les symboles à la fois tiennent entre le cadran et les modes', async () => {
-  const facts = { heated: true, heating: true };
+  const facts = { heated: true, flame: 'on' };
   for (const key of Object.keys(SIGNS)) facts[key] = true;
   const svg = drawThermostat({ name: 'Salon', t: 18, target: 19, state: { label: 'x' }, facts });
   const circles = [...svg.matchAll(/data-sign="\w+"><circle cx="(\d+)" cy="([\d.]+)" r="(\d+)"/g)];

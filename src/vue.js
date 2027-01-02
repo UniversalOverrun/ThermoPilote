@@ -298,12 +298,14 @@ export function roomFacts({ house, live }, room) {
     .filter(([, id]) => items.has(id))
     .map(([kind]) => kind);
   const health = live?.health?.[room.id];
+  const heating = heaters.some((h) => isRunning(live, h));
   return {
     t: temp?.t ?? null,
     estimated: Boolean(temp?.estimated),
     target: targets.length ? Math.max(...targets) : null,
     heated: heaters.length > 0,
-    heating: heaters.some((h) => isRunning(live, h)),
+    heating,
+    flame: heating ? 'on' : heaters.some((h) => h.real) ? 'wait' : 'off',
     window: Boolean(live?.windows?.[room.id]),
     other: Boolean(live?.others?.[room.id]),
     alert: wrong.some((kind) => !/^(capteur|temperature|fenetre)$/.test(kind)),
@@ -911,7 +913,7 @@ function columns(boxes, { look }) {
     const value = warmth(facts);
     const aim = aimOf(facts);
     const base = 52 + name.length * 34;
-    const icons = `${facts.heated ? flame(facts.heating, x + w - 10 - 40 * f, y - h / 2 + (base - 37) * f, 40 * f) : ''}${signs(facts, x + w - 4, y - h / 2 + 3, 19 * f)}`;
+    const icons = `${facts.heated ? flame(facts.flame, x + w - 10 - 40 * f, y - h / 2 + (base - 37) * f, 40 * f) : ''}${signs(facts, x + w - 4, y - h / 2 + 3, 19 * f)}`;
     return [
       `<path d="M${[...from, at].map((p) => p.join(' ')).join('L')}" fill="none" stroke="${strong}" stroke-width="2.5" opacity="0.75"/><circle cx="${at[0]}" cy="${at[1]}" r="9" fill="${strong}" stroke="#ffffff" stroke-width="2.5"/>`,
       `<g data-room="${esc(room.id)}"><rect x="${x}" y="${r1(y - h / 2)}" width="${r1(w)}" height="${r1(h)}" rx="${look.chip.round}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 4}"/>${name.map((v, i) => row(v, 36 + i * 32, 28, look.ink[1], 600)).join('')}${row(value, base, facts.heated && value.length > 5 ? 42 : 50, look.ink[0], 700)}${aim ? row(aim, base + 38, 30, look.ink[1], 400) : ''}${icons}</g>`,
@@ -938,7 +940,7 @@ function badges(labels, { width, height, look, busy, titles, kind }) {
       const link = far
         ? `<path d="M${b.at.join(' ')}L${r1(b.x)} ${r1(b.y)}" stroke="${look.title}" stroke-width="2.5"/><circle cx="${b.at[0]}" cy="${b.at[1]}" r="6" fill="${look.title}"/>`
         : '';
-      return `${link}<g data-room="${esc(b.room.id)}"><rect x="${r1(b.x - b.w / 2)}" y="${r1(b.y - b.h / 2)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${r1(b.h / 2)}" fill="${look.chip.fill}" fill-opacity="0.95" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 5}"/>${b.lit ? flame(b.facts.heating, b.x + b.w / 2 - 50 * f, b.y - 21 * f, 40 * f) : ''}<text x="${r1(b.x - (b.lit ? 17 * f : 0))}" y="${r1(b.y + 16 * f)}" text-anchor="middle" font-size="${r1(44 * f)}" font-weight="700" fill="${look.ink[0]}">${esc(b.value)}</text></g>`;
+      return `${link}<g data-room="${esc(b.room.id)}"><rect x="${r1(b.x - b.w / 2)}" y="${r1(b.y - b.h / 2)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${r1(b.h / 2)}" fill="${look.chip.fill}" fill-opacity="0.95" stroke="${line}" stroke-width="${line === look.chip.line ? 1.5 : 5}"/>${b.lit ? flame(b.facts.flame, b.x + b.w / 2 - 50 * f, b.y - 21 * f, 40 * f) : ''}<text x="${r1(b.x - (b.lit ? 17 * f : 0))}" y="${r1(b.y + 16 * f)}" text-anchor="middle" font-size="${r1(44 * f)}" font-weight="700" fill="${look.ink[0]}">${esc(b.value)}</text></g>`;
     })
     .join('');
 }
@@ -988,7 +990,7 @@ function tags(labels, { width, height, text: asked, look, busy, titles }) {
         const { alert, heating, window } = b.facts;
         const line = alert ? '#ff6b78' : window ? '#8fdcff' : heating ? '#ff8a3c' : look.chip.line;
         const icon = 27 * text;
-        const icons = `${b.facts.heated ? flame(b.facts.heating, x + b.w - 5 * text - icon, y + (26 + low) * text, icon) : ''}${signs(b.facts, x + b.w - 5 * text, y + 4 * text, 10 * text)}`;
+        const icons = `${b.facts.heated ? flame(b.facts.flame, x + b.w - 5 * text - icon, y + (26 + low) * text, icon) : ''}${signs(b.facts, x + b.w - 5 * text, y + 4 * text, 10 * text)}`;
         const row = (value, dy, size, color, weight) =>
           `<text x="${r1(x + 13 * text)}" y="${r1(y + dy * text)}" font-size="${size}" font-weight="${weight}" fill="${color}">${esc(value)}</text>`;
         return `<g data-room="${esc(b.room.id)}"><rect x="${r1(x)}" y="${r1(y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="${look.chip.round * text}" fill="${look.chip.fill}" fill-opacity="${look.chip.opacity}" stroke="${line}" stroke-width="${line === look.chip.line ? 1 : 2.5}"/>${b.name.map((line, n) => row(line, 21 + n * 20, small, look.ink[1], 600)).join('')}${row(b.temp, 50 + low, big, look.ink[0], 700)}${b.goal ? row(b.goal, 70 + low, small, look.ink[2], 400) : ''}${icons}</g>`;

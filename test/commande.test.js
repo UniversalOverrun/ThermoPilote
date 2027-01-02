@@ -95,6 +95,7 @@ async function vie({
     const path = new URL(url).pathname;
     const reply = (value) => ({ ok: true, status: 200, json: async () => value });
     if (w.down) throw new Error('coupé');
+    if (w.slow) await new Promise((r) => setTimeout(r, w.slow));
     if (path.endsWith('/login')) return reply({ access_token: 'j', firstname: 'x' });
     if (path.endsWith('/api_key')) return reply({ api_key: 'k', session_id: 's' });
     if (path.endsWith('/user')) return reply([]);
@@ -987,4 +988,33 @@ test('panneaux solaires : nuages toutes les quelques minutes, peu d’allumages'
   await w.run(8 * 60);
   const flips = daylight(w, 'c-eau').length;
   assert.ok(flips <= 12, `${flips} changements`);
+});
+
+test('carte : la température choisie est prise tout de suite, même si Gladys est lente, et l’ordre suit', async () => {
+  const { w, observer } = await vie({});
+  await w.run(90);
+  const rooms = () => observer.snapshot().live.decision;
+  const heater = () => rooms().heaters.find((h) => h.room === 'salon');
+  const asked = w.orders.length;
+  w.slow = 300;
+  const start = Date.now();
+  // Un passage est déjà en cours, avec l'ancienne température.
+  const passing = observer.refresh(true);
+  await observer.setTemperature('salon', { t: 24, how: 'change', soon: true });
+  await observer.setTemperature('salon', { t: 5, how: 'change', soon: true });
+  const said = Date.now() - start;
+  assert.ok(said < 150, `réponse en ${said} ms`);
+  assert.deepEqual([rooms().rooms.salon.hold.t, heater().target, heater().on], [5, 5, false]);
+  await passing;
+  assert.equal(heater().target, 5, 'le passage déjà en cours ne remet pas l’ancienne');
+  await observer.setTemperature('salon', { t: 24, how: 'change', soon: true });
+  await new Promise((r) => setTimeout(r, 1500));
+  w.slow = 0;
+  await w.run(20);
+  assert.equal(heater().target, 24);
+  assert.ok(
+    w.orders.slice(asked).some((o) => o.on),
+    'le contacteur reçoit son ordre',
+  );
+  assert.equal(w.files.memoire.holds.salon.t, 24);
 });
