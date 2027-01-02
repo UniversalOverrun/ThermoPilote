@@ -37,7 +37,7 @@ const FIELDS = {
   max_power: number(T('Puissance maximale', 'Maximum power'), 'W', 500, 36000),
   margin: number(T('Marge de sécurité', 'Safety margin'), 'W', 0, 5000),
   meter_delay_mode: choice(T('Retard du compteur', 'Meter delay'), AUTO),
-  meter_delay: number(T('Retard, si manuel', 'Delay, if manual'), 'min', 1, 30),
+  meter_delay: number(T('Retard, en manuel', 'Delay, manual'), 'min', 1, 30),
   sun_use: choice(T('Le courant en trop sert à', 'Spare solar power goes to'), [
     ['off', T('Rien', 'Nothing')],
     ['water', T('L’eau chaude', 'Hot water')],
@@ -57,13 +57,13 @@ const FIELDS = {
     ['evening', T('Le soir', 'In the evening')],
     ['both', T('Matin et soir', 'Morning and evening')],
   ]),
-  wh_time: choice(T('Temps de chauffe par jour', 'Heating time per day'), [
+  wh_time: choice(T('Temps de chauffe de l’eau par jour', 'Water heating time per day'), [
     ...AUTO,
     ['free', T('Sans limite', 'No limit')],
   ]),
-  wh_max_hours: number(T('Temps par jour, si manuel', 'Time per day, if manual'), 'h', 0.5, 24),
+  wh_max_hours: number(T('Temps choisi, en manuel', 'Chosen time, manual'), 'h', 0.5, 24),
   wh_power_mode: choice(T('Puissance du chauffe-eau', 'Water heater power'), AUTO),
-  wh_power: number(T('Puissance, si manuel', 'Power, if manual'), 'W', 100, 9000),
+  wh_power: number(T('Puissance choisie, en manuel', 'Chosen power, manual'), 'W', 100, 9000),
   wh_empty_hours: number(T('Arrêt si maison vide depuis', 'Off once empty for'), 'h', 6, 168),
   contract: choice(
     T('Type de contrat', 'Contract type'),
@@ -116,7 +116,7 @@ const FIELDS = {
     ['auto', T('Automatique', 'Automatic')],
     ['fix', T('Fixe', 'Fixed')],
   ]),
-  adv_min: number(T('Avance, si fixe', 'Lead time, if fixed'), 'min', 5, 240),
+  adv_min: number(T('Avance choisie', 'Chosen lead time'), 'min', 5, 240),
   night: hours(T('Horaires de nuit', 'Night hours')),
   min_on: number(T('Marche minimale', 'Minimum on'), 'min', 1, 120),
   min_off: number(T('Arrêt minimal', 'Minimum off'), 'min', 1, 120),
@@ -124,7 +124,7 @@ const FIELDS = {
   hysteresis: number(T('Hystérésis, de chaque côté', 'Hysteresis, each side'), '°C', 0, 1),
   window_delay: number(T('Fenêtre ouverte : couper après', 'Window open: off after'), 's', 2, 120),
   window_drop_mode: choice(T('Fenêtre sans capteur', 'Window without sensor'), AUTO),
-  window_drop: number(T('Baisse en 15 min, si manuel', 'Drop in 15 min, if manual'), '°C', 0, 5),
+  window_drop: number(T('Baisse en 15 min, en manuel', 'Drop in 15 min, manual'), '°C', 0, 5),
   window_pause: number(T('Pause maximale sans capteur', 'Longest pause, no sensor'), 'min', 5, 240),
   door_mode: choice(T('Porte intérieure restée ouverte', 'Inside door left open'), [
     ['eco', T('Chauffer moins', 'Heat less')],
@@ -143,7 +143,10 @@ const FIELDS = {
     ['decales', T('Décalés', 'Side by side')],
   ]),
 };
-/** Valeurs choisies à la main : sans effet en automatique, donc montrées seulement dans le formulaire. */
+/**
+ * Valeurs choisies à la main : sans effet en automatique, donc absentes de la carte et du formulaire. Gladys ne sait
+ * pas cacher un champ pendant la saisie : la case apparaît à l'ouverture suivante, une fois « Manuel » enregistré.
+ */
 const ONLY = {
   meter_delay: ['meter_delay_mode', 'man'],
   wh_max_hours: ['wh_time', 'man'],
@@ -280,6 +283,25 @@ function fieldOf(key, value) {
   };
 }
 
+const useful = (key, values) => !ONLY[key] || values[ONLY[key][0]] === ONLY[key][1];
+/** Les champs d'un formulaire, sans les valeurs à saisir quand leur réglage est en automatique. */
+export const formFields = (keys, values) =>
+  keys.filter((key) => useful(key, values)).map((key) => fieldOf(key, values[key]));
+
+/** Passer en manuel part de la valeur automatique du moment : rien ne change avant d'en saisir une autre. */
+export function manualStart(observer, id, values) {
+  const live = observer.snapshot().live?.decision.waters.find((w) => w.id === id);
+  const now = tanksOf(observer.house, observer.config).find((t) => t.id === id)?.config;
+  const change = { ...values };
+  const start = (mode, key, value) => {
+    if (values[mode] === 'man' && now?.[mode] !== 'man' && values[key] == null && value > 0)
+      change[key] = value;
+  };
+  start('wh_time', 'wh_max_hours', Math.min(24, Math.ceil((live?.hours ?? 0) * 2) / 2));
+  start('wh_power_mode', 'wh_power', Math.round(live?.power ?? 0));
+  return change;
+}
+
 let chosen = 'general'; // menu affiché par les cartes « Tous les menus », jusqu'au prochain redémarrage
 
 /** Contenu de la carte pour un menu, ou null pour les réglages rapides. */
@@ -301,7 +323,7 @@ export function menuCard(s, wanted, { button, open }) {
         ? {
             type: 'status',
             items: keys
-              .filter((key) => !ONLY[key] || values[ONLY[key][0]] === ONLY[key][1])
+              .filter((key) => useful(key, values))
               .map((key) => ({
                 label: FIELDS[key].label,
                 value: shown(key, values[key], values),
@@ -313,7 +335,7 @@ export function menuCard(s, wanted, { button, open }) {
             text: T('Prix donnés par Gladys.', 'Prices given by Gladys.'),
           },
       ...forms.map(([label, list], i) =>
-        button(label, `m_${menu}_${i}`, { fields: list.map((key) => fieldOf(key, values[key])) }),
+        button(label, `m_${menu}_${i}`, { fields: formFields(list, values) }),
       ),
       ...(free
         ? [
@@ -352,8 +374,9 @@ export async function menuAction(observer, key, values) {
   if (!list || !values) throw new Error('Action inconnue');
   const config = {};
   const own = {};
+  const given = /^wh/.test(menu) ? manualStart(observer, menu, values) : values;
   for (const name of list) {
-    let value = values[name];
+    let value = given[name];
     if (value === undefined || value === null) continue;
     const { type } = FIELDS[name];
     if (type === 'number') value = Number(value);
@@ -381,6 +404,6 @@ export function formButton(s, menu, n, button, label) {
   const form = formsOf(menu, values)[n];
   if (!form) return null;
   return button(label, `m_${menu}_${n}`, {
-    fields: form[1].map((key) => fieldOf(key, values[key])),
+    fields: formFields(form[1], values),
   });
 }

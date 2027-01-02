@@ -72,6 +72,8 @@ const month = shape(
   },
   ['use', 'cold', 'felt', 'gap'],
 );
+const named = (part, max, name) => (x) =>
+  Object.fromEntries(Object.entries(map(part, max)(x) ?? {}).filter(([key]) => name.test(key)));
 const read = shape({
   holds: map(
     shape({ t: num, until: orNull(num), state: orNull(text(80)), mode: text(20) }, ['t', 'until']),
@@ -114,10 +116,8 @@ const read = shape({
   powerSeen: map(shape({ at: num, low: orNull(num) }, ['at']), 100),
   months: shape({
     at: num,
-    list: (x) =>
-      Object.fromEntries(
-        Object.entries(map(month, 20)(x) ?? {}).filter(([name]) => /^\d{4}-\d\d$/.test(name)),
-      ),
+    list: named(month, 130, /^\d{4}-\d\d$/),
+    days: named(month, 70, /^\d{4}-\d\d-\d\d$/),
   }),
 });
 

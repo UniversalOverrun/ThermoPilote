@@ -89,11 +89,11 @@ export const lastHeat = (spans, range) =>
       .map(([, to]) => Math.min(to, range.start)),
   );
 
-/** Heures creuses entre deux moments. */
-export function cheapHours(ranges, from, to) {
-  let minutes = 0;
-  for (let t = from; t < to; t += 5 * MIN) if (inRanges(ranges, t)) minutes += 5;
-  return minutes / 60;
+/** Y a-t-il au moins `hours` heures creuses entre deux moments ? S'arrête dès que c'est sûr. */
+export function enoughCheap(ranges, from, to, hours) {
+  let left = hours * 60;
+  for (let t = from; left > 0 && t < to; t += 5 * MIN) if (inRanges(ranges, t)) left -= 5;
+  return left <= 0;
 }
 
 /** L'eau du réseau suit la température des derniers jours : plus froide en hiver. */

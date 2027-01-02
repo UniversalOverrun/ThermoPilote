@@ -131,6 +131,7 @@ export async function createWeb({
     },
     'GET /api/state': async (req) => {
       observer.watch();
+      await observer.settled();
       return { body: observer.snapshot(), cookie: await extend(req) };
     },
     'GET /api/view': async (req) => {
@@ -146,6 +147,7 @@ export async function createWeb({
     },
     'GET /api/graph': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
+      if (query.get('of') === 'programme') await observer.settled();
       const svg = graphSvg(
         observer.snapshot(),
         query.get('of'),

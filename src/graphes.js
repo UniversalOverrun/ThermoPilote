@@ -390,10 +390,13 @@ export const HOUSE_GRAPHS = {
   anneaux: 'Chaque pièce face à son jour moyen',
   barres: 'Barres par pièce sur 14 jours',
   courbe: 'Températures des pièces',
+  jours: 'Bilan des 30 derniers jours',
   mois: 'Bilan de ce mois-ci',
   dernier: 'Bilan du mois dernier',
 };
 const SLOTS = 8;
+/** Place de chaque bilan dans `state.months`. */
+export const REPORTS = { mois: 0, dernier: 1, jours: 2 };
 
 /** Somme des coûts, ou null s'il en manque un pour une vraie consommation. */
 export const costOf = (list) => {
@@ -714,13 +717,17 @@ export function drawTotal({ use, look: lookName, sign }) {
 
 const MONTHS =
   'janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split(' ');
+/** « Janvier 2027 » */
+export const monthName = (month) => {
+  const name = spoken(month);
+  return `${name[0].toUpperCase()}${name.slice(1)} ${month.slice(0, 4)}`;
+};
 const spoken = (month) => MONTHS[Number(month.slice(5)) - 1];
 const of = (word) => (/^[ao]/.test(word) ? `d’${word}` : `de ${word}`);
 const MOST = 9; // lignes du bilan
 
 /** Les pièces du bilan, avec leur nom et leur couleur, les plus gourmandes d'abord. */
-export function monthRows(state, back) {
-  const report = state.months?.[back];
+export function monthRows(state, kind, report = state.months?.[REPORTS[kind]]) {
   if (!report?.total) return null;
   const { rows } = houseRows(state);
   const named = report.rows
@@ -745,12 +752,15 @@ export function monthRows(state, back) {
 }
 
 /** Ce que le bilan ne peut pas dire, et pourquoi. */
-function monthNote({ note, before, days, cold, gap }) {
-  const old = spoken(before);
+function monthNote({ note, before, days, cold, gap, sliding }) {
+  const old = sliding ? 'les 30 jours d’avant' : spoken(before);
+  const than = sliding ? 'que les 30 jours d’avant' : `qu’en ${old}`;
   const lines = {
-    premier: `Aucune mesure ${of(old)} : rien à comparer pour l’instant.`,
+    premier: sliding
+      ? 'Rien à comparer pour l’instant : aucune mesure avant ces 30 jours.'
+      : `Aucune mesure ${of(old)} : rien à comparer pour l’instant.`,
     tot: 'Comparaison à partir de 3 jours de mesures.',
-    court: `Seulement ${Math.floor(days?.before ?? 0)} jours mesurés en ${old} : pas de comparaison.`,
+    court: `Seulement ${Math.floor(days?.before ?? 0)} jours mesurés ${sliding ? 'avant' : `en ${old}`} : pas de comparaison.`,
     meteo: `Météo incomplète depuis ${old} : chauffages pas comparés.`,
     doux: 'Il a fait trop doux dehors : chauffages pas comparés.',
   };
@@ -759,8 +769,8 @@ function monthNote({ note, before, days, cold, gap }) {
     cold === null
       ? ''
       : felt
-        ? `Il a fait aussi froid qu’en ${old}.`
-        : `Il a fait ${Math.abs(cold).toFixed(1).replace('.', ',')} °C ${cold > 0 ? 'plus froid' : 'plus doux'} qu’en ${old} : c’est déjà pris en compte.`;
+        ? `Il a fait aussi froid ${than}.`
+        : `Il a fait ${Math.abs(cold).toFixed(1).replace('.', ',')} °C ${cold > 0 ? 'plus froid' : 'plus doux'} ${than} : c’est déjà pris en compte.`;
   const hole = gap >= 1 ? ` ${Math.round(gap)} jour${gap >= 1.5 ? 's' : ''} sans mesure.` : '';
   return `${lines[note] ?? same}${hole}`;
 }
@@ -778,11 +788,13 @@ export function drawMonth(report, { look: lookName, sign }) {
     `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
   const right = { anchor: 'end' };
   const bold = { anchor: 'end', weight: 700 };
-  const { rows, total, month, before, to } = report;
-  const name = spoken(month);
+  const { rows, total, month, before, to, sliding } = report;
   const last = new Date(to).getDate();
   const whole = new Date(to).getMonth() !== new Date(to + 24 * 36e5).getMonth();
-  const title = `${name[0].toUpperCase()}${name.slice(1)} ${month.slice(0, 4)}${whole ? '' : last === 1 ? ', le 1er' : `, du 1er au ${last}`}`;
+  const measured = Math.max(1, Math.round(report.days.now));
+  const title = sliding
+    ? `30 derniers jours${measured < 29 ? ` (${measured} ${measured > 1 ? 'mesurés' : 'mesuré'} pour l’instant)` : ''}`
+    : `${monthName(month)}${whole ? '' : last === 1 ? ', le 1er' : `, du 1er au ${last}`}`;
   // Moins : vert. Plus : orange. Presque pareil : gris.
   const change = (part, x, y, size, long = false) => {
     const gap = gapOf(part);
@@ -805,7 +817,61 @@ export function drawMonth(report, { look: lookName, sign }) {
       return `<rect x="36" y="${r1(y - 9)}" width="18" height="18" rx="5" fill="${color}"/>${text(66, at, r.name.length > 20 ? `${r.name.slice(0, 19)}…` : r.name, r1(size), plain)}<rect x="316" y="${r1(y - 7)}" width="170" height="14" rx="7" fill="${g.track}"/><rect x="316" y="${r1(y - 7)}" width="${Math.max(6, Math.round((170 * r.kwh) / most))}" height="14" rx="7" fill="${color}"/>${text(610, at, `${kwh(r.kwh)} kWh`, r1(size), strong, bold)}${text(716, at, money(r.cost, sign), r1(size), plain, right)}${change(r, W - 36, at, r1(size))}`;
     })
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Bilan du mois"><rect width="${W}" height="${H}" fill="${g.panel}"/>${text(36, 46, title, 26, plain, { weight: 700 })}${text(36, 104, `${kwh(total.kwh)} kWh${cost ? `, ${cost}` : ''}`, 46, strong, { weight: 700 })}${change(total, W - 36, 102, 38, true)}${gapOf(total) !== null ? text(W - 36, 46, `Face à ${spoken(before)}, autant de jours, même froid`, 20, soft, right) : ''}<path d="M36 128H${W - 36}" stroke="${g.track}" stroke-width="2"/>${list}${text(36, H - 20, monthNote(report), 20, soft)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Bilan du mois"><rect width="${W}" height="${H}" fill="${g.panel}"/>${text(36, 46, title, 26, plain, { weight: 700 })}${text(36, 104, `${kwh(total.kwh)} kWh${cost ? `, ${cost}` : ''}`, 46, strong, { weight: 700 })}${change(total, W - 36, 102, 38, true)}${gapOf(total) !== null ? text(W - 36, 46, sliding ? 'Face aux 30 jours d’avant, même froid' : `Face à ${spoken(before)}, autant de jours, même froid`, 20, soft, right) : ''}<path d="M36 128H${W - 36}" stroke="${g.track}" stroke-width="2"/>${list}${text(36, H - 20, monthNote(report), 20, soft)}</svg>`;
+}
+
+/** Une année mois par mois, ou plusieurs côte à côte. `years` : voir `yearsOf`, la plus récente d'abord. */
+export function drawYears(years, { look: lookName, sign }) {
+  const look = lookOf(lookName);
+  const g = look.graph;
+  const [strong, plain, soft] = look.ink;
+  const text = (x, y, value, size, color, { anchor = 'start', weight = 400 } = {}) =>
+    `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
+  const bold = { weight: 700 };
+  const colors = [g.rooms[0], g.rooms[1], '#8f9a9d', g.rooms[2]];
+  const one = years.length === 1;
+  const say = ({ kwh: value, cost }) =>
+    `${kwh(value)} kWh${cost === null ? '' : `, ${money(cost, sign)}`}`;
+  const partial = (y) => (y.months < 12 ? ` (${y.months} mois)` : '');
+  const head = one
+    ? text(36, 46, `Année ${years[0].year}${partial(years[0])}`, 26, plain, bold) +
+      text(36, 104, say(years[0]), 46, strong, bold)
+    : years
+        .map((y, i) => {
+          const at = 44 + i * 36;
+          return `<rect x="36" y="${at - 18}" width="20" height="20" rx="5" fill="${colors[i]}"/>${text(68, at, `${y.year}${partial(y)}`, 26, plain, bold)}${text(W - 36, at, say(y), 28, strong, { ...bold, anchor: 'end' })}`;
+        })
+        .join('');
+  const [top, bottom] = [one ? 176 : 60 + years.length * 36, H - 46];
+  const most = Math.max(0.001, ...years.flatMap((y) => y.list.map((m) => m?.kwh ?? 0)));
+  const step = (W - 72) / 12;
+  // Dans une année, la plus ancienne à gauche.
+  const order = years.map((_, i) => i).reverse();
+  const wide = (step - 12) / order.length;
+  let bars = '';
+  for (let m = 0; m < 12; m += 1) {
+    const x = 36 + step * m;
+    order.forEach((i, n) => {
+      const month = years[i].list[m];
+      if (!month) return;
+      const tall = Math.max(4, ((bottom - top - 26) * month.kwh) / most);
+      bars += `<rect x="${r1(x + 6 + n * wide)}" y="${r1(bottom - tall)}" width="${r1(wide - 2)}" height="${r1(tall)}" rx="4" fill="${colors[i]}"/>`;
+      if (one)
+        bars += text(x + step / 2, bottom - tall - 9, kwh(month.kwh), 20, strong, {
+          ...bold,
+          anchor: 'middle',
+        });
+    });
+    bars += text(
+      x + step / 2,
+      H - 16,
+      MONTHS[m].length > 4 ? `${MONTHS[m].slice(0, m === 6 ? 5 : 3)}.` : MONTHS[m],
+      19,
+      soft,
+      { anchor: 'middle' },
+    );
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Bilan par année"><rect width="${W}" height="${H}" fill="${g.panel}"/>${head}<path d="M36 ${bottom}H${W - 36}" stroke="${g.track}" stroke-width="2"/>${bars}</svg>`;
 }
 
 /**

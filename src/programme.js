@@ -126,7 +126,7 @@ function stillHeats({ hours, stopAt }, memory, ranges, t) {
 }
 
 /** Ce qui est prévu de `given.now` à `until`. `given` : ce que la vraie décision vient de recevoir. */
-function nextOf(given, until) {
+function* nextOf(given, until) {
   const { config, learned } = given;
   let { house } = given;
   const tanks = tanksOf(house, config);
@@ -149,9 +149,12 @@ function nextOf(given, until) {
   let trip = null;
   let empty = given.emptyHours ?? 0;
   let { started, early, tripLock } = given;
+  const trips = {}; // dernier calcul de l'absence, repris tant que le retour est loin
+  const rates = new Map(); // prix déjà cherchés : les mêmes heures reviennent à chaque pas
   const edges = edgesOf([config.nightRanges, ...tanks.map((x) => x.config.ranges)]);
   let end;
   for (let t = given.now; t < until; t = end) {
+    yield;
     end = cutAt(edges, t, Math.min(until, Math.floor(t / STEP) * STEP + STEP));
     const people = t === given.now ? given.people : who.at(t, trip);
     const home = people.some((p) => p.in) || !people.length;
@@ -162,6 +165,8 @@ function nextOf(given, until) {
     if (home && trip && t >= trip.back) house = { ...house, abs: { ...house.abs, on: false } };
     const plan = decide({
       ...given,
+      rates,
+      trips,
       house,
       people,
       now: t,
@@ -269,11 +274,29 @@ const joined = (parts, lists, key) => {
  * chaque pièce chauffée ses morceaux [{ from, end, mode, target, early }].
  */
 export function programme(given, rows) {
+  const steps = stepsOf(given, rows);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+const SLICE = 20; // ms : au-delà, la main est rendue à la commande et aux cartes
+/** Le même, en plusieurs morceaux : rien d'autre n'attend pendant ce calcul. */
+export async function programmeBySlices(given, rows) {
+  const steps = stepsOf(given, rows);
+  for (let from = performance.now(); ;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    if (performance.now() - from < SLICE) continue;
+    await new Promise((resolve) => setImmediate(resolve));
+    from = performance.now();
+  }
+}
+function* stepsOf(given, rows) {
   const { house, config, now } = given;
   const tanks = tanksOf(house, config).filter((t) => t.dev);
   const from = midnight(now);
   const past = pastOf({ rows, house, tanks, now, from });
-  const next = nextOf(given, midnight(now, 2));
+  const next = yield* nextOf(given, midnight(now, 2));
   const heated = house.rooms.filter((r) => itemsOf(house, r, 'heater').length);
   const lines = [
     ...heated.map((r) => ({ id: r.id, name: r.name, parts: joined(past.rooms, next.rooms, r.id) })),

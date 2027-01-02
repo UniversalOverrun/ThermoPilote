@@ -1,5 +1,5 @@
 // Imprévus signalés sur les cartes du chauffe-eau : un besoin d'eau chaude hors de l'ordinaire, pour un temps.
-import { cheapHours, currentRange } from './ballon.js';
+import { currentRange, enoughCheap } from './ballon.js';
 import { HOUR, MIN, clock, inRanges, nextStart } from './temps.js';
 
 /** Ce qu'on peut signaler. Chaque choix chauffe à un moment différent. */
@@ -24,7 +24,7 @@ export function newSurprise(kind, { ranges, hours, now }) {
   const evening = hourOf(now, EVENING);
   const party = { kind, at: now, night: hourOf(now, LATE) };
   // Assez d'heures creuses avant ce soir : elles suffisent. Sinon, juste à temps, au prix fort.
-  const cheap = cheapHours(ranges, now, evening) >= 1;
+  const cheap = enoughCheap(ranges, now, evening, 1);
   const from = cheap ? next : Math.max(now, evening - hours * HOUR);
   const after = Math.max(party.night, now);
   const night = inRanges(ranges, after) ? after : nextStart(ranges, after);

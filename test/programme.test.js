@@ -5,7 +5,7 @@ import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/int
 import { rowOf } from '../src/archive.js';
 import { decide } from '../src/decision.js';
 import { drawBig, drawProgramme } from '../src/dessin-programme.js';
-import { midnight, programme } from '../src/programme.js';
+import { midnight, programme, programmeBySlices } from '../src/programme.js';
 import { drawPeopleDay } from '../src/dessin-personnes.js';
 import { fillDay, slotOf } from '../src/presence.js';
 import { clock } from '../src/temps.js';
@@ -196,7 +196,7 @@ test('carte : choix de la carte Maison, image et boutons acceptés, l’ancienne
     live: { at: Date.now(), decision: decide(start), temps: start.temps },
     programme: programme(start, []),
   };
-  const observer = { snapshot: () => state, house, config: state.config };
+  const observer = { snapshot: () => state, settled: async () => {}, house, config: state.config };
   const get = () => WIDGETS.maison.get(observer, { settings: { card: 'programme' } });
   const key = (content) => content.components.at(-1).action;
   const today = await get();
@@ -353,5 +353,28 @@ test('très gros texte : toutes les lignes, dans le cadre, même avec douze piè
     for (const name of names.slice(1)) assert.ok(svg.includes(`>${name}<`), name);
     assert.ok(svg.includes(`>${water.name}<`));
     assert.ok(!/NaN|undefined/.test(svg));
+  }
+});
+
+test('longue absence : calcul court, le même par morceaux, et la commande garde la main', async () => {
+  const ordinary = given();
+  programme(ordinary, []);
+  const time = (input) => {
+    const from = performance.now();
+    programme(input, []);
+    return performance.now() - from;
+  };
+  const base = Math.max(50, time(ordinary));
+  for (const back of ['2027-02-05', '2027-04-10', '2027-12-20']) {
+    const abs = { on: true, d1: '2027-01-10', h1: '09:30', d2: back, h2: '14:00', how: 'auto' };
+    const away = given({ house: { abs } });
+    // Avant, 26 jours d'absence prenaient 30 fois le temps d'un jour ordinaire.
+    assert.ok(time(away) < 12 * base, back);
+    let turns = 0;
+    const count = setInterval(() => (turns += 1), 1);
+    const plan = await programmeBySlices(away, []);
+    clearInterval(count);
+    assert.ok(turns >= 2, 'la main est rendue pendant le calcul');
+    assert.deepEqual(plan, programme(away, []));
   }
 });

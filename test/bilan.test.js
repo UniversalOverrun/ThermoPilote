@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { feelMonth, keepMonths, mergeMonths, monthReport } from '../src/bilan.js';
-import { drawMonth, monthRows } from '../src/graphes.js';
+import {
+  feelMonth,
+  keepMonths,
+  mergeMonths,
+  monthReport,
+  periodsOf,
+  reportOf,
+  yearsOf,
+} from '../src/bilan.js';
+import { drawMonth, drawYears, monthRows } from '../src/graphes.js';
 import { LOOKS } from '../src/styles.js';
 import { HOUR, MIN, localDay } from '../src/temps.js';
 
@@ -91,9 +99,9 @@ test('un mois complet reste juste quand ses jours s’effacent, et un fichier re
   for (const day of Object.keys(use.days)) if (day < '2026-12-20') delete use.days[day];
   keepMonths(months, use, { kept: 35, now: at('2027-01-24T12:00') });
   near(months.list['2026-12'].use.s.wh, 310e3, 1);
-  // Un an plus tard, il est oublié.
+  // Dix ans plus tard, il est oublié.
   const other = structuredClone(months);
-  keepMonths(months, use, { kept: 35, now: at('2028-01-15T12:00') });
+  keepMonths(months, use, { kept: 35, now: at('2037-01-15T12:00') });
   assert.equal(months.list['2026-12'], undefined);
   const fresh = { list: { '2026-12': { use: { s: { time: HOUR, wh: 1, paid: 0, cost: 0 } } } } };
   Object.assign(fresh.list['2026-12'], cold(0, 0));
@@ -110,6 +118,63 @@ test('froid dehors : moyenne du mois, et un arrêt de Thermopilote compté comme
   near(month.cold / (month.felt / DAY), 12);
   feelMonth(months, { outside: 6, now: now + DAY });
   near(month.gap, DAY, 1);
+});
+
+test('30 derniers jours : face aux 30 d’avant, à cheval sur les mois et le changement d’heure', () => {
+  const use = { days: {}, past: {} };
+  const months = {};
+  // Passages réguliers : le détail s'efface au bout de 35 jours, le bilan en garde 60.
+  fill(use, '2026-09-20', '2026-10-25', { s: 10, e: 3 });
+  keepMonths(months, use, { kept: 35, now: at('2026-10-26T00:00') });
+  fill(use, '2026-10-26', '2026-11-22', { s: 15, e: 3 });
+  for (const day of Object.keys(use.days)) if (day < '2026-10-20') delete use.days[day];
+  const now = at('2026-11-23T00:00') - MIN;
+  keepMonths(months, use, { kept: 35, now });
+  for (const [day, all] of Object.entries(months.days))
+    Object.assign(all, { cold: day < '2026-10-24' ? 10 : 15, felt: DAY });
+  const report = monthReport(months, parts, { now, sliding: true });
+  const of = (id) => report.rows.find((r) => r.id === id);
+  near(of('wh').kwh, 90);
+  near(of('wh').expected, 90, 0.5);
+  near(of('salon').kwh, 2 * 10 + 28 * 15);
+  near(of('salon').expected, 30 * 10 * 1.5, 1);
+  near(of('salon').cost, of('salon').kwh * 0.2);
+  assert.equal(Object.keys(months.days).length, 60);
+  // Trois jours de mesures : dit, et rien n'est comparé.
+  const young = {};
+  const few = { days: {}, past: {} };
+  fill(few, '2026-12-31', '2027-01-02', { s: 10 });
+  keepMonths(young, few, { kept: 35, now: at('2027-01-02T14:00') });
+  const start = monthReport(young, parts, { now: at('2027-01-02T14:00'), sliding: true });
+  near(start.total.kwh, 30);
+  assert.equal(start.note, 'premier');
+  const svg = drawMonth(
+    { ...start, rows: start.rows.map((r) => ({ ...r, name: 'Salon', slot: 0 })) },
+    {},
+  );
+  assert.match(svg, /30 derniers jours \(3 mesurés pour l’instant\)/);
+});
+
+test('années : chaque mois à sa place, un total, et un mois choisi', () => {
+  const use = { days: {}, past: {} };
+  const months = {};
+  const now = at('2027-02-10T12:00');
+  fill(use, '2026-12-20', '2027-02-10', { s: 10 });
+  keepMonths(months, use, { kept: 60, now });
+  assert.deepEqual(periodsOf(months), {
+    months: ['2027-02', '2027-01', '2026-12'],
+    years: ['2027', '2026'],
+  });
+  const years = yearsOf(months, parts, { years: ['2027', '2026'], now });
+  near(years[0].kwh, 410);
+  near(years[0].cost, 82);
+  assert.equal(years[0].months, 2);
+  near(years[1].list[11].kwh, 120);
+  assert.equal(years[1].list[0], null);
+  near(reportOf(months, parts, { month: '2026-12', now }).total.kwh, 120);
+  for (const look of Object.keys(LOOKS))
+    for (const list of [years, years.slice(0, 1)])
+      assert.doesNotMatch(drawYears(list, { look, sign: '€' }), /NaN|undefined/);
 });
 
 test('bilan dessiné : compteur général, beaucoup de pièces, tous les styles', () => {
@@ -136,13 +201,13 @@ test('bilan dessiné : compteur général, beaucoup de pièces, tous les styles'
     use: Object.fromEntries(rooms.map((r) => [r.id, {}])),
     history: {},
   };
-  const shown = monthRows(state, 0);
+  const shown = monthRows(state, 'mois');
   assert.equal(shown.rows.length, 9);
   near(
     shown.rows.reduce((s, r) => s + r.kwh, 0),
     1900,
   );
-  assert.equal(monthRows(state, 1), null);
+  assert.equal(monthRows(state, 'dernier'), null);
   for (const look of Object.keys(LOOKS)) {
     const svg = drawMonth(shown, { look, sign: '€' });
     assert.match(svg, /Janvier 2027, du 1er au 20/);

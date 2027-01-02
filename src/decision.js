@@ -1,7 +1,14 @@
 // Cœur de l'intégration : décide ce qu'il FAUDRAIT faire. Fonction pure, sans aucune commande (voir commande.js).
 import { rateAt } from './tarif.js';
 import { tanksOf } from './reglages.js';
-import { cheapHours, currentRange, stillWarm, waterHours, waterPlan, waterSlot } from './ballon.js';
+import {
+  currentRange,
+  enoughCheap,
+  stillWarm,
+  waterHours,
+  waterPlan,
+  waterSlot,
+} from './ballon.js';
 import { surpriseHeats, surpriseText } from './imprevu.js';
 import {
   MIN,
@@ -308,6 +315,18 @@ export function stopOf(water, config, now) {
 }
 
 /**
+ * Le programme refait la décision des centaines de fois. Tant que le retour est loin, l'absence calculée il y a moins
+ * d'une heure convient : l'heure de la relance se cherche dans les trois derniers jours.
+ */
+function tripAgain({ trips, house, tripLock, now }, planned) {
+  if (!trips) return planned();
+  const key = JSON.stringify([house.abs, tripLock]);
+  const fresh = trips.key === key && now - trips.at < HOUR && trips.trip?.back - now > 96 * HOUR;
+  if (!fresh) Object.assign(trips, { key, at: now, trip: planned() });
+  return trips.trip;
+}
+
+/**
  * Prochaine chauffe prévue, en refaisant la décision à chaque début possible : heures creuses, imprévu,
  * absence. null si rien n'est prévu avant le retour de quelqu'un. `phaseAt` : phase de l'absence à un instant.
  */
@@ -395,8 +414,12 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
     // Départ bientôt, et une autre chauffe complète avant le retour : une seule suffit.
     const again =
       trip.water !== null &&
-      cheapHours(config.ranges, Math.max(range.end, trip.from), trip.back) >=
-        waterHours(config, water);
+      enoughCheap(
+        config.ranges,
+        Math.max(range.end, trip.from),
+        trip.back,
+        waterHours(config, water),
+      );
     if (trip.from < range.end + LEAVING && again && stillWarm(water, range))
       return {
         on: false,
@@ -440,32 +463,32 @@ export function decide(given) {
   } = input;
   const delay = input.delay ?? 5;
   const home = people.some((p) => p.in) || !people.length;
-  const trip = house.abs.on
-    ? planTrip(
-        house.abs,
-        config.waterRanges,
-        {
-          home: thermalHome(input),
-          eco: config.back_mode === 'eco',
-          lock: input.tripLock,
-          now,
-          price: (t) => rateAt(config, input.days, t).price,
-          sign: input.sign,
-        },
-        waterHours(config, learned.water),
-      )
-    : null;
+  // Le même instant est demandé pour chaque heure de départ essayée, et par chaque pas du programme (`rates`).
+  const known = input.rates ?? new Map();
+  const price = (t) => {
+    if (!known.has(t)) known.set(t, rateAt(config, input.days, t).price);
+    return known.get(t);
+  };
+  const planned = () =>
+    planTrip(
+      house.abs,
+      config.waterRanges,
+      {
+        home: thermalHome(input),
+        eco: config.back_mode === 'eco',
+        lock: input.tripLock,
+        now,
+        price,
+        sign: input.sign,
+      },
+      waterHours(config, learned.water),
+    );
+  const trip = house.abs.on ? tripAgain(input, planned) : null;
   const someone = people.some((p) => p.in);
   const phase = tripPhase(house.abs, trip, now, someone);
   // Plus tard, un départ prévu aura eu lieu.
   const phaseAt = (t) =>
     tripPhase(house.abs, trip, t, someone && !(now < trip?.from && t >= trip.from));
-  // Le même instant est demandé pour chaque heure de départ essayée.
-  const known = new Map();
-  const price = (t) => {
-    if (!known.has(t)) known.set(t, rateAt(config, input.days, t).price);
-    return known.get(t);
-  };
   const ahead = anticipation({ ...input, rates: learned.rates });
   // Déjà parti pour ce retour : les prix ne le font plus attendre.
   const gone = goneFor(input.started?.home, ahead.arrival);

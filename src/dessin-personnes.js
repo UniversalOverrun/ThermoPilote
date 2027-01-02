@@ -42,6 +42,9 @@ function moment(at, now) {
   if (localDay(at) === localDay(yesterday)) return `hier ${clock(at)}`;
   return `le ${new Date(at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`;
 }
+/** La photo de profil, ronde, rognée au centre. En gris pâle quand la personne est absente. */
+const photo = (id, href, x, y, r, home) =>
+  `<clipPath id="${id}"><circle cx="${r1(x)}" cy="${r1(y)}" r="${r1(r)}"/></clipPath><image href="${esc(href)}" x="${r1(x - r)}" y="${r1(y - r)}" width="${r1(2 * r)}" height="${r1(2 * r)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"${home ? '' : ' opacity="0.45"'}/>`;
 const since = (at, now) => (at ? `depuis ${moment(at, now)}` : '');
 
 export const facePages = (people) => Math.max(1, Math.ceil(people.length / FACES));
@@ -55,7 +58,7 @@ export function homeTitle(people) {
   return `${home} ${home > 1 ? 'personnes' : 'personne'} à la maison`;
 }
 
-/** `people` : [{ name, in, at }]. Présent : rond vert plein. Absent : rond gris en pointillés. */
+/** `people` : [{ name, in, at, photo }]. Sans photo : la première lettre du nom. Présent : rond vert plein. Absent : rond gris en pointillés. */
 export function drawFaces({ people, now }, { page = 0, look } = {}) {
   const C = colors(look);
   const [strong, , soft] = C.ink;
@@ -71,15 +74,18 @@ export function drawFaces({ people, now }, { page = 0, look } = {}) {
     const lines =
       textWidth(at, 12, true) <= wide - 2 ? [at] : at.replace(/^depuis /, 'depuis\n').split('\n');
     return [
-      `<circle cx="${r1(x)}" cy="${y}" r="${r1(r)}" fill="${p.in ? C.face : 'none'}" stroke="${p.in ? C.home : C.gone}" stroke-width="5"${p.in ? '' : ' stroke-dasharray="7 6"'}/>`,
-      text(
-        x,
-        y + r * 0.33,
-        [...p.name.trim()][0]?.toUpperCase() ?? '?',
-        r1(r * 0.9),
-        p.in ? strong : C.away,
-        bold + middle,
-      ),
+      p.photo ? photo(`p${i}`, p.photo, x, y, r, p.in) : '',
+      `<circle cx="${r1(x)}" cy="${y}" r="${r1(r)}" fill="${p.in && !p.photo ? C.face : 'none'}" stroke="${p.in ? C.home : C.gone}" stroke-width="5"${p.in ? '' : ' stroke-dasharray="7 6"'}/>`,
+      p.photo
+        ? ''
+        : text(
+            x,
+            y + r * 0.33,
+            [...p.name.trim()][0]?.toUpperCase() ?? '?',
+            r1(r * 0.9),
+            p.in ? strong : C.away,
+            bold + middle,
+          ),
       p.in
         ? `<circle cx="${r1(x + r * 0.75)}" cy="${r1(y + r * 0.75)}" r="12" fill="${C.home}" stroke="${C.panel}" stroke-width="3"/><path d="M${r1(x + r * 0.75 - 6)} ${r1(y + r * 0.75)}l4 4 8-8" fill="none" stroke="${C.panel}" stroke-width="3"/>`
         : '',
@@ -132,12 +138,16 @@ export function drawPeopleDay({ people, now, next = {} }, { page = 0, look } = {
         : `<rect x="${r1(p0)}" y="${y + 20}" width="${r1(Math.max(1.5, p1 - p0))}" height="${tall}" rx="${r1(Math.min(4, (p1 - p0) / 3))}" fill="${fill}"/>`;
     };
     const state = `${p.in ? 'Présent' : 'Absent'} ${since(p.at, now)}`.trim();
+    const left = p.photo ? 27 : 18;
     out.push(
-      `<circle cx="${EDGE + 6}" cy="${y + 8}" r="5" fill="${p.in ? C.home : 'none'}" stroke="${p.in ? C.home : C.away}" stroke-width="2"/>`,
+      p.photo
+        ? photo(`p${i}`, p.photo, EDGE + 10, y + 8, 9, p.in) +
+            `<circle cx="${EDGE + 10}" cy="${y + 8}" r="9" fill="none" stroke="${p.in ? C.home : C.gone}" stroke-width="2"/>`
+        : `<circle cx="${EDGE + 6}" cy="${y + 8}" r="5" fill="${p.in ? C.home : 'none'}" stroke="${p.in ? C.home : C.away}" stroke-width="2"/>`,
       text(
-        EDGE + 18,
+        EDGE + left,
         y + 13,
-        fit(p.name, 15, W - 2 * EDGE - 28 - textWidth(state, 12.5, true)),
+        fit(p.name, 15, W - 2 * EDGE - 10 - left - textWidth(state, 12.5, true)),
         15,
         strong,
         bold,

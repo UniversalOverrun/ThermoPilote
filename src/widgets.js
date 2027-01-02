@@ -6,7 +6,8 @@ import { SURPRISES, surpriseStart } from './imprevu.js';
 import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
-import { menuAction, menuCard } from './menus.js';
+import { monthBack } from './bilan.js';
+import { formFields, manualStart, menuAction, menuCard } from './menus.js';
 import { PAGE_VIEWS, dayButton, dayOf, pageAction, pageCard, sharp, viewOf } from './carte-page.js';
 import { dayPages, drawFaces, drawPeopleDay, facePages } from './dessin-personnes.js';
 import { drawBig, drawProgramme } from './dessin-programme.js';
@@ -22,6 +23,9 @@ import {
   drawTotal,
   drawLive,
   drawMonth,
+  drawYears,
+  monthName,
+  REPORTS,
   monthRows,
   STATE_GRAPHS,
   drawState,
@@ -192,7 +196,9 @@ const figures = (use) =>
     lasting(use.today.hours),
     ...[use.today, use.week, use.month].flatMap((p) => [amount(p), money(p.cost)]),
   ];
-const withLive = (get) => async (observer, request) => {
+/** `plans(settings)` : cette carte montre le programme, elle attend qu'il soit à jour. */
+const withLive = (get, plans) => async (observer, request) => {
+  if (plans?.(request?.settings ?? {})) await observer.settled();
   const fresh = observer.snapshot();
   if (!fresh.live) return inLines(pending(fresh));
   const s = steady(observer, fresh);
@@ -552,25 +558,109 @@ const hourly = (s, power, options) =>
     ? ''
     : money((power / 1000) * s.price, s.tariff.money, options);
 /** Le graphique de toute la maison choisi dans les réglages de la carte, sinon la liste des pièces. */
-const houseGraph = (s, kind) => {
-  if (['direct', 'total'].includes(kind) || !Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
-  if (['mois', 'dernier'].includes(kind)) {
-    const report = monthRows(s, kind === 'mois' ? 0 : 1);
-    if (!report) return null;
-    const svg = drawMonth(report, { look: s.config.look, sign: s.tariff.money });
-    return {
-      type: 'image',
-      // Les chiffres bougent sans arrêt dans le mois : le style et le jour, eux, comptent tout de suite.
-      key: picture(
-        `maison-${kind}`,
-        svg,
-        { now: [s.config.look, priceKey(s), localDay(new Date(s.now))] },
-        s.now,
-      ),
-      fit: 'contain',
-      alt: cut(`${HOUSE_GRAPHS[kind]} : ${report.rows.map((r) => r.name).join(', ')}`, 200),
-    };
+/** Période choisie avec les boutons du bilan. Oubliée au bout d'une heure : la carte revient à son réglage. */
+const YEARS = 4; // années comparées
+const periodOf = (observer, kind, now) => {
+  const { period, periodAt } = viewOf(observer);
+  const { months, years } = observer.periods();
+  const asked = period && now - periodAt < HOUR ? period : kind;
+  if (asked === 'mois') return localDay(new Date(now)).slice(0, 7);
+  if (asked === 'dernier') return monthBack(now, 1);
+  return [...months, ...years, 'annees'].includes(asked) ? asked : 'jours';
+};
+const periodName = (period) =>
+  ({
+    jours: T('30 derniers jours', 'Last 30 days'),
+    annees: T('Comparer les années', 'Compare years'),
+  })[period] ??
+  (period.length === 4
+    ? T(`Année ${period}`, `Year ${period}`)
+    : T(
+        monthName(period),
+        new Date(`${period}-15T12:00`).toLocaleDateString('en-GB', {
+          month: 'long',
+          year: 'numeric',
+        }),
+      ));
+const reportImage = (s, observer, kind) => {
+  const period = periodOf(observer, kind, s.now);
+  const style = { look: s.config.look, sign: s.tariff.money };
+  const list = period === 'annees' ? observer.periods().years.slice(0, YEARS) : [period];
+  const report = monthRows(
+    s,
+    'jours',
+    /^\d{4}-/.test(period) ? observer.monthOf(period) : undefined,
+  );
+  if (period === 'annees' || period.length === 4) {
+    const years = observer.yearsOf(list);
+    if (!years.length) return null;
+    return shownReport(
+      s,
+      period,
+      drawYears(years, style),
+      years.map((y) => y.year),
+    );
   }
+  if (!report) return null;
+  return shownReport(
+    s,
+    period,
+    drawMonth(report, style),
+    report.rows.map((r) => r.name),
+  );
+};
+// Les chiffres bougent sans arrêt dans le mois : le style et le jour, eux, comptent tout de suite.
+const shownReport = (s, period, svg, names) => ({
+  type: 'image',
+  key: picture(
+    `bilan-${period}`,
+    svg,
+    { now: [s.config.look, priceKey(s), localDay(new Date(s.now))] },
+    s.now,
+  ),
+  fit: 'contain',
+  alt: cut(`${periodName(period).fr} : ${names.join(', ')}`, 100),
+});
+/** Une période plus tôt, une plus tard, toutes dans une liste, et le retour aux 30 derniers jours. */
+const periodButtons = (s, observer, kind) => {
+  const period = periodOf(observer, kind, s.now);
+  const { months, years } = observer.periods();
+  const current = localDay(new Date(s.now)).slice(0, 7);
+  const list = period.length === 4 ? years : months;
+  const i = list.indexOf(period === 'jours' ? current : period);
+  const go = (key, to, label) =>
+    to && button(label(periodName(to)), key, { params: { period: to } });
+  return [
+    period === 'annees'
+      ? null
+      : go('bilan_avant', list[i + 1], ({ fr, en }) => T(`‹ ${fr}`, `‹ ${en}`)),
+    period === 'annees' || period === 'jours'
+      ? null
+      : go('bilan_suite', list[i - 1], ({ fr, en }) => T(`${fr} ›`, `${en} ›`)),
+    button(T('Choisir la période', 'Choose period'), 'bilan', {
+      fields: [
+        {
+          key: 'period',
+          type: 'select',
+          required: true,
+          label: T('Période', 'Period'),
+          default: period,
+          options: [...new Set(['jours', 'annees', ...years, period, ...months])].map((value) => ({
+            value,
+            label: periodName(value),
+          })),
+        },
+      ],
+    }),
+    period === 'jours'
+      ? null
+      : button(periodName('jours'), 'bilan_jours', { params: { period: 'jours' } }),
+  ].filter(Boolean);
+};
+
+const houseGraph = (s, kind, observer) => {
+  if (['direct', 'total'].includes(kind) || !Object.hasOwn(HOUSE_GRAPHS, kind ?? '')) return null;
+  if (Object.hasOwn(REPORTS, kind)) return reportImage(s, observer, kind);
   const { rows, temps } = houseRows(s);
   if (!(kind === 'courbe' ? temps : rows).length) return null;
   const ranges = parseRanges(s.cheap.hours);
@@ -795,29 +885,25 @@ const total = (s) => {
     ],
   };
 };
-const energy = withLive((s, { settings }) => {
+const energy = withLive((s, { settings }, observer) => {
   if (settings?.graph === 'direct') return direct(s);
   if (settings?.graph === 'total') return total(s);
-  const { power, water, waters, heaters } = s.live.decision;
+  const { power, waters, heaters } = s.live.decision;
   const tanks = waters.filter((w) => w.dev);
   const name = (h) =>
     s.house.rooms
       .filter((r) => h.rooms.includes(r.id))
       .map((r) => r.name)
       .join(' + ');
-  const image = houseGraph(s, settings?.graph);
+  const image = houseGraph(s, settings?.graph, observer);
   const peak = peakOf(s);
   // La réserve prise en attendant le compteur n'est pas un vrai manque de puissance : on montre une estimation.
   const waiting = power.late && !power.over;
-  // Sous un graphique : l'heure creuse, le chauffe-eau et ce qui cloche. Le détail est sur les autres cartes.
-  const tankText = (tanks.length ? tanks : [water]).map((w) => tankLine(s, w)).join('\n');
-  const held = tanks.filter((w) => w.wait).map((w) => `${w.name} : ${w.wait}.`);
+  // Sous un graphique : l'heure creuse et ce qui cloche. Les phrases et les boutons du chauffe-eau sont sur sa carte.
   const brief = [
     stopsText(s).trim(),
     peak ? `${peak.long}.` : '',
-    tankText,
     power.over ? 'La maison dépasse sa puissance maximale.' : '',
-    ...held,
   ]
     .filter(Boolean)
     .join('\n');
@@ -850,16 +936,9 @@ const energy = withLive((s, { settings }) => {
         ? brief
           ? [{ type: 'text', variant: 'body', text: cut(brief, 300) }]
           : []
-        : [
-            {
-              type: 'text',
-              variant: 'body',
-              text: cut(
-                `${[stopsText(s).trim(), tankText].filter(Boolean).join('\n')}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}`,
-                300,
-              ),
-            },
-          ]),
+        : bodyText(
+            `${stopsText(s).trim()}${waiting && power.left < 100 ? ' Compteur en retard : j’attends sa mesure avant d’allumer autre chose.' : ''}`,
+          )),
       ...(image
         ? [image]
         : heaters.length || peak
@@ -883,7 +962,9 @@ const energy = withLive((s, { settings }) => {
               },
             ]
           : []),
-      ...waterButtons(s),
+      ...(Object.hasOwn(REPORTS, settings?.graph ?? '')
+        ? periodButtons(s, observer, settings.graph)
+        : []),
     ],
   };
 });
@@ -898,7 +979,7 @@ const sinceEn = (at, now) => since(at, now).replace('depuis', 'since');
  * « par bouton » change d'ici.
  */
 function people(s, observer, daily) {
-  const all = s.live.people;
+  const all = s.live.people.map((p) => ({ ...p, photo: observer.photoOf(p) }));
   if (!all.length)
     return {
       components: [
@@ -930,7 +1011,7 @@ function people(s, observer, daily) {
           `${daily ? 'journees' : 'presents'}-${page}`,
           svg,
           {
-            now: [look, localDay(s.now), all.map((p) => [p.id, p.name, p.in, p.at])],
+            now: [look, localDay(s.now), all.map((p) => [p.id, p.name, p.in, p.at, p.photo])],
             // La journée avance : sa ligne de l'heure aussi.
             soon: daily ? Math.floor(s.now / SOON) : null,
           },
@@ -966,12 +1047,15 @@ function people(s, observer, daily) {
   };
 }
 
-const absence = withLive((s, request, observer) => {
-  const view = request?.settings?.view;
-  return /^personnes/.test(view ?? '')
-    ? people(s, observer, view === 'personnes_jour')
-    : planned(s);
-});
+const absence = withLive(
+  (s, request, observer) => {
+    const view = request?.settings?.view;
+    return /^personnes/.test(view ?? '')
+      ? people(s, observer, view === 'personnes_jour')
+      : planned(s);
+  },
+  ({ view }) => view === 'personnes_jour',
+);
 function planned(s) {
   const { abs } = s.house;
   const { trip, phase } = s.live.decision;
@@ -1400,13 +1484,6 @@ const reasonText = (water, inImage) => {
   const why = inImage && water.next ? water.why.replace(/ : prochaine chauffe .*$/, '') : water.why;
   return `${same ? '' : wanted}${why}.`;
 };
-/** Une ligne par chauffe-eau sur la carte Énergie : l'heure qui compte, ou la raison si elle sort de l'ordinaire. */
-const tankLine = (s, water) => {
-  const next = nextHeat(s, { water });
-  if (next && water.usual && (water.real === water.on || water.real == null))
-    return `${water.name} : ${next[0].toLowerCase()} ${/^\d/.test(next[1]) ? 'à ' : ''}${next[1]}.${waitingText(water)}`;
-  return `${water.name} ${water.on ? 'à chauffer' : 'à laisser éteint'} : ${water.why}.${waitingText(water)}`;
-};
 /** Le cadran du chauffe-eau : allumé ou non, chauffe du jour face au temps prévu, et la prochaine. */
 // `bare` : sur une carte, l'état est déjà écrit à côté.
 export const tankSvg = (s, { id, name }, { bare = false } = {}) => {
@@ -1770,26 +1847,9 @@ const waterButtons = (s, id = 'wh') => {
               },
             ],
           }),
-    button(T('Autres réglages', 'More settings'), 'eau_plus', {
+    button(T('Durée et puissance', 'Duration and power'), 'eau_plus', {
       params,
-      fields: [
-        {
-          key: 'wh_power',
-          type: 'number',
-          min: 0,
-          max: 9000,
-          label: T('Puissance (W), 0 = automatique', 'Power (W), 0 = automatic'),
-          default: config.wh_power_mode === 'auto' ? 0 : config.wh_power,
-        },
-        {
-          key: 'wh_empty_hours',
-          type: 'number',
-          min: 6,
-          max: 168,
-          label: T('Arrêt après (h) sans personne', 'Stop after (h) with nobody'),
-          default: config.wh_empty_hours,
-        },
-      ],
+      fields: formFields(['wh_time', 'wh_max_hours', 'wh_power_mode', 'wh_power'], config),
     }),
     button(T('Réglages', 'Settings'), 'eau', {
       params,
@@ -1816,20 +1876,13 @@ const waterButtons = (s, id = 'wh') => {
             ]
           : []),
         {
-          key: 'hours',
-          type: 'number',
-          min: 0,
-          max: 24,
-          label: T('Heures par jour, 0 = automatique', 'Hours per day, 0 = automatic'),
-          default: { auto: 0, free: 24 }[config.wh_time] ?? config.wh_max_hours,
-        },
-        {
           key: 'use',
           type: 'select',
           label: T('L’eau chaude sert plutôt', 'Hot water is mostly used'),
           default: config.wh_use,
           options: options(USES),
         },
+        ...formFields(['wh_empty_hours'], config),
       ],
     }),
   ];
@@ -1844,28 +1897,19 @@ const waterAction = async (observer, key, params, values) => {
   }
   const change = {};
   if (key === 'eau_plus' && values) {
-    const { wh_power, wh_empty_hours } = values;
-    if (wh_power != null) {
-      change.wh_power_mode = Number(wh_power) > 0 ? 'man' : 'auto';
-      if (Number(wh_power) > 0) change.wh_power = Number(wh_power);
-    }
-    if (wh_empty_hours != null) change.wh_empty_hours = Number(wh_empty_hours);
+    Object.assign(change, manualStart(observer, id, values));
   } else {
     const mode = { eau_auto: 'smart', eau_force: 'force', eau: values?.wh_mode }[key];
     change.wh_mode = known(WATER, mode);
   }
   if (key === 'eau') {
-    const { off_peak, hours, use } = values;
+    const { off_peak, use, wh_empty_hours } = values;
+    if (wh_empty_hours != null) change.wh_empty_hours = Number(wh_empty_hours);
     if (use) change.wh_use = known(USES, use);
     if (off_peak !== undefined) {
       if (!parseRanges(off_peak).length)
         throw new Error('Écris les heures creuses comme ceci : 22:00-06:00');
       change.off_peak = formatRanges(parseRanges(off_peak));
-    }
-    if (hours != null) {
-      const h = Number(hours);
-      change.wh_time = h <= 0 ? 'auto' : h >= 24 ? 'free' : 'man';
-      if (change.wh_time === 'man') change.wh_max_hours = h;
     }
   }
   if (id === 'wh') await observer.saveConfig(change);
@@ -2186,14 +2230,18 @@ const quick = (s) => ({
           default: s.house.adv === 'auto',
           label: T('Avance automatique', 'Automatic lead time'),
         },
-        {
-          key: 'adv_min',
-          type: 'number',
-          min: 5,
-          max: 240,
-          default: s.house.advMin,
-          label: T('Avance fixe (min)', 'Fixed lead time (min)'),
-        },
+        ...(s.house.adv === 'auto'
+          ? []
+          : [
+              {
+                key: 'adv_min',
+                type: 'number',
+                min: 5,
+                max: 240,
+                default: s.house.advMin,
+                label: T('Avance fixe (min)', 'Fixed lead time (min)'),
+              },
+            ]),
         {
           key: 'boost',
           type: 'boolean',
@@ -2262,29 +2310,32 @@ const roomField = (rooms, wanted) => ({
   default: rooms.some((r) => r.id === wanted) ? wanted : rooms[0].id,
   options: rooms.map((r) => ({ value: r.id, label: T(cut(r.name, 40), cut(r.name, 40)) })),
 });
-const settings = withLive((s, request, observer) => {
-  const { menu, theme } = request?.settings ?? {};
-  const n = Number(/^suite_([1-6])$/.exec(menu ?? '')?.[1] ?? 0);
-  if (!n && menu !== 'page' && menu !== 'page_grand')
-    return menuCard(s, menu, { button, open: openButton }) ?? quick(s);
-  const size = n ? 'suite' : menu === 'page' ? 'normal' : 'grand';
-  return pageCard(s, observer, {
-    size,
-    n,
-    theme,
-    button,
-    open: s.site ? openButton(s.site) : null,
-    forms: pageForms(s),
-    show: (svg, now) =>
-      picture(
-        `page-${size}${n || ''}-${theme ?? 'sombre'}`,
-        svg,
-        { now: [now, s.rev, s.config], soon: moodOf(s) },
-        s.now,
-        sharp,
-      ),
-  });
-});
+const settings = withLive(
+  (s, request, observer) => {
+    const { menu, theme } = request?.settings ?? {};
+    const n = Number(/^suite_([1-6])$/.exec(menu ?? '')?.[1] ?? 0);
+    if (!n && menu !== 'page' && menu !== 'page_grand')
+      return menuCard(s, menu, { button, open: openButton }) ?? quick(s);
+    const size = n ? 'suite' : menu === 'page' ? 'normal' : 'grand';
+    return pageCard(s, observer, {
+      size,
+      n,
+      theme,
+      button,
+      open: s.site ? openButton(s.site) : null,
+      forms: pageForms(s),
+      show: (svg, now) =>
+        picture(
+          `page-${size}${n || ''}-${theme ?? 'sombre'}`,
+          svg,
+          { now: [now, s.rev, s.config], soon: moodOf(s) },
+          s.now,
+          sharp,
+        ),
+    });
+  },
+  ({ menu }) => /^(page|suite)/.test(menu ?? ''),
+);
 /** Boutons de « Toute l'interface » qui changent la maison. */
 async function pageChange(observer, key, params, values) {
   const { house } = observer;
@@ -2322,73 +2373,83 @@ const known = (list, value) => {
 };
 
 /** Boutons qui changent seulement ce que leur carte montre. */
-export const VIEWS = new Set([...PAGE_VIEWS, 'menu']);
+export const VIEWS = new Set([
+  ...PAGE_VIEWS,
+  'menu',
+  'bilan',
+  'bilan_avant',
+  'bilan_suite',
+  'bilan_jours',
+]);
 
 /** Carte « Programme du jour » : l'image, puis les prochains changements, un par ligne. */
-const schedule = withLive((s, request, observer) => {
-  const plan = s.programme;
-  if (!plan?.days[0].lines.length)
+const schedule = withLive(
+  (s, request, observer) => {
+    const plan = s.programme;
+    if (!plan?.days[0].lines.length)
+      return {
+        components: [
+          {
+            type: 'text',
+            variant: 'body',
+            text: T('Aucun chauffage dans ta maison.', 'No heater in your home.'),
+          },
+        ],
+      };
+    const at = viewOf(observer);
+    const day = dayOf(at, s.now);
+    const { look } = s.config;
+    const rows = plan.next[day];
+    const big = request?.settings?.card === 'programme_grand';
     return {
       components: [
         {
-          type: 'text',
-          variant: 'body',
-          text: T('Aucun chauffage dans ta maison.', 'No heater in your home.'),
+          type: 'image',
+          key: picture(
+            `programme${big ? '-grand' : ''}${day}`,
+            (big ? drawBig : drawProgramme)(plan, { day, look }),
+            {
+              now: [look, localDay(s.now), s.rev],
+              soon: [rows, Math.floor(s.now / SOON)],
+            },
+            s.now,
+          ),
+          fit: 'contain',
+          alt: T(
+            day ? 'Programme de demain' : 'Programme d’aujourd’hui',
+            day ? 'Schedule for tomorrow' : 'Schedule for today',
+          ),
         },
+        ...(rows.length
+          ? [
+              {
+                type: 'status',
+                items: rows.map(({ text, at: hour }) => ({
+                  label: cut(text, 40),
+                  value: hour,
+                  color: 'info',
+                })),
+              },
+            ]
+          : []),
+        ...(plan.sure
+          ? []
+          : [
+              {
+                type: 'text',
+                variant: 'caption',
+                text: T(
+                  'Habitudes pas encore apprises : calculé comme si la présence ne changeait pas.',
+                  'Habits not learned yet: worked out as if nobody came or left.',
+                ),
+              },
+            ]),
+        dayButton(at, s.now, button),
       ],
     };
-  const at = viewOf(observer);
-  const day = dayOf(at, s.now);
-  const { look } = s.config;
-  const rows = plan.next[day];
-  const big = request?.settings?.card === 'programme_grand';
-  return {
-    components: [
-      {
-        type: 'image',
-        key: picture(
-          `programme${big ? '-grand' : ''}${day}`,
-          (big ? drawBig : drawProgramme)(plan, { day, look }),
-          {
-            now: [look, localDay(s.now), s.rev],
-            soon: [rows, Math.floor(s.now / SOON)],
-          },
-          s.now,
-        ),
-        fit: 'contain',
-        alt: T(
-          day ? 'Programme de demain' : 'Programme d’aujourd’hui',
-          day ? 'Schedule for tomorrow' : 'Schedule for today',
-        ),
-      },
-      ...(rows.length
-        ? [
-            {
-              type: 'status',
-              items: rows.map(({ text, at: hour }) => ({
-                label: cut(text, 40),
-                value: hour,
-                color: 'info',
-              })),
-            },
-          ]
-        : []),
-      ...(plan.sure
-        ? []
-        : [
-            {
-              type: 'text',
-              variant: 'caption',
-              text: T(
-                'Habitudes pas encore apprises : calculé comme si la présence ne changeait pas.',
-                'Habits not learned yet: worked out as if nobody came or left.',
-              ),
-            },
-          ]),
-      dayButton(at, s.now, button),
-    ],
-  };
-});
+  },
+  () => true,
+);
 
 export const WIDGETS = {
   maison: {
@@ -2408,6 +2469,14 @@ export const WIDGETS = {
     get: energy,
     async action(observer, key, params, values) {
       if (key === 'marche') return T(cut(await observer.setStop(params.id, false), 200), 'Back on');
+      if (/^bilan/.test(key)) {
+        const period = String(values?.period ?? params?.period);
+        const { months, years } = observer.periods();
+        if (!['jours', 'annees', ...months, ...years].includes(period))
+          throw new Error('Période inconnue');
+        Object.assign(viewOf(observer), { period, periodAt: observer.snapshot().now });
+        return DONE;
+      }
       return waterAction(observer, key, params, values);
     },
   },

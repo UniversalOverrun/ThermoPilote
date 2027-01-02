@@ -8,11 +8,13 @@ import { dayPages, drawFaces, drawPeopleDay, facePages } from '../src/dessin-per
 import { textWidth } from '../src/police.js';
 import { configChange, normalizeConfig, normalizeHouse } from '../src/reglages.js';
 import { CONTRACTS } from '../src/tarif.js';
+import { reader } from '../src/gladys.js';
+import { toPng } from '../src/image.js';
 import { WIDGETS, imageOf } from '../src/widgets.js';
 import { at, maison } from './aide.js';
 
 /** Un faux Thermopilote, avec seulement ce que ces deux cartes lisent et écrivent. */
-function faux({ config = {}, house = {}, people = [] } = {}) {
+function faux({ config = {}, house = {}, people = [], photos = {} } = {}) {
   const now = at('2026-12-30T20:00');
   const o = {
     config: normalizeConfig(config),
@@ -22,6 +24,8 @@ function faux({ config = {}, house = {}, people = [] } = {}) {
       o.saved.push(change);
       o.config = normalizeConfig({ ...o.config, ...change });
     },
+    settled: async () => {},
+    photoOf: (person) => photos[person.id] ?? null,
     setHouse: async (next) => (o.house = normalizeHouse(next)),
     snapshot: () => ({
       now,
@@ -81,8 +85,14 @@ test('carte Réglages : le manifeste propose tous les menus, et une carte déjà
 
 test('carte Réglages : enregistrer sans rien changer ne change rien, et tous les réglages y sont', async () => {
   const seen = new Set();
-  for (const contract of Object.keys(CONTRACTS)) {
-    const o = faux({ config: { contract }, house: { tanks } });
+  // En automatique, les valeurs à saisir à la main ne sont pas proposées.
+  const hand = { meter_delay_mode: 'man', window_drop_mode: 'man' };
+  const water = { wh_time: 'man', wh_power_mode: 'man' };
+  for (const [contract, modes] of [
+    ...Object.keys(CONTRACTS).map((key) => [key, {}]),
+    ['hc', { ...hand, ...water }],
+  ]) {
+    const o = faux({ config: { contract, ...modes }, house: { tanks } });
     const before = structuredClone([o.config, o.house]);
     for (const menu of [...MENU_KEYS, 'wh2'])
       for (const { action } of await o.buttons(menu)) {
@@ -92,6 +102,11 @@ test('carte Réglages : enregistrer sans rien changer ne change rien, et tous le
       }
     assert.deepEqual([o.config, o.house], before, contract);
   }
+  const o = faux({ house: { tanks } });
+  for (const menu of [...MENU_KEYS, 'wh2'])
+    for (const { action } of await o.buttons(menu))
+      for (const { key } of action.fields)
+        assert.ok(!['wh_power', 'wh_max_hours', 'meter_delay', 'window_drop'].includes(key), key);
   // `next_prices` : un changement de prix prévu se prépare dans l'interface.
   const missing = Object.keys(normalizeConfig()).filter(
     (key) => !seen.has(key) && !/anges$/.test(key) && key !== 'next_prices',
@@ -143,6 +158,40 @@ test('carte Personnes présentes : qui est là, depuis quand, et un bouton pour 
   await assert.rejects(WIDGETS.absence.action(o, 'p_0', { id: 'a', in: false }), /inconnue/);
   const empty = await faux().card('absence', { view: 'personnes' });
   assert.deepEqual(validateWidgetContent(empty), []);
+});
+
+test('photos de profil : dessinées à la place de la lettre, et seulement de vraies photos', async () => {
+  const png = await toPng(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 40"><rect width="60" height="40" fill="#c33"/></svg>',
+  );
+  const picture = `data:image/png;base64,${png.toString('base64')}`;
+  const users = [
+    { selector: 'a', firstname: 'Alex', picture },
+    { selector: 'b', firstname: 'Sam', picture: null },
+    { selector: 'c', firstname: 'Lou', picture: 'data:image/svg+xml;base64,AAAA' },
+    { selector: 'd', firstname: 'Max', picture: 'https://exemple.fr/photo.png' },
+  ];
+  const client = reader('http://gladys', 'cle', async () => Response.json(users));
+  assert.deepEqual(
+    (await client.photos()).map((u) => u.photo),
+    [picture, null, null, null],
+  );
+  const people = [
+    { id: 'a', name: 'Alex', how: 'user', ref: 'a', in: true, at: null },
+    { id: 'b', name: 'Sam', how: 'user', ref: 'b', in: false, at: null },
+  ];
+  const now = at('2026-12-30T20:00');
+  const shown = drawFaces({ people: [{ ...people[0], photo: picture }, people[1]], now });
+  assert.match(shown, /<image href="data:image/);
+  assert.doesNotMatch(shown, />A</);
+  assert.match(shown, />S</);
+  for (const view of ['personnes', 'personnes_jour']) {
+    const before = await faux({ people, house: { people } }).card('absence', { view });
+    const o = faux({ people, house: { people }, photos: { a: picture, b: picture } });
+    const [image] = (await o.card('absence', { view })).components;
+    assert.notEqual(image.key, before.components[0].key, 'la photo arrive tout de suite');
+    assert.deepEqual(validateWidgetImage(await imageOf(image.key)), []);
+  }
 });
 
 test('dessins des personnes : chacun visible, quel que soit leur nombre, sans texte qui déborde', () => {

@@ -439,7 +439,7 @@ test('été coché puis décoché tout de suite : chaque carte est redemandée a
     );
   };
   const settle = async () => {
-    await new Promise((r) => setTimeout(r, 450));
+    await new Promise((r) => setTimeout(r, 3200)); // une image peut être en route : la demande attend
     await Promise.all(jobs);
   };
   const summer = /Arrêt pour l’été|Été : tous|c’est l’été|Fin de l’été/;
@@ -466,7 +466,7 @@ test('changer d’onglet sur une carte ne fait pas redessiner les autres, un ré
   const asked = new Set();
   gladys.requestWidgetRefresh = (key) => asked.add(key);
   try {
-    await new Promise((r) => setTimeout(r, 450));
+    await new Promise((r) => setTimeout(r, 3200));
     asked.clear();
     const press = (key, values) =>
       gladys.fake.widgetAction('reglages', key, {}, { values }).then((r) => r.success);
@@ -736,6 +736,15 @@ test('arrêt forcé et second chauffe-eau, depuis les cartes et l’interface', 
   for (const over of [{}, { view: 'etat' }, { graph: 'barres' }])
     assert.match(await card({ card: 'wh2', ...over }), /Cumulus/);
   assert.match(await card({}, 'energie'), /Cumulus/);
+  // En manuel, la valeur automatique du moment sert de départ.
+  await act('eau_plus', { tank: 'wh2' }, { wh_time: 'auto', wh_power_mode: 'man' });
+  const power = app.observer.house.tanks[0].wh_power;
+  assert.equal(
+    power,
+    app.observer.snapshot().live.decision.waters.find((w) => w.id === 'wh2').power,
+  );
+  await act('eau_plus', { tank: 'wh2' }, { wh_power_mode: 'man', wh_power: 1900 });
+  assert.equal(app.observer.house.tanks[0].wh_power, 1900);
   await act('eau', { tank: 'wh2' }, { wh_mode: 'hc' });
   assert.equal(app.observer.house.tanks[0].wh_mode, 'hc');
   assert.equal(app.observer.config.wh_mode, wh_mode); // le premier ne change pas
@@ -1046,6 +1055,7 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
     'anneaux',
     'barres',
     'courbe',
+    'jours',
     'mois',
     'dernier',
   ]) {
@@ -1066,6 +1076,18 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
     const { data } = await gladys.fake.widgetGet(key, { settings });
     return (data.content ?? data).components;
   };
+  // Le chauffe-eau se règle sur sa carte, pas ici.
+  assert.equal((await said('energie')).filter((c) => c.type === 'button').length, 0);
+  const choose = (period) =>
+    gladys.fake.widgetAction('energie', 'bilan', {}, { values: { period } });
+  assert.equal((await choose('annees')).success, true);
+  assert.equal((await choose('1999-01')).success, false);
+  const [pick, back] = (await said('energie', { graph: 'jours' })).filter(
+    (c) => c.type === 'button',
+  );
+  assert.equal(pick.action.fields[0].default, 'annees');
+  assert.equal(back.label.fr, '30 derniers jours');
+  await gladys.fake.widgetAction('energie', back.action.key, back.action.params);
   assert.match(
     (await said('maison')).find((c) => c.type === 'value').value.fr,
     /^H\. (creuses|pleines)$/,
@@ -1084,10 +1106,7 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   );
   Object.assign(power, before);
   const text = (await said('energie', { graph: 'cadran' })).find((c) => c.type === 'text').text;
-  assert.match(
-    text,
-    /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\.\nChauffe-eau : (prochaine chauffe|arrêt prévu) /,
-  );
+  assert.match(text, /^Heures (creuses|pleines) jusqu’à \d\dh\d\d\.$/); // le chauffe-eau est sur sa carte
   assert.doesNotMatch(text, /Chauffe :/);
   const live = (await said('energie', { graph: 'direct' })).find((c) => c.type === 'image');
   assert.match(live.alt.fr ?? live.alt, /^En ce moment : Chauffe-eau .*Salon/);

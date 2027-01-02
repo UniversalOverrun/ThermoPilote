@@ -39,6 +39,16 @@ test('carte oubliée pendant que son image est en route : nouvelle clé ; sinon 
   );
   time += 60e3;
   assert.notEqual(pull(), second);
+  // Lue juste après notre réponse, avant que Gladys n'oublie, puis relue aussitôt : autre clé, une seule fois.
+  time += 60e3;
+  readings.forgotten('piece');
+  time += 20;
+  const early = pull();
+  time += 300;
+  const again = pull();
+  assert.notEqual(again, early);
+  time += 300;
+  assert.equal(pull(), again);
   // Les autres cartes ne sont pas touchées.
   assert.equal(readings.turn('maison'), 0);
 });

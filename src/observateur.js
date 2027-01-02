@@ -2,7 +2,7 @@
 import { readSun, sunSource } from './soleil.js';
 import { randomUUID } from 'node:crypto';
 import { isOwn } from './appareil.js';
-import { midnight, programme } from './programme.js';
+import { midnight, programmeBySlices } from './programme.js';
 import { createArchive, rowOf, slotOf } from './archive.js';
 import { changesOf, pour, readGladys } from './dossier.js';
 import { DAY, makeCopy, readCopy } from './copie.js';
@@ -19,7 +19,7 @@ import {
   unnamed,
 } from './partage.js';
 import { PARTS as PAST_PARTS, mergePast, mixPoints, progressOf } from './historiques.js';
-import { feelMonth, keepMonths, monthReport } from './bilan.js';
+import { feelMonth, keepMonths, monthReport, periodsOf, reportOf, yearsOf } from './bilan.js';
 import { mergeSuite } from './suite.js';
 import { tripDone } from './absence.js';
 import { decide } from './decision.js';
@@ -142,6 +142,7 @@ const calm = (text) =>
   text.replace(/minimale encore \d+ min/, 'minimale').replace(/encore \d+ min/, 'minimal');
 const FULL = 10 * MIN; // entre deux lectures de tous les appareils de Gladys
 const STILL = 15 * MIN; // température gardée quand plus rien ne répond : elle change peu en si peu de temps
+const PHOTOS = 60 * MIN; // une nouvelle photo de profil est vue dans l'heure
 const FRESH = MIN; // une lecture de Gladys plus récente peut resservir
 const AGAIN = 6e3; // un ordre envoyé est vérifié peu après
 const HISTORY = 288; // 24 heures, un point toutes les 5 minutes
@@ -174,7 +175,7 @@ export function createObserver({
     rates: {},
     cooling: {},
     runs: {}, // mesures en cours, gardées pendant un redémarrage
-    months: {}, // totaux par mois, pendant un an
+    months: {}, // totaux par mois, pendant dix ans, et par jour pendant deux mois
     breaks: {}, // dernière pause de l'apprentissage, par pièce
     nearby: {}, // pièces à côté d'un appoint : depuis quand leurs chauffes sont ignorées
     settling: {}, // capteurs de retour après un long silence
@@ -227,6 +228,7 @@ export function createObserver({
     sun: [],
   };
   let users = [];
+  const photos = { at: 0, list: [] };
   let error = null;
   let counted = null; // personnes présentes à la dernière lecture
   let running = null;
@@ -236,6 +238,7 @@ export function createObserver({
   let importing = null; // import en cours : { done, total }
   let given = null; // ce que la dernière décision a reçu, pour prévoir la suite
   let programmeNow = { key: null, value: null };
+  let preparing = null; // programme en cours de calcul
   let last = null; // dernière lecture de Gladys
   let whole = null; // dernière lecture complète : { at, devices }
   let watched = 0; // dernier passage de quelqu'un sur l'interface
@@ -374,6 +377,13 @@ export function createObserver({
     }
     const { devices, people } = last;
     if (people) users = people;
+    if (now - photos.at >= PHOTOS || now < photos.at) {
+      photos.at = now; // un refus attend aussi son tour : la carte garde ses lettres
+      client.photos().then(
+        (list) => (photos.list = list),
+        () => {},
+      );
+    }
     const index = indexDevices(devices);
     choices = index.choices;
     dayDevices(index, now);
@@ -1024,16 +1034,29 @@ export function createObserver({
       Object.values(decision.rooms).map((r) => [r.mode, r.usual, r.hold]),
       decision.waters.map((w) => w.on),
     ]);
-    if (key !== programmeNow.key) {
-      let value = null;
-      try {
-        value = programme({ ...given, house, config }, archive.since(midnight(given.now) - HOUR));
-      } catch (e) {
-        log.warn(`Programme du jour non calculé : ${e.message}`);
-      }
-      programmeNow = { key, value };
-    }
+    // Calculé à côté, par morceaux : ni la commande ni les cartes n'attendent. D'ici là, le précédent est donné.
+    if (key !== programmeNow.key && !preparing)
+      preparing = programmeBySlices(
+        { ...given, house, config },
+        archive.since(midnight(given.now) - HOUR),
+      )
+        .catch((e) => {
+          log.warn(`Programme du jour non calculé : ${e.message}`);
+          return null;
+        })
+        .then((value) => {
+          programmeNow = { key, value };
+          preparing = null;
+        });
     return programmeNow.value;
+  }
+  /** Attend que le programme suive les derniers changements. */
+  async function settled() {
+    for (let i = 0; i < 3; i += 1) {
+      programmeOf();
+      if (!preparing) return;
+      await preparing;
+    }
   }
 
   const costTime = () => (t) => costAt(config, memory.days, t, memory.former);
@@ -2494,6 +2517,26 @@ export function createObserver({
     get house() {
       return house;
     },
+    /** Bilan à choisir sur la carte Énergie : les mois et années connus, un mois, ou des années. */
+    periods: () => periodsOf(memory.months),
+    monthOf: (month) => reportOf(memory.months, monthParts(), { month, now: clock() }),
+    yearsOf: (years) => yearsOf(memory.months, monthParts(), { years, now: clock() }),
+    /** Photo de profil Gladys d'une personne : par son compte, sinon par son prénom. Jamais écrite sur le disque. */
+    photoOf(person) {
+      const { list } = photos;
+      const plain = (name) =>
+        String(name ?? '')
+          .trim()
+          .toLowerCase();
+      const same = list.filter((u) => plain(u.name) === plain(person.name));
+      const user =
+        person.how === 'user'
+          ? list.find((u) => u.selector === person.ref)
+          : same.length === 1
+            ? same[0]
+            : null;
+      return user?.photo ?? null;
+    },
     get config() {
       return config;
     },
@@ -2508,6 +2551,7 @@ export function createObserver({
     setNear(found) {
       near = found;
     },
+    settled,
     snapshot() {
       const shown = { ...config };
       for (const key of [
@@ -2643,8 +2687,9 @@ export function createObserver({
             )
           : null,
         // Ce mois-ci, puis le mois dernier.
-        months: [0, 1].map((back) =>
-          monthReport(memory.months, monthParts(), { back, now: clock() }),
+        // Ce mois-ci, le mois dernier, et les 30 derniers jours (`REPORTS`).
+        months: [{ back: 0 }, { back: 1 }, { sliding: true }].map((which) =>
+          monthReport(memory.months, monthParts(), { ...which, now: clock() }),
         ),
         journal: journal.slice(0, 100),
       };

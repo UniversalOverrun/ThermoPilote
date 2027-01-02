@@ -6,6 +6,7 @@ import {
   drawHouseGraph,
   drawLive,
   drawMonth,
+  REPORTS,
   drawTotal,
   houseRows,
   monthRows,
@@ -45,8 +46,8 @@ export function graphSvg(state, id, kind, narrow = false) {
   }
   if (id === 'all' && kind === 'total')
     return state.whole ? drawTotal({ use: state.whole, look, sign }) : '';
-  if (id === 'all' && ['mois', 'dernier'].includes(kind)) {
-    const report = monthRows(state, kind === 'mois' ? 0 : 1);
+  if (id === 'all' && Object.hasOwn(REPORTS, kind ?? '')) {
+    const report = monthRows(state, kind);
     return report ? drawMonth(report, { look, sign }) : '';
   }
   const ranges = parseRanges(cheap.hours);

@@ -28,39 +28,65 @@ function modelOf(rooms, outside, limit) {
   });
 }
 
-/** Avance d'un pas vers les consignes et rend l'énergie dépensée (kWh). `temps` est modifié. */
-function advance(model, temps, goal, outside) {
+/** Avance d'un pas vers les consignes et rend l'énergie dépensée (kWh). `temps` est modifié, `move.by` dit de combien. */
+function advance(model, temps, goal, outside, move) {
   let energy = 0;
-  model.forEach((r, i) => {
+  move.by = 0;
+  for (let i = 0; i < model.length; i += 1) {
+    const r = model[i];
     const free = temps[i] - ((temps[i] - outside) * (STEP / HOUR)) / r.tau;
     const used = Math.min(r.most, Math.max(0, (r[goal] - free) * r.mass));
-    temps[i] = free + used / r.mass;
+    const next = free + used / r.mass;
+    move.by = Math.max(move.by, Math.abs(next - temps[i]));
+    temps[i] = next;
     energy += used;
-  });
+  }
   return energy;
 }
+const STILL = 1e-9; // °C : toutes les pièces sont stables, chaque pas suivant dépense autant
 
-/** Essaie toutes les heures de relance, maintien compris. `goal` : consigne tenue pendant l'absence. */
-function triesOf(model, goal, { from, back, outside, price }) {
+/** Prix additionnés pas par pas, pour connaître d'un coup celui d'une longue période. */
+function sumPrices({ from, back, price }) {
+  const sums = [0];
+  for (let t = from; t < back; t += STEP) sums.push(sums.at(-1) + price(t));
+  return sums;
+}
+
+/**
+ * Essaie toutes les heures de relance, maintien compris. `goal` : consigne tenue pendant l'absence. Dès que les
+ * températures ne bougent plus, la suite se calcule d'un coup : une longue absence ne doit pas bloquer la commande.
+ */
+function triesOf(
+  model,
+  goal,
+  { from, back, outside, price, sums = sumPrices({ from, back, price }) },
+) {
   const temps = model.map((r) => r.first);
   const states = [];
-  let [kwh, cost] = [0, 0];
-  for (let t = from; t < back; t += STEP) {
+  const move = { by: Infinity };
+  const count = sums.length - 1;
+  let [kwh, cost, used] = [0, 0, 0];
+  for (let n = 0; n < count; n += 1) {
+    const t = from + n * STEP;
     if ((back - t) % START < STEP && back - t <= LATEST)
-      states.push({ start: t, temps: [...temps], kwh, cost });
-    const used = advance(model, temps, goal, outside);
+      states.push({ n, start: t, temps: [...temps], kwh, cost });
+    if (move.by > STILL) used = advance(model, temps, goal, outside, move);
     kwh += used;
-    cost += used * price(t);
+    cost += used * (sums[n + 1] - sums[n]);
   }
   if (!states.length || states[0].start > from)
-    states.unshift({ start: from, temps: model.map((r) => r.first), kwh: 0, cost: 0 });
+    states.unshift({ n: 0, start: from, temps: model.map((r) => r.first), kwh: 0, cost: 0 });
   return states.map((state) => {
     const now = [...state.temps];
     let [all, paid] = [state.kwh, state.cost];
-    for (let t = state.start; t < back; t += STEP) {
-      const used = advance(model, now, 'comfort', outside);
-      all += used;
-      paid += used * price(t);
+    move.by = Infinity;
+    for (let n = state.n; n < count; n += 1) {
+      const more = advance(model, now, 'comfort', outside, move);
+      const steady = move.by <= STILL;
+      const end = steady ? count : n + 1;
+      all += more * (end - n);
+      paid += more * (sums[end] - sums[n]);
+      if (steady) break;
     }
     const ready = now.every((t, i) => t >= model[i].comfort - CLOSE);
     return { start: state.start, low: Math.min(...state.temps), kwh: all, cost: paid, ready };
@@ -109,7 +135,7 @@ const degrees = (t) => `${(Math.round(t * 10) / 10).toString().replace('.', ',')
 export function planTrip(
   absence,
   ranges,
-  { home = {}, lock = null, now = 0, price: priceAt, sign = null, eco = false } = {},
+  { home = {}, lock = null, now = 0, price = () => 1, sign = null, eco = false } = {},
   whHours = 3,
 ) {
   const from = localTime(absence.d1, absence.h1);
@@ -123,14 +149,9 @@ export function planTrip(
     .trim();
   const kept = lock?.key === key ? lock : null;
 
-  // Le même instant est demandé pour chaque heure de relance essayée.
-  const known = new Map();
-  const price = (t) => {
-    if (!known.has(t)) known.set(t, priceAt ? priceAt(t) : 1);
-    return known.get(t);
-  };
   const model = modelOf(rooms, outside, limit);
   const span = { from: Math.min(back - STEP, Math.max(from, now)), back, outside, price };
+  span.sums = sumPrices(span);
   const cold = cheapest(model, 'frost', span);
   const mild = cheapest(model, 'away', span);
   const saved = kept?.saved ?? Math.max(0, Math.round((mild?.kwh ?? 0) - (cold?.kwh ?? 0)));

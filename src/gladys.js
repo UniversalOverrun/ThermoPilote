@@ -1,6 +1,8 @@
 // Accès à Gladys avec la clé du compte choisi : lectures, clé d'accès, et une seule commande,
 // allumer ou éteindre un contacteur. Elle n'est appelée que si « Commander les appareils » est coché.
 
+import { createHash } from 'node:crypto';
+
 const TIMEOUT = 15e3;
 
 export class GladysError extends Error {
@@ -8,6 +10,17 @@ export class GladysError extends Error {
     super(message);
     this.status = status;
   }
+}
+
+// La silhouette donnée par Gladys à un compte sans photo.
+const NOBODY = '3564b2e5206d2c38';
+const PICTURE = /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i;
+/** La photo d'un compte, ou null s'il n'en a pas choisi. */
+function photoOf({ picture }) {
+  const image = String(picture ?? '').trim();
+  if (image.length > 150e3 || !PICTURE.test(image)) return null;
+  const mark = createHash('sha256').update(image).digest('hex').slice(0, 16);
+  return mark === NOBODY ? null : image;
 }
 
 async function call(base, path, { method = 'GET', headers = {}, body, fetcher = fetch } = {}) {
@@ -172,6 +185,11 @@ export function reader(base, key, fetcher) {
         name: u.firstname,
         home: Boolean(u.current_house_id),
       }));
+    },
+    /** Photos de profil, à part : elles sont lourdes et changent rarement. */
+    async photos() {
+      const users = await get('/api/v1/user?fields=selector,firstname,picture');
+      return users.map((u) => ({ selector: u.selector, name: u.firstname, photo: photoOf(u) }));
     },
   };
 }
