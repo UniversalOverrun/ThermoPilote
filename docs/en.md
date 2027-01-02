@@ -173,9 +173,10 @@ Thermopilote adds five cards to Gladys:
 - **Home**: the drawing of your home, each room's temperature and target, off-peak or peak hours, and the mode.
 - **Energy and water heater**: power right now, power still available, and the state of each room
   or a chart.
-- **Absence**: departure, return, restart time and frost protection.
+- **Absence**: departure, return, restart time and frost protection. Or "Who is home", and since when.
 - **One room or the water heater**: pick which one in the card settings.
-- **Quick settings**: automatic or manual, summer, maximum power, faults.
+- **Settings**: quick settings (automatic or manual, summer, maximum power, faults), or the menus of the Settings page:
+  one fixed menu, or "All menus" with a **Change menu** button. Anyone who sees the dashboard can change them.
 
 "≈" in front of a value means it is estimated, for example in a room without a sensor.
 

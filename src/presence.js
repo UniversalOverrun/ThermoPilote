@@ -21,7 +21,7 @@ export function readPeople(people, index, usersAtHome, now) {
 
 /**
  * Présence confirmée : une absence ne compte qu'après `delay` minutes, et une valeur inconnue
- * garde la précédente. `memory` : { [id]: { in, goneAt } }, modifié sur place.
+ * garde la précédente. `memory` : { [id]: { in, goneAt, at } }, modifié sur place. `at` : dernier changement vu.
  */
 export function confirmPresence(people, memory, now, delay) {
   const ids = new Set(people.map((p) => p.id));
@@ -29,14 +29,18 @@ export function confirmPresence(people, memory, now, delay) {
   return people.map((person) => {
     const seen = (memory[person.id] ??= { in: person.in ?? true, goneAt: null });
     if (person.in === true) {
+      if (!seen.in) seen.at = now;
       seen.in = true;
       seen.goneAt = null;
     } else if (person.in === false && seen.in) {
       seen.goneAt ??= now;
       const direct = person.how === 'button' || person.how === 'hours';
-      if (direct || now - seen.goneAt >= delay * MIN) seen.in = false;
+      if (direct || now - seen.goneAt >= delay * MIN) {
+        seen.in = false;
+        seen.at = seen.goneAt; // parti depuis ce moment, pas depuis la fin du délai
+      }
     }
-    return { ...person, in: seen.in };
+    return { ...person, in: seen.in, at: seen.at ?? null };
   });
 }
 

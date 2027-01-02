@@ -101,7 +101,7 @@ const read = shape({
   ),
   alerts: map(shape({ since: num, seen: num, sent: num }, ['since', 'seen', 'sent']), 200),
   changes: map(shape({ v: num, at: num }, ['v', 'at']), 300),
-  presence: map(shape({ in: bool, goneAt: orNull(num) }, ['in']), 50),
+  presence: map(shape({ in: bool, goneAt: orNull(num), at: num }, ['in']), 50),
   days: map(text(20), 400),
   daysOf: text(200),
   versions: (x) =>

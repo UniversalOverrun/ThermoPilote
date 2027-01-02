@@ -120,7 +120,7 @@ _Images d'une maison d'essai._
 ## Sur le tableau de bord
 
 Cinq cartes, avec leurs boutons : **Maison**, **Énergie et chauffe-eau**, **Absence**, **Une pièce ou
-le chauffe-eau** et **Réglages rapides**. La carte Énergie
+le chauffe-eau** et **Réglages**. La carte Énergie
 peut montrer toute la maison, avec une couleur par pièce. La carte d'une pièce montre l'état du chauffage, avec un cadran de
 thermostat et des boutons, ou sa consommation, avec le graphique de ton choix.
 

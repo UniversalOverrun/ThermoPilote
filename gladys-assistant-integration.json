@@ -1308,14 +1308,41 @@
     {
       "key": "absence",
       "label": {
-        "en": "Absence",
-        "fr": "Absence"
+        "en": "Absence or who is home",
+        "fr": "Absence ou personnes présentes"
       },
       "description": {
-        "en": "Departure and return dates, frost protection and restart.",
-        "fr": "Dates de départ et de retour, hors-gel et relance."
+        "en": "Departure and return dates, or who is home.",
+        "fr": "Dates de départ et de retour, ou qui est à la maison."
       },
-      "icon": "calendar"
+      "icon": "calendar",
+      "settings": [
+        {
+          "key": "view",
+          "type": "select",
+          "label": {
+            "en": "Card",
+            "fr": "Carte"
+          },
+          "default": "absence",
+          "options": [
+            {
+              "value": "absence",
+              "label": {
+                "en": "Absence: departure and return",
+                "fr": "Absence : départ et retour"
+              }
+            },
+            {
+              "value": "personnes",
+              "label": {
+                "en": "Who is home",
+                "fr": "Personnes présentes"
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "key": "piece",
@@ -1814,14 +1841,118 @@
     {
       "key": "reglages",
       "label": {
-        "en": "Quick settings",
-        "fr": "Réglages rapides"
+        "en": "Settings",
+        "fr": "Réglages"
       },
       "description": {
-        "en": "Control, maximum power, presence and faults.",
-        "fr": "Gestion, puissance maximale, présence et défauts."
+        "en": "Quick settings, or the menus of the Settings page.",
+        "fr": "Réglages rapides, ou les menus de la page Réglages."
       },
-      "icon": "sliders"
+      "icon": "sliders",
+      "settings": [
+        {
+          "key": "menu",
+          "type": "select",
+          "label": {
+            "en": "Menu to show",
+            "fr": "Menu à afficher"
+          },
+          "default": "rapides",
+          "options": [
+            {
+              "value": "rapides",
+              "label": {
+                "en": "Quick settings",
+                "fr": "Réglages rapides"
+              }
+            },
+            {
+              "value": "tous",
+              "label": {
+                "en": "All menus, picked on the card",
+                "fr": "Tous les menus, à choisir sur la carte"
+              }
+            },
+            {
+              "value": "general",
+              "label": {
+                "en": "General",
+                "fr": "Général"
+              }
+            },
+            {
+              "value": "heat",
+              "label": {
+                "en": "Heater switching",
+                "fr": "Allumage des chauffages"
+              }
+            },
+            {
+              "value": "back",
+              "label": {
+                "en": "Before a return and night",
+                "fr": "Avant un retour et nuit"
+              }
+            },
+            {
+              "value": "window",
+              "label": {
+                "en": "Windows and doors",
+                "fr": "Fenêtres et portes"
+              }
+            },
+            {
+              "value": "people",
+              "label": {
+                "en": "Presence and sensors",
+                "fr": "Présence et capteurs"
+              }
+            },
+            {
+              "value": "power",
+              "label": {
+                "en": "Power",
+                "fr": "Puissance"
+              }
+            },
+            {
+              "value": "contract",
+              "label": {
+                "en": "Electricity contract",
+                "fr": "Contrat d'électricité"
+              }
+            },
+            {
+              "value": "prices",
+              "label": {
+                "en": "Price per kWh",
+                "fr": "Prix du kWh"
+              }
+            },
+            {
+              "value": "sun",
+              "label": {
+                "en": "Solar panels",
+                "fr": "Panneaux solaires"
+              }
+            },
+            {
+              "value": "wh",
+              "label": {
+                "en": "Water heater",
+                "fr": "Chauffe-eau"
+              }
+            },
+            {
+              "value": "look",
+              "label": {
+                "en": "Picture style",
+                "fr": "Style des images"
+              }
+            }
+          ]
+        }
+      ]
     }
   ],
   "scene_triggers": [

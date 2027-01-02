@@ -794,7 +794,15 @@ test('chauffe-eau : la date de la prochaine chauffe est dans l’image, pas dans
       text: components.filter((c) => c.type === 'text').at(-1).text,
     };
   };
-  const [first, second] = [at('2027-01-01T02:55'), at('2027-01-02T04:00')];
+  // Demain et après-demain : une date fixe finirait par être passée.
+  const [first, second] = [
+    [1, 2, 55],
+    [2, 4, 0],
+  ].map(([days, hour, minute]) => {
+    const date = new Date(s.now);
+    date.setDate(date.getDate() + days);
+    return date.setHours(hour, minute, 0, 0);
+  });
   for (const view of ['etat', 'conso']) {
     const before = await card(first, view, 1000);
     const after = await card(second, view, 2000);

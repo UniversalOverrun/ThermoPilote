@@ -224,9 +224,13 @@ Thermopilote ajoute cinq cartes à Gladys :
   creuses ou pleines, et le mode. Les boutons de mode apparaissent en gestion manuelle.
 - **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque
   pièce ou un graphique.
-- **Absence** : départ, retour, heure de relance et choix du hors-gel.
+- **Absence** : départ, retour, heure de relance et choix du hors-gel. Dans les réglages de la carte, « Personnes présentes »
+  montre à la place qui est à la maison et depuis quand.
 - **Une pièce ou le chauffe-eau** : tu choisis laquelle dans les réglages de la carte.
-- **Réglages rapides** : gestion automatique ou manuelle, été, puissance maximale, avance, défauts.
+- **Réglages** : réglages rapides (gestion automatique ou manuelle, été, puissance maximale, avance, défauts), ou les menus
+  de la page Réglages. Dans les réglages de la carte, choisis un menu fixe, ou « Tous les menus » : le bouton **Changer de
+  menu** passe de l'un à l'autre, pour tout le monde. Une personne qui voit ce tableau de bord peut changer ces réglages.
+  Le plan, le choix des appareils, l'export et la connexion restent dans l'interface.
 
 « ≈ » devant une valeur veut dire qu'elle est estimée, par exemple dans une pièce sans capteur.
 
@@ -473,7 +477,7 @@ rallumé autrement, Thermopilote renvoie l'arrêt et te prévient. Des chauffage
 
 ### Couper tous les chauffages l'été
 
-Coche **Été : couper tous les chauffages** dans les réglages, ou utilise la carte **Réglages rapides**. Cela passe avant tout
+Coche **Été : couper tous les chauffages** dans les réglages, ou utilise la carte **Réglages**. Cela passe avant tout
 le reste, hors-gel compris. Le chauffe-eau continue. Sans « Commander les appareils », coupe aussi les chauffages dans
 Gladys.
 

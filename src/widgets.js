@@ -6,6 +6,7 @@ import { SURPRISES, surpriseStart } from './imprevu.js';
 import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
+import { menuAction, menuCard } from './menus.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { drawDay, drawTank, heatings } from './eau.js';
 import { drawThermostat } from './thermostat.js';
@@ -870,7 +871,65 @@ const energy = withLive((s, { settings }) => {
   };
 });
 
-const absence = withLive((s) => {
+/** « Depuis 18h02 », ou avec le jour si ce n'est pas aujourd'hui. Vide tant que le changement n'a pas été vu. */
+const since = (at, now) =>
+  !at ? '' : localDay(at) === localDay(now) ? ` depuis ${clock(at)}` : ` depuis ${dayClock(at)}`;
+const sinceEn = (at, now) => since(at, now).replace('depuis', 'since');
+
+/** Qui est à la maison, et depuis quand. Une personne suivie « par bouton » change d'ici. */
+const people = (s) => {
+  const all = s.live.people;
+  if (!all.length)
+    return {
+      components: [
+        {
+          type: 'text',
+          variant: 'body',
+          text: T(
+            'Ajoute les personnes dans l’interface, onglet Personnes.',
+            'Add people in the interface, People tab.',
+          ),
+        },
+        ...(s.site ? [openButton(s.site)] : []),
+      ],
+    };
+  const home = all.filter((p) => p.in).length;
+  return {
+    components: [
+      {
+        type: 'value',
+        label: T('À la maison', 'At home'),
+        value: T(`${home} sur ${all.length}`, `${home} of ${all.length}`),
+        color: home ? 'success' : 'neutral',
+      },
+      {
+        type: 'status',
+        items: all.slice(0, 10).map((p) => ({
+          label: cut(p.name, 40),
+          value: p.in
+            ? T(`Présent${since(p.at, s.now)}`, `Home${sinceEn(p.at, s.now)}`)
+            : T(`Absent${since(p.at, s.now)}`, `Away${sinceEn(p.at, s.now)}`),
+          color: p.in ? 'success' : 'neutral',
+        })),
+      },
+      ...all
+        .filter((p) => p.how === 'button')
+        .slice(0, 4)
+        .map((p) =>
+          button(
+            p.in
+              ? T(`${cut(p.name, 14)} : absent`, `${cut(p.name, 14)}: away`)
+              : T(`${cut(p.name, 14)} : présent`, `${cut(p.name, 14)}: home`),
+            `p_${s.house.people.findIndex((o) => o.id === p.id)}`,
+            { params: { id: p.id, in: !p.in } },
+          ),
+        ),
+    ],
+  };
+};
+
+const absence = withLive((s, request) => {
+  if (request?.settings?.view === 'personnes') return people(s);
   const { abs } = s.house;
   const { trip, phase } = s.live.decision;
   // Absence commencée : on ne change que le retour. Son départ est passé, donc absent de la liste des
@@ -2026,7 +2085,7 @@ const room = withLive((s, { settings }) => {
   };
 });
 
-const settings = withLive((s) => ({
+const quick = (s) => ({
   components: [
     {
       type: 'text',
@@ -2103,7 +2162,12 @@ const settings = withLive((s) => ({
       ],
     }),
   ],
-}));
+});
+
+/** Le menu choisi dans les réglages de la carte. Sans choix : les réglages rapides. */
+const settings = withLive(
+  (s, request) => menuCard(s, request?.settings?.menu, { button, open: openButton }) ?? quick(s),
+);
 
 const DONE = T('C’est enregistré', 'Saved');
 const patch = (observer, change) => observer.setHouse({ ...observer.house, ...change });
@@ -2133,7 +2197,14 @@ export const WIDGETS = {
     get: absence,
     async action(observer, key, params, values) {
       const { abs } = observer.house;
-      if (key === 'annuler') await patch(observer, { abs: { ...abs, on: false } });
+      if (/^p_\d+$/.test(key)) {
+        const { people: all } = observer.house;
+        if (!all.some((p) => p.id === params.id && p.how === 'button'))
+          throw new Error('Personne inconnue');
+        await patch(observer, {
+          people: all.map((p) => (p.id === params.id ? { ...p, in: Boolean(params.in) } : p)),
+        });
+      } else if (key === 'annuler') await patch(observer, { abs: { ...abs, on: false } });
       else if (key === 'hors_gel' && values)
         await patch(observer, { abs: { ...abs, how: known(FROST, values.how) } });
       else if (key === 'absence' && values) {
@@ -2211,6 +2282,8 @@ export const WIDGETS = {
   reglages: {
     get: settings,
     async action(observer, key, params, values) {
+      if (await menuAction(observer, key, values))
+        return key === 'menu' ? T('Menu changé', 'Menu changed') : DONE;
       if (key === 'ete') await observer.saveConfig({ summer: Boolean(params.on) });
       else if (key === 'gestion') await observer.saveConfig({ auto: Boolean(params.auto) });
       else if (key === 'reglages' && values) {

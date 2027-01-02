@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Carte « Réglages » : les menus de la page Réglages de l'interface, modifiables depuis le tableau de bord. Un menu fixe par
+  carte, ou « Tous les menus » avec un bouton pour passer de l'un à l'autre. Une carte déjà posée ne change pas.
+- Carte « Personnes présentes » : qui est à la maison et depuis quand. C'est un choix de la carte Absence.
+
 ## [0.1.58] - 2027-01-01
 
 ### Changed
