@@ -6,6 +6,13 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Chauffe-eau : pendant les dix minutes après la coupure de son thermostat, sa carte annonçait une petite chauffe la nuit
+  suivante. Elle donne maintenant toujours la même heure que « Programme du jour », et la fin de la chauffe passée n'est
+  plus annoncée.
+- Chauffe-eau : une coupure du thermostat juste avant la fin des heures creuses ne fait plus chauffer l'eau de nouveau la nuit.
+
 ## [0.1.62] - 2027-01-02
 
 ### Added

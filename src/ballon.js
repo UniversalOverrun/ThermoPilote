@@ -160,7 +160,9 @@ export function trackWater(
   // Alimenté sans consommer, avec une mesure plus récente que l'allumage : son thermostat a coupé.
   const since = Math.max(day.heat ?? 0, reading.changedAt ?? 0);
   const fresh = (reading.powerAt ?? 0) > (reading.changedAt ?? 0);
-  if (!fresh || now - since < 10 * MIN) return;
+  // Coupé juste avant la fin de la plage : il sera éteint avant dix minutes, et l'eau chaude chaufferait encore la nuit.
+  const rest = range && range.end - now <= 3 * MIN ? 2 * MIN : 10 * MIN;
+  if (!fresh || now - since < rest) return;
   // L'eau est chaude maintenant, et pas seulement à une heure passée de la journée.
   memory.restAt = now;
   if (day.hot) return;
@@ -168,6 +170,15 @@ export function trackWater(
   memory.fullAt = now;
   memory.short = 0;
 }
+
+/**
+ * Le thermostat vient de couper : l'eau est chaude, sans attendre les dix minutes de `trackWater`. Sert à prévoir la
+ * suite, à la carte comme au programme ; rien n'est appris ici.
+ */
+export const hotNow = (memory, now) =>
+  memory.day && !memory.day.hot
+    ? { ...memory, day: { ...memory.day, hot: true }, fullAt: now, restAt: now, short: 0 }
+    : memory;
 
 /**
  * Un import remplace ce qui est appris, jamais ce que ce ballon vient de faire : sinon l'eau déjà chaude serait

@@ -4,7 +4,9 @@ import { tanksOf } from './reglages.js';
 import {
   currentRange,
   enoughCheap,
+  hotNow,
   stillWarm,
+  trackWater,
   waterHours,
   waterPlan,
   waterSlot,
@@ -333,11 +335,16 @@ function tripAgain({ trips, house, tripLock, now }, planned) {
 export function nextHeatOf({ now, phaseAt, ...input }) {
   const { config, house, trip, water } = input;
   const { ranges } = config;
-  // Entre deux plages qui se partagent le temps, l'eau sert : la suivante chauffe de nouveau.
-  const split = waterPlan({ config, house }).split;
-  const cooled = split && water.day ? { ...water, day: { ...water.day, hot: false } } : water;
+  const plan = waterPlan({ config, house });
+  // Ce que le ballon saura à cet instant, avec le même suivi que le vrai : journée finie, temps prévu refait, plages
+  // qui se partagent le temps. Une copie : rien n'est appris ici.
+  const known = (time) => {
+    if (time === now || !water.day) return water;
+    const later = { ...water, day: { ...water.day } };
+    trackWater(later, { ranges, plan, reading: null, now: time });
+    return later;
+  };
   const extra = [trip?.water, water.surprise?.from, water.surprise?.night].filter((t) => t > now);
-  const range = currentRange(ranges, now);
   let t = now;
   for (let i = 0; i < 12; i += 1) {
     const phase = phaseAt(t);
@@ -347,7 +354,7 @@ export function nextHeatOf({ now, phaseAt, ...input }) {
       ...input,
       now: t,
       phase,
-      water: range && t < range.end ? water : cooled,
+      water: known(t),
       emptyHours: input.home ? 0 : input.emptyHours + (t - now) / HOUR,
     });
     if (then.on && t > now) return t;
@@ -576,7 +583,11 @@ export function decide(given) {
         (water.on && !resting) ||
         ['force', memory.surprise ? '' : 'off'].includes(own.wh_mode)
           ? undefined
-          : nextHeatOf({ ...wanted, phaseAt }),
+          : nextHeatOf({
+              ...wanted,
+              water: water.on && resting ? hotNow(memory, now) : memory,
+              phaseAt,
+            }),
       surprise: memory.surprise && !forced ? surpriseText(memory.surprise, own.ranges, now) : null,
       hours,
       id: tank.id,

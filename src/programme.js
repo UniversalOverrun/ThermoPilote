@@ -1,6 +1,6 @@
 // Programme du jour : ce que chaque pièce a fait depuis minuit, et ce qui est prévu jusqu'à demain soir. L'avenir vient
 // de `decide`, la vraie décision, rejouée toutes les 5 minutes avec l'heure avancée : aucune règle n'est refaite ici.
-import { currentRange, trackWater, waterPlan } from './ballon.js';
+import { currentRange, hotNow, trackWater, waterPlan } from './ballon.js';
 import { holdOver } from './consigne.js';
 import { decide } from './decision.js';
 import { itemsOf } from './maison.js';
@@ -229,7 +229,10 @@ function* nextOf(given, until) {
     }
     for (const tank of plan.waters) {
       const own = tanks.find((x) => x.id === tank.id);
-      const memory = (waters[tank.id] ??= {});
+      waters[tank.id] ??= {};
+      // Le thermostat a déjà coupé : la chauffe est finie, pas seulement en pause.
+      if (t === given.now && tank.on && tank.resting) waters[tank.id] = hotNow(waters[tank.id], t);
+      const memory = waters[tank.id];
       memory.run = tank.on ? (tank.run ?? null) : null;
       if (!tank.dev) continue;
       const before = readings[tank.id];

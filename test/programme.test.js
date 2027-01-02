@@ -8,6 +8,7 @@ import { drawBig, drawProgramme } from '../src/dessin-programme.js';
 import { midnight, programme, programmeBySlices } from '../src/programme.js';
 import { drawPeopleDay } from '../src/dessin-personnes.js';
 import { fillDay, slotOf } from '../src/presence.js';
+import { trackWater, waterPlan } from '../src/ballon.js';
 import { clock, inRanges } from '../src/temps.js';
 import { WIDGETS, imageOf } from '../src/widgets.js';
 import { at, config, entree, maison } from './aide.js';
@@ -405,4 +406,56 @@ test('les heures creuses se trouvent à la minute près, même au changement d�
       const m = date.getHours() * 60 + date.getMinutes();
       assert.equal(inRanges(ranges, t), m >= 1375 || m < 347 || (m >= 800 && m < 1007));
     }
+});
+
+test('l’eau : le thermostat vient de couper, la carte et le programme donnent la même prochaine chauffe', () => {
+  const free = { id: 'a', name: 'Adulte', how: 'button', in: true };
+  const ranges = [
+    { from: 3 * 60 + 7, to: 7 * 60 + 7 },
+    { from: 14 * 60 + 7, to: 17 * 60 + 7 },
+  ];
+  const house = maison({ people: [free] });
+  const said = { '16:57': 0, '17:00': 0 };
+  // Le ballon finit de chauffer un peu avant la fin de la plage, puis reste allumé sans consommer. Le deuxième n'a
+  // jamais assez de temps : sa journée finie change le temps prévu de la suivante.
+  for (const [wh_use, need, next] of [
+    ['evening', 2.8, '2026-12-31T14:07'],
+    ['evening', 2.9, '2026-12-31T14:07'],
+    ['auto', 5, null],
+  ]) {
+    const own = { ...config(), ranges, waterRanges: ranges, wh_use, wh_time: 'auto' };
+    const water = { full: Array(8).fill({ h: 2.6, p: 1, need: null }) };
+    let [on, changedAt, left] = [false, 0, need];
+    for (let t = at('2026-12-30T14:00'); t < at('2026-12-30T17:20'); t += MIN) {
+      const heats = on && left > 0;
+      if (heats) left -= 1 / 60;
+      const reading = { on, power: heats ? 2300 : 0, powerAt: t, changedAt };
+      const plan = waterPlan({ config: own, house });
+      trackWater(water, { ranges, plan, reading, people: 1, now: t });
+      const start = entree({
+        now: t,
+        config: own,
+        people: [free],
+        house,
+        whReading: reading,
+        learned: { water },
+      });
+      const [own1] = decide(start).waters;
+      water.run = own1.on ? (own1.run ?? null) : null;
+      if (own1.on !== on) [on, changedAt] = [own1.on, t];
+      if (own1.next === undefined || t < at('2026-12-30T16:50')) continue;
+      const text = `${wh_use} ${need} ${clock(t)}`;
+      const first = [0, 1]
+        .flatMap((d) => line(programme(start, []), 'wh', d).parts)
+        .find((p) => p.end > t);
+      assert.equal(clock(first.from), clock(own1.next), text);
+      assert.equal(first.from, own1.next, text);
+      if (next) assert.equal(own1.next, at(next), text);
+      const minute = new Date(t).toTimeString().slice(0, 5);
+      if (minute in said) said[minute] += 1;
+    }
+    if (next)
+      assert.equal(water.day.hot, true, 'coupé juste avant la fin : l’eau est notée chaude');
+  }
+  assert.ok(said['17:00'] >= 1 && said['16:57'] >= 1, 'le moment du défaut est bien essayé');
 });
