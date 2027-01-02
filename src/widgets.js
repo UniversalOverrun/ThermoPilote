@@ -776,6 +776,19 @@ export const liveRows = (s) => {
           .map((h) => ({ ...h, share: h.ids.filter((id) => mine.has(id)).length / h.ids.length })),
       };
     }),
+    // Appareils seulement mesurés : Thermopilote ne sait pas s'ils sont allumés, seulement ce qu'ils prennent.
+    ...(s.house.plugs ?? []).flatMap((p, i) => {
+      const seen = s.live.plugs?.[p.id];
+      return seen
+        ? [
+            {
+              name: p.name || 'Appareil mesuré',
+              slot: rooms.length + 1 + (s.house.tanks?.length ?? 0) + i,
+              list: [{ realPower: seen.power, readAt: seen.powerAt }],
+            },
+          ]
+        : [];
+    }),
   ]
     .filter((r) => r.list.length)
     .map(({ name, slot, list }) => {
@@ -784,6 +797,9 @@ export const liveRows = (s) => {
       return { name, slot, value, estimated, idle };
     });
 };
+/** Ce que prennent les appareils seulement mesurés : ils ont leur propre ligne. */
+const pluggedIn = (s) =>
+  Object.values(s.live.plugs ?? {}).reduce((sum, p) => sum + (p.power ?? 0), 0);
 /** Carte Énergie, présentation « En direct » : ce que chaque pièce consomme maintenant. */
 const direct = (s) => {
   const rows = liveRows(s);
@@ -807,7 +823,7 @@ const direct = (s) => {
     stopsText(s).trim(),
     idle.length ? `${idle.join(', ')} : allumé, mais ne consomme rien en ce moment.` : '',
     lost.length ? `${lost.join(', ')} : puissance inconnue.` : '',
-    rough ? '≈ : estimé, en attendant la mesure.' : '',
+    rough ? '≈ : valeur estimée.' : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -821,7 +837,7 @@ const direct = (s) => {
             {
               type: 'value',
               label: T('Autres usages', 'Other uses'),
-              value: `≈ ${watts(power.other).slice(0, -2)}`,
+              value: `≈ ${watts(Math.max(0, power.other - pluggedIn(s))).slice(0, -2)}`,
               unit: 'W',
             },
             {
@@ -1292,6 +1308,7 @@ export const powerNow = (list, now) => {
   let sum = 0;
   let oldest = now;
   let estimated = false;
+  let typed = false;
   for (const { real, realPower, power = 0, readAt, changedAt, share = 1 } of list) {
     const [read, changed] = [readAt ?? 0, changedAt ?? 0];
     const recent = now - changed <= OLD;
@@ -1301,8 +1318,13 @@ export const powerNow = (list, now) => {
         if (realPower != null && read <= changed && recent) estimated = true;
         continue;
       }
-    } else if (realPower == null)
-      return unknown('Allumé, mais ce contacteur ne mesure pas la puissance. ');
+    } else if (realPower == null) {
+      if (!power) return unknown('Allumé, mais ce contacteur ne mesure pas la puissance. ');
+      // Aucune mesure : la puissance saisie.
+      estimated = typed = true;
+      sum += power * share;
+      continue;
+    }
     // Un 0 W lu dans la minute de l'allumage est encore l'ancienne valeur.
     else if (read <= changed || (realPower < 50 && read <= changed + MIN)) {
       if (!recent) return unknown('Allumé, mais aucune mesure de puissance depuis l’allumage. ');
@@ -1317,11 +1339,13 @@ export const powerNow = (list, now) => {
   return {
     value: Math.round(sum),
     estimated,
-    note: estimated
-      ? 'Puissance estimée, en attendant la mesure du disjoncteur. '
-      : now - oldest > OLD
-        ? `Dernière mesure de puissance il y a ${minutes < 120 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`}. `
-        : '',
+    note: typed
+      ? 'Puissance estimée : aucune mesure. '
+      : estimated
+        ? 'Puissance estimée, en attendant la mesure du disjoncteur. '
+        : now - oldest > OLD
+          ? `Dernière mesure de puissance il y a ${minutes < 120 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`}. `
+          : '',
   };
 };
 /** Les trois cases d'une carte « Consommation » : en ce moment, aujourd'hui, hier. */

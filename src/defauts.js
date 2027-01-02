@@ -4,6 +4,29 @@ import { failed, ruleOf } from './rearmement.js';
 import { MIN } from './temps.js';
 
 const LONG_PAUSE = 30; // minutes
+const NO_HEAT = 180; // minutes de chauffe sans effet
+
+/**
+ * Chauffage sans mesure de puissance : minutes de chauffe depuis que la pièce a gagné 0,3 °C pour la dernière fois.
+ * `memory` : { [contacteur]: { t, min, at, off } }.
+ */
+export function watchUnheated(memory, { dev, on, t, closed, now }) {
+  const before = memory[dev];
+  const rest = on ? null : (before?.off ?? now);
+  if (t === null || !closed || (rest !== null && now - rest > 60 * MIN)) {
+    delete memory[dev];
+    return;
+  }
+  // La pièce se refroidit à l'arrêt : c'est de là qu'elle doit remonter.
+  const warmer = !before || t >= before.t + 0.3;
+  const step = before && on && before.off === null ? Math.min(10, (now - before.at) / MIN) : 0;
+  memory[dev] = {
+    t: warmer ? t : Math.min(t, before.t),
+    min: warmer ? 0 : before.min + step,
+    at: now,
+    off: rest,
+  };
+}
 
 export function findFaults({
   house,
@@ -65,7 +88,16 @@ export function findFaults({
       );
       continue;
     }
-    if (r.power === null) continue;
+    if (r.power === null) {
+      // Sans mesure de puissance, seule la température dit que le radiateur ne chauffe pas.
+      const cool = learned.unheated?.[h.dev];
+      if (!forced && r.on && cool?.min >= NO_HEAT && temps[h.roomId]?.t < h.eco)
+        add(
+          `chauffage:${h.id}`,
+          `${h.room} : allumé ${Math.floor(cool.min / 60)} h sans que la pièce se réchauffe. Panne, radiateur éteint ou réglé plus bas à la main, ou fenêtre ouverte`,
+        );
+      continue;
+    }
     const settled = now - r.changedAt > 5 * MIN;
     const t = temps[h.roomId];
     // Un radiateur se règle aussi tout seul : une courte pause à 0 W est normale, et une longue

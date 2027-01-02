@@ -25,7 +25,8 @@ import { tripDone } from './absence.js';
 import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
-import { findFaults } from './defauts.js';
+import { isSet, isSoft, orderText, valueFor } from './reglables.js';
+import { findFaults, watchUnheated } from './defauts.js';
 import { lasting } from './graphes.js';
 import {
   ENOUGH,
@@ -53,6 +54,7 @@ import {
   indexDevices,
   readHeater,
   readMeter,
+  readPlug,
   readTemperature,
   trackChanges,
 } from './lectures.js';
@@ -114,7 +116,7 @@ import { ignoreNear, otherHeat, settling, steamy, trackBreak, watchOf } from './
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
 import { doorBetween, doorRooms, offsetsNow, readDoors, withDoors } from './portes.js';
 import { dropLimit, openings, readWindows } from './fenetres.js';
-import { GladysError, reader, revokeKey, signIn, switchTo } from './gladys.js';
+import { GladysError, reader, revokeKey, sendValue, signIn } from './gladys.js';
 import { cutPower, followResets, needsReset, ruleOf } from './rearmement.js';
 import { planOrders, realStates, trustPower } from './commande.js';
 import {
@@ -210,6 +212,7 @@ export function createObserver({
     holds: {},
     delay: {},
     balance: {},
+    unheated: {},
     days: {},
     windows: {},
     changes: {},
@@ -235,6 +238,7 @@ export function createObserver({
   let counted = null; // personnes présentes à la dernière lecture
   let running = null;
   let circuits = {};
+  let plugs = {};
   let reread = null;
   const tries = new Map(); // lectures d'historique sans réponse : { n, next }
   let importing = null; // import en cours : { done, total }
@@ -386,7 +390,7 @@ export function createObserver({
         () => {},
       );
     }
-    const index = indexDevices(devices);
+    const index = indexDevices(devices, now, house.gauges);
     choices = index.choices;
     dayDevices(index, now);
     livePrices(index);
@@ -412,11 +416,12 @@ export function createObserver({
     const readings = {};
     for (const item of house.items) {
       if (item.k === 'heater' && item.dev && roomOf(house, item))
-        readings[item.id] = readHeater(index, item.dev);
+        readings[item.id] = guessIdle(readHeater(index, item.dev), item);
     }
     const tanks = tanksOf(house, config).map((tank) => ({
       ...tank,
-      reading: tank.dev ? readHeater(index, tank.dev) : null,
+      // Un chauffe-eau s'allume ou s'éteint : rien d'autre ne lui convient.
+      reading: tank.dev && !index.features[tank.dev]?.drive ? readHeater(index, tank.dev) : null,
     }));
     if (config.control) {
       for (const i of house.items) trustPower(readings[i.id], memory.orders[i.dev]);
@@ -435,7 +440,8 @@ export function createObserver({
       house.rooms.map((room) => [
         room.id,
         itemsOf(house, room, 'heater').some(
-          (i) => readings[i.id]?.on && (readings[i.id].power ?? 50) >= 50,
+          (i) =>
+            readings[i.id]?.on && (readings[i.id].power ?? (readings[i.id].idle ? 0 : 50)) >= 50,
         ),
       ]),
     );
@@ -476,12 +482,23 @@ export function createObserver({
     }
 
     circuits = circuitsUsed({ ...readings, ...tankReadings });
+    // Appareils seulement mesurés. Une mesure déjà comptée ailleurs ne l'est pas deux fois.
+    plugs = {};
+    for (const plug of house.plugs) {
+      if (!plug.dev || plug.dev === house.meter || circuits[plug.dev]) continue;
+      const reading = readPlug(index, plug.dev);
+      if (!reading.known) continue;
+      plugs[plug.id] = reading;
+      circuits[plug.dev] = { ...reading, items: [plug.id] };
+    }
     priceDays(now);
     countUse(memory.use, circuits, {
       ranges: cheapTime(),
       cost: costTime(),
       now,
       watts: (id) =>
+        plugs[id]?.power ??
+        (plugs[id] ? 0 : null) ??
         tanks.find((t) => t.id === id)?.config.wh_power ??
         powerOf(house.items.find((i) => i.id === id) ?? {}, memory.power),
     });
@@ -790,6 +807,7 @@ export function createObserver({
         resets: memory.resets,
       });
     speeds = speedsNow({ measured, heats, powers, now });
+    followHands(readings, now);
     given = {
       house,
       config,
@@ -800,6 +818,7 @@ export function createObserver({
       delay,
       lag: quickLag(memory.delay),
       balance: memory.balance,
+      plugs,
       windows: windows.rooms,
       holds: memory.holds,
       readings,
@@ -841,6 +860,21 @@ export function createObserver({
     }
 
     if (config.control) rearm(decision, temps, readings, now);
+
+    for (const item of house.items) {
+      const reading = readings[item.id];
+      const room = reading && roomOf(house, item);
+      if (!room || reading.power !== null || house.items.find((i) => i.dev === item.dev) !== item)
+        continue;
+      const seen = temps[room.id];
+      watchUnheated(memory.unheated, {
+        dev: item.dev,
+        on: reading.on === true && !reading.idle,
+        t: seen.estimated ? null : seen.t,
+        closed: !windows.rooms[room.id]?.open,
+        now,
+      });
+    }
 
     const faults = findFaults({
       house: {
@@ -985,6 +1019,7 @@ export function createObserver({
       openings: [...windows.sensors, ...doorSensors],
       doors,
       people: present,
+      plugs,
       decision,
       faults,
     };
@@ -1231,7 +1266,12 @@ export function createObserver({
       circuits,
       ids: itemsOf(house, r, 'heater').map((i) => i.id),
     })),
-    ...['wh', ...TANKS].map((id) => ({ id, heats: false, circuits, ids: [id] })),
+    ...['wh', ...TANKS, ...house.plugs.map((p) => p.id)].map((id) => ({
+      id,
+      heats: false,
+      circuits,
+      ids: [id],
+    })),
     ...(house.meter
       ? [{ id: 'whole', whole: true, circuits: { [house.meter]: { items: ['m'] } }, ids: ['m'] }]
       : []),
@@ -1401,6 +1441,40 @@ export function createObserver({
       ),
     ].join(' et ') || 'Chauffage';
 
+  /** Température changée sur le thermostat lui-même : comme avec + et −, jusqu'au prochain changement de mode. */
+  function followHands(readings, now) {
+    if (!config.control) return;
+    for (const item of house.items) {
+      const reading = readings[item.id];
+      const order = memory.orders[item.dev];
+      const room = reading?.drive === 'target' && roomOf(house, item);
+      const own = room && live?.decision.rooms[room.id];
+      if (!own || !reading.on || !order?.ok || !order.want || isSet(reading.raw, order.set))
+        continue;
+      if (reading.changedAt <= order.at || reading.raw > 25 || !holdable(own)) continue;
+      order.set = reading.raw;
+      memory.holds[room.id] = newHold({ t: reading.raw, hours: null }, own, now);
+      previous[`t:${room.id}`] = null;
+      note(
+        now,
+        `t:${room.id}`,
+        `${room.name} : ${orderText('target', memory.holds[room.id].t)} choisis sur le thermostat, jusqu’au prochain changement de mode`,
+      );
+    }
+  }
+
+  /** Se règle seul et ne dit pas s'il chauffe : au-dessus de sa température, il attend. */
+  function guessIdle(reading, item) {
+    if (!isSoft(reading, item) || reading.power !== null || reading.idle !== undefined)
+      return reading;
+    const t = live?.temps[roomOf(house, item).id]?.t ?? null;
+    const aim =
+      reading.drive === 'target'
+        ? reading.raw
+        : (live?.decision.heaters.find((h) => h.ids.includes(item.id))?.target ?? null);
+    return t === null || aim === null ? reading : { ...reading, idle: t > aim + 0.1 };
+  }
+
   /** Radiateur allumé mais en défaut : le courant est coupé un instant, avant les ordres du passage. */
   function rearm(decision, temps, readings, now) {
     for (const h of decision.heaters) {
@@ -1452,11 +1526,12 @@ export function createObserver({
     });
     for (const h of decision.heaters) if (waits[h.id]) h.state = waits[h.id];
     for (const w of decision.waters) if (waits[w.id]) w.wait = waits[w.id];
-    for (const { dev, id, name, on, again } of send) {
+    for (const { dev, id, name, on, again, ...order } of send) {
       // Un arrêt forcé vient peut-être d'être demandé pendant ce passage.
       if (on && house.stops[dev]) continue;
       try {
-        await switchTo(base, access.key, dev, on, fetcher);
+        if (order.modeDev) await sendValue(base, access.key, order.modeDev, 1, fetcher);
+        await sendValue(base, access.key, dev, valueFor({ on, ...order }), fetcher);
       } catch (e) {
         if (e.status === 401) throw e;
         faults.push({ key: `envoi:${id}`, text: `${name} : ordre non envoyé. ${e.message}` });
@@ -1466,7 +1541,11 @@ export function createObserver({
       }
       if (!again) {
         previous[`o:${id}`] = null;
-        note(now, `o:${id}`, `Commande : ${name} ${on ? 'allumé' : 'éteint'}`);
+        note(
+          now,
+          `o:${id}`,
+          `Commande : ${name} ${order.drive ? `réglé sur ${orderText(order.drive, order.set)}` : on ? 'allumé' : 'éteint'}`,
+        );
         // Les chiffres de l'instant : avec eux, le fichier d'aide dit pourquoi.
         const own = [...decision.heaters, ...decision.waters].find((x) => x.id === id);
         const one = own?.rooms?.[0];
@@ -1591,7 +1670,8 @@ export function createObserver({
       const rooms = house.rooms.filter((r) =>
         itemsOf(house, r, 'heater').some((i) => ids.includes(i.id)),
       );
-      return tank?.name ?? (rooms.map((r) => r.name).join(' et ') || 'Un appareil');
+      const plug = house.plugs.find((p) => ids.includes(p.id));
+      return (tank ?? plug)?.name ?? (rooms.map((r) => r.name).join(' et ') || 'Un appareil');
     };
     const late = (name) => (tries.get(name)?.n ?? 0) >= 3;
     return progressOf([
@@ -1781,7 +1861,7 @@ export function createObserver({
       return pour({ ...sheet, ...past });
     }
     const used = new Set(refsOf(house));
-    const { features } = indexDevices(last?.devices);
+    const { features } = indexDevices(last?.devices, clock(), house.gauges);
     const all = (last?.devices ?? []).flatMap((d) => (d.features ?? []).map((f) => [d, f]));
     const kinds = Object.fromEntries(all.map(([, f]) => [f.selector, f.category]));
     const types = Object.fromEntries(all.map(([, f]) => [f.selector, f.type]));
@@ -2691,7 +2771,10 @@ export function createObserver({
             : null,
         back:
           last && access
-            ? { ...comeback(indexDevices(last.devices)), at: memory.back ?? null }
+            ? {
+                ...comeback(indexDevices(last.devices, clock(), house.gauges)),
+                at: memory.back ?? null,
+              }
             : null,
         learned: {
           power: memory.power,
@@ -2746,7 +2829,10 @@ export function createObserver({
             ]),
           ),
           ...Object.fromEntries(
-            ['wh', ...TANKS].map((id) => [id, useOf(memory.use, circuits, [id], clock())]),
+            ['wh', ...TANKS, ...house.plugs.map((p) => p.id)].map((id) => [
+              id,
+              useOf(memory.use, circuits, [id], clock()),
+            ]),
           ),
         },
         // Toute la maison, null sans compteur général.

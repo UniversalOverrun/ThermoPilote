@@ -142,9 +142,12 @@ function partOf(month, circuits, ids) {
     if (!share || !sum) continue;
     total.time = Math.max(total.time, sum.time);
     for (const k of ['wh', 'paid', 'cost']) total[k] += sum[k] * share;
+    // Sans puissance mesurée : calculé avec les watts saisis.
+    if (c.power === null && sum.wh) total.about = true;
   }
   if (!total.time) return null;
   return {
+    ...(total.about ? { about: true } : {}),
     days: Math.max(0, total.time - month.gap) / DAY,
     kwh: total.wh / 1000,
     cost: total.wh >= 1 && total.paid >= total.wh * PRICED ? total.cost : null,
@@ -215,6 +218,7 @@ export function monthReport(months, parts, { back = 0, now, sliding = false }) {
     const factor = !heats ? 1 : same ? cold.now / cold.before : null;
     return {
       id,
+      ...(is.about ? { about: true } : {}),
       kwh: is.kwh,
       cost: is.cost,
       days: is.days,
@@ -244,6 +248,8 @@ export function monthReport(months, parts, { back = 0, now, sliding = false }) {
     note,
     gap: (own?.gap ?? 0) / DAY,
     total: {
+      // Avec un compteur général, le total est mesuré.
+      ...(!whole && rows.some((r) => r.about) ? { about: true } : {}),
       kwh: rows.reduce((s, r) => s + r.kwh, 0),
       cost:
         real.length && real.every((r) => r.cost !== null)
@@ -281,6 +287,7 @@ export function yearsOf(months, parts, { years, now }) {
       year,
       list,
       months: real.length,
+      ...(real.some((m) => m.about) ? { about: true } : {}),
       kwh: real.reduce((s, m) => s + m.kwh, 0),
       cost: real.every((m) => m.cost !== null) ? real.reduce((s, m) => s + m.cost, 0) : null,
     };

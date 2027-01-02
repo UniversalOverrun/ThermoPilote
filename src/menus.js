@@ -36,6 +36,11 @@ const FIELDS = {
   alerts: yes(T('Envoyer les alertes aux scènes', 'Send alerts to scenes')),
   max_power: number(T('Puissance maximale', 'Maximum power'), 'W', 500, 36000),
   margin: number(T('Marge de sécurité', 'Safety margin'), 'W', 0, 5000),
+  reserve_mode: choice(
+    T('Gardé pour le reste, sans compteur', 'Kept for the rest, without a meter'),
+    AUTO,
+  ),
+  reserve: number(T('Gardé pour le reste, en manuel', 'Kept for the rest, manual'), 'W', 0, 20000),
   meter_delay_mode: choice(T('Retard du compteur', 'Meter delay'), AUTO),
   meter_delay: number(T('Retard, en manuel', 'Delay, manual'), 'min', 1, 30),
   sun_use: choice(T('Le courant en trop sert à', 'Spare solar power goes to'), [
@@ -149,6 +154,7 @@ const FIELDS = {
  */
 const ONLY = {
   meter_delay: ['meter_delay_mode', 'man'],
+  reserve: ['reserve_mode', 'man'],
   wh_max_hours: ['wh_time', 'man'],
   wh_power: ['wh_power_mode', 'man'],
   window_drop: ['window_drop_mode', 'man'],
@@ -188,7 +194,10 @@ const MENUS = {
   ],
   power: [
     T('Puissance', 'Power'),
-    [[EDIT, ['max_power', 'margin', 'meter_delay_mode', 'meter_delay']]],
+    [
+      [EDIT, ['max_power', 'margin', 'meter_delay_mode', 'meter_delay']],
+      [T('Modifier : sans compteur', 'Edit: no meter'), ['reserve_mode', 'reserve']],
+    ],
   ],
   contract: [
     T('Contrat d’électricité', 'Electricity contract'),

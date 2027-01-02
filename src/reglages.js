@@ -23,6 +23,8 @@ export const DEFAULT_CONFIG = {
   floors: 'superposes',
   max_power: 6000,
   margin: 200,
+  reserve_mode: 'auto',
+  reserve: 1500,
   meter_delay_mode: 'auto',
   meter_delay: 5,
   min_on: 5,
@@ -64,6 +66,7 @@ export const MONEYS = { EUR: '€', GBP: '£', USD: '$', CAD: '$', CHF: 'CHF' };
 const LIMITS = {
   max_power: [500, 36000],
   margin: [0, 5000],
+  reserve: [0, 20000],
   meter_delay: [1, 30],
   min_on: [1, 120],
   min_off: [1, 120],
@@ -129,6 +132,7 @@ const CHOICES = {
   sun_use: SUN_USES,
   floors: ['superposes', 'decales'],
   meter_delay_mode: ['auto', 'man'],
+  reserve_mode: ['auto', 'man'],
   wh_mode: ['smart', 'auto', 'hc', 'force', 'off'],
   wh_time: ['auto', 'man', 'free'],
   wh_use: ['auto', 'morning', 'evening', 'both'],
@@ -196,6 +200,8 @@ export const emptyHouse = () => ({
   abs: { on: false, d1: '', h1: '10:00', d2: '', h2: '18:00', how: 'auto' },
   wh: { dev: '', name: WATER_NAME },
   tanks: [],
+  gauges: {},
+  plugs: [],
   colors: { today: '', tomorrow: '' }, // appareils qui donnent la couleur Tempo ou le jour EJP
   stops: {},
   meter: '',
@@ -269,6 +275,23 @@ function shape(raw) {
   const { pts: free, ...box } = shapeOf(pts);
   return free ? { ...box, pts: free } : box;
 }
+
+/** Mesures choisies à la main, sans le compteur général ni deux fois la même. */
+const ownGauges = (raw) => {
+  const used = new Set([raw.meter].filter(Boolean));
+  return Object.fromEntries(
+    Object.entries(raw.gauges ?? {})
+      .filter(([dev, gauge]) => {
+        if (!dev || dev.length > 200 || typeof gauge !== 'string' || !gauge || gauge.length > 200)
+          return false;
+        if (gauge === 'none') return true;
+        if (used.has(gauge)) return false;
+        used.add(gauge);
+        return true;
+      })
+      .slice(0, 100),
+  );
+};
 
 /** Ne garde que des valeurs connues et bornées : ce contenu vient du navigateur. */
 export function normalizeHouse(raw = {}) {
@@ -358,6 +381,9 @@ export function normalizeHouse(raw = {}) {
               rs: Boolean(item.rs),
               rsm: number(item.rsm, 1, 15, 1),
               rsn: number(item.rsn, 1, 5, 3),
+              // Fil pilote : qui règle la température (Thermopilote ou le radiateur), et l'ordre quand il ne chauffe pas.
+              by: oneOf(item.by, ['tp', 'rad'], 'tp'),
+              lo: oneOf(item.lo, ['off', 'frost', 'eco'], 'off'),
             }
           : {}),
       })),
@@ -396,6 +422,17 @@ export function normalizeHouse(raw = {}) {
         dev: text(tank.dev, 200),
         ...waterSettings(tank),
       })),
+    // Mesure de puissance donnée par un autre appareil : { [contacteur]: mesure, ou 'none' }. Une mesure ne sert qu'une
+    // fois : partagée, elle compterait la même puissance pour deux appareils.
+    gauges: ownGauges(raw),
+    // Appareils seulement mesurés, jamais commandés : un ordinateur, un frigo.
+    plugs: list(raw.plugs, 20)
+      .map((plug, i) => ({
+        id: /^pl\d{1,3}$/.test(plug?.id) ? plug.id : `pl${i + 1}`,
+        name: text(plug?.name, 24),
+        dev: text(plug?.dev, 200),
+      }))
+      .filter((plug, i, all) => all.findIndex((o) => o.id === plug.id) === i),
     // Arrêts forcés (maintenance) : { [contacteur]: depuis quand }.
     stops: Object.fromEntries(
       Object.entries(raw.stops ?? {})

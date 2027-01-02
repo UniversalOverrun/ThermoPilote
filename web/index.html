@@ -1436,17 +1436,48 @@
       // Liste avec recherche au clavier : on tape une partie du nom, de la pièce ou de l'état.
       const nameOf = (p) =>
         `<label class="f">Nom<input type="text" id="${p}" data-s="${p}" maxlength="24" value="${esc(get(p))}"></label>`;
+      // Mesures de puissance : chacune ne sert qu'une fois, sinon elle compterait double.
+      const gaugeOf = (dev) =>
+        S.gauges?.[dev] || D.choices.heater.find((c) => c.value === dev)?.auto;
+      const measured = (dev) => {
+        const g = gaugeOf(dev);
+        return Boolean(g && g !== 'none');
+      };
+      const listOf = (list, p = '') => {
+        // Un chauffe-eau s'allume ou s'éteint : ni fil pilote, ni thermostat.
+        if (list === 'switch') return D.choices.heater.filter((c) => !c.drive);
+        if (!['gauge', 'plug'].includes(list)) return D.choices[list];
+        const own = p.startsWith('gauges.') ? p.slice(7) : '',
+          mine = get(p),
+          used = new Set(
+            [
+              S.meter,
+              ...S.plugs.map((q) => q.dev),
+              ...[...S.items.filter((i) => i.k === 'heater'), S.wh, ...S.tanks]
+                .filter((i) => i.dev && i.dev !== own)
+                .map((i) => gaugeOf(i.dev)),
+            ].filter((g) => g && g !== mine),
+          ),
+          free = D.choices.meter.filter((c) => !p || !used.has(c.value));
+        return list === 'plug'
+          ? free
+          : [{ value: 'none', label: 'Aucune : puissance saisie à la main' }, ...free];
+      };
+      const gauge = (dev) =>
+        dev
+          ? `<label class="f">Mesure de puissance${pick('gauges.' + dev, 'gauge', 'Mesure de puissance')}</label>${measured(dev) ? '' : '<small>Aucune mesure : la consommation et les coûts sont estimés (≈) avec les watts saisis.</small>'}`
+          : '';
       const pick = (p, list, label) => {
         const v = get(p) || '',
-          c = D.choices[list].find((c) => c.value === v);
-        return `<span class="combo"><input type="text" id="${p}" data-pick="${list}" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="list:${p}" aria-label="${label}" autocomplete="off" spellcheck="false" placeholder="Taper pour chercher" value="${esc(c ? choiceText(c) : v && 'Introuvable : ' + v)}"><span class="list" role="listbox" id="list:${p}" hidden></span></span>`;
+          c = listOf(list).find((c) => c.value === v);
+        return `<span class="combo"><input type="text" id="${p}" data-pick="${list}" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="list:${p}" aria-label="${label}" autocomplete="off" spellcheck="false" placeholder="${list === 'gauge' ? 'Automatique' : 'Taper pour chercher'}" value="${esc(c ? choiceText(c) : v && 'Introuvable : ' + v)}"><span class="list" role="listbox" id="list:${p}" hidden></span></span>`;
       };
       const combo = {
         open(input, query = '') {
           const box = input.nextElementSibling,
             v = get(input.id) || '',
             words = plain(query).split(/\s+/).filter(Boolean),
-            found = D.choices[input.dataset.pick].filter((c) => {
+            found = listOf(input.dataset.pick, input.id).filter((c) => {
               const t = plain(choiceText(c));
               return words.every((w) => t.includes(w));
             }),
@@ -1455,8 +1486,16 @@
             group = (l, a) =>
               a.length ? `<b role="presentation">${l}</b>${a.map(opt).join('')}` : '';
           box.innerHTML =
-            (words.length || !v ? '' : opt({ value: '', label: 'Aucun appareil' })) +
-            (input.dataset.pick === 'heater'
+            (words.length || !v
+              ? ''
+              : opt({
+                  value: '',
+                  label:
+                    input.dataset.pick === 'gauge'
+                      ? 'Automatique : le même appareil'
+                      : 'Aucun appareil',
+                })) +
+            (['heater', 'switch'].includes(input.dataset.pick)
               ? group(
                   'Avec mesure de puissance',
                   found.filter((c) => c.power),
@@ -1502,7 +1541,11 @@
         choose(input, value) {
           if (/^(rooms|items)/.test(input.id)) mark();
           done = true;
-          set(input.id, value);
+          if (input.id.startsWith('gauges.')) {
+            // « Automatique » : rien n'est gardé.
+            if (value) S.gauges[input.id.slice(7)] = value;
+            else delete S.gauges[input.id.slice(7)];
+          } else set(input.id, value);
           save();
           render();
         },
@@ -1573,19 +1616,39 @@
                 0,
                 9000,
               ) +
-              (i.pm !== 'man' && c && !c.power
-                ? '<small>Cet appareil ne donne pas sa puissance à Gladys : la valeur saisie sera utilisée.</small>'
+              (i.pm !== 'man' && i.dev && !measured(i.dev)
+                ? '<small>Aucune mesure : la valeur saisie sera utilisée, et la consommation est estimée (≈).</small>'
                 : ''))
         );
       };
+      // Fil pilote ou thermostat connecté, au lieu d'un simple contacteur.
+      const driveOf = (dev) => D.choices.heater.find((c) => c.value === dev)?.drive;
+      const drive = (i, p) => {
+        const kind = driveOf(i.dev);
+        if (kind === 'target')
+          return '<small>Thermostat connecté : Thermopilote lui envoie la température de la pièce, et la baisse à 5 °C quand il ne doit pas chauffer. Sa propre programmation doit être arrêtée.</small>';
+        if (kind !== 'pilot') return '';
+        return `${selc(p + 'by', 'Fil pilote : qui règle la température ?', [
+          ['tp', 'Thermopilote, avec le capteur de la pièce'],
+          ['rad', 'Le radiateur : Confort, Éco ou Hors-gel'],
+        ])}<small>${i.by === 'rad' ? 'Chaque température se règle sur le radiateur.' : 'Règle le Confort du radiateur 2 °C plus haut que la température voulue : sinon il s’arrête avant.'}</small>${selc(
+          p + 'lo',
+          'Quand il ne doit pas chauffer',
+          [
+            ['off', 'Arrêt'],
+            ['frost', 'Hors-gel'],
+            ['eco', 'Éco'],
+          ],
+        )}${i.lo === 'eco' ? '<small>En Éco, il peut encore chauffer : la puissance maximale est moins sûre.</small>' : ''}`;
+      };
       // Radiateur qui se met en défaut : couper puis remettre le courant.
       const rearm = (i, p) => {
-        if (!i.dev) return '';
+        if (!i.dev || driveOf(i.dev)) return '';
         const c = D.choices.heater.find((c) => c.value === i.dev),
           past = D.resets?.[i.dev],
           off = halted(i.dev);
-        if (c && !c.power)
-          return '<small>Réarmement automatique impossible : ce contacteur ne donne pas sa puissance.</small>';
+        if (i.dev && !measured(i.dev))
+          return '<small>Réarmement automatique impossible sans mesure de puissance. Une panne se voit quand même : la pièce ne se réchauffe pas.</small>';
         return `${chk(p + 'rs', 'Ce radiateur se met parfois en défaut : couper puis remettre le courant')}${
           i.rs
             ? `<small>Quand il est allumé sans rien consommer depuis 30 min et qu'il fait trop froid. Si les essais ne changent rien, tu reçois une alerte et Thermopilote attend le lendemain.</small>${num(p + 'rsm', 'Durée de la coupure', 'min', 1, 15)}${num(p + 'rsn', "Nombre d'essais avant l'alerte", 'essais', 1, 5)}`
@@ -1668,7 +1731,7 @@
             r = roomOf(i),
             p = 'items.' + x.i + '.',
             a = i.k === 'sensor' || i.k === 'heater';
-          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' || i.k === 'door' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + rearm(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
+          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' || i.k === 'door' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + drive(i, p) + rearm(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
         return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire un carré orange pour agrandir une pièce.</p><p>Touche un mur pour lire sa longueur, ou la changer.</p><p>Pour ajouter une pièce : « Pièce », puis trace un rectangle. Ou « Tracer », puis touche chaque coin : toutes les formes sont possibles.</p>';
       };
@@ -1875,6 +1938,8 @@
         const used = (r) => Boolean(D.use?.[r.id]);
         const list = [...S.rooms].sort((a, b) => used(b) - used(a));
         const k = list.findIndex((r) => r.id === id);
+        const plug = S.plugs.findIndex((q) => q.id === id);
+        if (plug >= 0) return SHADES[(list.length + 1 + S.tanks.length + plug) % SHADES.length];
         return SHADES[
           (k >= 0 ? k + 1 : id === 'wh' ? 0 : list.length + Number(id.slice(2)) - 1) % SHADES.length
         ];
@@ -2413,7 +2478,7 @@
           () => `${D.linked ? '' : link()}<div class="st"><h2>Dessine ta maison</h2><div class="sub">${S.levels.map((l, i) => btn('lv:' + i, esc(l), V.level === i)).join('')}${btn('addlv', 'Ajouter un niveau')}</div><div class="row"><label class="f">Nom du niveau<input id="levels.${V.level}" data-s="levels.${V.level}" value="${esc(S.levels[V.level])}" maxlength="40"></label>${S.levels.length > 1 && !S.rooms.some((r) => r.l === V.level) ? btn('dellv', 'Supprimer ce niveau') : ''}</div><div class="sub" role="group" aria-label="Outils">${TOOLS.map((t) => btn('tool:' + t[0], t[1], V.tool === t[0])).join('')}${btn('undo', 'Annuler')}${V.level ? btn('ghost', `Voir en dessous : ${esc(S.levels[V.level - 1])}`, V.ghost !== false) : ''}</div></div>
 <div class="two"><div class="st t"><svg id="plan" class="${V.tool}" viewBox="0 0 ${GW * U} ${GH * U}" tabindex="0" role="application" aria-label="Plan de la maison">${planSvg()}</svg>${traceBar()}${wallBar()}<small>1 grand carreau = 1 m. Bleu : frais, orange : chaud. ≈ : température estimée.</small></div><div class="side st" id="info">${info()}</div></div>`,
         appareils:
-          () => `<div class="st"><h2>Choisis les appareils de chaque pièce</h2><p>Seuls les appareils choisis ici sont utilisés. La mesure de puissance est reliée automatiquement quand elle vient du même contacteur.</p></div>${
+          () => `<div class="st"><h2>Choisis les appareils de chaque pièce</h2><p>Seuls les appareils choisis ici sont utilisés. La mesure de puissance est reliée automatiquement quand elle vient du même contacteur. Sinon, choisis l'appareil qui mesure.</p></div>${
             S.rooms.length
               ? `<ul>${S.rooms
                   .map(
@@ -2430,7 +2495,7 @@
                             )
                               .map((i) => {
                                 const q = S.items.indexOf(i);
-                                return `<div class="row" style="flex-wrap:nowrap">${pick('items.' + q + '.dev', t, 'Appareil de la pièce ' + esc(r.name))}<button type="button" class="b" data-a="rmi:${q}" aria-label="Retirer cet appareil">Retirer</button></div>`;
+                                return `<div class="row" style="flex-wrap:nowrap">${pick('items.' + q + '.dev', t, 'Appareil de la pièce ' + esc(r.name))}<button type="button" class="b" data-a="rmi:${q}" aria-label="Retirer cet appareil">Retirer</button></div>${t === 'heater' && first(i) ? gauge(i.dev) : ''}`;
                               })
                               .join(
                                 '',
@@ -2441,7 +2506,7 @@
                   .join('')}</ul>`
               : noRoom()
           }
- <div class="half"><div class="st"><label class="f">Chauffe-eau${pick('wh.dev', 'heater', 'Chauffe-eau')}</label>${S.tanks.length ? nameOf('wh.name') : ''}${S.tanks.map((t, k) => `<label class="f">${esc(t.name)}${pick(`tanks.${k}.dev`, 'heater', esc(t.name))}</label>${nameOf(`tanks.${k}.name`)}<div>${btn('rmtank:' + k, 'Retirer ce chauffe-eau')}</div>`).join('')}${S.wh.dev && S.tanks.length < 3 ? `<div>${btn('addtank', 'Ajouter un chauffe-eau')}</div>` : ''}${S.tanks.length ? "<small>Chacun a ses réglages dans l'onglet Réglages. Le premier passe avant les autres quand la puissance manque.</small>" : ''}</div><label class="f">Compteur général de la maison (facultatif)${pick('meter', 'meter', 'Compteur général')}</label></div>${D.linked ? `<div class="st"><h3>Accès à Gladys</h3><p>Relié${D.account?.name ? ' avec le compte de ' + esc(D.account.name) : ''}${D.account?.admin ? '. Ce compte est administrateur. La clé d’accès peut aussi être au nom d’un compte simple' : ''}.</p><div>${btn('unlink', "Couper l'accès")}</div></div>` : link()}`,
+ <div class="half"><div class="st"><label class="f">Chauffe-eau${pick('wh.dev', 'switch', 'Chauffe-eau')}</label>${gauge(S.wh.dev)}${S.tanks.length ? nameOf('wh.name') : ''}${S.tanks.map((t, k) => `<label class="f">${esc(t.name)}${pick(`tanks.${k}.dev`, 'switch', esc(t.name))}</label>${gauge(t.dev)}${nameOf(`tanks.${k}.name`)}<div>${btn('rmtank:' + k, 'Retirer ce chauffe-eau')}</div>`).join('')}${S.wh.dev && S.tanks.length < 3 ? `<div>${btn('addtank', 'Ajouter un chauffe-eau')}</div>` : ''}${S.tanks.length ? "<small>Chacun a ses réglages dans l'onglet Réglages. Le premier passe avant les autres quand la puissance manque.</small>" : ''}</div><label class="f">Compteur général de la maison (facultatif)${pick('meter', 'meter', 'Compteur général')}</label></div><div class="st"><h3>Appareils à mesurer seulement</h3><p>Une prise ou un disjoncteur qui mesure sa puissance : ordinateur, frigo, lave-linge. Thermopilote affiche sa puissance et sa consommation, et en tient compte. Il ne l'allume et ne l'éteint jamais.</p>${S.plugs.map((q, k) => `<div class="row">${nameOf(`plugs.${k}.name`)}<label class="f" style="flex:3 1 240px">Mesure de puissance${pick(`plugs.${k}.dev`, 'plug', 'Appareil à mesurer ' + (k + 1))}</label>${btn('rmplug:' + k, 'Retirer')}</div>`).join('')}${S.plugs.length < 20 ? `<div>${btn('addplug', 'Ajouter un appareil à mesurer')}</div>` : ''}</div>${D.linked ? `<div class="st"><h3>Accès à Gladys</h3><p>Relié${D.account?.name ? ' avec le compte de ' + esc(D.account.name) : ''}${D.account?.admin ? '. Ce compte est administrateur. La clé d’accès peut aussi être au nom d’un compte simple' : ''}.</p><div>${btn('unlink', "Couper l'accès")}</div></div>` : link()}`,
         energie: () => {
           const d = D.live?.decision;
           if (!d) return wait;
@@ -2469,15 +2534,24 @@
                 .filter((w) => w.dev)
                 .map((w) => ({ name: esc(w.name), color: shade(w.id), ...drawn(w) })),
               ...H.map((h) => ({ name: nm(h), color: shade(h.room), ...drawn(h) })),
+              ...S.plugs
+                .filter((q) => D.live.plugs?.[q.id])
+                .map((q) => ({
+                  name: esc(q.name || 'Appareil mesuré'),
+                  color: shade(q.id),
+                  w: D.live.plugs[q.id].power ?? 0,
+                  idle: D.live.plugs[q.id].power == null ? 'pas de mesure' : undefined,
+                })),
             ],
             sum = own.reduce((t, s) => t + s.w, 0),
-            now = P.meter ?? P.other + sum,
+            plugged = Object.values(D.live.plugs ?? {}).reduce((t, q) => t + (q.power ?? 0), 0),
+            now = P.meter ?? Math.max(0, P.other - plugged) + sum,
             rest = { name: 'Reste de la maison', color: '#8f9a9d', w: Math.max(0, now - sum) },
             // Compteur en retard sur les appareils : la barre garde la longueur de la grande valeur.
             fit = sum > now ? now / sum : 1,
             wide = Math.max(P.max, now),
             extra = P.total - now;
-          return `<div class="st"><h2>${P.meter == null ? '≈ ' : ''}${W(now)} sur ${W(P.max)}</h2><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas compté, et la marge est agrandie." : 'Ce que la maison consomme en ce moment, lu au compteur.'}</p><div class="bar" aria-hidden="true">${[rest, ...own].map((s) => `<i style="width:${((s.w * (s === rest ? 1 : fit)) / wide) * 100}%;background:${s.color}" title="${s.name} ${W(s.w)}"><span>${s.name}</span></i>`).join('')}</div><ul class="key">${[rest, ...own].map((s) => `<li><i style="background:${s.color}"></i><span>${s.name}</span><b>${s.w ? `${s.about ? '≈ ' : ''}${W(s.w)}` : (s.idle ?? W(0))}</b></li>`).join('')}</ul><ul class="calc"><li><span>Encore libre${P.max > P.limit ? `<br><small>Marge de sécurité de ${W(P.max - P.limit)} déjà retirée</small>` : ''}</span><b${P.over ? ' class="err"' : ''}>${P.over ? (now > P.max ? `dépassé de ${W(now - P.max)}` : 'rien') : P.late ? `≈ ${W(P.guess)}, à confirmer` : W(P.left)}</b></li>${D.live.decision.sun ? `<li><span>Courant en trop des panneaux</span><b>${W(Math.max(0, D.live.decision.sun.net))}</b></li>` : ''}<li><span>Réservé en plus<br><small>Démarrage ou pause d'un chauffage</small></span><b>${P.meter != null && extra >= 200 ? W(extra) : 'rien'}</b></li>${S.meter ? `<li><span>Retard du compteur<br><small>Attente avant d'allumer autre chose</small></span><b>${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ''}</b></li>` : ''}</ul></div>
+          return `<div class="st"><h2>${P.meter == null ? '≈ ' : ''}${W(now)} sur ${W(P.max)}</h2><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas mesuré. Thermopilote lui garde une place, sans pouvoir garantir la limite." : 'Ce que la maison consomme en ce moment, lu au compteur.'}</p><div class="bar" aria-hidden="true">${[rest, ...own].map((s) => `<i style="width:${((s.w * (s === rest ? 1 : fit)) / wide) * 100}%;background:${s.color}" title="${s.name} ${W(s.w)}"><span>${s.name}</span></i>`).join('')}</div><ul class="key">${[rest, ...own].map((s) => `<li><i style="background:${s.color}"></i><span>${s.name}</span><b>${s.w ? `${s.about ? '≈ ' : ''}${W(s.w)}` : (s.idle ?? W(0))}</b></li>`).join('')}</ul><ul class="calc"><li><span>Encore libre${P.max > P.limit ? `<br><small>${P.meter == null ? 'Marge et place gardée pour le reste de la maison' : 'Marge de sécurité'} : ${W(P.max - P.limit)}, déjà retirés</small>` : ''}</span><b${P.over ? ' class="err"' : ''}>${P.over ? (now > P.max ? `dépassé de ${W(now - P.max)}` : 'rien') : P.late ? `≈ ${W(P.guess)}, à confirmer` : W(P.left)}</b></li>${D.live.decision.sun ? `<li><span>Courant en trop des panneaux</span><b>${W(Math.max(0, D.live.decision.sun.net))}</b></li>` : ''}<li><span>Réservé en plus<br><small>Démarrage ou pause d'un chauffage</small></span><b>${P.meter != null && extra >= 200 ? W(extra) : 'rien'}</b></li>${S.meter ? `<li><span>Retard du compteur<br><small>Attente avant d'allumer autre chose</small></span><b>${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ''}</b></li>` : ''}</ul></div>
  ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>${esc(D.peak.name)}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul class="now">${d.waters.map((w) => `<li class="l"><span><span class="dot ${w.on ? 'on' : ''}"></span><b>${esc(w.name)}</b><small>${esc(w.why)}</small></span><small>${w.dev ? real(w) : 'Aucun appareil choisi'}</small></li>`).join('')}${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<small>${esc(h.state)}${h.usedBy.length && !h.forced ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small>
  <h3>En cas d'égalité</h3><p class="mut">Une pièce sans doute occupée passe d'abord, puis la plus loin de sa consigne. Une pièce vide mais bien plus froide (1,5 °C de plus) passe quand même devant. À égalité, cet ordre décide.</p><ul>${S.rooms
    .filter((r) => its(r, 'heater').length)
@@ -2492,13 +2566,19 @@
    .filter(([i]) => i.k === 'heater')
    .map(
      ([i, k]) =>
-       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')}${nth(i)} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}${first(i) ? rearm(i, 'items.' + k + '.') + halt(i.id, i.dev) : '<small>Même contacteur que le chauffage précédent.</small>'}</li>`,
+       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')}${nth(i)} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}${first(i) ? drive(i, 'items.' + k + '.') + rearm(i, 'items.' + k + '.') + halt(i.id, i.dev) : '<small>Même contacteur que le chauffage précédent.</small>'}</li>`,
    )
    .join('')}</ul>${d.waters
    .filter((w) => w.dev || w.id === 'wh')
    .map(
      (w) =>
        `<div class="side st"><p>${esc(w.name)} : <b>${W(w.power)}</b>${(w.id === 'wh' ? D.config : S.tanks.find((t) => t.id === w.id))?.wh_power_mode === 'auto' && D.learned.power[w.id] ? ', mesurés' : ''}${w.id === 'wh' && D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p>${w.dev ? `<h3>Consommation</h3>${useOf(w.id)}` : ''}${halt(w.id, w.dev)}</div>`,
+   )
+   .join('')}${S.plugs
+   .filter((q) => D.live.plugs?.[q.id])
+   .map(
+     (q) =>
+       `<div class="side st"><p>${esc(q.name || 'Appareil mesuré')} : <b>${D.live.plugs[q.id].power == null ? 'pas de mesure' : W(D.live.plugs[q.id].power)}</b>, mesuré seulement</p><h3>Consommation</h3>${useOf(q.id)}</div>`,
    )
    .join(
      '',
@@ -2923,7 +3003,7 @@
                 'Puissance',
                 `${W(conf('max_power'))} au maximum`,
                 () =>
-                  `${num('config.max_power', 'Puissance maximale', 'W', 500, 36000)}${num('config.margin', 'Marge de sécurité', 'W', 0, 5000)}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard', 'min', 1, 30) : `<small>Valeur utilisée : ${D.learned.delay} min</small>`}`,
+                  `${num('config.max_power', 'Puissance maximale', 'W', 500, 36000)}${num('config.margin', 'Marge de sécurité', 'W', 0, 5000)}${S.meter ? '' : `<b>Sans compteur général : puissance gardée pour le reste de la maison</b>${two('reserve_mode', 'Automatique', 'Manuel')}${conf('reserve_mode') === 'man' ? `${num('config.reserve', 'Puissance gardée', 'W', 0, 20000)}<small>Compte ce qui peut marcher en même temps : four, plaques, lave-linge, lumières. Plus la valeur est grande, moins ça risque de disjoncter.</small>` : `<small>Marge et place gardée : ${W(Math.max(conf('margin') * 2, 500))} en tout. Un four ou des plaques prennent plus : choisis « Manuel » pour leur garder une vraie place.</small>`}`}<b>Retard du compteur de la maison</b>${two('meter_delay_mode', 'Automatique', 'Manuel')}${conf('meter_delay_mode') === 'man' ? num('config.meter_delay', 'Retard', 'min', 1, 30) : `<small>Valeur utilisée : ${D.learned.delay} min</small>`}`,
               ],
               [
                 'sun',
@@ -3375,6 +3455,12 @@
           });
         },
         rmtank: (k) => S.tanks.splice(+k, 1),
+        addplug: () => {
+          if (S.plugs.length >= 20) return;
+          const n = Math.max(0, ...S.plugs.map((q) => +q.id.slice(2))) + 1;
+          S.plugs.push({ id: 'pl' + n, name: '', dev: '' });
+        },
+        rmplug: (k) => S.plugs.splice(+k, 1),
         cfg: (v) => saveCfg(...v.split(':')),
         say: (v) => {
           const [day, word] = v.split(':');

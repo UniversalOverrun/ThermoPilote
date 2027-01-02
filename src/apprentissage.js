@@ -34,7 +34,7 @@ export function trackPauses(memory, id, reading, now) {
     Object.assign(state, { heat: 0, zero: null });
     return false;
   }
-  if (reading.power === null) return true;
+  if (reading.power === null) return !reading.idle;
   if (reading.power >= 50) Object.assign(state, { heat: now, zero: null });
   // Une mesure d'avant l'allumage ne dit rien sur la pause.
   else if (reading.powerAt >= reading.changedAt)

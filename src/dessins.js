@@ -56,7 +56,7 @@ export function graphSvg(state, id, kind, narrow = false) {
     if (!(kind === 'courbe' ? all.temps : all.rows).length) return '';
     return drawHouseGraph(kind, { ...all, ranges, now, look, sign });
   }
-  const name = [{ id: 'wh', ...house.wh }, ...house.tanks, ...house.rooms].find(
+  const name = [{ id: 'wh', ...house.wh }, ...house.tanks, ...house.rooms, ...house.plugs].find(
     (r) => r.id === id,
   )?.name;
   const room = house.rooms.find((r) => r.id === id);

@@ -108,7 +108,10 @@ export function countUse(use, circuits, { ranges, now, watts, cost }) {
   for (const [key, c] of Object.entries(circuits)) {
     use.past[key] ??= { since: now, left: PAST, from: now };
     if (!before || now <= before || now - before > HOLD) continue;
-    const power = !c.on ? 0 : (c.power ?? c.items.reduce((s, id) => s + watts(id), 0));
+    const power =
+      !c.on || (c.power === null && c.idle)
+        ? 0
+        : (c.power ?? c.items.reduce((s, id) => s + watts(id), 0));
     if (power >= 1) add(use.days, key, before, now, power, ranges, cost);
     if (power >= HEATS)
       (use.spans ??= {})[key] = joinSpans([...(use.spans[key] ?? []), [before, now]], now);
@@ -218,6 +221,8 @@ export function useOf(use, circuits, ids, now) {
   };
   const noon = new Date(now).setHours(12, 0, 0, 0);
   const days = Array.from({ length: PAST }, (_, i) => of(noon - (PAST - 1 - i) * 24 * HOUR));
+  /** Sans puissance mesurée : calculé avec les watts saisis. */
+  const guessed = parts.some(([, , c]) => c.power === null);
   // Sans puissance mesurée, il n'y a rien à relire.
   const gaps = parts
     .filter(([, , c]) => c.power !== null)
@@ -238,6 +243,7 @@ export function useOf(use, circuits, ids, now) {
     const reading = waits(list);
     return {
       ...(reading ? { reading } : {}),
+      ...(guessed ? { about: true } : {}),
       hc: hc / 1000,
       hp: hp / 1000,
       kwh: (hc + hp) / 1000,
@@ -269,6 +275,6 @@ export function useOf(use, circuits, ids, now) {
     ),
     since: Math.min(...parts.map(([key]) => use.past[key]?.from ?? now)),
     reading: parts.some(([key]) => use.past[key]?.left > 0),
-    guessed: parts.some(([, , c]) => c.power === null),
+    guessed,
   };
 }

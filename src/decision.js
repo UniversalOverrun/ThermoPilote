@@ -22,6 +22,7 @@ import {
   dayClock,
   clock,
 } from './temps.js';
+import { EARLY, isSoft, orderOf } from './reglables.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { leakOf } from './portes.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
@@ -124,6 +125,10 @@ export function waterTurns({ house, config, learned = {} }, tanks) {
     return turn;
   });
 }
+
+/** Sans compteur général, le reste de la maison n'est pas mesuré : une place lui est gardée. */
+const blindMargin = (config) =>
+  config.reserve_mode === 'man' ? config.margin + config.reserve : Math.max(config.margin * 2, 500);
 
 const tankPowerOf = ({ id, config }, learned) =>
   (config.wh_power_mode === 'auto' && learned.power?.[id]) || config.wh_power;
@@ -702,8 +707,13 @@ export function decide(given) {
     balance: input.balance,
     now,
   });
-  const other = rest.keep;
-  const margin = meter === null ? Math.max(config.margin * 2, 500) : config.margin;
+  // Appareils seulement mesurés : le compteur général les voit déjà.
+  const plugs =
+    meter === null
+      ? Object.values(input.plugs ?? {}).reduce((sum, p) => sum + (p.power ?? 0), 0)
+      : 0;
+  const other = rest.keep + plugs;
+  const margin = meter === null ? blindMargin(config) : config.margin;
   // Appareil injoignable ou resté allumé sans mesure : sa puissance est considérée comme prise.
   const limit = config.max_power - margin;
   let left = limit - other - (water.needs && !water.sun ? water.power : 0);
@@ -811,14 +821,21 @@ export function decide(given) {
       } else rooms[room.id].why += `. Porte ouverte vers ${leak.to} : la chaleur s’en va`;
     }
     let lowTrust = false;
+    const sure = target; // pour un appareil qui se règle avec son propre capteur
     if (target !== null && temp.estimated && temp.confidence < 30 && target > room.t[4]) {
       target = room.t[4];
       lowTrust = true;
     }
     // Fenêtre ouverte : on garde seulement la protection contre le gel.
     if (airing && target !== null) target = Math.min(target, room.t[4]);
+    const mean = { target, lowTrust };
     for (const item of itemsOf(house, room, 'heater')) {
-      const gap = temp.t === null || target === null ? null : target - temp.t;
+      const soft = isSoft(readings[item.id], item);
+      const own = soft && mean.lowTrust;
+      target = own ? sure : mean.target;
+      if (own && airing) target = Math.min(target, room.t[4]);
+      lowTrust = mean.lowTrust && !soft;
+      const gap = own || temp.t === null || target === null ? null : target - temp.t;
       const key = item.dev || item.id;
       const same = circuitsToDecide.get(key);
       if (!same)
@@ -831,6 +848,7 @@ export function decide(given) {
           lowTrust,
           airing,
           stopped,
+          soft,
         });
       else {
         same.items.push(item);
@@ -847,7 +865,7 @@ export function decide(given) {
     const known = c.items.map((i) => virtual[i.id]).filter(Boolean);
     const before = known.sort((a, b) => b.since - a.since)[0] ?? { on: false, since: 0 };
     const age = (now - before.since) / MIN;
-    const blind = c.gap === null && c.target !== null;
+    const blind = c.gap === null && c.target !== null && !c.soft;
     const turn = before.on
       ? age < BLIND.on
       : !before.since || age >= Math.max(BLIND.off, config.min_off);
@@ -861,21 +879,26 @@ export function decide(given) {
       age,
       wants: blind
         ? turn
-        : c.gap !== null && c.gap > (before.on ? -config.hysteresis : config.hysteresis),
+        : c.soft
+          ? // Il se rallume seul : la place lui est gardée tant qu'il en est proche.
+            c.target !== null && (c.gap === null || c.gap > -EARLY)
+          : c.gap !== null && c.gap > (before.on ? -config.hysteresis : config.hysteresis),
     };
   });
 
   const waiting = heaters.some((h) => h.wants && !h.before.on);
+  /** Se règle seul, et déjà à température : il passe après ceux qui ont froid. */
+  const calm = (h) => h.soft && h.gap !== null && h.gap <= 0;
   const rank = (h) => {
     if (h.blind) return h.wants ? 0 : 4; // chauffe courte : elle ne doit pas attendre son tour sans fin
-    if (h.before.on && h.age < config.min_on && h.gap !== null && !h.airing) return 0; // durée minimale de marche
+    if (h.before.on && h.age < config.min_on && h.gap !== null && !h.airing && !calm(h)) return 0; // durée minimale de marche
     if (h.before.on && h.age >= config.max_on && waiting) return 3; // laisse son tour
     return h.wants ? 1 : 4;
   };
   const steps = (h) =>
     Math.round((h.gap ?? 0) * 2) +
     (h.rooms.some((r) => usedBy(r).length) ? OCCUPIED : 0) +
-    (h.before.on && h.wants ? KEEP : 0);
+    (h.before.on && h.wants && !calm(h) ? KEEP : 0);
   heaters.sort(
     (a, b) =>
       rank(a) - rank(b) ||
@@ -898,9 +921,13 @@ export function decide(given) {
   let used = 0;
   for (const h of heaters) {
     let on = false;
+    let rest = false;
     let state;
     const reading = readings[h.item.id];
-    const mustStay = h.before.on && h.age < config.min_on && h.gap !== null && !h.airing;
+    const heats =
+      reading?.on && (reading.power === null ? reading.idle === false : reading.power >= 50);
+    const mustStay =
+      h.before.on && h.age < config.min_on && h.gap !== null && !h.airing && !calm(h);
     const mustRest = !h.before.on && h.before.since > 0 && h.age < config.min_off;
     if (!h.item.dev) state = 'Aucun contacteur choisi';
     else if (h.forced)
@@ -908,21 +935,25 @@ export function decide(given) {
     else if (mode === 'Arrêt')
       state = config.summer ? 'Doit rester coupé : c’est l’été' : 'Arrêt demandé';
     else if (h.stopped) state = 'Arrêt choisi pour cette pièce';
-    else if (h.gap === null && !h.blind) state = 'Température inconnue';
+    else if (h.gap === null && !h.blind && !h.soft) state = 'Température inconnue';
     else if (h.blind && !h.wants)
       state = h.before.on ? 'Fin de la chauffe courte' : 'Pause entre deux chauffes courtes';
-    else if (!h.wants && !mustStay)
+    else if (!h.wants && !mustStay) {
       state = h.airing ? 'Fenêtre ouverte : chauffage en pause' : 'Assez chaud';
-    else if (mustRest) state = `Repos encore ${Math.ceil(config.min_off - h.age)} min`;
+      // Son thermostat attend déjà : inutile de changer sa température. S'il chauffe quand même, il est coupé.
+      on = rest = h.soft && !heats;
+    } else if (mustRest) state = `Repos encore ${Math.ceil(config.min_off - h.age)} min`;
     else if (h.power <= left - (h.before.on ? 0 : doubt)) {
       on = true;
       left -= h.power;
       used += h.power;
-      state = !h.wants
-        ? `Assez chaud, marche minimale encore ${Math.ceil(config.min_on - h.age)} min`
-        : config.control
-          ? 'Chauffage demandé'
-          : 'Devrait chauffer';
+      state = calm(h)
+        ? 'Assez chaud'
+        : !h.wants
+          ? `Assez chaud, marche minimale encore ${Math.ceil(config.min_on - h.age)} min`
+          : config.control
+            ? 'Chauffage demandé'
+            : 'Devrait chauffer';
     } else if (h.before.on) state = 'À couper : puissance dépassée';
     else
       state =
@@ -944,12 +975,30 @@ export function decide(given) {
           ? `${state} (température inconnue : ${BLIND.on} min par heure)`
           : state,
       power: h.power,
+      ...(reading?.drive
+        ? {
+            drive: reading.drive,
+            raw: reading.raw,
+            rest,
+            set: orderOf({
+              reading,
+              item: h.item,
+              room: h.room,
+              on,
+              stop: h.forced || h.stopped || mode === 'Arrêt',
+              target: h.target,
+            }),
+            modeDev: reading.modeDev ?? null,
+            fahrenheit: reading.fahrenheit ?? false,
+          }
+        : {}),
       target: h.target,
       unknown: h.blind,
       forced: h.forced,
       real: reading?.on ?? null,
-      realPower: reading?.power ?? null,
-      readAt: reading?.powerAt ?? null,
+      // Sans mesure, mais on sait qu'il ne chauffe pas en ce moment.
+      realPower: reading?.power ?? (reading?.on && reading.idle ? 0 : null),
+      readAt: reading?.power == null && reading?.idle ? now : (reading?.powerAt ?? null),
       changedAt: reading?.changedAt ?? null,
     });
   }

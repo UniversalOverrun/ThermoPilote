@@ -1,5 +1,6 @@
 // Commande réelle des contacteurs. Ce fichier décide quel ordre envoyer, et quand. Il part de l'état
 // lu dans Gladys, jamais d'un état supposé, et n'allume rien avant qu'un arrêt soit confirmé.
+import { isSet } from './reglables.js';
 import { tanksOf } from './reglages.js';
 import { HOUR, MIN } from './temps.js';
 
@@ -33,7 +34,12 @@ export function realStates({ house, readings, orders, virtual, now, resets = {} 
     if (!reading) continue;
     const want = pending(orders[item.dev], now);
     if (want !== null) states[item.id] = { on: want, since: orders[item.dev].first };
-    else if (reading.on !== null) states[item.id] = { on: reading.on, since: reading.changedAt };
+    else if (reading.on !== null)
+      // Une température changée n'est pas un nouvel allumage.
+      states[item.id] =
+        reading.drive && virtual[item.id]?.on === reading.on
+          ? virtual[item.id]
+          : { on: reading.on, since: reading.changedAt };
     // Courant coupé exprès pour réarmer le radiateur : il se rallume sans attendre l'arrêt minimal.
     if (resets[item.dev]?.back && reading.on === false) states[item.id] = { on: false, since: 0 };
   }
@@ -54,7 +60,12 @@ function circuits({ house, decision, orders, meter, config, now }) {
       name: h.rooms.map((id) => house.rooms.find((r) => r.id === id)?.name).join(' et '),
       want: h.on,
       real: h.real,
-      power: h.power,
+      power: h.rest ? 0 : h.power,
+      drive: h.drive,
+      raw: h.raw,
+      set: h.set ?? null,
+      modeDev: h.modeDev,
+      fahrenheit: h.fahrenheit,
       forced: forced(h.dev),
     }));
   const heating = heaters.some((h) => h.real || pending(orders[h.dev], now));
@@ -85,6 +96,9 @@ function circuits({ house, decision, orders, meter, config, now }) {
   );
 }
 
+/** Dans l'état demandé : marche ou arrêt, et le bon ordre ou la bonne température. */
+const like = (c, want, set) => c.real === want && isSet(c.raw, set);
+
 /**
  * Ordres à envoyer maintenant, arrêts d'abord. `orders` est gardé d'un passage à l'autre et modifié
  * sur place : { [contacteur]: { want, first, at, tries, ok, flips } }. `readAt` : heure de la lecture.
@@ -100,9 +114,9 @@ export function planOrders({ readAt, now, orders, ...input }) {
     const order = (orders[c.dev] ??= {});
     order.flips = (order.flips ?? []).filter((t) => now - t < HOUR);
     if (order.want === undefined || c.real === null) continue;
-    if (!order.ok && readAt > order.at && c.real === order.want)
+    if (!order.ok && readAt > order.at && like(c, order.want, order.set))
       Object.assign(order, { ok: true, tries: 0 });
-    else if (order.ok && c.real !== order.want) {
+    else if (order.ok && !like(c, order.want, order.set)) {
       // Quelqu'un, ou un autre automatisme, a changé le contacteur.
       order.flips.push(now);
       delete order.want;
@@ -116,24 +130,36 @@ export function planOrders({ readAt, now, orders, ...input }) {
     const order = orders[c.dev];
     const open = order.want !== undefined && !order.ok;
     if (c.want === null || c.real === null) return false;
-    if (c.real === c.want && !(open && order.want !== c.want)) return false;
-    return !(
-      open &&
-      order.want === c.want &&
-      now - order.at < (order.tries < TRIES ? RETRY : SLOW)
-    );
+    const same = order.want === c.want && (order.set ?? null) === (c.set ?? null);
+    if (like(c, c.want, c.set) && !(open && !same)) return false;
+    return !(open && same && now - order.at < (order.tries < TRIES ? RETRY : SLOW));
   };
   const give = (c) => {
     const order = orders[c.dev];
-    const again = order.want === c.want && !order.ok;
+    const again = order.want === c.want && (order.set ?? null) === (c.set ?? null) && !order.ok;
     Object.assign(order, {
       want: c.want,
+      ...(c.drive ? { set: c.set } : {}),
       ok: false,
       at: now,
       first: again ? order.first : now,
       tries: again ? order.tries + 1 : 1,
     });
-    send.push({ dev: c.dev, id: c.id, name: c.name, on: c.want, again });
+    send.push({
+      dev: c.dev,
+      id: c.id,
+      name: c.name,
+      on: c.want,
+      again,
+      ...(c.drive
+        ? {
+            drive: c.drive,
+            set: c.set,
+            fahrenheit: c.fahrenheit,
+            modeDev: c.want ? c.modeDev : null,
+          }
+        : {}),
+    });
   };
   for (const c of list) if (c.want === false && due(c)) give(c);
   const stopping = list.some((c) => c.want === false && c.real);

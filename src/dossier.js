@@ -161,7 +161,17 @@ export async function pour(file, mask = Object.assign((x) => x, { key: (k) => k 
   return out;
 }
 
-const DEVICES = new Set(['dev', 'ref', 'meter', 'sun', 'deal', 'colors', 'rates', 'stops']);
+const DEVICES = new Set([
+  'dev',
+  'ref',
+  'meter',
+  'sun',
+  'deal',
+  'colors',
+  'rates',
+  'stops',
+  'gauges',
+]);
 
 /** Ce qui change entre deux réglages, en texte : « Salon, t.0 : 19 → 20 ». */
 export function changesOf(a, b, path = '', out = []) {

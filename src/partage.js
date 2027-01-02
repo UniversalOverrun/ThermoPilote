@@ -161,6 +161,15 @@ export function keepKnown(house, known) {
     people: house.people.map((p) => ({ ...p, ref: check(p.ref, `Présence de ${p.name}`) })),
     meter: check(house.meter, 'Compteur général'),
     sun: check(house.sun, 'Panneaux solaires'),
+    plugs: house.plugs.map((p) => ({ ...p, dev: check(p.dev, p.name) })),
+    gauges: Object.fromEntries(
+      Object.entries(house.gauges).flatMap(([dev, gauge]) => {
+        if (!known.has(dev)) return [];
+        if (gauge === 'none') return [[dev, gauge]];
+        const found = check(gauge, 'Mesure de puissance');
+        return found ? [[dev, found]] : [];
+      }),
+    ),
     colors: pick(house.colors, 'Couleur du jour'),
     rates: pick(house.rates, 'Prix du kWh'),
   };
@@ -384,6 +393,9 @@ export const refsOf = (house) =>
     ...Object.values(house.colors),
     ...Object.values(house.rates),
     ...Object.keys(house.stops),
+    ...Object.keys(house.gauges),
+    ...Object.values(house.gauges).filter((gauge) => gauge !== 'none'),
+    ...house.plugs.map((p) => p.dev),
   ].filter(Boolean);
 
 /** Noms donnés par la personne, avec ce qui les remplace. */
@@ -394,6 +406,7 @@ export function namesIn(house, users = []) {
   };
   house.rooms.forEach((r, i) => add(r.name, `Pièce ${i + 1}`));
   house.people.forEach((p, i) => add(p.name, `Personne ${i + 1}`));
+  house.plugs.forEach((p, i) => add(p.name, `Appareil mesuré ${i + 1}`));
   users.forEach((u) => add(u.name, 'Une personne'));
   house.levels.forEach((l, i) => add(l, `Niveau ${i + 1}`));
   [house.wh, ...house.tanks].forEach((t, i) => add(t.name, `Chauffe-eau${i ? ` ${i + 1}` : ''}`));

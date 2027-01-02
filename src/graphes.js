@@ -25,7 +25,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const r1 = (v) => Math.round(v * 10) / 10;
 export const kwh = (v) => (v < 10 ? v.toFixed(1) : String(Math.round(v))).replace('.', ',');
 /** Un total, ou « … » tant que Gladys n'a pas donné tous ses jours. */
-export const amount = (part) => (part.reading ? '…' : kwh(part.kwh));
+export const amount = (part) =>
+  part.reading ? '…' : `${part.about && part.kwh >= 0.05 ? '≈ ' : ''}${kwh(part.kwh)}`;
 export const lasting = (hours) => {
   const minutes = Math.round(hours * 60);
   if (minutes < 60) return `${minutes} min`;
@@ -449,6 +450,7 @@ export const costOf = (list) => {
     : null;
 };
 const plus = (a, b) => ({
+  ...(a.about || b.about ? { about: true } : {}),
   cost: costOf([a, b]),
   hc: a.hc + b.hc,
   hp: a.hp + b.hp,
@@ -464,7 +466,7 @@ function gather(all) {
   return [
     ...rows.slice(0, SLOTS - 1),
     {
-      name: `${rest.length} autres pièces`,
+      name: `${rest.length} autres${rows.some((r) => r.plug) ? '' : ' pièces'}`,
       grey: true,
       use: rest.reduce((a, b) => ({
         today: plus(a.today, b.today),
@@ -539,8 +541,13 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
       .join('')}`;
   };
   const full = rows.some((r) => r.other); // toute la maison, ou seulement les appareils suivis
+  const watched = all.some((r) => r.plug);
   const sum = (get) => rows.reduce((total, r) => total + get(r.use), 0);
-  const total = (get) => (all.some((r) => get(r.use).reading) ? '…' : kwh(sum((u) => get(u).kwh)));
+  const rough = (get) => !full && all.some((r) => get(r.use).about && get(r.use).kwh >= 0.05);
+  const total = (get) =>
+    all.some((r) => get(r.use).reading)
+      ? '…'
+      : `${rough(get) ? '≈ ' : ''}${kwh(sum((u) => get(u).kwh))}`;
 
   if (kind === 'cadran') {
     // « Autre consommation » : plus foncé quand elle est plus forte. Rien tant qu'aucune demi-heure n'est comptée.
@@ -608,7 +615,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
             bold,
           ) + text(cx, cy + 25, 'kWh du jour', 18, soft, middle)
         : text(cx, cy - 2, `${total((u) => u.today)} kWh`, 34, strong, bold) +
-          text(cx, cy + 24, 'chauffage et eau', 17, soft, middle)
+          text(cx, cy + 24, watched ? 'appareils suivis' : 'chauffage et eau', 17, soft, middle)
     }${text(
       cx,
       cy + 54,
@@ -636,7 +643,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
         return svg;
       })
       .join('');
-    return `${open}${total > 0 ? '' : arc(cx, cy, 180, 0, 1, g.track, 62)}${parts}${text(cx, cy + 6, all.some((r) => r.use.week.reading) ? '…' : kwh(total), 64, strong, bold)}${text(cx, cy + 42, 'kWh sur 7 jours', 22, soft, middle)}${text(
+    return `${open}${total > 0 ? '' : arc(cx, cy, 180, 0, 1, g.track, 62)}${parts}${text(cx, cy + 6, all.some((r) => r.use.week.reading) ? '…' : `${rough((u) => u.week) ? '≈ ' : ''}${kwh(total)}`, 64, strong, bold)}${text(cx, cy + 42, 'kWh sur 7 jours', 22, soft, middle)}${text(
       cx,
       cy + 82,
       costs((u) => u.week),
@@ -644,7 +651,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
       strong,
       bold,
     )}${legend(
-      full ? 'Part de chacun' : 'Chauffage et eau, par pièce',
+      full ? 'Part de chacun' : watched ? 'Appareils suivis' : 'Chauffage et eau, par pièce',
       (r) => `${percent(r.use.week.kwh, total)} %`,
       560,
       (r) => cost(r.use.week.cost),
@@ -745,7 +752,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
     })
     .join('');
   return `${open}${bars}${legend(
-    full ? 'kWh sur 14 jours' : 'Chauffage et eau, 14 jours',
+    full ? 'kWh sur 14 jours' : `${watched ? 'Appareils suivis' : 'Chauffage et eau'}, 14 jours`,
     (r) => kwh(r.use.days.slice(-count).reduce((s, d) => s + d.kwh, 0)),
     630,
     (r) => cost(costOf(r.use.days.slice(-count))),
@@ -883,10 +890,10 @@ export function drawMonth(report, { look: lookName, sign }) {
       const y = top + step * (i + 0.5);
       const at = y + size * 0.36;
       const color = r.grey ? '#8f9a9d' : g.rooms[r.slot % SLOTS];
-      return `<rect x="36" y="${r1(y - 9)}" width="18" height="18" rx="5" fill="${color}"/>${text(66, at, r.name.length > 20 ? `${r.name.slice(0, 19)}…` : r.name, r1(size), plain)}<rect x="316" y="${r1(y - 7)}" width="170" height="14" rx="7" fill="${g.track}"/><rect x="316" y="${r1(y - 7)}" width="${Math.max(6, Math.round((170 * r.kwh) / most))}" height="14" rx="7" fill="${color}"/>${text(610, at, `${kwh(r.kwh)} kWh`, r1(size), strong, bold)}${text(716, at, money(r.cost, sign), r1(size), plain, right)}${change(r, W - 36, at, r1(size))}`;
+      return `<rect x="36" y="${r1(y - 9)}" width="18" height="18" rx="5" fill="${color}"/>${text(66, at, r.name.length > 20 ? `${r.name.slice(0, 19)}…` : r.name, r1(size), plain)}<rect x="316" y="${r1(y - 7)}" width="170" height="14" rx="7" fill="${g.track}"/><rect x="316" y="${r1(y - 7)}" width="${Math.max(6, Math.round((170 * r.kwh) / most))}" height="14" rx="7" fill="${color}"/>${text(610, at, `${amount(r)} kWh`, r1(size), strong, bold)}${text(716, at, money(r.cost, sign), r1(size), plain, right)}${change(r, W - 36, at, r1(size))}`;
     })
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Bilan du mois"><rect width="${W}" height="${H}" fill="${g.panel}"/>${text(36, 46, title, 26, plain, { weight: 700 })}${text(36, 104, `${kwh(total.kwh)} kWh${cost ? `, ${cost}` : ''}`, 46, strong, { weight: 700 })}${change(total, W - 36, 102, 38, true)}${gapOf(total) !== null ? text(W - 36, 46, sliding ? 'Face aux 30 jours d’avant, même froid' : `Face à ${spoken(before)}, autant de jours, même froid`, 20, soft, right) : ''}<path d="M36 128H${W - 36}" stroke="${g.track}" stroke-width="2"/>${list}${text(36, H - 20, monthNote(report), 20, soft)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Bilan du mois"><rect width="${W}" height="${H}" fill="${g.panel}"/>${text(36, 46, title, 26, plain, { weight: 700 })}${text(36, 104, `${amount(total)} kWh${cost ? `, ${cost}` : ''}`, 46, strong, { weight: 700 })}${change(total, W - 36, 102, 38, true)}${gapOf(total) !== null ? text(W - 36, 46, sliding ? 'Face aux 30 jours d’avant, même froid' : `Face à ${spoken(before)}, autant de jours, même froid`, 20, soft, right) : ''}<path d="M36 128H${W - 36}" stroke="${g.track}" stroke-width="2"/>${list}${text(36, H - 20, monthNote(report), 20, soft)}</svg>`;
 }
 
 /** Une année mois par mois, ou plusieurs côte à côte. `years` : voir `yearsOf`, la plus récente d'abord. */
@@ -899,8 +906,8 @@ export function drawYears(years, { look: lookName, sign }) {
   const bold = { weight: 700 };
   const colors = [g.rooms[0], g.rooms[1], '#8f9a9d', g.rooms[2]];
   const one = years.length === 1;
-  const say = ({ kwh: value, cost }) =>
-    `${kwh(value)} kWh${cost === null ? '' : `, ${money(cost, sign)}`}`;
+  const say = ({ kwh: value, cost, about }) =>
+    `${about ? '≈ ' : ''}${kwh(value)} kWh${cost === null ? '' : `, ${money(cost, sign)}`}`;
   const partial = (y) => (y.months < 12 ? ` (${y.months} mois)` : '');
   const head = one
     ? text(36, 46, `Année ${years[0].year}${partial(years[0])}`, 26, plain, bold) +
@@ -1007,7 +1014,16 @@ function otherUse(whole, uses) {
     const [hc, hp] = [less('hc'), less('hp')];
     const known = all.cost != null && own.every((u) => u.cost != null || u.kwh < 0.001);
     const reading = all.reading || own.some((u) => u.reading);
-    return { reading, hc, hp, kwh: hc + hp, hours: 0, cost: known ? less('cost') : null };
+    const about = own.some((u) => u.about && u.kwh >= 0.05);
+    return {
+      ...(about ? { about } : {}),
+      reading,
+      hc,
+      hp,
+      kwh: hc + hp,
+      hours: 0,
+      cost: known ? less('cost') : null,
+    };
   };
   return {
     today: rest((u) => u.today),
@@ -1036,6 +1052,16 @@ export function houseRows({ house, use, history, whole = null }) {
         use: use[t.id],
       })),
     ...rooms.filter((r) => use[r.id]).map((r) => ({ ...r, use: use[r.id] })),
+    // Appareils seulement mesurés : leurs couleurs suivent celles des pièces et des chauffe-eau.
+    ...(house.plugs ?? [])
+      .map((p, i) => ({
+        id: p.id,
+        name: p.name || 'Appareil mesuré',
+        slot: rooms.length + 1 + (house.tanks?.length ?? 0) + i,
+        plug: true,
+        use: use[p.id],
+      }))
+      .filter((p) => p.use),
   ];
   // Sans compteur général, ou pendant la lecture de son historique : les appareils suivis seulement.
   if (rows.length && whole && !whole.reading)

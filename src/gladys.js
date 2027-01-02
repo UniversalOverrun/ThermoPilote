@@ -91,12 +91,12 @@ export async function revokeKey(base, { key, session }, fetcher) {
   });
 }
 
-/** Allume ou éteint un contacteur. Gladys accepte l'ordre ; l'état lu ensuite le confirme. */
-export const switchTo = (base, key, selector, on, fetcher) =>
+/** Donne une valeur à un appareil : marche (1) ou arrêt (0), fil pilote, température. Gladys accepte l'ordre ; l'état lu ensuite le confirme. */
+export const sendValue = (base, key, selector, value, fetcher) =>
   call(base, `/api/v1/device_feature/${encodeURIComponent(selector)}/value`, {
     method: 'POST',
     headers: { Authorization: key },
-    body: { value: on ? 1 : 0 },
+    body: { value },
     fetcher,
   });
 

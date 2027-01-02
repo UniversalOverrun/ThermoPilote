@@ -1,5 +1,6 @@
 // Transforme la liste d'appareils de Gladys en lectures utiles. Lecture seule.
 import { isOwn } from './appareil.js';
+import { driveOf, orderText, readDrive } from './reglables.js';
 import { sunKind } from './soleil.js';
 import { HOUR, MIN } from './temps.js';
 
@@ -38,6 +39,10 @@ function describe(feature, entry, now) {
   if (feature.category === 'risk') return String(value);
   if (isPower(feature) || sunKind(feature))
     return `${Math.round(value * (entry.unit === 'kilowatt' ? 1000 : 1))} W`;
+  const drive = driveOf(feature);
+  if (drive === 'target' && entry.unit === 'fahrenheit')
+    return orderText(drive, ((value - 32) * 5) / 9);
+  if (drive) return orderText(drive, value);
   if (isSwitch(feature)) return value === 1 ? 'allumé' : 'éteint';
   if (feature.category === 'opening-sensor') return value === 0 ? 'ouvert' : 'fermé';
   return value === 1 ? 'actif' : 'inactif';
@@ -61,8 +66,11 @@ function healthOf(device) {
   };
 }
 
-/** Index des fonctionnalités par sélecteur, et listes proposées dans l'interface. */
-export function indexDevices(devices, now = Date.now()) {
+/**
+ * Index des fonctionnalités par sélecteur, et listes proposées dans l'interface. `gauges` : mesure de puissance choisie
+ * à la main pour un contacteur, dans un autre appareil, ou `none`.
+ */
+export function indexDevices(devices, now = Date.now(), gauges = {}) {
   const features = {};
   const choices = {
     sensor: [],
@@ -103,10 +111,23 @@ export function indexDevices(devices, now = Date.now()) {
         ...(isTemperature(feature) ? { health: healthOf(device) } : {}),
         // Le contacteur est relié à la mesure de puissance du même appareil, si elle est unique.
         power:
-          isSwitch(feature) && power && device.features.filter(isPower).length === 1
+          (isSwitch(feature) || driveOf(feature)) &&
+          power &&
+          device.features.filter(isPower).length === 1
             ? power.selector
             : null,
       };
+      const drive = driveOf(feature);
+      if (drive) {
+        const sister = (type) =>
+          device.features.find((f) => f.category === 'thermostat' && f.type === type);
+        Object.assign(entry, { drive, min: feature.min, max: feature.max });
+        if (drive === 'target') {
+          const mode = sister('mode');
+          entry.mode = mode && !mode.read_only ? mode.selector : null;
+          entry.state = sister('operating-state')?.selector ?? null;
+        }
+      }
       const sun = sunKind(feature);
       if (sun) {
         entry.sun = sun;
@@ -121,10 +142,11 @@ export function indexDevices(devices, now = Date.now()) {
         label,
         room: device.room?.name ?? '',
         power: Boolean(entry.power),
+        ...(drive ? { drive } : {}),
         now: describe(feature, entry, now),
       };
       if (isTemperature(feature)) choices.sensor.push(choice);
-      if (isSwitch(feature)) choices.heater.push(choice);
+      if (isSwitch(feature) || drive) choices.heater.push(choice);
       if (isPower(feature)) choices.meter.push(choice);
       if (isPresence(feature)) choices.presence.push(choice);
       if (isOpening(feature)) choices.window.push(choice);
@@ -132,6 +154,14 @@ export function indexDevices(devices, now = Date.now()) {
       if (sun) choices.sun.push({ ...choice, net: sun === 'net' });
       if (isPrice(feature)) choices.price.push(choice);
     }
+  }
+  for (const choice of choices.heater) {
+    const gauge = gauges[choice.value];
+    choice.auto = features[choice.value].power; // ce que la liaison automatique donne
+    if (!gauge) continue;
+    // Une mesure choisie mais absente de Gladys : mieux vaut aucune mesure que celle d'un autre appareil.
+    features[choice.value].power = gauge === 'none' || !features[gauge] ? null : gauge;
+    choice.power = Boolean(features[choice.value].power);
   }
   for (const list of Object.values(choices))
     list.sort((a, b) => a.label.localeCompare(b.label, 'fr'));
@@ -184,6 +214,22 @@ export function readHeater(index, selector) {
     changedAt: feature.since ?? feature.at,
     power: power === null ? null : power * factor,
     powerAt: measured?.at ?? 0,
+    ...(feature.drive ? readDrive(feature, index.features) : {}),
+  };
+}
+
+/** Appareil seulement mesuré : jamais commandé. */
+export function readPlug(index, selector) {
+  const feature = index.features[selector];
+  const value = feature ? finite(feature.value) : null;
+  return {
+    known: Boolean(feature),
+    label: feature?.label,
+    measure: selector,
+    on: true,
+    changedAt: 0,
+    power: value === null ? null : Math.max(0, value * (feature.unit === 'kilowatt' ? 1000 : 1)),
+    powerAt: feature?.at ?? 0,
   };
 }
 

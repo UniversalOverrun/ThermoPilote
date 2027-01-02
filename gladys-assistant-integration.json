@@ -219,6 +219,42 @@
       "max": 5000
     },
     {
+      "key": "reserve_mode",
+      "type": "select",
+      "label": {
+        "en": "Without a main meter: power kept for the rest of the home",
+        "fr": "Sans compteur général : puissance gardée pour le reste de la maison"
+      },
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic: twice the safety margin, 500 W at least",
+            "fr": "Automatique : deux fois la marge de sécurité, 500 W au moins"
+          }
+        },
+        {
+          "value": "man",
+          "label": {
+            "en": "Manual: the value below",
+            "fr": "Manuel : la valeur ci-dessous"
+          }
+        }
+      ]
+    },
+    {
+      "key": "reserve",
+      "type": "number",
+      "label": {
+        "en": "Power kept for the rest of the home, manual (W)",
+        "fr": "Puissance gardée pour le reste de la maison, en manuel (W)"
+      },
+      "default": 1500,
+      "min": 0,
+      "max": 20000
+    },
+    {
       "key": "meter_delay_mode",
       "type": "select",
       "label": {

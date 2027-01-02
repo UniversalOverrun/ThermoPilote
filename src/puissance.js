@@ -15,10 +15,18 @@ const UNSURE = 100; // W
 const upTo = (max) => ({ lo: 0, hi: Math.max(0, max) });
 
 /** Puissance possible d'un circuit : certaine, ou entre 0 et sa puissance habituelle. */
-export function circuitRange({ on, power, powerAt = 0, changedAt = 0, expected = 0 }) {
+export function circuitRange({
+  on,
+  power,
+  idle = false,
+  powerAt = 0,
+  changedAt = 0,
+  expected = 0,
+}) {
   const usual = Math.max(expected, power ?? 0);
   // Éteint : la dernière mesure est souvent celle d'avant l'arrêt.
   if (on === false) return power >= 50 ? upTo(power) : upTo(0);
+  if (power === null && idle) return upTo(0);
   if (on === null || power === null || powerAt < changedAt) return upTo(usual);
   // Allumé à 0 W : mesure en retard, ou courte pause du radiateur, qui peut repartir sans prévenir.
   if (power < 50) return upTo(usual);
@@ -111,6 +119,8 @@ export function learnDelay(memory, { circuits, meter, meterAt, now }) {
   if (meter === null) return;
   const last = (memory.last ??= {});
   const moved = circuits.filter((c) => {
+    // Une température changée n'allume pas forcément : rien à en apprendre.
+    if (c.drive) return false;
     const before = last[c.key];
     last[c.key] = c.changedAt;
     return before !== undefined && before !== c.changedAt && c.on !== null;
