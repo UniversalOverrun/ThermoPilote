@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.61] - 2027-01-02
+
 ### Added
 
 - Plan : pièces de toutes formes. « Tracer » pose les coins un par un ; « Changer la forme » tire les coins et les murs, ajoute
@@ -952,7 +954,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.60...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.61...HEAD
+[0.1.61]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.60...v0.1.61
 [0.1.60]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.59...v0.1.60
 [0.1.59]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.58...v0.1.59
 [0.1.58]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.57...v0.1.58
