@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.59] - 2027-01-02
+
 ### Added
 
 - Carte « Réglages » : les menus de la page Réglages de l'interface, modifiables depuis le tableau de bord. Un menu fixe par
@@ -873,7 +875,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.58...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.59...HEAD
+[0.1.59]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.58...v0.1.59
 [0.1.58]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.57...v0.1.58
 [0.1.57]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.56...v0.1.57
 [0.1.56]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.55...v0.1.56
