@@ -8,7 +8,7 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Changed
 
-- Présentation dans le catalogue de Gladys : elle dit en premier que Thermopilote n'envoie tes données à aucun serveur.
+- Présentation dans le catalogue de Gladys : tout est calculé en local, et tes données ne sont envoyées à aucun serveur.
 
 ## [0.1.64] - 2027-01-02
 
