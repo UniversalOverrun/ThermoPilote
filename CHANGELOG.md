@@ -6,6 +6,13 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Fixed
+
+- Absence prévue, pas encore commencée : « Prochaine chauffe de l'eau » donnait celle du retour, alors que l'eau chauffe aussi
+  avant le départ. La ligne s'appelle maintenant « Eau chaude pour le retour ».
+- Après « Envoyer » sur la carte Absence, la carte attend moins : le programme de la journée se calcule plus vite, et un calcul
+  devenu inutile s'arrête aussitôt.
+
 ## [0.1.61] - 2027-01-02
 
 ### Added

@@ -8,7 +8,7 @@ import { drawBig, drawProgramme } from '../src/dessin-programme.js';
 import { midnight, programme, programmeBySlices } from '../src/programme.js';
 import { drawPeopleDay } from '../src/dessin-personnes.js';
 import { fillDay, slotOf } from '../src/presence.js';
-import { clock } from '../src/temps.js';
+import { clock, inRanges } from '../src/temps.js';
 import { WIDGETS, imageOf } from '../src/widgets.js';
 import { at, config, entree, maison } from './aide.js';
 
@@ -377,4 +377,32 @@ test('longue absence : calcul court, le même par morceaux, et la commande garde
     assert.ok(turns >= 2, 'la main est rendue pendant le calcul');
     assert.deepEqual(plan, programme(away, []));
   }
+});
+
+test('un calcul devenu inutile s’arrête au lieu de retenir les cartes', async () => {
+  const abs = {
+    on: true,
+    d1: '2027-01-10',
+    h1: '09:30',
+    d2: '2027-02-05',
+    h2: '14:00',
+    how: 'auto',
+  };
+  const away = given({ house: { abs } });
+  assert.equal(await programmeBySlices(away, [], () => true), null);
+  assert.ok(await programmeBySlices(away, [], () => false));
+});
+
+test('les heures creuses se trouvent à la minute près, même au changement d’heure', () => {
+  const ranges = [
+    { from: 1375, to: 347 },
+    { from: 800, to: 1007 },
+  ];
+  // Fin mars et fin octobre : les deux changements d'heure, minute par minute.
+  for (const day of ['2027-03-27T12:00', '2027-10-30T12:00'])
+    for (let t = at(day) + 17e3; t < at(day) + 24 * HOUR; t += MIN) {
+      const date = new Date(t);
+      const m = date.getHours() * 60 + date.getMinutes();
+      assert.equal(inRanges(ranges, t), m >= 1375 || m < 347 || (m >= 800 && m < 1007));
+    }
 });

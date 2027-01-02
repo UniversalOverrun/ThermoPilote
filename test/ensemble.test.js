@@ -967,6 +967,8 @@ test('absence en cours : changer le retour garde le vrai départ', async () => {
     const content = await WIDGETS.absence.get({ snapshot }, {});
     content.components.forEach((c) => assert.doesNotMatch(JSON.stringify(c), /undefined/));
     assert.deepEqual(validateWidgetContent(content), []);
+    // Pas encore parti : l'eau chauffe aussi d'ici là, la ligne ne parle donc que du retour.
+    assert.doesNotMatch(JSON.stringify(content), /Prochaine chauffe de l’eau.*Changer les dates/);
     return content.components.find((c) => c.type === 'button');
   };
   const fields = (await form()).action.fields;

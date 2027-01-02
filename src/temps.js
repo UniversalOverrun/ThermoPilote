@@ -24,9 +24,19 @@ const hhmm = (m) =>
 export const formatRanges = (ranges) =>
   ranges.map(({ from, to }) => `${hhmm(from)}-${hhmm(to)}`).join(', ');
 
+// Chercher une plage passe les minutes une par une. L'heure locale ne change de règle qu'à un quart d'heure rond : elle est
+// lue une fois par quart d'heure, le reste se compte.
+const QUARTER = 15 * MIN;
+const seen = { from: NaN, minute: 0 };
 const minuteOfDay = (time) => {
-  const date = new Date(time);
-  return date.getHours() * 60 + date.getMinutes();
+  const at = Number(time);
+  const from = Math.floor(at / QUARTER) * QUARTER;
+  if (from !== seen.from) {
+    const date = new Date(from);
+    seen.from = from;
+    seen.minute = date.getHours() * 60 + date.getMinutes();
+  }
+  return seen.minute + Math.floor((at - from) / MIN);
 };
 
 export function inRanges(ranges, time) {
@@ -88,13 +98,11 @@ export function clock(time) {
   return `${pad(date.getHours())}h${pad(date.getMinutes())}`;
 }
 
+// Préparé une seule fois : le refaire à chaque date prenait un quart du calcul d'une absence.
+let days;
 export function dayClock(time) {
-  const day = new Date(time).toLocaleDateString('fr-FR', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-  return `${day} à ${clock(time)}`;
+  days ??= new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${days.format(new Date(time))} à ${clock(time)}`;
 }
 
 export function localTime(day, hour) {

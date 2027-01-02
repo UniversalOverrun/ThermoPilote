@@ -280,14 +280,15 @@ export function programme(given, rows) {
   return step.value;
 }
 const SLICE = 20; // ms : au-delà, la main est rendue à la commande et aux cartes
-/** Le même, en plusieurs morceaux : rien d'autre n'attend pendant ce calcul. */
-export async function programmeBySlices(given, rows) {
+/** Le même, en plusieurs morceaux : rien d'autre n'attend pendant ce calcul. `stale()` vrai : il ne sert plus, il s'arrête. */
+export async function programmeBySlices(given, rows, stale = () => false) {
   const steps = stepsOf(given, rows);
   for (let from = performance.now(); ;) {
     const step = steps.next();
     if (step.done) return step.value;
     if (performance.now() - from < SLICE) continue;
     await new Promise((resolve) => setImmediate(resolve));
+    if (stale()) return null;
     from = performance.now();
   }
 }

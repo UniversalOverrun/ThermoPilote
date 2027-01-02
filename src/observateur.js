@@ -1035,24 +1035,30 @@ export function createObserver({
       decision.waters.map((w) => w.on),
     ]);
     // Calculé à côté, par morceaux : ni la commande ni les cartes n'attendent. D'ici là, le précédent est donné.
-    if (key !== programmeNow.key && !preparing)
+    // Un réglage enregistré pendant ce calcul le rend inutile : il s'arrête, et le suivant part aussitôt. Gladys ne lit que
+    // deux cartes à la fois : celles qui l'attendent retiendraient toutes les autres.
+    if (key !== programmeNow.key && !preparing) {
+      const asked = rev;
+      const stale = () => rev !== asked;
       preparing = programmeBySlices(
         { ...given, house, config },
         archive.since(midnight(given.now) - HOUR),
+        stale,
       )
         .catch((e) => {
           log.warn(`Programme du jour non calculé : ${e.message}`);
           return null;
         })
         .then((value) => {
-          programmeNow = { key, value };
+          if (!stale()) programmeNow = { key, value };
           preparing = null;
         });
+    }
     return programmeNow.value;
   }
   /** Attend que le programme suive les derniers changements. */
   async function settled() {
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       programmeOf();
       if (!preparing) return;
       await preparing;

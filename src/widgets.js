@@ -1151,7 +1151,11 @@ function planned(s) {
                   ? []
                   : [
                       {
-                        label: T('Prochaine chauffe de l’eau', 'Next water heating'),
+                        // Pas encore parti : l'eau chauffe d'ici là comme d'habitude, et sa carte dit quand.
+                        label:
+                          phase.phase === 'before'
+                            ? T('Eau chaude pour le retour', 'Hot water for the return')
+                            : T('Prochaine chauffe de l’eau', 'Next water heating'),
                         value: s.live.decision.water.forced
                           ? T('Aucune, arrêt forcé', 'None, forced off')
                           : trip.waterAt
