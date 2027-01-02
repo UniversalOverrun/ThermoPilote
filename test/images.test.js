@@ -305,3 +305,37 @@ test('mise à jour toute seule, puis changement de page pendant un bouton : rien
   await cards.calm();
   assert.deepEqual(empty(), []);
 });
+
+test('une image refusée sans raison connue revient seule, même deux fois de suite', async () => {
+  await cards.open([['piece', { room: 'salon', view: 'etat', graph: 'thermostat' }]]);
+  await wait(2700);
+  await app.observer.setTemperature('salon', { how: 'normal' });
+  const plus = buttonsOf(cards.page[0]).find((b) => b.action.key === 'plus');
+  cards.refuse(2);
+  await cards.press(cards.page[0], plus);
+  await cards.calm();
+  assert.equal(cards.page[0].image, 'refusée');
+  await wait(7500);
+  await cards.calm();
+  assert.deepEqual(empty(), []);
+  // Revenue : plus rien n'est redemandé.
+  cards.asks();
+  await wait(3000);
+  assert.deepEqual(cards.asks(), []);
+});
+
+test('appuis très rapprochés sur − et + : chacun compte, à partir de la dernière température demandée', async () => {
+  await cards.open([['piece', { room: 'salon', view: 'etat', graph: 'thermostat' }]]);
+  const [minus, plus] = ['moins', 'plus'].map((k) =>
+    buttonsOf(cards.page[0]).find((b) => b.action.key === k),
+  );
+  await app.observer.setTemperature('salon', { how: 'normal' });
+  const now = () => app.observer.wantedNow('salon');
+  const start = now();
+  const press = (button) => cards.press(cards.page[0], button);
+  await Promise.all([press(minus), press(plus), press(minus)]);
+  assert.equal(now(), start - 0.5);
+  await Promise.all([press(plus), press(plus)]);
+  assert.equal(now(), start + 0.5);
+  assert.equal(app.observer.snapshot().live.decision.rooms.salon.hold.t, start + 0.5);
+});

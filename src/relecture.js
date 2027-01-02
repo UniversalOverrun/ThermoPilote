@@ -6,9 +6,11 @@
 const ROAD = 2500; // le temps que l'écran demande l'image, même de loin
 const BLUR = 100; // le temps que Gladys oublie vraiment ses cartes après notre réponse
 const SOON = 1000; // le temps que l'écran relise ce que Gladys vient d'oublier
+const TRIES = 3; // images redonnées de suite, sans jamais être demandées
 const AGAIN = 4000; // une carte oubliée est relue dans ce délai si elle est à l'écran
 
-export function createReadings(now = Date.now, most = 20) {
+/** `onLost(modèle)` : une image annoncée n'a jamais été demandée, la carte est à redonner. */
+export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
   const cards = new Map(); // carte et réglages → dernière lecture
   const forgets = new Map(); // modèle → heure du dernier oubli
   const asked = new Map(); // image → heure de la dernière demande
@@ -24,6 +26,19 @@ export function createReadings(now = Date.now, most = 20) {
   const lose = (c) => {
     if (c.image && onRoad(c)) lost.add(c.image);
     trim(lost, 100);
+  };
+  /**
+   * L'écran demande une nouvelle image aussitôt. Sinon Gladys l'a refusée, quelle qu'en soit la raison, et le cadre
+   * resterait vide jusqu'au prochain changement.
+   */
+  const watch = (card, image) => {
+    setTimeout(() => {
+      if (card.image !== image || card.busy || card.sure || asked.has(image)) return;
+      if ((card.missed ?? 0) >= TRIES) return;
+      card.missed = (card.missed ?? 0) + 1;
+      lost.add(image);
+      onLost(card.model);
+    }, ROAD + BLUR).unref?.();
   };
   return {
     /** Une lecture commence ; rend la fonction qui la finit, avec l'image annoncée et la durée de validité. */
@@ -50,6 +65,7 @@ export function createReadings(now = Date.now, most = 20) {
         Object.assign(card, { image, mark, end: now(), until: now() + ttl * 1000 });
         // Oubliée pendant cette lecture : si l'image est nouvelle, elle sera refusée.
         if (card.cut && !card.sure && image) lost.add(image);
+        if (image && !card.sure && !asked.has(image)) watch(card, image);
       };
     },
     /** Cette carte change pour une image déjà donnée : Gladys ne nous la redemandera pas, on ne saurait pas si elle arrive. */
@@ -64,6 +80,7 @@ export function createReadings(now = Date.now, most = 20) {
     served(image) {
       asked.delete(image);
       asked.set(image, now());
+      for (const card of cards.values()) if (card.image === image) card.missed = 0;
       lost.delete(image); // demandée juste avant l'oubli : elle arrive quand même
       trim(asked, 200);
     },
