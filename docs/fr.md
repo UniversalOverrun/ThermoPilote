@@ -420,6 +420,9 @@ Sous la carte **Consommation** d'une pièce :
 - **7 jours** et **30 jours** : une barre par jour, avec le total et le coût ;
 - **Aujourd'hui** : revient au jour même. La carte y revient aussi toute seule au bout d'une heure.
 
+Ce choix ne vaut que pour la carte où tu appuies : les autres gardent leur jour et leur image. C'est pareil pour la période
+d'un bilan.
+
 Les jours d'avant la mise à jour 0.1.61 ont leur consommation, mais pas toujours leurs heures de chauffe : la carte écrit alors
 « Heures de chauffe non gardées ».
 

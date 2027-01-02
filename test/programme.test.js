@@ -204,7 +204,7 @@ test('carte : choix de la carte Maison, image et boutons acceptés, l’ancienne
   assert.deepEqual(validateWidgetContent(today), []);
   assert.deepEqual(validateWidgetImage(await imageOf(today.components[0].key)), []);
   assert.deepEqual(key(today).params, { day: 1 });
-  await WIDGETS.maison.action(observer, 'jour', { day: 1 });
+  await WIDGETS.maison.action(observer, 'jour', { day: 1 }, undefined, { card: 'programme' });
   const tomorrow = await get();
   assert.deepEqual(validateWidgetContent(tomorrow), []);
   assert.notEqual(tomorrow.components[0].key, today.components[0].key);

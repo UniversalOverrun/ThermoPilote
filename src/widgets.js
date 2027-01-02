@@ -10,7 +10,16 @@ import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { monthBack } from './bilan.js';
 import { formFields, manualStart, menuAction, menuCard } from './menus.js';
-import { PAGE_VIEWS, dayButton, dayOf, pageAction, pageCard, sharp, viewOf } from './carte-page.js';
+import {
+  PAGE_VIEWS,
+  cardOf,
+  dayButton,
+  dayOf,
+  pageAction,
+  pageCard,
+  sharp,
+  viewOf,
+} from './carte-page.js';
 import { dayPages, drawFaces, drawPeopleDay, facePages } from './dessin-personnes.js';
 import { drawBig, drawProgramme } from './dessin-programme.js';
 import { drawHouse, roomFacts } from './vue.js';
@@ -205,6 +214,7 @@ const withLive = (get, plans) => async (observer, request) => {
   const fresh = observer.snapshot();
   if (!fresh.live) return inLines(pending(fresh));
   const s = steady(observer, fresh);
+  card = cardOf(request?.settings);
   const content = inLines(get(s, request, observer), s.house);
   if (stale(s))
     content.components.unshift({
@@ -227,36 +237,36 @@ const SOON = 5 * MIN;
 const LATER = 15 * MIN;
 const drawings = new Map(); // clé → { svg, png }
 const shown = new Map(); // nom → dernier dessin donné à Gladys
-let round = { card: '', turn: 0 };
-/** Lit une carte. `turn` change quand l'image d'avant a pu se perdre : elle est alors donnée sous une autre clé. */
-export const reading = (card, turn, get) => {
-  round = { card, turn };
-  return get();
+let card = ''; // la carte qu'on est en train de dessiner : chacune a ses images, l'une ne recharge pas l'autre
+let missing = () => false;
+/** `check(clé)` dit si une image a pu se perdre : elle est alors donnée sous une autre clé. */
+export const watchImages = (check) => {
+  missing = check;
 };
 export function picture(name, svg, { now: urgent, soon = null }, at, make = toPng) {
   const [must, may] = [JSON.stringify(urgent), JSON.stringify(soon)];
-  const { card, turn } = round;
-  const last = shown.get(`${card}|${name}`);
+  const own = `${card}|${name}`;
+  const last = shown.get(own);
+  const gone = last && missing(last.key);
   const age = last ? at - last.at : Infinity;
   const keep =
     last &&
-    last.turn === turn &&
+    !gone &&
     drawings.has(last.key) &&
     (last.svg === svg ||
       (last.must === must && age >= 0 && age < (last.may === may ? LATER : SOON)));
+  // Chaque nouvelle image a une clé jamais donnée : Gladys nous la demande donc, et on sait qu'elle est arrivée.
+  const turn = (last?.turn ?? -1) + (keep ? 0 : 1);
   const key = keep
     ? last.key
-    : `${name}-${createHash('sha256')
-        .update(turn ? `${turn}${svg}` : svg)
-        .digest('hex')
-        .slice(0, 16)}`;
+    : `${name}-${createHash('sha256').update(`${turn}${card}${svg}`).digest('hex').slice(0, 16)}`;
   // Même dessin sous une autre clé : l'image est déjà faite.
-  const same = last?.svg === svg ? drawings.get(last.key) : null;
+  const same = keep ? null : [...drawings.values()].find((d) => d.svg === svg);
   const drawing = drawings.get(key) ?? same ?? { svg, make };
-  if (!keep) shown.set(`${card}|${name}`, { key, svg, must, may, at, turn });
+  if (!keep) shown.set(own, { key, svg, must, may, at, turn });
   drawings.delete(key);
   drawings.set(key, drawing);
-  if (drawings.size > 100) drawings.delete(drawings.keys().next().value);
+  if (drawings.size > 150) drawings.delete(drawings.keys().next().value);
   return key;
 }
 /** L'image est faite avant d'annoncer sa clé : le cadre reste vide le moins longtemps possible. */
@@ -564,7 +574,7 @@ const hourly = (s, power, options) =>
 /** Période choisie avec les boutons du bilan. Oubliée au bout d'une heure : la carte revient à son réglage. */
 const YEARS = 4; // années comparées
 const periodOf = (observer, kind, now) => {
-  const { period, periodAt } = viewOf(observer);
+  const { period, periodAt } = viewOf(observer, card);
   const { months, years } = observer.periods();
   const asked = period && now - periodAt < HOUR ? period : kind;
   if (asked === 'mois') return localDay(new Date(now)).slice(0, 7);
@@ -999,7 +1009,7 @@ function people(s, observer, daily) {
     };
   const { look } = s.config;
   const pages = (daily ? dayPages : facePages)(all);
-  const page = (viewOf(observer).folk ?? 0) % pages;
+  const page = (viewOf(observer, card).folk ?? 0) % pages;
   const svg = (daily ? drawPeopleDay : drawFaces)(
     { people: all, now: s.now, next: s.programme?.people },
     { page, look },
@@ -1345,7 +1355,7 @@ const heated = (use) => (use.today.reading ? '…' : lasting(use.today.hours));
  * d'une heure, la carte revient alors à son dessin habituel.
  */
 const shownUse = (observer, id, use, now) => {
-  const { to, at } = viewOf(observer).uses?.[id] ?? {};
+  const { to, at } = viewOf(observer, card).uses?.[id] ?? {};
   if (!to || now - at >= HOUR) return null;
   return ['7', '30'].includes(to) || use.days.slice(0, -1).some((d) => d.day === to) ? to : null;
 };
@@ -2506,7 +2516,7 @@ const schedule = withLive(
           },
         ],
       };
-    const at = viewOf(observer);
+    const at = viewOf(observer, card);
     const day = dayOf(at, s.now);
     const { look } = s.config;
     const rows = plan.next[day];
@@ -2565,9 +2575,9 @@ export const WIDGETS = {
   maison: {
     get: (observer, request) =>
       (/^programme/.test(request?.settings?.card ?? '') ? schedule : house)(observer, request),
-    async action(observer, key, params) {
+    async action(observer, key, params, values, settings) {
       if (key === 'jour') {
-        pageAction(observer, key, params);
+        pageAction(observer, key, params, values, viewOf(observer, cardOf(settings)));
         return DONE;
       }
       if (observer.config.auto) throw new Error('Passe d’abord en gestion manuelle');
@@ -2577,14 +2587,18 @@ export const WIDGETS = {
   },
   energie: {
     get: energy,
-    async action(observer, key, params, values) {
+    async action(observer, key, params, values, settings) {
       if (key === 'marche') return T(cut(await observer.setStop(params.id, false), 200), 'Back on');
       if (/^bilan/.test(key)) {
         const period = String(values?.period ?? params?.period);
         const { months, years } = observer.periods();
         if (!['jours', 'annees', ...months, ...years].includes(period))
           throw new Error('Période inconnue');
-        Object.assign(viewOf(observer), { period, periodAt: observer.snapshot().now });
+        // Chaque carte garde sa période : changer l'une ne touche pas les autres.
+        Object.assign(viewOf(observer, cardOf(settings)), {
+          period,
+          periodAt: observer.snapshot().now,
+        });
         return DONE;
       }
       return waterAction(observer, key, params, values);
@@ -2592,12 +2606,12 @@ export const WIDGETS = {
   },
   absence: {
     get: absence,
-    async action(observer, key, params, values) {
+    async action(observer, key, params, values, settings) {
       const { abs } = observer.house;
       if (key === 'suivantes') {
         const page = Number(params?.page);
         if (!Number.isInteger(page) || page < 0) throw new Error('Choix inconnu');
-        viewOf(observer).folk = page;
+        viewOf(observer, cardOf(settings)).folk = page;
         return DONE;
       }
       if (/^p_\d+$/.test(key)) {
@@ -2633,7 +2647,7 @@ export const WIDGETS = {
   },
   piece: {
     get: room,
-    async action(observer, key, params, values) {
+    async action(observer, key, params, values, settings) {
       const { rooms, cards } = observer.house;
       if (USE_KEYS.test(key)) {
         const { use, now } = observer.snapshot();
@@ -2641,7 +2655,7 @@ export const WIDGETS = {
         const room = String(params?.room ?? '');
         if (!Object.hasOwn(use, room) || !/^(|7|30|\d{4}-\d\d-\d\d)$/.test(to))
           throw new Error('Jour inconnu');
-        const at = viewOf(observer);
+        const at = viewOf(observer, cardOf(settings));
         at.uses = { ...at.uses, [room]: { to, at: now } };
         return DONE;
       }

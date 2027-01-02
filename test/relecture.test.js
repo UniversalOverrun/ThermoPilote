@@ -2,53 +2,77 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createReadings } from '../src/relecture.js';
-import { imageOf, picture, reading } from '../src/widgets.js';
+import { imageOf, picture, watchImages } from '../src/widgets.js';
 
 const svg =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><rect width="4" height="4"/></svg>';
 
+const other = svg.replace('/></svg>', ' fill="red"/></svg>');
+
 test('carte oubliée pendant que son image est en route : nouvelle clé ; sinon la même, sans clignoter', async () => {
   let time = 1e6;
   const readings = createReadings(() => time);
-  const pull = (during = () => {}) => {
-    const done = readings.start('piece');
-    const key = reading('piece', readings.turn('piece'), () =>
-      picture('essai', svg, { now: 1 }, time),
-    );
+  watchImages(readings.missing);
+  const pull = (name, drawn = svg, during = () => {}) => {
+    const done = readings.start('piece', { settings: { room: name } });
+    const key = picture(name, drawn, { now: drawn }, time);
     during();
-    done();
+    done({ image: key });
     return key;
   };
-  const first = pull();
+  const first = pull('salon');
+  const next = pull('conso');
   time += 60e3;
   readings.forgotten('piece');
-  assert.equal(pull(), first); // l'image était arrivée depuis longtemps
-  time += 300;
+  assert.equal(pull('salon'), first); // l'image était arrivée depuis longtemps
+  assert.equal(pull('conso'), next);
+  // Plusieurs boutons de suite : la carte touchée change, l'autre garde son image.
+  for (const drawn of [other, svg, other]) {
+    time += 900;
+    readings.forgotten('piece');
+    time += 300;
+    pull('salon', drawn);
+    assert.equal(pull('conso'), next);
+  }
+  // Image nouvelle, pas encore demandée, puis oubliée : elle sera refusée, la suivante a une autre clé.
   assert.ok(readings.recent('piece'));
+  const before = pull('salon', svg);
+  time += 300;
   readings.forgotten('piece');
-  const second = pull();
-  assert.notEqual(second, first);
+  const second = pull('salon', svg);
+  assert.notEqual(second, before);
   assert.ok(await imageOf(second));
+  assert.equal(pull('conso'), next);
+  // Déjà demandée à Thermopilote : elle arrive, la clé reste.
+  readings.served(second);
+  readings.forgotten('piece');
+  time += 300;
+  assert.equal(pull('salon', svg), second);
+  // Oubliée pendant la lecture d'une image nouvelle.
   time += 60e3;
-  assert.equal(pull(), second);
-  // Oubliée pendant la lecture elle-même.
-  time += 60e3;
-  assert.equal(
-    pull(() => readings.forgotten('piece')),
-    second,
-  );
-  time += 60e3;
-  assert.notEqual(pull(), second);
+  const during = pull('salon', other, () => readings.forgotten('piece'));
+  assert.notEqual(pull('salon', other), during);
   // Lue juste après notre réponse, avant que Gladys n'oublie, puis relue aussitôt : autre clé, une seule fois.
   time += 60e3;
   readings.forgotten('piece');
   time += 20;
-  const early = pull();
+  const early = pull('salon', svg);
   time += 300;
-  const again = pull();
+  const again = pull('salon', svg);
   assert.notEqual(again, early);
   time += 300;
-  assert.equal(pull(), again);
-  // Les autres cartes ne sont pas touchées.
-  assert.equal(readings.turn('maison'), 0);
+  assert.equal(pull('salon', svg), again);
+});
+
+test('30 lectures par minute au plus : les demandes d’actualisation laissent la place aux boutons', () => {
+  let time = 1e6;
+  const readings = createReadings(() => time);
+  assert.equal(readings.alive('piece'), null);
+  for (let i = 0; i < 18; i += 1) readings.start('piece', { settings: { i: i % 6 } })({ ttl: 60 });
+  assert.equal(readings.alive('piece').length, 6);
+  assert.equal(readings.room(2), true);
+  assert.equal(readings.room(6), false);
+  time += 61e3;
+  assert.equal(readings.alive('piece').length, 0);
+  assert.equal(readings.room(6), true);
 });

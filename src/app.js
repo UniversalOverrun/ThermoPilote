@@ -6,7 +6,7 @@ import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
 import { createWeb } from './web.js';
 import { createReadings } from './relecture.js';
-import { VIEWS, WIDGETS, imageOf, moodOf, reading } from './widgets.js';
+import { VIEWS, WIDGETS, imageOf, moodOf, watchImages } from './widgets.js';
 
 const manifest = JSON.parse(
   await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
@@ -26,6 +26,8 @@ const LABELS = Object.fromEntries(
 // Gladys accepte une demande d'actualisation par carte toutes les 10 secondes.
 const NUDGE = 10.5e3;
 const CALM = 500;
+const FULL = 3000;
+const PULLS = 20; // lectures par minute au-delà desquelles une actualisation attend
 
 export async function createApp({
   gladys,
@@ -37,6 +39,7 @@ export async function createApp({
   log: output = console,
   period = 30e3,
   pause = NUDGE,
+  pulls = PULLS,
 }) {
   let relayReady = false;
   const store = createStore(directory);
@@ -72,19 +75,31 @@ export async function createApp({
   });
   await new Promise((resolve, reject) => web.server.once('error', reject).listen(port, resolve));
 
-  const readings = createReadings();
+  const readings = createReadings(Date.now, pulls);
+  watchImages(readings.missing);
+  const draw = (key, request) => WIDGETS[key].get(observer, request ?? {});
+  const imageIn = (content) => content?.components?.find((c) => c.type === 'image')?.key;
   for (const [key, widget] of Object.entries(WIDGETS)) {
     gladys.onWidgetGet(key, async (request) => {
-      const done = readings.start(key);
+      const done = readings.start(key, request);
+      let content = null;
       try {
-        return await reading(key, readings.turn(key), () => widget.get(observer, request ?? {}));
+        content = await draw(key, request);
+        if (readings.again(key, request, imageIn(content))) content = await draw(key, request);
+        return content;
       } finally {
-        done();
+        done({ image: imageIn(content), ttl: content?.ttl_seconds, mark: JSON.stringify(content) });
       }
     });
     if (widget.action) {
       gladys.onWidgetAction(key, async (action, params, extra) => {
-        const message = await widget.action(observer, action, params ?? {}, extra?.values);
+        const message = await widget.action(
+          observer,
+          action,
+          params ?? {},
+          extra?.values,
+          extra?.settings,
+        );
         readings.forgotten(key); // Gladys oublie les cartes de ce modèle dès cette réponse
         // Gladys relit déjà la carte touchée. Changer d'onglet ou de page ne regarde qu'elle : redessiner toutes
         // les autres retarderait son image.
@@ -96,27 +111,52 @@ export async function createApp({
   gladys.onWidgetGetImage(async (key) => {
     const image = await imageOf(key);
     if (!image) throw new Error('Image inconnue');
+    readings.served(key);
     return image;
   });
+  /** Une carte de ce modèle, à l'écran, montrerait-elle autre chose ? Sinon, la relire ne sert à rien. */
+  const differs = async (cards) => {
+    for (const { model, request, mark } of cards) {
+      const content = await draw(model, request).catch(() => null);
+      if (JSON.stringify(content) !== mark) return true;
+    }
+    return false;
+  };
   // Une demande trop proche de la précédente serait ignorée par Gladys et la carte garderait
   // l'ancien état : on la fait alors partir dès que Gladys peut l'accepter.
-  const nudges = new Map(); // carte → { at, timer }
+  const nudges = new Map(); // carte → { at, timer, busy, more }
   const nudge = (key, tries = 0) => {
-    const { at = -Infinity, timer } = nudges.get(key) ?? {};
-    if (timer) return;
-    // Une image est en route : on la laisse arriver, sans attendre toujours.
+    const own = nudges.get(key) ?? { at: -Infinity };
+    nudges.set(key, own);
+    if (own.busy) own.more = true;
+    if (own.timer || own.busy) return;
+    // Une image est en route : on la laisse arriver. Peu de lectures restent : on les garde pour les boutons.
+    // Sans attendre toujours.
+    const cards = readings.alive(key);
     const calm = readings.recent(key) && tries < 10 ? CALM : 0;
-    const wait = Math.max(calm, at + pause - Date.now());
+    const full = !readings.room(cards?.length ?? 1) && tries < 30 ? FULL : 0;
+    const wait = Math.max(calm, full, own.at + pause - Date.now());
     if (wait > 0) {
-      const later = setTimeout(() => {
-        nudges.set(key, { at });
-        nudge(key, calm ? tries + 1 : tries);
+      own.timer = setTimeout(() => {
+        own.timer = null;
+        nudge(key, calm || full ? tries + 1 : tries);
       }, wait);
-      nudges.set(key, { at, timer: later });
     } else if (gladys.connected) {
-      nudges.set(key, { at: Date.now() });
-      readings.forgotten(key);
-      gladys.requestWidgetRefresh(key);
+      own.busy = true;
+      (cards ? differs(cards) : Promise.resolve(true))
+        .then((yes) => {
+          if (!yes || !gladys.connected) return;
+          own.at = Date.now();
+          readings.forgotten(key);
+          gladys.requestWidgetRefresh(key);
+        })
+        .finally(() => {
+          own.busy = false;
+          if (own.more) {
+            own.more = false;
+            nudge(key);
+          }
+        });
     }
   };
   const refreshWidgets = (except) =>

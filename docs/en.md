@@ -362,6 +362,9 @@ Under the **energy use** card of a room:
 - **7 days** and **30 days**: one bar per day, with the total and the cost;
 - **Today**: back to today. The card also goes back by itself after an hour.
 
+This only applies to the card you press: the others keep their day and their picture. The period of a report works the same
+way.
+
 Days before the 0.1.61 update have their energy use, but not always their heating hours.
 
 ### Example: an energy page

@@ -15,7 +15,7 @@ import { createObserver } from '../src/observateur.js';
 import { createRelay } from '../relais.js';
 import { connection } from '../src/appareil.js';
 import { indexDevices } from '../src/lectures.js';
-import { WIDGETS } from '../src/widgets.js';
+import { WIDGETS, imageOf } from '../src/widgets.js';
 import { drawHouse, frameOf } from '../src/vue.js';
 import { dayClock, localDay } from '../src/temps.js';
 
@@ -152,6 +152,7 @@ before(async () => {
     log: silent,
     period: 1e9,
     pause: 200,
+    pulls: Infinity,
   });
   app.direct = `http://127.0.0.1:${port}`;
   await gladys.connect();
@@ -646,7 +647,9 @@ test('température changée depuis la carte et depuis l’interface', async () =
   const show = async (key) => {
     const { data: card } = await gladys.fake.widgetGet('piece', { settings: { room: 'salon' } });
     const { action } = buttons(card).find((b) => b.action.key === key);
-    const done = await gladys.fake.widgetAction('piece', key, action.params, {});
+    const done = await gladys.fake.widgetAction('piece', key, action.params, {
+      settings: { room: 'salon' },
+    });
     assert.equal(done.success, true);
     const { data: after } = await gladys.fake.widgetGet('piece', { settings: { room: 'salon' } });
     assert.deepEqual(validateWidgetContent(after.content ?? after), []);
@@ -1009,7 +1012,8 @@ test('carte Maison : quatre façons de nommer les pièces', async () => {
     const { data } = await gladys.fake.widgetGet('maison', { settings: { names } });
     const content = data.content ?? data;
     assert.deepEqual(validateWidgetContent(content), [], names);
-    const image = content.components.find((c) => c.type === 'image').key;
+    // Chaque carte a sa clé : on compare les images elles-mêmes.
+    const image = await imageOf(content.components.find((c) => c.type === 'image').key);
     texts[names] = { image, rows: content.components.find((c) => c.type === 'status').items };
     assert.doesNotMatch(JSON.stringify(texts[names].rows), /→/);
   }
@@ -1123,7 +1127,12 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   // Le chauffe-eau se règle sur sa carte, pas ici.
   assert.equal((await said('energie')).filter((c) => c.type === 'button').length, 0);
   const choose = (period) =>
-    gladys.fake.widgetAction('energie', 'bilan', {}, { values: { period } });
+    gladys.fake.widgetAction(
+      'energie',
+      'bilan',
+      {},
+      { values: { period }, settings: { graph: 'jours' } },
+    );
   assert.equal((await choose('annees')).success, true);
   assert.equal((await choose('1999-01')).success, false);
   const [pick, back] = (await said('energie', { graph: 'jours' })).filter(
@@ -1131,7 +1140,9 @@ test('carte Énergie : liste ou graphique de toute la maison, et alerte d’essa
   );
   assert.equal(pick.action.fields[0].default, 'annees');
   assert.equal(back.label.fr, '30 derniers jours');
-  await gladys.fake.widgetAction('energie', back.action.key, back.action.params);
+  await gladys.fake.widgetAction('energie', back.action.key, back.action.params, {
+    settings: { graph: 'jours' },
+  });
   assert.match(
     (await said('maison')).find((c) => c.type === 'value').value.fr,
     /^H\. (creuses|pleines)$/,

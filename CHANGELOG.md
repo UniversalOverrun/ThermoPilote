@@ -12,8 +12,16 @@ Les changements visibles de Thermopilote. Le format suit
   ou tout), par personne, pour toutes les habitudes, pour un chauffe-eau, ou pour toute la maison. Chaque choix dit ce qui
   est oublié et ce qui est gardé, demande confirmation, et s'annule pendant 7 jours.
 
+### Changed
+
+- Cartes : la période, le jour ou la page choisis avec un bouton ne valent que pour cette carte. Deux bilans, ou deux
+  consommations, peuvent donc montrer deux périodes. « Toute l'interface » étalée sur plusieurs cartes se suit toujours.
+
 ### Fixed
 
+- Cartes : un bouton rechargeait aussi l'image des autres cartes de la même sorte, qui pouvaient rester vides de longues
+  secondes, ou une minute après plusieurs appuis. Seule une image dont le dessin a changé est maintenant rechargée, et
+  Thermopilote ne fait plus relire des cartes où rien n'a changé.
 - Chauffe-eau : pendant les dix minutes après la coupure de son thermostat, sa carte annonçait une petite chauffe la nuit
   suivante. Elle donne maintenant toujours la même heure que « Programme du jour », et la fin de la chauffe passée n'est
   plus annoncée.

@@ -1,50 +1,92 @@
 // Gladys ne donne une image que si une carte encore en mémoire l'annonce. Quand elle oublie une carte (bouton, demande
 // d'actualisation) juste après l'avoir lue, l'image demandée par l'écran est refusée, et l'écran ne la redemande pas tant
-// que sa clé est la même : le cadre restait vide. Ici on suit ces lectures, pour attendre ou pour changer la clé.
+// que sa clé est la même : le cadre restait vide. Mais une clé qui change vide aussi le cadre, le temps de la nouvelle
+// image. Ici on suit donc chaque carte : seule l'image qui a pu se perdre change de clé, les autres restent à l'écran.
+// Gladys refuse aussi plus de 30 lectures par minute, et l'écran attend alors une minute : on garde de la place aux boutons.
 const ROAD = 2500; // le temps que l'écran demande l'image, même de loin
 const BLUR = 100; // le temps que Gladys oublie vraiment ses cartes après notre réponse
+const AGAIN = 4000; // une carte oubliée est relue dans ce délai si elle est à l'écran
 
-export function createReadings(now = Date.now) {
-  const cards = new Map(); // carte → { busy, from, end, turn, lost, redone }
-  const of = (key) => {
-    if (!cards.has(key))
-      cards.set(key, {
-        busy: 0,
-        from: -Infinity,
-        end: -Infinity,
-        turn: 0,
-        lost: -Infinity,
-        redone: true,
-      });
-    return cards.get(key);
+export function createReadings(now = Date.now, most = 20) {
+  const cards = new Map(); // carte et réglages → dernière lecture
+  const forgets = new Map(); // modèle → heure du dernier oubli
+  const asked = new Map(); // image → heure de la dernière demande
+  const lost = new Set(); // images à redonner sous une autre clé
+  let pulls = []; // heures des lectures de la dernière minute
+  const of = (model) => [...cards.values()].filter((c) => c.model === model);
+  const trim = (map, size) => {
+    while (map.size > size) map.delete(map.keys().next().value);
   };
-  const recent = (key) => of(key).busy > 0 || now() - of(key).end < ROAD;
+  /** L'image annoncée par cette lecture est peut-être encore en route. */
+  const onRoad = (c) =>
+    c.busy > 0 || (c.image && !c.sure && !(asked.get(c.image) >= c.from) && now() - c.end < ROAD);
+  const lose = (c) => {
+    if (c.image && onRoad(c)) lost.add(c.image);
+    trim(lost, 100);
+  };
   return {
-    /** Une lecture commence ; rend la fonction qui la finit. */
-    start(key) {
-      const card = of(key);
+    /** Une lecture commence ; rend la fonction qui la finit, avec l'image annoncée et la durée de validité. */
+    start(model, request) {
+      const id = `${model}|${JSON.stringify(request ?? {})}`;
+      const t = now();
+      const card = cards.get(id) ?? { model, request, busy: 0, end: -Infinity, until: -Infinity };
       // Lue juste avant que Gladys n'oublie, puis relue aussitôt : la première lecture était peut-être perdue.
-      const soon = card.from >= card.lost && card.from - card.lost < BLUR;
-      if (soon && now() - card.end < ROAD && !card.redone) {
-        card.turn += 1;
-        card.redone = true;
-      }
-      card.from = now();
-      card.busy += 1;
-      return () => {
+      if (card.early && !card.busy) lose(card);
+      const forgot = forgets.get(model) ?? -Infinity;
+      const early = t - forgot < BLUR && !card.early;
+      // Relue parce que Gladys vient de l'oublier : l'écran a déjà l'image d'avant.
+      const again = card.again >= t;
+      Object.assign(card, { early, from: t, busy: card.busy + 1, cut: false });
+      if (!early) card.again = 0;
+      cards.delete(id);
+      cards.set(id, card);
+      trim(cards, 60);
+      pulls.push(t);
+      return ({ image = null, ttl = 60, mark = null } = {}) => {
         card.busy -= 1;
-        card.end = now();
+        card.sure = again && image === card.image && !lost.has(image);
+        Object.assign(card, { image, mark, end: now(), until: now() + ttl * 1000 });
+        // Oubliée pendant cette lecture : si l'image est nouvelle, elle sera refusée.
+        if (card.cut && !card.sure && image) lost.add(image);
       };
     },
-    /** Une carte vient d'être lue : son image est peut-être encore en route. */
-    recent,
-    /** Gladys va oublier cette carte : si son image est en route, la prochaine aura une autre clé. */
-    forgotten(key) {
-      const card = of(key);
-      if (recent(key)) card.turn += 1;
-      card.lost = now();
-      card.redone = false;
+    /** Cette carte change pour une image déjà donnée : Gladys ne nous la redemandera pas, on ne saurait pas si elle arrive. */
+    again(model, request, image) {
+      const id = `${model}|${JSON.stringify(request ?? {})}`;
+      const card = cards.get(id);
+      if (!image || !card?.image || card.image === image || !asked.has(image)) return false;
+      lost.add(image);
+      return true;
     },
-    turn: (key) => of(key).turn,
+    /** Gladys demande cette image : elle arrive donc à l'écran. */
+    served(image) {
+      asked.delete(image);
+      asked.set(image, now());
+      trim(asked, 200);
+    },
+    /** Une carte vient d'être lue : son image est peut-être encore en route. */
+    recent: (model) => of(model).some(onRoad),
+    /** Gladys va oublier les cartes de ce modèle. */
+    forgotten(model) {
+      for (const card of of(model)) {
+        if (card.busy) card.cut = true;
+        else lose(card);
+        card.again = now() + AGAIN;
+        card.early = false;
+      }
+      forgets.set(model, now());
+    },
+    /** Cette image a pu se perdre. Une fois dite, elle est oubliée. */
+    missing: (image) => lost.delete(image),
+    /** Cartes de ce modèle que Gladys a encore en mémoire ; `null` si aucune n'a jamais été lue. */
+    alive: (model) => {
+      const all = of(model);
+      return all.length ? all.filter((c) => c.until > now()) : null;
+    },
+    /** Assez de place, dans la minute (`most`), pour relire `count` cartes de plus ? */
+    room(count) {
+      pulls = pulls.filter((t) => now() - t < 60e3);
+      return pulls.length + Math.min(count, most) <= most || pulls.length < most / 4;
+    },
   };
 }

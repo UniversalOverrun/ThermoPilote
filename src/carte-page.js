@@ -65,12 +65,18 @@ const START = {
   graph: 'cadran',
   part: '',
 };
-const views = new WeakMap(); // un même endroit pour toutes les cartes, jusqu'au prochain redémarrage
+const views = new WeakMap(); // jusqu'au prochain redémarrage
+/** Une carte de Gladys, d'après ses réglages : ce qu'on y choisit ne regarde qu'elle. */
+export const cardOf = (settings = {}) =>
+  JSON.stringify(Object.entries(settings).sort(([a], [b]) => (a < b ? -1 : 1)));
 /** Où en est la carte. `page` vide : le premier écran, ou celui de la partie ouverte. */
-export const viewOf = (house) => {
+/** Sans `card` : l'endroit commun aux cartes de « Toute l'interface », qui peuvent se suivre. */
+export const viewOf = (house, card = '') => {
   const key = house ?? START;
-  if (!views.has(key)) views.set(key, { ...START, page: null });
-  return views.get(key);
+  if (!views.has(key)) views.set(key, new Map());
+  const own = views.get(key);
+  if (!own.has(card)) own.set(card, { ...START, page: null });
+  return own.get(card);
 };
 
 /** Jour montré du programme. « Demain » revient seul à aujourd'hui au bout d'une heure. */
@@ -342,8 +348,7 @@ export const PAGE_VIEWS = [
   'suivantes',
 ];
 /** Boutons qui changent seulement ce que l'image montre. Rend false si la clé n'est pas d'ici. */
-export function pageAction(observer, key, params, values) {
-  const at = viewOf(observer);
+export function pageAction(observer, key, params, values, at = viewOf(observer)) {
   const { house, config } = observer;
   const check = (ok) => {
     if (!ok) throw new Error('Choix inconnu');
