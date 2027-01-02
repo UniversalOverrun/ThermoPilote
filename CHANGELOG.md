@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.63] - 2027-01-02
+
 ### Added
 
 - Onglet Apprentissage : recommencer un apprentissage. Par pièce (« J'ai déplacé le capteur », « J'ai changé le chauffage »
@@ -990,7 +992,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.62...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.63...HEAD
+[0.1.63]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.62...v0.1.63
 [0.1.62]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.61...v0.1.62
 [0.1.61]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.60...v0.1.61
 [0.1.60]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.59...v0.1.60
