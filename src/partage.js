@@ -216,7 +216,15 @@ export function readLines(raw, now) {
 const plus = (x) => (num(x) >= 0 ? x : undefined);
 const split = shape({ hc: plus, hp: plus }, ['hc', 'hp']);
 const dayUse = shape(
-  { hc: plus, hp: plus, min: plus, slots: map(plus, 48), paid: split, cost: split },
+  {
+    hc: plus,
+    hp: plus,
+    min: plus,
+    slots: map(plus, 48),
+    wh: map(plus, 48),
+    paid: split,
+    cost: split,
+  },
   ['hc', 'hp', 'min', 'slots'],
 );
 const useRead = (now) => {

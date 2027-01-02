@@ -107,16 +107,20 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName, sign, 
     const hand = past
       ? ''
       : `<path d="M${r1(cx + 160 * Math.cos(a))} ${r1(cy + 160 * Math.sin(a))}L${r1(cx + 232 * Math.cos(a))} ${r1(cy + 232 * Math.sin(a))}" stroke="${g.hand}" stroke-width="5" stroke-linecap="round"/>`;
-    return `${open}${ring}${cheap}${hours}${hand}${text(cx, cy + 6, amount(shown), 58, strong, bold)}${text(cx, cy + 40, past ? 'kWh' : 'kWh aujourd’hui', 20, soft, middle)}${text(cx, cy + 78, cost(shown.cost), 30, strong, bold)}${dial.some((m, i) => i > current && m >= 1) ? text(cx, 526, 'Trait fin après l’aiguille : hier', 20, soft, middle) : ''}${facts(
+    return `${open}${ring}${cheap}${hours}${hand}${text(cx, cy + 6, amount(shown), 58, strong, bold)}${text(cx, cy + 40, past ? 'kWh' : 'kWh aujourd’hui', 20, soft, middle)}${text(cx, cy + 78, cost(shown.cost), 30, strong, bold)}${
+      past && shown.kwh > 0 && !dial.some((m) => m >= 1)
+        ? text(cx, 526, 'Heures de chauffe non gardées', 20, soft, middle)
+        : dial.some((m, i) => i > current && m >= 1)
+          ? text(cx, 526, 'Trait fin après l’aiguille : hier', 20, soft, middle)
+          : ''
+    }${facts([
       [
-        [
-          past ? `Chauffe, ${dayName(day).toLowerCase()}` : 'Chauffe aujourd’hui',
-          shown.reading ? '…' : lasting(shown.hours),
-        ],
-        ['Heures creuses', `${amount({ ...shown, kwh: shown.hc })} kWh`, g.hc, cost(shown.costHc)],
-        ['Heures pleines', `${amount({ ...shown, kwh: shown.hp })} kWh`, g.hp, cost(shown.costHp)],
+        past ? `Chauffe, ${dayName(day).toLowerCase()}` : 'Chauffe aujourd’hui',
+        shown.reading ? '…' : lasting(shown.hours),
       ],
-    )}</svg>`;
+      ['Heures creuses', `${amount({ ...shown, kwh: shown.hc })} kWh`, g.hc, cost(shown.costHc)],
+      ['Heures pleines', `${amount({ ...shown, kwh: shown.hp })} kWh`, g.hp, cost(shown.costHp)],
+    ])}</svg>`;
   }
 
   if (kind === 'jours') {
@@ -474,6 +478,14 @@ function gather(all) {
   ];
 }
 
+/** « vers 19h30 », ou « hier vers 19h30 ». */
+const strongest = (watts, now) => {
+  const i = watts.indexOf(Math.max(...watts));
+  const date = new Date(now);
+  const before = i > date.getHours() * 2 + Math.floor(date.getMinutes() / 30);
+  return `${before ? 'hier ' : ''}vers ${Math.floor(i / 2)}h${i % 2 ? '30' : '00'}`;
+};
+
 /**
  * `rows` : [{ name, use }], le chauffe-eau d'abord puis les pièces, toujours dans le même ordre pour
  * que chacune garde sa couleur. `temps` : [{ name, points }] pour la courbe.
@@ -494,11 +506,15 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
   const bold = { anchor: 'middle', weight: 700 };
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(HOUSE_GRAPHS[kind])}"><rect width="${W}" height="${H}" fill="${g.panel}"/>`;
   const [cx, cy] = [270, 270];
+  const busy = kind === 'cadran' ? (rows.find((r) => r.other)?.use.watts ?? []) : [];
+  const peak = Math.max(0, ...busy);
   /** Colonne de droite : la couleur, le nom entier ou presque, et le chiffre. */
   const legend = (title, value, from = 560, price = () => '') => {
-    const step = Math.min(58, 424 / rows.length);
+    // Deux lignes en bas au lieu d'une : la liste remonte un peu.
+    const [tall, center] = peak ? [396, 274] : [424, 288];
+    const step = Math.min(58, tall / rows.length);
     const size = Math.min(25, step * 0.5);
-    const top = 288 - (step * rows.length) / 2;
+    const top = center - (step * rows.length) / 2;
     const room = Math.floor((W - 40 - from - 34 - 14) / (size * 0.58));
     return `${text(from, Math.max(34, top - 16), title, 20, soft)}${rows
       .map((r, i) => {
@@ -527,14 +543,28 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
   const total = (get) => (all.some((r) => get(r.use).reading) ? '…' : kwh(sum((u) => get(u).kwh)));
 
   if (kind === 'cadran') {
-    // Le compteur ne dit pas quand les autres appareils marchent : pas d'anneau pour eux.
-    const own = rows.filter((r) => !r.other);
+    // « Autre consommation » : plus foncé quand elle est plus forte. Rien tant qu'aucune demi-heure n'est comptée.
+    const own = rows.filter((r) => !r.other || peak);
     const pitch = Math.min(26, 118 / own.length);
     const wide = pitch - 3;
     let rings = '';
     own.forEach((r, n) => {
       const radius = 204 - n * pitch - wide / 2;
       rings += arc(cx, cy, radius, 0, 1, g.track, r1(wide));
+      if (r.other)
+        r.use.watts.forEach((w, i) => {
+          if (w >= 5)
+            rings += arc(
+              cx,
+              cy,
+              radius,
+              i / 48 - 0.0003,
+              (i + 1) / 48 + 0.0003,
+              plain,
+              r1(wide),
+              `opacity="${(0.08 + 0.92 * (w / peak) ** 1.2).toFixed(2)}"`,
+            );
+        });
       r.use.dial.forEach((minutes, i) => {
         if (minutes >= 1)
           rings += arc(
@@ -586,7 +616,7 @@ export function drawHouseGraph(kind, { rows: all, temps = [], ranges, now, look:
       24,
       strong,
       bold,
-    )}${text(W - 20, 526, 'Trait fin : heures creuses. Après l’aiguille : hier', 18, soft, { anchor: 'end' })}${legend(
+    )}${peak ? text(W - 20, 498, `Autre consommation : au plus fort ${strongest(busy, now)}`, 18, plain, { anchor: 'end' }) : ''}${text(W - 20, 526, 'Trait fin : heures creuses. Après l’aiguille : hier', 18, soft, { anchor: 'end' })}${legend(
       'Aujourd’hui, en kWh',
       (r) => amount(r.use.today),
       560,
@@ -984,6 +1014,9 @@ function otherUse(whole, uses) {
     week: rest((u) => u.week),
     month: rest((u) => u.month),
     days: whole.days.map(({ day }, i) => ({ day, ...rest((u) => u.days[i]) })),
+    watts: (whole.watts ?? []).map((w, i) =>
+      Math.max(0, w - uses.reduce((sum, u) => sum + (u.watts?.[i] ?? 0), 0)),
+    ),
     dial: [],
   };
 }

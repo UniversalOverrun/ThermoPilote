@@ -22,6 +22,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Consommation d'une pièce : boutons « Jour précédent », « Jour suivant », « 7 jours » et « 30 jours ». La carte revient seule
   à aujourd'hui au bout d'une heure.
 - Activités d'une pièce : Confort, Éco ou Nuit pour chaque plage horaire. Sans choix, rien ne change.
+- Cercle « Cadran 24 h par pièce » : un anneau « Autre consommation », plus foncé quand elle est plus forte, et l'heure où elle
+  l'est le plus. Il se remplit en 24 heures.
 - Habitudes de présence : la grille de toute la maison ou celle d'une seule personne, chacune avec sa couleur. Toucher une
   case donne son détail, et une légende explique les couleurs.
 

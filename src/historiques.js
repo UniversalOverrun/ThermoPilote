@@ -28,10 +28,13 @@ const both = (a = { hc: 0, hp: 0 }, b = { hc: 0, hp: 0 }) => ({ hc: a.hc + b.hc,
 function sum(a, b) {
   const slots = { ...a.slots };
   for (const [k, m] of Object.entries(b.slots)) slots[k] = Math.min(30, (slots[k] ?? 0) + m);
+  const wh = { ...a.wh };
+  for (const [k, e] of Object.entries(b.wh ?? {})) wh[k] = (wh[k] ?? 0) + e;
   return {
     ...both(a, b),
     min: a.min + b.min,
     slots,
+    wh,
     ...(a.paid || b.paid ? { paid: both(a.paid, b.paid), cost: both(a.cost, b.cost) } : {}),
   };
 }

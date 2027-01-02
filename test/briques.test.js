@@ -37,7 +37,15 @@ import {
   readSpans,
   useOf,
 } from '../src/consommation.js';
-import { GRAPHS, STATE_GRAPHS, drawGraph, drawState, drawStateGraph } from '../src/graphes.js';
+import {
+  GRAPHS,
+  STATE_GRAPHS,
+  drawGraph,
+  drawState,
+  drawStateGraph,
+  houseRows,
+  drawHouseGraph,
+} from '../src/graphes.js';
 import { LOOKS } from '../src/styles.js';
 import { findFaults } from '../src/defauts.js';
 import {
@@ -1179,4 +1187,41 @@ test('coût : prix de chaque heure, historique sans prix, prix corrigé ou chang
     [money(1.5), money(0.999), money(123.4), money(0.2, '£'), money(null)],
     ['1,50 €', '1,00 €', '123 €', '20 p', ''],
   );
+});
+
+test('autre consommation : puissance de chaque demi-heure et moment le plus fort', () => {
+  const noon = new Date('2027-01-15T12:00').getTime();
+  const [whole, own] = [emptyUse(), emptyUse()];
+  const count = (use, key, power, now) =>
+    countUse(
+      use,
+      { [key]: { on: true, power, items: [key] } },
+      {
+        ranges: [],
+        now,
+        watts: () => 0,
+        cost: () => null,
+      },
+    );
+  // 1000 W de chauffage toute la matinée ; 300 W d'autres appareils, 2000 W de 10h à 10h30.
+  for (let now = noon - 4 * 36e5; now <= noon; now += 5 * 6e4) {
+    const hour = (now - 1 - new Date(noon).setHours(0, 0, 0, 0)) / 36e5;
+    count(own, 'h', 1000, now);
+    count(whole, 'm', 1000 + (hour >= 10 && hour < 10.5 ? 2000 : 300), now);
+  }
+  const use = { a: useOf(own, { h: { power: 0, items: ['a'] } }, ['a'], noon) };
+  const house = { rooms: [{ id: 'a', name: 'Salon' }], wh: {} };
+  const { rows } = houseRows({
+    house,
+    use,
+    history: {},
+    whole: { ...useOf(whole, { m: { power: 0, items: ['m'] } }, ['m'], noon), reading: false },
+  });
+  const { watts } = rows.at(-1).use;
+  assert.deepEqual(
+    [18, 20, 21, 30].map((i) => Math.round(watts[i])),
+    [300, 2000, 300, 0],
+  );
+  const svg = drawHouseGraph('cadran', { rows, temps: [], ranges: [], now: noon });
+  assert.match(svg, /au plus fort vers 10h00/);
 });

@@ -2,7 +2,7 @@
 import { HOUR, MIN, inRanges, localDay } from './temps.js';
 
 export const KEPT = 35; // jours gardés
-const DETAILED = 8; // jours gardés demi-heure par demi-heure
+const POWERED = 3; // jours où l'énergie de chaque demi-heure est gardée
 const HOLD = 10 * MIN; // une mesure plus vieille ne dit plus rien
 const HEATS = 50; // W
 const PAUSE = 4 * MIN; // une pause plus courte (thermostat du radiateur) ne coupe pas la période
@@ -25,11 +25,12 @@ function add(days, key, from, to, power, ranges, cost = () => null) {
     const part = low(middle) ? 'hc' : 'hp';
     const energy = (power * (end - t)) / HOUR;
     day[part] += energy;
+    const slot = date.getHours() * 2 + Math.floor(date.getMinutes() / 30);
+    (day.wh ??= {})[slot] = (day.wh[slot] ?? 0) + energy;
     const price = cost(middle);
     if (price !== null) pay(day, part, energy, price);
     if (power >= HEATS) {
       const minutes = (end - t) / MIN;
-      const slot = date.getHours() * 2 + Math.floor(date.getMinutes() / 30);
       day.min += minutes;
       day.slots[slot] = Math.min(30, (day.slots[slot] ?? 0) + minutes);
     }
@@ -102,7 +103,7 @@ export function countUse(use, circuits, { ranges, now, watts, cost }) {
   const oldest = (days) => localDay(new Date(now - days * 24 * HOUR));
   for (const [day, list] of Object.entries(use.days)) {
     if (day < oldest(KEPT)) delete use.days[day];
-    else if (day < oldest(DETAILED)) for (const d of Object.values(list)) d.slots = {};
+    else if (day < oldest(POWERED)) for (const d of Object.values(list)) delete d.wh;
   }
   for (const [key, c] of Object.entries(circuits)) {
     use.past[key] ??= { since: now, left: PAST, from: now };
@@ -195,7 +196,7 @@ export function useOf(use, circuits, ids, now) {
   if (!parts.length) return null;
   const of = (time) => {
     const day = localDay(new Date(time));
-    const total = { day, hc: 0, hp: 0, min: 0, slots: {} };
+    const total = { day, hc: 0, hp: 0, min: 0, slots: {}, wh: {} };
     for (const k of ['paidHc', 'paidHp', 'costHc', 'costHp']) total[k] = 0;
     for (const [key, share] of parts) {
       const d = use.days[day]?.[key];
@@ -208,6 +209,8 @@ export function useOf(use, circuits, ids, now) {
       total.costHp += (d.cost?.hp ?? 0) * share;
       // Deux chauffages en même temps : la pièce chauffe, on ne compte pas deux fois le temps.
       total.min = Math.max(total.min, d.min);
+      for (const [slot, e] of Object.entries(d.wh ?? {}))
+        total.wh[slot] = (total.wh[slot] ?? 0) + e * share;
       for (const [slot, m] of Object.entries(d.slots))
         total.slots[slot] = Math.max(total.slots[slot] ?? 0, m);
     }
@@ -255,6 +258,11 @@ export function useOf(use, circuits, ids, now) {
     days: days.map((d) => ({ day: d.day, slots: d.slots, ...sum([d]) })),
     // Les 24 dernières heures sur un cadran : après l'heure actuelle, c'est hier.
     dial: Array.from({ length: 48 }, (_, i) => (i <= current ? today : yesterday).slots[i] ?? 0),
+    // Puissance moyenne de chaque demi-heure, sur les mêmes 24 heures.
+    watts: Array.from({ length: 48 }, (_, i) => {
+      const hours = i === current ? Math.max(5, date.getMinutes() % 30) / 60 : 0.5;
+      return ((i <= current ? today : yesterday).wh[i] ?? 0) / hours;
+    }),
     spans: joinSpans(
       parts.flatMap(([key]) => use.spans?.[key] ?? []),
       now,
