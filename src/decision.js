@@ -23,8 +23,8 @@ import {
   clock,
 } from './temps.js';
 import { EARLY, acModeOf, isSoft, orderOf, stopsByMode } from './reglables.js';
-import { LIGHTS, isFree, paceOf, refusesSwitch, startRate, typeOf } from './types.js';
-import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
+import { isFree, paceOf, refusesSwitch, startRate, typeOf } from './types.js';
+import { coolOf, holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { leakOf } from './portes.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
 import { cheapStart, storeHeat } from './avance.js';
@@ -41,6 +41,7 @@ import { DEFAULT_DELAY, houseRest } from './puissance.js';
 const KEEP = 3; // demi-degrés
 const REST = 500; // W gardés pour le reste de la maison
 const BLIND_REST = 1500; // W gardés pour lui quand aucun compteur ne le mesure
+const COOLS = 1.5; // °C par heure, pour une clim en froid, avant la mesure
 const COLD = 1.5; // °C sous la consigne : les chauffages passent avant un second chauffe-eau
 const LEAVES = 'Attend : la puissance va aux chauffages';
 const OCCUPIED = 3; // demi-degrés
@@ -94,6 +95,11 @@ const ratesOf = (house, learned = {}) => ({
   ...learned,
   ...Object.fromEntries(house.rooms.filter((r) => r.rm === 'man').map((r) => [r.id, r.rv])),
 });
+
+const NEAR_STOVE = 1; // °C sous la cible avant d'aider un poêle déjà allumé à côté
+/** Pièces réchauffées par un poêle allumé ailleurs. */
+export const warmedByStove = (house, burns) =>
+  new Set(house.items.filter((i) => i.ty === 'poele' && burns(i)).flatMap((i) => i.also ?? []));
 
 const LEVEL = { Confort: 0, Nuit: 1, Éco: 2, Absence: 3, 'Hors-gel': 4 };
 
@@ -206,12 +212,19 @@ function thermalHome({ house, config, temps, learned, outside }, goal = null) {
  * Chauffer avant l'arrivée : seuil de présence, prochaine arrivée et avance, avec le détail de
  * chaque pièce. L'interface montre ces mêmes valeurs.
  */
-export function anticipation({ house, config, habits, temps, rates, now }) {
+export function anticipation({ house, config, habits, temps, rates, now, cools = null }) {
   const level = LEVEL[backMode(config)];
   const threshold = house.probM === 'man' ? house.prob / 100 : 0.55;
   const rooms = house.rooms
     .filter((r) => usable(house, r).length && temps[r.id]?.t != null)
     .map((r) => {
+      // En été : le temps de rafraîchir, et seulement là où il y a une clim.
+      if (cools) {
+        const rate = cools[r.id] ?? 0;
+        const target = coolOf(r)[level];
+        const minutes = rate && Math.min(240, (Math.max(0, temps[r.id].t - target) / rate) * 60);
+        return { id: r.id, rate: rate || 1, learned: false, target, minutes };
+      }
       const rate = rates[r.id] ?? 1;
       const minutes = Math.min(240, (Math.max(0, r.t[level] - temps[r.id].t) / rate) * 60);
       return { id: r.id, rate, learned: rates[r.id] != null, target: r.t[level], minutes };
@@ -300,6 +313,7 @@ export function chooseMode({
   now,
   early = null,
   started = null,
+  cools = null,
 }) {
   // L'été passe avant tout, hors-gel compris : aucun chauffage ne doit s'allumer.
   if (config.summer)
@@ -324,7 +338,9 @@ export function chooseMode({
             : 'Personne n’est déclaré, la maison est considérée comme occupée',
         };
   }
-  const { arrival, lead, start } = anticipation({ house, config, habits, temps, rates, now });
+  const { arrival, lead, start } = anticipation({
+    ...{ house, config, habits, temps, rates, now, cools },
+  });
   if (early?.on)
     return {
       mode: arrivalMode(config, early.at),
@@ -553,11 +569,24 @@ export function decide(given) {
   // Plus tard, un départ prévu aura eu lieu.
   const phaseAt = (t) =>
     tripPhase(house.abs, trip, t, someone && !(now < trip?.from && t >= trip.from));
-  const ahead = anticipation({ ...input, rates: learned.rates });
+  // Vitesse de chaque clim quand elle refroidit : apprise, sinon ordinaire.
+  const cools = cooling
+    ? Object.fromEntries(
+        house.rooms
+          .filter((r) => usable(house, r).some((i) => clims.has(i.id)))
+          .map((r) => [r.id, learned.coolRates?.[r.id] ?? COOLS]),
+      )
+    : null;
+  const ahead = anticipation({ ...input, rates: learned.rates, cools });
   // Déjà parti pour ce retour : les prix ne le font plus attendre.
   const gone = goneFor(input.started?.home, ahead.arrival);
   const early =
-    gone || home || !config.auto || config.summer || ['away', 'restart'].includes(phase.phase)
+    gone ||
+    home ||
+    cooling ||
+    !config.auto ||
+    config.summer ||
+    ['away', 'restart'].includes(phase.phase)
       ? null
       : cheapReturn(input, ahead, price);
   const {
@@ -571,6 +600,7 @@ export function decide(given) {
     early,
     started: input.started?.home ?? null,
     rates: learned.rates,
+    cools,
   });
   // Le premier chauffe-eau garde la fin des heures creuses ; ceux qui ne peuvent pas chauffer avec lui
   // se placent avant.
@@ -873,6 +903,9 @@ export function decide(given) {
     ) {
       target += 1;
       rooms[room.id].why += '. 1 °C de plus avant la fin des heures creuses';
+    } else if (!held && own.cool && target !== null && own.mode === 'Confort' && rises) {
+      target -= 1;
+      rooms[room.id].why += '. 1 °C de moins avant la fin des heures creuses';
     }
     // Jour rouge ou pointe : un peu moins chaud, sans descendre sous la consigne d'absence.
     const saves =
@@ -964,6 +997,7 @@ export function decide(given) {
       }
     }
   }
+  const byStove = warmedByStove(house, (item) => readings[item.id]?.on);
   const heaters = [...circuitsToDecide.values()].map((circuit) => {
     const forced = Boolean(house.stops?.[circuit.items[0].dev]);
     const c = forced ? { ...circuit, gap: null, target: null, lowTrust: false } : circuit;
@@ -974,13 +1008,20 @@ export function decide(given) {
     const refused = refusesSwitch(c.items[0], readings[c.items[0].id]?.drive);
     // Chaleur encore en route : elle arrive seule, inutile de rallumer pour elle.
     const coming = !before.on && before.since > 0 && age < pace.wait ? pace.cut : 0;
-    const [starts, ends] = pace.band ?? [config.hysteresis + coming, config.hysteresis - pace.cut];
+    // Un poêle allumé à côté réchauffe déjà cette pièce : il passe d'abord.
+    const near = !c.cool && c.rooms.some((r) => byStove.has(r.id)) ? NEAR_STOVE : 0;
+    const [starts, ends] = pace.band ?? [
+      config.hysteresis + coming + near,
+      config.hysteresis - pace.cut,
+    ];
+    const sign = c.cool ? -1 : 1;
     const blind = c.gap === null && c.target !== null && !c.soft;
     const turn = before.on ? age < BLIND.on : !before.since || age >= Math.max(BLIND.off, pace.off);
     return {
       ...c,
       pace,
       refused,
+      bounds: c.target === null ? null : [c.target - sign * starts, c.target + sign * ends],
       forced,
       item: c.items[0],
       blind,
@@ -1051,11 +1092,12 @@ export function decide(given) {
     const lights = (input.lights?.[h.item.dev]?.list ?? []).filter(
       (t) => now - t < 24 * HOUR,
     ).length;
+    const most = h.item.stove?.most ?? 3;
     // Un poêle s'use à chaque allumage. Près du gel, il s'allume quand même.
     const enough =
       h.item.ty === 'poele' &&
       !h.before.on &&
-      lights >= LIGHTS &&
+      lights >= most &&
       h.target !== null &&
       h.target - (h.gap ?? 0) > h.room.t[4] + 1;
     if (!h.item.dev) state = 'Aucun contacteur choisi';
@@ -1078,7 +1120,7 @@ export function decide(given) {
       // Son thermostat attend déjà : inutile de changer sa température. S'il chauffe quand même, il est coupé.
       on = rest = h.soft && !heats && !stopsByMode(reading, h.item);
     } else if (mustRest) state = `Repos encore ${Math.ceil(h.pace.off - h.age)} min`;
-    else if (enough) state = `Déjà ${LIGHTS} allumages en 24 h : le poêle attend`;
+    else if (enough) state = `Déjà ${lights} allumages en 24 h : le poêle attend`;
     else if (h.pace.free || h.power <= left - (h.before.on ? 0 : doubt)) {
       on = true;
       left -= h.power;
@@ -1119,6 +1161,9 @@ export function decide(given) {
       cool: h.cool,
       free: h.pace.free,
       refused: h.refused,
+      water: h.item.ty === 'eau',
+      // Températures où il repartira et s'arrêtera.
+      bounds: h.bounds,
       ...(reading?.drive
         ? {
             drive: reading.drive,
@@ -1191,6 +1236,7 @@ export function decide(given) {
     },
     likely,
     cooling,
+    cools,
     heaters: result,
     leaks,
     power: {

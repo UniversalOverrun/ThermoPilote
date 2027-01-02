@@ -1,5 +1,5 @@
 // Cadran de thermostat : consigne, température mesurée, chauffage allumé ou éteint, et le mode en cours.
-import { SIGNS, flame, signs } from './symboles.js';
+import { FLAKE, SIGNS, flame, signs } from './symboles.js';
 import { lookOf } from './styles.js';
 
 const [W, H] = [960, 540];
@@ -11,7 +11,7 @@ const [START, SWEEP] = [0.335, 0.83]; // ouvert à droite, du bas vers le haut
 // Dessins au trait, dans un carré de 24.
 const ICONS = {
   Arrêt: 'M12 3v9M7.5 6a8 8 0 1 0 9 0',
-  'Hors-gel': 'M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5',
+  'Hors-gel': FLAKE,
   Absence:
     'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M17 8l5 5M22 8l-5 5',
   Éco: 'M20 4C10 3 5 9 5 18M20 4c1 9-4 14-13 13M4 21l1-3L15 9',
@@ -30,7 +30,8 @@ const at = (turn, radius = R) => {
   const a = (turn - 0.25) * 2 * Math.PI;
   return [r1(CX + radius * Math.cos(a)), r1(CY + radius * Math.sin(a))];
 };
-const turnOf = (t) => START + (SWEEP * (Math.min(HIGH, Math.max(LOW, t)) - LOW)) / (HIGH - LOW);
+const turnFor = (low, high) => (t) =>
+  START + (SWEEP * (Math.min(high, Math.max(low, t)) - low)) / (high - low);
 const arc = (from, to, color, width) =>
   to - from < 0.001
     ? ''
@@ -57,7 +58,10 @@ export function drawThermostat({
   const look = lookOf(lookName);
   const g = look.graph;
   const [strong, plain, soft] = look.ink;
-  const accent = state.on ? g.hp : g.hc;
+  // En été avec une clim : du bleu, et les températures vont plus haut.
+  const cool = Boolean(facts.cool);
+  const turnOf = cool ? turnFor(12, 34) : turnFor(LOW, HIGH);
+  const accent = state.on && !cool ? g.hp : g.hc;
   const stopped = mode === 'Arrêt' || target == null;
   const text = (x, y, value, size, color, { anchor = 'middle', weight = 400 } = {}) =>
     `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
@@ -136,9 +140,11 @@ export function drawThermostat({
   const [left, top, step] = [600, 42, 78];
   const modes = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel', 'Arrêt']
     .map((label, i) => {
+      // Rien à protéger du gel en été : la place reste vide, le reste ne bouge pas.
+      if (cool && label === 'Hors-gel') return '';
       const y = top + i * step;
       const active = label === mode;
-      return `${active ? `<rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="${accent}" opacity="0.22"/><rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="none" stroke="${accent}" stroke-width="3"/>` : ''}${icon(ICONS[label], left + 26, y + 15, 38, active ? strong : soft)}${text(left + 88, y + 47, label, 36, active ? strong : soft, { anchor: 'start', weight: active ? 700 : 400 })}`;
+      return `${active ? `<rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="${accent}" opacity="0.22"/><rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="none" stroke="${accent}" stroke-width="3"/>` : ''}${icon(cool && label === 'Confort' ? FLAKE : ICONS[label], left + 26, y + 15, 38, active ? strong : soft)}${text(left + 88, y + 47, label, 36, active ? strong : soft, { anchor: 'start', weight: active ? 700 : 400 })}`;
     })
     .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Thermostat : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${dial}${inside}${side}${corner}${modes}</svg>`;

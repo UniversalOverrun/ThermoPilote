@@ -925,7 +925,8 @@ test('carte Maison : le texte dit à quelle température le chauffage changera',
   const room = house.rooms.find((r) => r.id === 'chambre');
   const text = (t, real, hysteresis = 0.2, over = {}) => {
     const heater = { ids: ['h3'], room: 'chambre', rooms: ['chambre'], target: 17, on: real, real };
-    const heaters = [{ ...heater, state: 'Assez chaud', ...over }];
+    const bounds = [17 - hysteresis, 17 + hysteresis];
+    const heaters = [{ ...heater, bounds, state: 'Assez chaud', ...over }];
     const live = { temps: { chambre: { t } }, decision: { heaters }, faults: [], windows: {} };
     return roomState({ house, live, config: config({ hysteresis }) }, room).text;
   };

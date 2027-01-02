@@ -213,10 +213,20 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName, sign, 
  * Dernières 24 h d'un chauffage : quand il chauffe (colonnes), température, consigne et fenêtre.
  * Sans température (chauffe-eau), les colonnes et les heures creuses suffisent.
  */
-export function drawState({ name, points = [], marks = [], spans, ranges, now, look: lookName }) {
+export function drawState({
+  name,
+  points = [],
+  marks = [],
+  spans,
+  ranges,
+  now,
+  look: lookName,
+  cool = false,
+}) {
   const look = lookOf(lookName);
   const g = look.graph;
   const [strong, plain, soft] = look.ink;
+  const tone = cool ? g.hc : g.hp;
   const text = (x, y, value, size, color, anchor = 'start') =>
     `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
   const start = now - 24 * 3600e3;
@@ -242,8 +252,8 @@ export function drawState({ name, points = [], marks = [], spans, ranges, now, l
 
   let out = '';
   for (const [from, to] of spans) {
-    out += block(from, to, high, low - high, g.hp, `opacity="${water ? 1 : 0.3}"`);
-    if (!water) out += block(from, to, low + 8, 26, g.hp);
+    out += block(from, to, high, low - high, tone, `opacity="${water ? 1 : 0.3}"`);
+    if (!water) out += block(from, to, low + 8, 26, tone);
   }
   out = `<rect x="${left}" y="${water ? high : low + 8}" width="${right - left}" height="${water ? low - high : 26}" fill="${g.track}" opacity="0.6"/>${out}`;
   if (!water) {
@@ -286,7 +296,10 @@ export function drawState({ name, points = [], marks = [], spans, ranges, now, l
 
   const total = spans.reduce((s, [a, b]) => s + Math.max(0, b - Math.max(start, a)), 0) / 3600e3;
   const legend = [
-    [`<rect y="-18" width="22" height="22" rx="4" fill="${g.hp}"/>`, `Chauffe : ${lasting(total)}`],
+    [
+      `<rect y="-18" width="22" height="22" rx="4" fill="${tone}"/>`,
+      `${cool ? 'Clim' : 'Chauffe'} : ${lasting(total)}`,
+    ],
     ...(water
       ? [[`<rect y="-13" width="22" height="12" fill="${g.hc}"/>`, 'Heures creuses']]
       : [

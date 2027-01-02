@@ -225,6 +225,15 @@ function* nextOf(given, until) {
           target !== null && temp.t < target
             ? Math.min(target, warm)
             : Math.max(cool, target ?? -50),
+        // En été, la clim descend à sa vitesse ; sans elle, la pièce suit la température dehors.
+        ...(plan.cooling
+          ? {
+              t:
+                own.cool && target !== null && cool > target
+                  ? Math.max(target, temp.t - plan.cools[room.id] * hours)
+                  : cool,
+            }
+          : {}),
       };
     }
     for (const tank of plan.waters) {

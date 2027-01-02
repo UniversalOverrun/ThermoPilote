@@ -5,7 +5,7 @@ import { pieceOf } from './appareil.js';
 import { distance } from './usages.js';
 import { restartWhy } from './absence.js';
 import { SURPRISES, surpriseStart } from './imprevu.js';
-import { holdable, untilText } from './consigne.js';
+import { holdable, rangeOf, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { monthBack } from './bilan.js';
@@ -405,8 +405,9 @@ function heatState(s, { room, facts, heaters, forced }) {
   // Un contacteur partagé suit parfois une autre pièce : on ne donne alors pas de température.
   const h = heaters.find((x) => x.room === room.id && x.target != null);
   const known = h && facts.t != null && !h.unknown;
+  if (facts.cool) return coolState({ facts, heaters, h: known ? h : null });
   if (facts.heating) {
-    const stop = known ? h.target + s.config.hysteresis : null;
+    const stop = known ? h.bounds[1] : null;
     const ends = known && (!h.on || facts.t >= stop - 0.05);
     const text = h?.unknown
       ? 'chauffe 15 min par heure'
@@ -422,7 +423,7 @@ function heatState(s, { room, facts, heaters, forced }) {
   if (s.config.summer || facts.target == null)
     return { group: 'off', text: 'chauffage coupé', color: 'neutral' };
   if (heaters.every((x) => /^Assez chaud/.test(x.state))) {
-    const start = known ? h.target - s.config.hysteresis : null;
+    const start = known ? h.bounds[0] : null;
     const soon = known && facts.t <= start + 0.05;
     const text = soon
       ? 'éteint, repart bientôt'
@@ -438,10 +439,29 @@ function heatState(s, { room, facts, heaters, forced }) {
   return { group: 'wait', text, color: 'info' };
 }
 
+/** La même chose en été, avec une clim. */
+function coolState({ facts, heaters, h }) {
+  if (facts.flame === 'cold')
+    return {
+      group: 'cooling',
+      text: `refroidit${h ? ` jusqu’à ${shortDegrees(h.bounds[1])}` : ''}`,
+      color: 'info',
+    };
+  if (facts.t == null) return { group: 'wrong', text: 'température inconnue', color: 'danger' };
+  if (facts.target == null) return { group: 'rest', text: 'clim éteinte', color: 'neutral' };
+  if (!heaters.some((x) => /^Assez frais/.test(x.state)))
+    return { group: 'wait', text: 'doit refroidir', color: 'info' };
+  const text = `éteinte${h ? `, repart à ${shortDegrees(h.bounds[0])}` : ''}`;
+  return { group: 'fresh', text, color: 'success' };
+}
+
 const GROUPS = {
   heating: 'Chauffe',
+  cooling: 'Refroidit',
   wait: 'Doit chauffer',
   warm: 'Assez chaud',
+  fresh: 'Assez frais',
+  rest: 'Clim éteinte',
   window: 'Fenêtre ouverte',
   wrong: 'À vérifier',
   forced: 'Arrêt forcé',
@@ -994,7 +1014,11 @@ const energy = withLive((s, { settings }, observer) => {
                     label: cut(name(h), 40),
                     value: cut(
                       h.on
-                        ? `Chauffe, ${watts(h.realPower >= 50 ? h.realPower : h.power)}`
+                        ? h.cool
+                          ? 'Refroidit'
+                          : h.water
+                            ? 'Vanne ouverte'
+                            : `Chauffe, ${watts(h.realPower >= 50 ? h.realPower : h.power)}`
                         : h.state,
                       40,
                     ),
@@ -1564,7 +1588,8 @@ export const stateSvg = (s, { id, name }) => {
     look: s.config.look,
   };
   if (isWater({ id })) return drawDay(shared);
-  return drawState({ ...shared, points: s.history[id] ?? [], marks: s.marks[id] ?? [] });
+  const cool = Boolean(s.live.decision.rooms[id]?.cool);
+  return drawState({ ...shared, cool, points: s.history[id] ?? [], marks: s.marks[id] ?? [] });
 };
 const heatsNow = (water) =>
   Boolean(water.real) && !water.forced && (water.realPower == null || water.realPower >= 50);
@@ -1740,13 +1765,17 @@ export const thermostatOf = (s, room) => {
             ? 'Fenêtre ouverte'
             : !seen.length
               ? 'État inconnu'
-              : facts.heating
-                ? 'Chauffe'
-                : on
-                  ? 'Allumé'
-                  : seen.some((h) => h.paused)
-                    ? 'En pause'
-                    : 'Éteint',
+              : facts.flame === 'cold'
+                ? 'Refroidit'
+                : facts.valve && on
+                  ? 'Vanne ouverte'
+                  : facts.heating
+                    ? 'Chauffe'
+                    : on
+                      ? 'Allumé'
+                      : seen.some((h) => h.paused)
+                        ? 'En pause'
+                        : 'Éteint',
     },
   };
 };
@@ -1823,7 +1852,7 @@ const thermostatCard = (s, found) => {
               button(T('Température ou mode', 'Temperature or mode'), 'mode', {
                 params: { ...params, t: shown.target ?? 19 },
                 fields: [
-                  heatField(shown.target),
+                  heatField(shown.target, own),
                   {
                     key: 'mode',
                     type: 'select',
@@ -2166,12 +2195,12 @@ const DURATIONS = [
   ]),
 ];
 /** La température à taper : la consigne du moment, puis celle que l'on veut, au demi-degré près. */
-const heatField = (target) => ({
+const heatField = (target, own) => ({
   key: 't',
   type: 'number',
   required: true,
-  min: 5,
-  max: 25,
+  min: rangeOf(own)[0],
+  max: rangeOf(own)[1],
   label: T('Température (°C)', 'Temperature (°C)'),
   default: target ?? 19,
 });
@@ -2180,7 +2209,7 @@ const heatButtons = (own, found, target) => [
     style: 'primary',
     params: { room: found.id },
     fields: [
-      heatField(target),
+      heatField(target, own),
       {
         key: 'how',
         type: 'select',

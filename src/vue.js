@@ -298,14 +298,24 @@ export function roomFacts({ house, live }, room) {
     .filter(([, id]) => items.has(id))
     .map(([kind]) => kind);
   const health = live?.health?.[room.id];
-  const heating = heaters.some((h) => isRunning(live, h));
+  const heating = heaters.some((h) => !h.cool && isRunning(live, h));
+  const cold = heaters.some((h) => h.cool && h.real);
   return {
     t: temp?.t ?? null,
     estimated: Boolean(temp?.estimated),
     target: targets.length ? Math.max(...targets) : null,
     heated: heaters.length > 0,
     heating,
-    flame: heating ? 'on' : heaters.some((h) => h.real && !h.paused) ? 'wait' : 'off',
+    // La pièce a une clim, en été : tout s'y lit à l'envers.
+    cool: Boolean(live?.decision?.rooms?.[room.id]?.cool),
+    valve: heaters.length > 0 && heaters.every((h) => h.water),
+    flame: cold
+      ? 'cold'
+      : heating
+        ? 'on'
+        : heaters.some((h) => h.real && !h.paused)
+          ? 'wait'
+          : 'off',
     window: Boolean(live?.windows?.[room.id]),
     other: Boolean(live?.others?.[room.id]),
     alert: wrong.some((kind) => !/^(capteur|temperature|fenetre)$/.test(kind)),

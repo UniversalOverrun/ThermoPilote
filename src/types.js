@@ -14,10 +14,11 @@ export const TYPES = {
   poele: { on: 60, off: 60, cut: 0, wait: 0, rate: 1.5, band: [0.5, 1], watts: 100 },
   clim: { on: 10, off: 10, cut: 0, wait: 0, rate: 1.5, band: [0.3, 1] },
 };
-/** Types à choisir à la main. Une clim se reconnaît toute seule. */
-export const KINDS = Object.keys(TYPES).filter((key) => key !== 'clim');
+/** Types à choisir à la main. Une clim connectée se reconnaît toute seule. */
+export const KINDS = Object.keys(TYPES);
 const UNKNOWN = TYPES.convecteur;
-export const LIGHTS = 3; // allumages d'un poêle en 24 h, au plus
+/** Réglages d'un poêle : marche et arrêt minimaux (minutes), allumages en 24 h au plus. */
+export const STOVE = { on: [10, 240, 60], off: [10, 240, 60], most: [1, 12, 3] };
 
 export const typeOf = (item) => TYPES[item?.ty] ?? UNKNOWN;
 /** La chaleur ne vient pas de l'électricité : ni limite de puissance, ni heures creuses, ni jour cher. */
@@ -29,12 +30,15 @@ export const refusesSwitch = (item, drive) => item?.ty === 'poele' && !drive && 
 export const startRate = (items) =>
   items.length ? Math.min(...items.map((i) => typeOf(i).rate)) : UNKNOWN.rate;
 
-const SEEN = 3; // arrêts mesurés avant d'y croire
+export const SEEN = 3; // arrêts mesurés avant d'y croire
 const SPARE = 0.2; // °C : une petite remontée ne change rien
 const MOST = 0.8;
 /** Durées et avance d'arrêt d'un contacteur. `coast` : remontée apprise de la pièce, { v, n }. */
 export function paceOf(items, config, coast) {
-  const types = items.map(typeOf);
+  const types = items.map((i) => ({
+    ...typeOf(i),
+    ...(i.ty === 'poele' && i.stove ? { on: i.stove.on, off: i.stove.off } : {}),
+  }));
   const most = (key) => Math.max(...types.map((t) => t[key]));
   const learned = coast?.n >= SEEN;
   return {

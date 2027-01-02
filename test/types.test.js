@@ -9,6 +9,10 @@ import { driveOf } from '../src/reglables.js';
 import { indexDevices } from '../src/lectures.js';
 import { normalizeHouse } from '../src/reglages.js';
 import { paceOf, startRate } from '../src/types.js';
+import { WIDGETS, thermostatOf, thermostatSvg } from '../src/widgets.js';
+import { programme } from '../src/programme.js';
+import { entree } from './aide.js';
+import { decide } from '../src/decision.js';
 import { HOUR, MIN } from '../src/temps.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
@@ -364,4 +368,109 @@ test('type inconnu ou faux : rien ne change', () => {
   assert.equal(plan.items[0].ty, '');
   assert.ok(!('dry' in plan.items[0]));
   assert.equal(startRate([{}]), 1);
+});
+
+test('clim en été, sur les cartes : « Refroidit », flocon bleu, + et − jusqu’à 32 °C', async () => {
+  const w = await home({
+    start: '2026-07-10T10:00',
+    kinds: { h1: 'ac', h2: 'switch' },
+    out: () => 30,
+    t: { salon: 28, cuisine: 28, chambre: 28 },
+    settings: { season: 'summer' },
+  });
+  await w.run(0.3);
+  const s = w.observer.snapshot();
+  const [salon, cuisine] = s.house.rooms;
+  assert.equal(thermostatOf(s, salon).state.label, 'Refroidit');
+  const svg = thermostatSvg(s, salon);
+  assert.ok(svg.includes('data-flame="cold"') && !svg.includes('>Hors-gel<'));
+  assert.equal(thermostatOf(s, cuisine).mode, 'Arrêt');
+  assert.ok(thermostatSvg(s, cuisine).includes('>Hors-gel<'));
+  const card = await WIDGETS.piece.get(w.observer, {
+    settings: { room: 'salon', view: 'etat', graph: 'thermostat' },
+  });
+  const field = card.components.find((c) => c.action?.key === 'mode').action.fields[0];
+  assert.deepEqual([field.min, field.max, field.default], [18, 32, 26]);
+  await WIDGETS.piece.action(w.observer, 'plus', { room: 'salon' });
+  assert.equal(w.observer.wantedNow('salon'), 26.5);
+  await w.observer.setTemperature('salon', { how: 'normal' });
+  await w.observer.setMode('salon', { mode: 'Éco', how: 'hours', hours: 2 });
+  await w.run(0.1);
+  assert.equal(w.heater('h1').target, 28);
+  const text = JSON.stringify(
+    await WIDGETS.maison.get(w.observer, { settings: { view: 'liste' } }),
+  );
+  assert.ok(!/chauffe jusqu/.test(text), text);
+  assert.equal(s.season.cool, true);
+});
+
+const summer = (over = {}) => {
+  const base = entree();
+  return {
+    ...base,
+    clims: ['h1'],
+    cooling: true,
+    temps: { salon: { t: 28 }, cuisine: { t: 27 }, chambre: { t: 27 } },
+    outside: 29,
+    ...over,
+  };
+};
+const heaterOf = (d, id = 'h1') => d.heaters.find((h) => h.id === id);
+
+test('clim en été : éteinte en absence, fenêtre ouverte ou sans place, et un peu moins fraîche un jour cher', () => {
+  assert.equal(heaterOf(decide(summer())).on, true);
+  const away = decide(summer({ people: [{ id: 'a', in: false }] }));
+  assert.equal(heaterOf(away).on, false);
+  assert.match(heaterOf(away).state, /personne/);
+  const open = decide(summer({ windows: { salon: { open: true } } }));
+  assert.equal(heaterOf(open).on, false);
+  assert.match(heaterOf(open).state, /clim en pause/);
+  const full = decide(summer({ meter: 5500 }));
+  assert.equal(heaterOf(full).on, false);
+  assert.equal(heaterOf(decide(summer()), 'h2').on, false);
+});
+
+test('programme du jour en été : la pièce avec la clim vise 26 °C, les autres sont à l’arrêt', () => {
+  const plan = programme(summer({ now: at('2026-07-10T10:00') }), []);
+  const line = (id) => plan.days[0].lines.find((l) => l.id === id).parts;
+  assert.ok(line('salon').every((p) => p.target === 26 || p.target === null));
+  assert.ok(line('salon').some((p) => p.target === 26));
+  assert.ok(line('cuisine').every((p) => p.mode === 'Arrêt'));
+});
+
+test('poêle allumé : les radiateurs des pièces qu’il réchauffe attendent, sauf s’il fait vraiment froid', () => {
+  const base = entree();
+  const house = normalizeHouse({
+    ...base.house,
+    items: base.house.items.map((i) =>
+      i.id === 'h1' ? { ...i, ty: 'poele', dry: true, also: ['cuisine'] } : i,
+    ),
+  });
+  const readings = { h1: { on: true, power: null, changedAt: 0 } };
+  const run = (t, on = true) =>
+    heaterOf(
+      decide({
+        ...base,
+        house,
+        readings: { h1: { ...readings.h1, on } },
+        temps: { salon: { t: 18 }, cuisine: { t }, chambre: { t: 19 } },
+      }),
+      'h2',
+    ).on;
+  assert.deepEqual([run(18.3), run(18.3, false), run(17)], [false, true, true]);
+});
+
+test('accumulation : elle se charge aux heures creuses, pas en journée', () => {
+  const base = entree();
+  const house = normalizeHouse({
+    ...base.house,
+    items: base.house.items.map((i) => (i.id === 'h1' ? { ...i, ty: 'accu' } : i)),
+  });
+  const run = (time, t) => {
+    const temps = { salon: { t }, cuisine: { t: 20 }, chambre: { t: 20 } };
+    return heaterOf(decide({ ...base, house, temps, now: at(time) })).on;
+  };
+  assert.equal(run('2026-12-30T10:00', 16), false);
+  assert.equal(run('2026-12-30T03:00', 18), true);
+  assert.equal(run('2026-12-30T03:00', 21), false);
 });

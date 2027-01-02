@@ -6,7 +6,7 @@ import { givePlaces } from './cartes.js';
 import { isShape, shapeOf } from './formes.js';
 import { SUN_USES } from './soleil.js';
 import { LOOKS } from './styles.js';
-import { KINDS as HEATER_TYPES } from './types.js';
+import { KINDS as HEATER_TYPES, STOVE } from './types.js';
 import { ACTIVITIES, DAYS, ROOM_TYPES, SLOT_MODES } from './usages.js';
 
 export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
@@ -397,7 +397,19 @@ export function normalizeHouse(raw = {}) {
               lo: oneOf(item.lo, ['off', 'frost', 'eco'], 'off'),
               // Type de chauffage ; '' : inconnu. `dry` : le contacteur est sur l'entrée thermostat du poêle, pas sur son courant.
               ty: oneOf(item.ty, HEATER_TYPES, ''),
-              ...(item.ty === 'poele' && item.dry ? { dry: true } : {}),
+              ...(item.ty === 'poele'
+                ? {
+                    dry: Boolean(item.dry),
+                    stove: Object.fromEntries(
+                      Object.entries(STOVE).map(([key, [min, max, base]]) => [
+                        key,
+                        number(item.stove?.[key], min, max, base),
+                      ]),
+                    ),
+                    // Pièces que sa chaleur réchauffe aussi.
+                    also: list(item.also, 20).filter((one) => id(one, '')),
+                  }
+                : {}),
             }
           : {}),
       })),

@@ -34,7 +34,7 @@ import {
   orderText,
   orderWords,
 } from './reglables.js';
-import { isFree } from './types.js';
+import { SEEN, isFree, paceOf, startRate } from './types.js';
 import { findFaults, watchUnheated } from './defauts.js';
 import { lasting } from './graphes.js';
 import {
@@ -120,7 +120,7 @@ import {
   waterPlan,
   keepDay,
 } from './ballon.js';
-import { circuitsOf, heatPower, powerOf } from './decision.js';
+import { circuitsOf, heatPower, powerOf, warmedByStove } from './decision.js';
 import { UNDO, forget, remember } from './oubli.js';
 import { learnDelay, meterDelay, quickLag, watchPace } from './puissance.js';
 import { ignoreNear, otherHeat, settling, steamy, trackBreak, watchOf } from './appoint.js';
@@ -146,7 +146,15 @@ import {
 } from './tarif.js';
 import { makeDeal, readDeal } from './contrat.js';
 import { HOUR, MIN, formatRanges, localDay, parseRanges } from './temps.js';
-import { forGood, holdOver, holdable, newHold, rangeOf, untilText } from './consigne.js';
+import {
+  forGood,
+  holdOver,
+  holdable,
+  newHold,
+  rangeOf,
+  untilText,
+  usualTarget,
+} from './consigne.js';
 
 const READING = 20e3; // temps donné à l'historique à chaque passage
 const REPLAYED = 14; // jours relus pour connaître la vitesse de chauffe
@@ -485,6 +493,7 @@ export function createObserver({
         .map((r) => r.id),
     );
     followLights(readings, now);
+    const byStove = warmedByStove(house, (i) => readings[i.id]?.on);
     seenInside = measured;
     drops = Object.fromEntries(
       house.rooms.map((r) => [
@@ -675,6 +684,7 @@ export function createObserver({
       others[room.id] ||
       shower[room.id] ||
       cooled.has(room.id) ||
+      byStove.has(room.id) ||
       unsure.has(room.id);
     // Un appoint dans une pièce voisine plus chaude passe par la porte : la chauffe d'ici paraîtrait trop rapide.
     const near = (room) =>
@@ -1087,6 +1097,7 @@ export function createObserver({
       doors,
       people: present,
       plugs,
+      clims: clims.length,
       decision,
       faults,
     };
@@ -1462,6 +1473,20 @@ export function createObserver({
    * Ce que chaque pièce a appris, pour l'onglet « Apprentissage ». `from` dit d'où vient chaque valeur :
    * 'learned' (apprise), 'default' (pas encore apprise) ou 'man' (choisie à la main).
    */
+  /** Type de chauffage et ce qu'il change : [type, durée minimale, arrêt avant la cible]. */
+  function paceShown(room, heaters) {
+    if (!heaters.length) return {};
+    const coast = memory.coasts[room.id] ?? null;
+    const ofAir = (i) => live?.decision.heaters.find((h) => h.id === i.id)?.drive === 'ac';
+    const items = heaters.map((i) => (ofAir(i) ? { ...i, ty: 'clim' } : i));
+    const pace = paceOf(items, config, coast);
+    return {
+      types: [...new Set(items.map((i) => i.ty))],
+      cut: pace.band ? null : pace.cut,
+      coast: coast && { ...coast, sure: coast.n >= SEEN },
+      least: pace.on,
+    };
+  }
   function lessons() {
     const gaps = agree(memory.offsets.v ?? {});
     return house.rooms.map((room) => {
@@ -1481,7 +1506,8 @@ export function createObserver({
         // Sans radiateur, tout ce qui chauffe la pièce est surveillé aussi.
         extra: watchOf(memory.others[room.id], clock()),
         trust: trustOf(lesson.count),
-        rate: rate ?? 1,
+        rate: rate ?? startRate(heaters),
+        ...paceShown(room, heaters),
         cools: memory.cooling[room.id] ? 10 / memory.cooling[room.id] : null,
         coolWait: coolingWait(room, own),
         year: heaters.length && own.length ? yearOf(room.id) : null,
@@ -2671,10 +2697,10 @@ export function createObserver({
       }
       if (!holdable(own)) throw refuse('Personne n’est là : le mode Absence passe devant');
       if (how !== 'hours' && how !== 'change') throw refuse('Durée inconnue');
-      const t = mode === 'Arrêt' ? null : room.t[MODES.indexOf(mode)];
+      const t = mode === 'Arrêt' ? null : usualTarget(room, { ...own, mode, t: null });
       try {
         const hold = newHold(
-          { t: t ?? 7, hours: how === 'hours' ? Number(hours) : null },
+          { t: t ?? rangeOf(own)[0], hours: how === 'hours' ? Number(hours) : null },
           own,
           now,
         );
@@ -2862,6 +2888,8 @@ export function createObserver({
         tariff: tariff(),
         price: costAt(config, memory.days, clock(), memory.former), // du kWh, ou null
         rev,
+        // Clims réversibles : la saison du moment, et la moyenne dehors qui la décide. null sans clim.
+        season: live?.clims ? { cool: live.decision.cooling, mean: memory.season.t ?? null } : null,
         house,
         guessed: Object.fromEntries(
           house.rooms.map((r) => [r.id, guessTypes(r.name, house.words)]),
