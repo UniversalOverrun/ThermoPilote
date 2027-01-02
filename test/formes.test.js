@@ -165,6 +165,18 @@ test('maison en 3D : murs inclinés dans les quatre sens, porte et fenêtre déc
     const svg = drawHouse({ house: h, live: {}, config: {} }, { turns });
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
     for (const r of h.rooms) assert.match(svg, new RegExp(`<path data-room="${r.id}"`));
+    // Dessinée ailleurs sur le plan, la même maison donne la même image.
+    const away = h.rooms.map((r) => ({
+      ...r,
+      x: r.x + 3,
+      y: r.y + 2,
+      pts: r.pts.map(([x, y]) => [x + 3, y + 2]),
+    }));
+    const empty = { live: {}, config: {} };
+    assert.equal(
+      drawHouse({ ...empty, house: { ...h, rooms: away, items: [] } }, { turns }),
+      drawHouse({ ...empty, house: { ...h, items: [] } }, { turns }),
+    );
     const bare = drawHouse({ house: { ...h, items: [] }, live: {}, config: {} }, { turns });
     assert.ok(svg.split('<g ').length > bare.split('<g ').length + 2);
   }

@@ -365,7 +365,12 @@ export function drawHouse(state, options = {}) {
       'max',
     ) - top,
   ];
-  const move = (o) => ({ ...o, x: o.x - left, y: o.y - top });
+  const move = (o) => ({
+    ...o,
+    x: o.x - left,
+    y: o.y - top,
+    ...(o.pts ? { pts: o.pts.map(([x, y]) => [x - left, y - top]) } : {}),
+  });
   const house = rotate(
     { rooms: shown.map(move), items: plan.items.map(move) },
     ((turns % 4) + 4) % 4,
