@@ -235,6 +235,12 @@ export async function createWeb({
       await observer.undoImport();
       return { body: observer.snapshot() };
     },
+    'POST /api/relearn': async (req) => {
+      const { what, id, undo } = await readJson(req);
+      if (undo === true) await observer.undoRelearn();
+      else await observer.relearn({ what: String(what), id: String(id ?? '') });
+      return { body: observer.snapshot() };
+    },
     'POST /api/rearm': async (req) => {
       const { id } = await readJson(req);
       if (typeof id !== 'string') return { status: 400, body: { error: 'Demande incomplète' } };

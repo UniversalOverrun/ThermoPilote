@@ -108,6 +108,7 @@ import {
   keepDay,
 } from './ballon.js';
 import { circuitsOf, heatPower, powerOf } from './decision.js';
+import { UNDO, forget, remember } from './oubli.js';
 import { learnDelay, meterDelay, quickLag, watchPace } from './puissance.js';
 import { ignoreNear, otherHeat, settling, steamy, trackBreak, watchOf } from './appoint.js';
 import { ACTIVITIES, estimates, guessTypes, learnWords, unknownRooms } from './usages.js';
@@ -165,6 +166,7 @@ export function createObserver({
   const archive = createArchive(store);
   let events = []; // lignes du journal, pas encore gardées pour un an
   let before = null; // ce qui était en place avant le dernier import
+  let forgot = null; // dernier apprentissage recommencé, pour pouvoir l'annuler : { at, label, kept }
   let configured = false; // le premier réglage reçu n'est pas un changement
   let job = null; // fichier d'aide en préparation ou prêt
   let failed = null; // erreur du dernier passage, hors panne de Gladys
@@ -1707,6 +1709,8 @@ export function createObserver({
   async function swap(next) {
     await saveConfig(next.config);
     while (running) await running;
+    // Un oubli d'avant parle d'un autre apprentissage : il ne peut plus être annulé.
+    if (forgot) await store.write('avant-oubli', (forgot = null));
     house = normalizeHouse({ ...next.house, stops: house.stops });
     const { water, waters } = memory;
     memory = { ...memory, ...next.learned, home: memory.home };
@@ -1925,6 +1929,7 @@ export function createObserver({
       }
       journal = await store.read('journal', []);
       before = (await store.read('avant-import', null)) ?? null;
+      forgot = (await store.read('avant-oubli', null)) ?? null;
     },
     refresh,
     /**
@@ -2172,6 +2177,62 @@ export function createObserver({
       previous.import = null;
       note(clock(), 'import', 'Import annulé : réglages et apprentissage d’avant remis');
       await persist();
+    },
+    /** Recommence un apprentissage : voir `forget`. Le dernier peut être annulé. */
+    async relearn({ what, id = '' }) {
+      while (running) await running;
+      const now = clock();
+      const tanks = tanksOf(house, config);
+      const places = {
+        rooms: house.rooms.map((room) => ({
+          id: room.id,
+          heaters: itemsOf(house, room, 'heater').map((i) => i.id),
+          sensors: itemsOf(house, room, 'sensor')
+            .filter((i) => i.dev)
+            .map((i) => ({ id: i.id, t: lastTemps[room.id]?.temp.t ?? 0 })),
+        })),
+        people: house.people.map((p) => p.id),
+        tanks: tanks.map((t) => t.id),
+      };
+      const kept = forget(memory, { what, id }, places, now);
+      if (!kept) throw Object.assign(new Error('Introuvable. Recharge la page'), { status: 400 });
+      for (const key of Object.keys(rateLog)) delete rateLog[key];
+      const named = [...house.rooms, ...house.people, ...tanks].find((o) => o.id === id)?.name;
+      const label = {
+        sensor: `${named}, capteur déplacé`,
+        heater: `${named}, chauffage changé`,
+        room: `${named}, toute la pièce`,
+        person: `habitudes de ${named}`,
+        habits: 'habitudes de toute la maison',
+        water: named,
+        all: 'toute la maison',
+      }[what];
+      forgot = structuredClone({ at: now, what, id, label, kept });
+      await store.write('avant-oubli', forgot);
+      previous.relearn = null;
+      note(now, 'relearn', `Apprentissage recommencé : ${label}`);
+      await persist(now);
+      await refresh(true);
+      return label;
+    },
+    /** Remet ce que le dernier oubli avait effacé. */
+    async undoRelearn() {
+      while (running) await running;
+      const now = clock();
+      if (!forgot || now - forgot.at > UNDO)
+        throw Object.assign(new Error('Rien à annuler'), { status: 409 });
+      const { kept, label } = forgot;
+      forgot = null;
+      remember(memory, kept);
+      // Une pièce retirée depuis ne revient pas.
+      forgetGone();
+      for (const key of Object.keys(rateLog)) delete rateLog[key];
+      await store.write('avant-oubli', null);
+      previous.relearn = null;
+      note(now, 'relearn', `Apprentissage d’avant remis : ${label}`);
+      await persist(now);
+      await refresh(true);
+      return label;
     },
     /** Copie à garder dans Gladys : dès que le plan change, sinon une fois par jour. */
     async backUp(save) {
@@ -2624,6 +2685,10 @@ export function createObserver({
         choices,
         users,
         undo: observer.undo,
+        forgot:
+          forgot && clock() - forgot.at <= UNDO
+            ? { at: forgot.at, what: forgot.what, id: forgot.id, label: forgot.label }
+            : null,
         back:
           last && access
             ? { ...comeback(indexDevices(last.devices)), at: memory.back ?? null }

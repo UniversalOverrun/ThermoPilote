@@ -1323,6 +1323,21 @@ test('exporter, importer, annuler : par l’interface, et jamais un secret dans 
   assert.equal(back.undo, null);
   assert.equal((await api('POST', '/api/import/undo', {})).status, 409);
   assert.equal((await api('POST', '/api/import', { file: { kind: 'autre' } })).status, 400);
+
+  // Recommencer un apprentissage, puis l'annuler : les réglages ne bougent pas.
+  const known = (await api('GET', '/api/state')).body;
+  const fresh = await api('POST', '/api/relearn', { what: 'room', id: 'salon' });
+  assert.equal(fresh.status, 200, JSON.stringify(fresh.body));
+  assert.match(fresh.body.forgot.label, /toute la pièce/);
+  assert.equal(fresh.body.learned.rates.salon, undefined);
+  assert.deepEqual(fresh.body.house, known.house);
+  assert.deepEqual(fresh.body.config, known.config);
+  const again = (await api('POST', '/api/relearn', { undo: true })).body;
+  assert.equal(again.forgot, null);
+  assert.equal(again.learned.rates.salon, known.learned.rates.salon);
+  assert.equal((await api('POST', '/api/relearn', { undo: true })).status, 409);
+  assert.equal((await api('POST', '/api/relearn', { what: 'room', id: 'rien' })).status, 400);
+  assert.equal((await api('POST', '/api/relearn', {})).status, 400);
   const cookieBefore = cookie;
   cookie = '';
   assert.equal((await api('GET', '/api/export')).status, 401);

@@ -6,6 +6,12 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Onglet Apprentissage : recommencer un apprentissage. Par pièce (« J'ai déplacé le capteur », « J'ai changé le chauffage »
+  ou tout), par personne, pour toutes les habitudes, pour un chauffe-eau, ou pour toute la maison. Chaque choix dit ce qui
+  est oublié et ce qui est gardé, demande confirmation, et s'annule pendant 7 jours.
+
 ### Fixed
 
 - Chauffe-eau : pendant les dix minutes après la coupure de son thermostat, sa carte annonçait une petite chauffe la nuit

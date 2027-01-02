@@ -1931,6 +1931,69 @@
         const open = b && !b.to;
         return `<ul class="calc"><li><span>Apprentissage en ce moment${open ? `<br><small>${BREAKS[b.why]}, depuis ${hh(b.from)}</small>` : ''}</span><b>${open ? 'en pause' : 'en cours'}</b></li>${open ? '' : `<li><span>Dernière pause${b ? `<br><small>${BREAKS[b.why]}, jusqu'à ${hh(b.to)}</small>` : ''}</span><b>${b ? hh(b.from) : 'aucune'}</b></li>`}<li><span>Autre chaleur détectée à partir de<br><small>Valeur fixe${heated ? `, radiateur éteint depuis ${x.minutes} min` : ''}</small></span><b>+${n1(x.rise)} °C en 1 h</b></li><li><span>Montée en ce moment${x.now == null ? '<br><small>Surveillée seulement radiateur éteint</small>' : x.skip === 'deja' ? '<br><small>Ne compte pas : la pièce était déjà aussi chaude il y a moins de 3 h</small>' : x.skip === 'voisine' ? "<br><small>Ne compte pas : la chaleur vient du radiateur d'une pièce voisine</small>" : ''}</span><b>${x.now == null ? '–' : `+${n1(x.now)} °C en 1 h`}</b></li></ul>`;
       };
+      // Recommencer un apprentissage : [bouton, ce qui est oublié, ce qui est gardé en plus, et ensuite].
+      const AGAIN = {
+        sensor: [
+          "J'ai déplacé le capteur",
+          'les écarts avec les autres pièces, le refroidissement, la vitesse de chauffe et les chauffes gardées',
+          'la puissance du chauffage',
+          "l'apprentissage reprend quand la température est stable, dans 1 à 3 h",
+        ],
+        heater: [
+          "J'ai changé le chauffage",
+          'la puissance du chauffage, la vitesse de chauffe et les chauffes gardées',
+          'les écarts avec les autres pièces, le refroidissement',
+        ],
+        room: [
+          'Tout recommencer',
+          'tout ce que cette pièce a appris, puissance du chauffage comprise',
+        ],
+        person: [
+          '',
+          'les jours et les heures de présence de cette personne',
+          'les habitudes des autres',
+          'les habitudes de toute la maison suivront peu à peu',
+        ],
+        habits: [
+          'Toute la maison',
+          'les jours et les heures de présence de tout le monde',
+          '',
+          'les habitudes serviront de nouveau après quatre semaines',
+        ],
+        water: [
+          'Recommencer',
+          'le temps de chauffe par jour et la puissance',
+          '',
+          'il chauffe avec la durée de départ pendant 7 jours',
+        ],
+        all: [
+          'Tout recommencer',
+          'ce que toutes les pièces, toutes les personnes, le chauffe-eau et le compteur ont appris',
+        ],
+      };
+      /**
+       * Boutons pour recommencer, puis la demande de confirmation sous eux. `list` : [quoi, qui, nom]. `ask` : un seul
+       * bouton d'abord, qui ouvre ces choix.
+       */
+      const again = (list, ask) => {
+        // Sur une image, personne ne peut appuyer.
+        if (V.still) return '';
+        const has = (o) => o && list.some(([w, i]) => w === o.what && i === o.id),
+          at = V.again ?? {},
+          open = has(at),
+          shown = !ask || open || (at.what === 'ask' && at.id === list[0][1]),
+          name = list.find(([w, i]) => w === at.what && i === at.id)?.[2],
+          // Seule personne de la maison : les habitudes de la maison sont les siennes.
+          [title, lost, kept, then] =
+            at.what === 'person' && S.people.length === 1
+              ? ['', 'ses jours et ses heures de présence', '', AGAIN.habits[3]]
+              : (AGAIN[at.what] ?? []);
+        return `${has(D.forgot) ? `<div class="note st" role="status"><span>Recommencé ${hh(D.forgot.at)}</span><div>${btn('unlearn', "Remettre l'apprentissage d'avant")}</div></div>` : ''}<div class="row">${ask ? btn(`again:ask:${esc(list[0][1])}`, ask, shown) : ''}${shown ? list.map(([w, i, n]) => btn(`again:${w}:${esc(i)}`, esc(n ?? AGAIN[w][0]), open ? w === at.what && i === at.id : null)).join('') : ''}</div>${
+          open
+            ? `<div class="note st" role="status"><b>${name ? `${esc(name)} : recommencer ses habitudes` : title} ?</b><p><b>Oublié :</b> ${lost}.</p><p><b>Gardé :</b> ${kept ? `${kept}, ` : ''}tes réglages, le plan, les consommations et les courbes.</p>${then ? `<p><b>Ensuite :</b> ${then}.</p>` : ''}<small>Tu pourras revenir en arrière pendant 7 jours, sauf si tu recommences autre chose ensuite.</small><div class="row">${btn(`relearn:${at.what}:${esc(at.id)}`, 'Oui, recommencer', null, 'hot')}${btn('again:', 'Non')}</div></div>`
+            : ''
+        }`;
+      };
       const sheet = (r) => {
         const e = temp(r),
           m = D.live?.decision?.rooms?.[r.id],
@@ -2555,7 +2618,7 @@
                       '',
                       origin(time !== 'auto' ? 'man' : L.waterFull >= 7 ? 'learned' : ''),
                     ],
-                  )}${time === 'auto' ? row(['Jours appris', L.waterFull >= 7 ? `${L.waterFull}, gardés un an` : `${L.waterFull ?? 0} sur 7`]) : ''}${time === 'auto' && L.waterLong ? row(['Plus longue chauffe retenue', lasts(L.waterLong * 60)]) : ''}${time === 'auto' ? row(['Marge ajoutée', '10 %']) + row(['Comparé aux jours', L.waterPeople == null ? 'les plus récents' : L.waterPeople === 0 ? 'sans personne' : `à ${L.waterPeople} personne${L.waterPeople > 1 ? 's' : ''}`]) : ''}${L.waterHot ? row(['Dernière fois que l’eau était chaude', hh(L.waterHot)]) : ''}</ul></div>`;
+                  )}${time === 'auto' ? row(['Jours appris', L.waterFull >= 7 ? `${L.waterFull}, gardés un an` : `${L.waterFull ?? 0} sur 7`]) : ''}${time === 'auto' && L.waterLong ? row(['Plus longue chauffe retenue', lasts(L.waterLong * 60)]) : ''}${time === 'auto' ? row(['Marge ajoutée', '10 %']) + row(['Comparé aux jours', L.waterPeople == null ? 'les plus récents' : L.waterPeople === 0 ? 'sans personne' : `à ${L.waterPeople} personne${L.waterPeople > 1 ? 's' : ''}`]) : ''}${L.waterHot ? row(['Dernière fois que l’eau était chaude', hh(L.waterHot)]) : ''}</ul>${again([['water', t?.id ?? 'wh']])}</div>`;
                 }),
               days = G.habitsSince ? (Date.now() - G.habitsSince) / 864e5 : 0,
               habit =
@@ -2565,7 +2628,7 @@
               late = S.meter
                 ? `<div class="side st"><h3>Compteur de la maison</h3><ul class="calc">${row(['Retard des mesures', `${G.delay} min`, '', origin(conf('meter_delay_mode') === 'man' ? 'man' : G.delayCount ? 'learned' : '')])}</ul></div>`
                 : '';
-            return `<div class="st"><h2>Pour toute la maison</h2></div><div class="lessons">${tanks.join('')}<div class="side st"><h3>Habitudes de présence</h3>${habit}</div>${late}</div>`;
+            return `<div class="st"><h2>Pour toute la maison</h2></div><div class="lessons">${tanks.join('')}<div class="side st"><h3>Habitudes de présence</h3>${habit}${S.habit === 'auto' && S.people.length ? `${V.still ? '' : "<small>Quelqu'un a changé d'horaires ? Recommence ses habitudes :</small>"}${again([...S.people.map((p) => ['person', p.id, p.name]), ...(S.people.length > 1 ? [['habits', '']] : [])])}` : ''}</div>${late}</div>${V.still ? '' : `<div class="st"><h2>Tout recommencer</h2><p>Après un déménagement, ou si tout a changé dans la maison.</p>${again([['all', '']])}</div>`}`;
           };
           const card = (L) => {
             const [dot, title, text] = word(L),
@@ -2629,9 +2692,9 @@
               L.links.length
                 ? `<div><b>Écart habituel, chauffages éteints</b><ul class="calc">${L.links.map((k) => row([`Face à ${esc(k.name)}`, gap(k.gap)])).join('')}</ul></div>`
                 : ''
-            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}${year.length ? `<div><b>Un an de chauffes</b><ul class="calc">${year.map(row).join('')}</ul></div>` : ''}<div><b>Refroidissement en 15 minutes</b><ul class="calc">${cooling.map(row).join('')}</ul></div>${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}</div>`;
+            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}${year.length ? `<div><b>Un an de chauffes</b><ul class="calc">${year.map(row).join('')}</ul></div>` : ''}<div><b>Refroidissement en 15 minutes</b><ul class="calc">${cooling.map(row).join('')}</ul></div>${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}${again([['sensor', L.id], ...(L.heated ? [['heater', L.id]] : []), ['room', L.id]], L.heated ? 'Capteur déplacé, chauffage changé ?' : 'Capteur déplacé ?')}</div>`;
           };
-          return `<div class="st"><h2>Ce que Thermopilote a appris</h2><p>Quand les capteurs marchent, chaque pièce apprend ses habitudes. Elles servent à estimer sa température le jour où son capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.</p><small>Ici, tout est à lire seulement. Chaque valeur dit si elle est apprise, par défaut ou choisie à la main.</small></div>${
+          return `<div class="st"><h2>Ce que Thermopilote a appris</h2><p>Quand les capteurs marchent, chaque pièce apprend ses habitudes. Elles servent à estimer sa température le jour où son capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.</p><small>Chaque valeur dit si elle est apprise, par défaut ou choisie à la main.</small></div>${
             all.length
               ? `<div class="lessons">${all
                   .filter((L) => L.sensor !== 'none')
@@ -3213,6 +3276,7 @@
         refreshView();
       };
       const quiet = new Set([
+        'again',
         'angle',
         'flip',
         'setlen',
@@ -3279,6 +3343,11 @@
           if (V.graphs) delete V.graphs.programme;
         },
         ghost: () => (V.ghost = V.ghost === false),
+        again: (v) => {
+          const [what, id] = v.split(':'),
+            old = V.again;
+          V.again = what && !(old?.what === what && old.id === id) ? { what, id } : null;
+        },
         floor: (v) => (V.floor = v === '' ? null : +v),
         spin: (v) => (V.turns = ((V.turns || 0) + +v) % 4),
         edit: (id) => {
@@ -3720,6 +3789,33 @@
               take(d);
               forgetDrawings();
               status = 'Import annulé';
+              render();
+            },
+            say,
+          ),
+        relearn: (b) =>
+          send(
+            b,
+            async () => {
+              // Une pièce tout juste ajoutée doit d'abord être enregistrée.
+              if (dirty) await upload();
+              const count = cfgCount;
+              const [, what, id] = b.dataset.a.split(':');
+              take(await api('POST', '/api/relearn', { what, id }), count);
+              V.again = null;
+              status = 'Apprentissage recommencé';
+              render();
+            },
+            say,
+          ),
+        unlearn: (b) =>
+          send(
+            b,
+            async () => {
+              const count = cfgCount;
+              take(await api('POST', '/api/relearn', { undo: true }), count);
+              V.again = null;
+              status = "L'apprentissage d'avant est remis";
               render();
             },
             say,

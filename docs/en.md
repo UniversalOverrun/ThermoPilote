@@ -233,6 +233,33 @@ each stop are left out.
 Every heating of 20 minutes or more is kept for a year, with the weather, the people at home and the nearby rooms. After
 20 of them over 10 days, Thermopilote keeps only what really predicts better when the room will be warm.
 
+#### Starting a learning over
+
+What has been learned corrects itself within a few days. When something changes all at once, you can start over instead of
+waiting. The buttons are in the **Apprentissage** tab.
+
+![Starting a room over: what is forgotten, what is kept](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/recommencer.png)
+
+| What changed                          | Where to press                                                                       | What is forgotten                                                  |
+| ------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Temperature sensor moved              | Room card, **Capteur déplacé, chauffage changé ?**, then **J'ai déplacé le capteur** | Gaps with other rooms, cooling, heating speed, stored heating runs |
+| Heater replaced                       | Same button, then **J'ai changé le chauffage**                                       | Heater power, heating speed, stored heating runs                   |
+| Building work, insulation, new window | Same button, then **Tout recommencer**                                               | Everything the room has learned                                    |
+| One person's schedule changed         | **Habitudes de présence** card, that person's name                                   | Their days and hours at home                                       |
+| Everybody's schedule changed          | **Habitudes de présence** card, **Toute la maison**                                  | Everybody's habits                                                 |
+| New water heater                      | Water heater card, **Recommencer**                                                   | Daily heating time and power                                       |
+| Moved house                           | **Tout recommencer**, at the bottom of the tab                                       | Rooms, people, water heater and meter                              |
+
+- Nothing is forgotten on the first press. Thermopilote writes what it will forget and what it keeps, then waits for
+  **Oui, recommencer**.
+- Your settings, the plan, consumption, curves and the log always stay.
+- Heating keeps working with the starting values, and gets more precise day after day.
+- After a moved sensor, the room learns nothing while its temperature is still settling: 1 to 3 h.
+- With several people, the habits of the whole home follow gradually when only one starts over. To go faster, choose
+  **Toute la maison**. Habits are used again after four weeks.
+- A mistake? **Remettre l'apprentissage d'avant** shows in the same place for 7 days. Only the last choice can be undone,
+  and an import clears it.
+
 ### Journal (log)
 
 ![Log tab: things to check and decisions](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/journal.png)

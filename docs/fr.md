@@ -273,6 +273,33 @@ puissance, pièces proches, personnes, heure et saison. Le vent, l'humidité et 
 si elle les donne. Après 20 chauffes sur 10 jours, Thermopilote essaie ces informations et ne garde que celles qui
 prévoient mieux l'heure où la pièce sera chaude. Sinon, il continue avec la moyenne des dernières chauffes.
 
+#### Recommencer un apprentissage
+
+Ce qui est appris se corrige tout seul, en quelques jours. Quand quelque chose change d'un coup, tu peux repartir de zéro
+au lieu d'attendre. Les boutons sont dans l'onglet **Apprentissage**.
+
+![Recommencer l'apprentissage d'une pièce : ce qui est oublié, ce qui est gardé](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/recommencer.png)
+
+| Ce qui a changé                      | Où appuyer                                                                                   | Ce qui est oublié                                                                    |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Capteur de température déplacé       | Carte de la pièce, **Capteur déplacé, chauffage changé ?**, puis **J'ai déplacé le capteur** | Écarts avec les autres pièces, refroidissement, vitesse de chauffe, chauffes gardées |
+| Radiateur remplacé                   | Même bouton, puis **J'ai changé le chauffage**                                               | Puissance du chauffage, vitesse de chauffe, chauffes gardées                         |
+| Travaux, isolation, nouvelle fenêtre | Même bouton, puis **Tout recommencer**                                                       | Tout ce que la pièce a appris                                                        |
+| Une personne change d'horaires       | Carte **Habitudes de présence**, le nom de la personne                                       | Ses jours et ses heures de présence                                                  |
+| Tout le monde change d'horaires      | Carte **Habitudes de présence**, **Toute la maison**                                         | Les habitudes de tout le monde                                                       |
+| Nouveau ballon d'eau chaude          | Carte du chauffe-eau, **Recommencer**                                                        | Temps de chauffe par jour et puissance                                               |
+| Déménagement                         | **Tout recommencer**, en bas de l'onglet                                                     | Pièces, personnes, chauffe-eau et compteur                                           |
+
+- Rien n'est oublié au premier appui. Thermopilote écrit ce qu'il va oublier et ce qu'il garde, puis attend
+  **Oui, recommencer**.
+- Tes réglages, le plan, les consommations, les courbes et le journal restent toujours.
+- Le chauffage continue de marcher avec les valeurs de départ. Il redevient plus précis au fil des jours.
+- Après un capteur déplacé, la pièce n'apprend rien tant que sa température bouge encore : 1 à 3 h.
+- Avec plusieurs personnes, les habitudes de toute la maison suivent peu à peu quand une seule recommence. Pour aller plus
+  vite, choisis **Toute la maison**. Les habitudes servent de nouveau après quatre semaines.
+- Une erreur ? **Remettre l'apprentissage d'avant** s'affiche au même endroit pendant 7 jours. Seul le dernier choix peut
+  être annulé, et un import l'efface.
+
 ### Absences
 
 Voir la partie « Absences et retours ».
