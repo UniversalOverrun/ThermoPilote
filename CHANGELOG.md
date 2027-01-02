@@ -6,6 +6,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Changed
+
+- Présentation dans le catalogue de Gladys : elle dit en premier que Thermopilote n'envoie tes données à aucun serveur.
+
 ## [0.1.64] - 2027-01-02
 
 ### Added
