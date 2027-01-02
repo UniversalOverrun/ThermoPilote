@@ -21,6 +21,26 @@ appareils ».
 - **Pannes** : un capteur muet est signalé, puis remplacé par une estimation (« ≈ »).
 - **Alertes** : sur ton téléphone, avec une scène Gladys.
 
+### Tes données restent chez toi
+
+**Tout est calculé sur ta Gladys.** Ton plan, tes appareils, tes présences, tes habitudes, tes horaires et tout ce que
+Thermopilote apprend restent sur cette machine. Il n'y a ni compte à créer, ni serveur de Thermopilote, ni statistiques
+envoyées.
+
+Thermopilote n'appelle internet que dans un cas : si tu as un contrat **Tempo** ou **EJP** en couleur automatique, et que
+Gladys n'a pas son calendrier, il lit la couleur du jour sur selectra.info. Il n'envoie rien sur toi ni sur ta maison. Comme
+pour toute page web, ce site voit ton adresse internet.
+
+Ce qui dépend de Gladys, et pas de Thermopilote :
+
+- **Gladys Plus**, si tu l'utilises : les cartes passent par lui quand tu es dehors, et sa sauvegarde contient la copie de tes
+  réglages.
+- **Tes appareils et tes autres intégrations** : certains passent par le cloud de leur marque.
+- **Les alertes** : elles partent par le service choisi dans ta scène, comme Telegram.
+
+Le bouton **Ouvrir l'interface** des cartes passe par une page du site GitHub, qui te renvoie chez toi. L'adresse de ta Gladys
+n'est pas envoyée à ce site. Un fichier exporté ne part que si tu l'envoies toi-même.
+
 ## 2. Avant de commencer
 
 Il te faut :

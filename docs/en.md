@@ -21,6 +21,24 @@ going over the limit you choose. It follows presence, off-peak hours and habits,
 - **Broken sensor**: reported, then replaced by an estimate ("≈").
 - **Alerts**: on your phone, through a Gladys scene.
 
+### Your data stays at home
+
+**Everything is computed on your Gladys.** Your plan, devices, presence, habits, schedules and everything Thermopilote learns
+stay on that machine. There is no account to create, no Thermopilote server and no statistics sent.
+
+Thermopilote calls the internet in one case only: with a French **Tempo** or **EJP** contract set to automatic colours, when
+Gladys has no calendar for it, it reads the colour of the day on selectra.info. It sends nothing about you or your home. As
+with any web page, that site sees your internet address.
+
+What depends on Gladys, not on Thermopilote:
+
+- **Gladys Plus**, if you use it: cards go through it when you are away, and its backup holds the copy of your settings.
+- **Your devices and other integrations**: some go through the cloud of their brand.
+- **Alerts**: they leave through the service picked in your scene, such as Telegram.
+
+The **Open the interface** button of the cards goes through a page on GitHub that sends you back home. The address of your
+Gladys is not sent to that site. An exported file leaves only if you send it yourself.
+
 ## 2. Before you start
 
 You need:
