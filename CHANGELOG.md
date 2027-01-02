@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.62] - 2027-01-02
+
 ### Added
 
 - Plan : toucher un mur affiche sa longueur, et une case pour taper la dimension exacte, au centimètre. Les longueurs
@@ -967,7 +969,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.61...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.62...HEAD
+[0.1.62]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.61...v0.1.62
 [0.1.61]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.60...v0.1.61
 [0.1.60]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.59...v0.1.60
 [0.1.59]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.58...v0.1.59
