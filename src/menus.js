@@ -373,3 +373,14 @@ export async function menuAction(observer, key, values) {
   if (!TANK.test(menu) && Object.keys(change).length) await observer.saveConfig(change);
   return true;
 }
+
+/** Un formulaire seul, pour l'image de l'interface : un bouton, ou null s'il ne sert pas en ce moment. */
+export function formButton(s, menu, n, button, label) {
+  if (!menusOf(s).some(([key]) => key === menu)) return null;
+  const values = valuesOf(s, menu);
+  const form = formsOf(menu, values)[n];
+  if (!form) return null;
+  return button(label, `m_${menu}_${n}`, {
+    fields: form[1].map((key) => fieldOf(key, values[key])),
+  });
+}

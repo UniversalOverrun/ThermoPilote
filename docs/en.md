@@ -177,6 +177,8 @@ Thermopilote adds five cards to Gladys:
 - **One room or the water heater**: pick which one in the card settings.
 - **Settings**: quick settings (automatic or manual, summer, maximum power, faults), or the menus of the Settings page:
   one fixed menu, or "All menus" with a **Change menu** button. Anyone who sees the dashboard can change them.
+  “Whole interface” shows the 11 tabs of the web page as pictures, with buttons below to change tab, move on and edit. Give
+  this card the full width. The plan can be seen there but not drawn. Anyone who sees the dashboard can use these buttons.
 
 "≈" in front of a value means it is estimated, for example in a room without a sensor.
 

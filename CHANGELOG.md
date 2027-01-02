@@ -11,6 +11,13 @@ Les changements visibles de Thermopilote. Le format suit
 - Carte « Réglages » : les menus de la page Réglages de l'interface, modifiables depuis le tableau de bord. Un menu fixe par
   carte, ou « Tous les menus » avec un bouton pour passer de l'un à l'autre. Une carte déjà posée ne change pas.
 - Carte « Personnes présentes » : qui est à la maison et depuis quand. C'est un choix de la carte Absence.
+- Carte « Réglages », choix « Toute l'interface » : les 11 onglets de l'interface en images, au même endroit que sur la page
+  web. Les boutons changent d'onglet, font défiler et modifient. À mettre en très grand ; un choix « gros texte » existe
+  pour le téléphone.
+
+### Fixed
+
+- Onglet Énergie : « W » manquait après la puissance saisie d'un chauffage.
 
 ## [0.1.58] - 2027-01-01
 

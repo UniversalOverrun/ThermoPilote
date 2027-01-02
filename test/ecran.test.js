@@ -1,0 +1,213 @@
+// La carte « Toute l'interface » : les onglets de la page web en images, avec un vrai observateur.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/integration-sdk';
+import { screen, tabs } from '../src/ecran.js';
+import { cuts, layout, parse, visible } from '../src/mise-en-page.js';
+import { createObserver } from '../src/observateur.js';
+import { textWidth } from '../src/police.js';
+import { WIDGETS, imageOf } from '../src/widgets.js';
+import { maison } from './aide.js';
+
+const TEMPS = { 't-salon': 19.3, 't-cuisine': 18, 't-chambre': 17.2 };
+const feature = (selector, category, type, last_value) => ({
+  name: type,
+  selector,
+  category,
+  type,
+  last_value,
+  last_value_changed: new Date().toISOString(),
+});
+async function vrai(house = maison()) {
+  const devices = [
+    ...Object.entries(TEMPS).map(([s, v]) => ({
+      name: s,
+      features: [feature(s, 'temperature-sensor', 'decimal', v)],
+    })),
+    ...['c-salon', 'c-cuisine', 'c-chambre', 'c-eau'].map((s) => ({
+      name: s,
+      features: [feature(s, 'switch', 'binary', 0), feature(`p-${s}`, 'switch', 'power', 0)],
+    })),
+    { name: 'Compteur', features: [feature('compteur', 'energy-sensor', 'power', 700)] },
+  ];
+  const data = {};
+  const observer = createObserver({
+    store: { read: async (k, d) => data[k] ?? d, write: async (k, v) => (data[k] = v) },
+    base: 'http://gladys',
+    log: { info() {}, warn() {}, error() {}, debug() {} },
+    saveConfig: (change) => observer.setConfig({ ...observer.config, ...change }),
+    fetcher: async (url) => {
+      const path = String(url);
+      const body = path.endsWith('/login')
+        ? { access_token: 'j', session_id: 's', firstname: 'Test', role: 'admin' }
+        : path.endsWith('api_key')
+          ? { api_key: 'K', session_id: 's1' }
+          : path.endsWith('/device')
+            ? devices
+            : [];
+      return { ok: true, status: 200, json: async () => body, text: async () => '' };
+    },
+  });
+  await observer.load();
+  await observer.setConfig({ control: false });
+  await observer.link('a@b.c', 'x');
+  if (house) await observer.setHouse(house);
+  await observer.refresh?.();
+  return observer;
+}
+const card = (o, menu = 'page', theme) => WIDGETS.reglages.get(o, { settings: { menu, theme } });
+const press = (o, key, values, params = {}) => WIDGETS.reglages.action(o, key, params, values);
+const buttons = (content) => content.components.filter((c) => c.action);
+const find = (content, key) => buttons(content).find((c) => c.action.key === key);
+const textOf = ({ svg }) =>
+  [...svg.matchAll(/<text[^>]*>([^<]*)</g)]
+    .map(([, t]) => t.replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c)))
+    .join(' ');
+
+test('la largeur des textes est celle de la police des images', () => {
+  // Valeurs lues dans DejaVu Sans : « i » 0,278, « W » 0,989, « € » 0,636.
+  assert.ok(Math.abs(textWidth('i', 1000) - 278) < 1);
+  assert.ok(Math.abs(textWidth('W', 1000) - 989) < 1);
+  assert.ok(Math.abs(textWidth('€', 1000) - 636) < 1);
+  assert.ok(textWidth('Salon', 16, true) > textWidth('Salon', 16));
+});
+
+test('chaque onglet de la page a son image, acceptée par Gladys, dans le même ordre', async () => {
+  const o = await vrai();
+  const page = await readFile(new URL('../web/index.html', import.meta.url), 'utf8');
+  const list = /const TABS = \[([\s\S]*?)\n {6}\];/.exec(page)[1];
+  assert.deepEqual(
+    [...list.matchAll(/\['(\w+)', '([^']+)'\]/g)].map(([, k, n]) => [k, n]),
+    tabs().map(([k, n]) => [k, n]),
+  );
+  for (const [tab, name] of tabs()) {
+    await press(o, 'onglet', { tab });
+    const content = await card(o);
+    assert.deepEqual(validateWidgetContent(content), [], tab);
+    const [image, first] = content.components;
+    assert.equal(image.type, 'image');
+    assert.equal(first.action.key, 'onglet', 'changer d’onglet reste toujours le premier bouton');
+    assert.ok(buttons(content).length <= 4);
+    const png = await imageOf(image.key);
+    assert.deepEqual(validateWidgetImage(png), [], `image de ${name}`);
+  }
+});
+
+test('un texte ne sort pas de l’image et n’est jamais coupé, en normal comme en gros', async () => {
+  const o = await vrai();
+  const state = o.snapshot();
+  for (const [size, width, height] of [
+    ['normal', 1280, 720],
+    ['grand', 640, 360],
+  ])
+    for (const [tab] of tabs()) {
+      const first = screen(state, { view: { tab }, size });
+      assert.match(first.svg, new RegExp(`viewBox="0 0 ${width} ${height}"`));
+      for (let page = 0; page < first.pages; page += 1) {
+        const { svg } = screen(state, { view: { tab }, size, page });
+        assert.ok(!/undefined|NaN|\[object/.test(svg), `${tab} ${page}`);
+        const [, edge, down] = /<g transform="translate\((\d+) ([-\d.]+)\)">/.exec(svg);
+        const own = svg
+          .slice(svg.indexOf('<g clip-path="url(#page)">'), svg.lastIndexOf('</g></g>'))
+          .replace(/<svg[\s\S]*?<\/svg>/g, '');
+        for (const [, x, y, fs, bold, text] of own.matchAll(
+          /<text x="([-\d.]+)" y="([-\d.]+)" font-size="([\d.]+)"( font-weight="700")?[^>]*>([^<]*)</g,
+        )) {
+          const plain = text.replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c));
+          const right = Number(x) + Number(edge) + textWidth(plain, Number(fs), Boolean(bold));
+          const base = Number(y) + Number(down);
+          assert.ok(right <= width + 1, `${size} ${tab} ${page} trop large : ${plain}`);
+          assert.ok(base <= height + 1, `${size} ${tab} ${page} trop bas : ${plain}`);
+        }
+      }
+    }
+});
+
+test('découpe en écrans : jamais au milieu d’un élément, et rien n’est perdu', () => {
+  const made = layout(
+    parse(`<ul>${'<li class="l"><b>Ligne</b><small>x</small></li>'.repeat(40)}</ul>`),
+    600,
+  );
+  const list = cuts(made, 300);
+  assert.ok(list.length > 4);
+  const seen = new Set();
+  for (const part of list) {
+    assert.ok(part.end - part.top <= 300);
+    for (const op of visible(made, part, 300)) {
+      if (!op.text) continue;
+      assert.ok(op.y >= part.top - 0.5 && op.y + op.h <= part.end + 0.5, 'texte tranché');
+      seen.add(op);
+    }
+  }
+  assert.equal(seen.size, made.ops.filter((op) => op.text).length, 'rien ne manque');
+});
+
+test('boutons : suite, graphique, pièce montrée, journal et partie des réglages changent l’image', async () => {
+  const o = await vrai();
+  const key = async () => (await card(o)).components[0].key;
+  await press(o, 'onglet', { tab: 'vue' });
+  const start = await key();
+  await press(o, 'voir', { room: 'chambre', spin: '1' });
+  assert.notEqual(await key(), start);
+  await press(o, 'onglet', { tab: 'energie' });
+  const top = await card(o);
+  const next = find(top, 'suite');
+  assert.match(next.label.fr, /^Suite \(2 sur \d+\)$/);
+  await press(o, 'suite', undefined, next.action.params);
+  assert.notEqual(await key(), top.components[0].key);
+  for (const [k] of [['total'], ['barres']]) await press(o, 'courbes', { all: k, graph: 'cadran' });
+  await press(o, 'onglet', { tab: 'journal' });
+  await press(o, 'journal', undefined, { alerts: true });
+  assert.equal(find(await card(o), 'journal').label.fr, 'Tout le journal');
+  // Réglages : chaque partie proposée s'ouvre en haut de l'écran, avec son formulaire.
+  await press(o, 'onglet', { tab: 'reglages' });
+  const parts = find(await card(o), 'partie').action.fields[0].options.map((x) => x.value);
+  assert.ok(parts.includes('wh') && parts.includes('hours'));
+  for (const part of parts) {
+    await press(o, 'partie', { part });
+    const content = await card(o);
+    assert.deepEqual(validateWidgetContent(content), [], part);
+  }
+  for (const wrong of [
+    ['onglet', { tab: 'x' }],
+    ['partie', { part: 'x' }],
+    ['voir', { room: 'x', spin: '0' }],
+    ['courbes', { all: 'x', graph: 'cadran' }],
+  ])
+    await assert.rejects(press(o, ...wrong), /Choix inconnu/);
+  await assert.rejects(press(o, 'suite', undefined, { page: -1 }), /Choix inconnu/);
+});
+
+test('boutons : ils changent vraiment la maison, avec les mêmes règles que les autres cartes', async () => {
+  const o = await vrai();
+  await press(o, 'case', { room: 'chambre', mode: '1', t: 16.5 });
+  assert.deepEqual(o.house.rooms.find((r) => r.id === 'chambre').t, [19, 16.5, 17, 16, 7]);
+  await assert.rejects(press(o, 'case', { room: 'chambre', mode: '1', t: 40 }), /5 à 25/);
+  await press(o, 'present', { who: 'a', in: 'non' });
+  assert.equal(o.house.people[0].in, false);
+  await press(o, 'present', { who: 'a', in: 'oui' });
+  await press(o, 'chauffe', { room: 'salon', t: '20.5', how: '2' });
+  assert.equal(o.snapshot().live.decision.rooms.salon.hold.t, 20.5);
+  await press(o, 'm_heat_0', { min_on: 7 });
+  assert.equal(o.config.min_on, 7);
+  await press(o, 'onglet', { tab: 'absences' });
+  assert.ok(find(await card(o), 'absence'));
+  await assert.rejects(press(o, 'chauffe', { room: 'x', t: '20', how: '2' }), /Action inconnue/);
+});
+
+test('un nom avec des signes spéciaux reste un nom', async () => {
+  const house = maison();
+  house.rooms[0].name = '<b>A&B</b>';
+  const o = await vrai(house);
+  assert.match(textOf(screen(o.snapshot(), { view: { tab: 'temp' } })), /<b>A&B<\/b>/);
+});
+
+test('avant le dessin de la maison, les onglets s’affichent quand même, en clair aussi', async () => {
+  const o = await vrai(null);
+  for (const [tab] of tabs()) {
+    await press(o, 'onglet', { tab });
+    for (const menu of ['page', 'page_grand'])
+      assert.deepEqual(validateWidgetContent(await card(o, menu, 'clair')), [], tab);
+  }
+});

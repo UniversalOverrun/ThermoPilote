@@ -7,6 +7,7 @@ import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { menuAction, menuCard } from './menus.js';
+import { pageAction, pageCard, sharp } from './carte-page.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { drawDay, drawTank, heatings } from './eau.js';
 import { drawThermostat } from './thermostat.js';
@@ -193,7 +194,7 @@ const withLive = (get) => async (observer, request) => {
   const fresh = observer.snapshot();
   if (!fresh.live) return inLines(pending(fresh));
   const s = steady(observer, fresh);
-  const content = inLines(get(s, request), s.house);
+  const content = inLines(get(s, request, observer), s.house);
   if (stale(s))
     content.components.unshift({
       type: 'text',
@@ -215,7 +216,7 @@ const SOON = 5 * MIN;
 const LATER = 15 * MIN;
 const drawings = new Map(); // clé → { svg, png }
 const shown = new Map(); // nom → dernier dessin donné à Gladys
-export function picture(name, svg, { now: urgent, soon = null }, at) {
+export function picture(name, svg, { now: urgent, soon = null }, at, make = toPng) {
   const [must, may] = [JSON.stringify(urgent), JSON.stringify(soon)];
   const last = shown.get(name);
   const age = last ? at - last.at : Infinity;
@@ -227,7 +228,7 @@ export function picture(name, svg, { now: urgent, soon = null }, at) {
   const key = keep
     ? last.key
     : `${name}-${createHash('sha256').update(svg).digest('hex').slice(0, 16)}`;
-  const drawing = drawings.get(key) ?? { svg };
+  const drawing = drawings.get(key) ?? { svg, make };
   if (!keep) shown.set(name, { key, svg, must, may, at });
   drawings.delete(key);
   drawings.set(key, drawing);
@@ -238,7 +239,8 @@ export function picture(name, svg, { now: urgent, soon = null }, at) {
 export const imageOf = (key) => {
   const drawing = drawings.get(key);
   if (!drawing) return null;
-  drawing.png ??= toPng(drawing.svg)
+  drawing.png ??= drawing
+    .make(drawing.svg)
     .then((png) => png.toString('base64'))
     .catch((e) => {
       drawing.png = null;
@@ -928,8 +930,10 @@ const people = (s) => {
   };
 };
 
-const absence = withLive((s, request) => {
-  if (request?.settings?.view === 'personnes') return people(s);
+const absence = withLive((s, request) =>
+  request?.settings?.view === 'personnes' ? people(s) : planned(s),
+);
+function planned(s) {
   const { abs } = s.house;
   const { trip, phase } = s.live.decision;
   // Absence commencée : on ne change que le retour. Son départ est passé, donc absent de la liste des
@@ -1051,7 +1055,7 @@ const absence = withLive((s, request) => {
       button(T('Annuler l’absence', 'Cancel absence'), 'annuler', { confirm: true }),
     ],
   };
-});
+}
 
 const CARDS = Array.from({ length: 12 }, (_, i) => String(i + 1));
 const plain = (name) =>
@@ -2165,9 +2169,110 @@ const quick = (s) => ({
 });
 
 /** Le menu choisi dans les réglages de la carte. Sans choix : les réglages rapides. */
-const settings = withLive(
-  (s, request) => menuCard(s, request?.settings?.menu, { button, open: openButton }) ?? quick(s),
-);
+/** « Toute l'interface » : les formulaires des autres cartes, avec le choix de la pièce en plus. */
+const pageForms = (s) => ({
+  heat: (rooms, wanted) =>
+    button(T('Changer la température', 'Change temperature'), 'chauffe', {
+      fields: [
+        roomField(rooms, wanted),
+        {
+          key: 't',
+          type: 'select',
+          required: true,
+          label: T('Température', 'Temperature'),
+          default: '19',
+          options: options(HEATS),
+        },
+        {
+          key: 'how',
+          type: 'select',
+          required: true,
+          label: T('Durée', 'Duration'),
+          default: 'change',
+          options: options(DURATIONS),
+        },
+      ],
+    }),
+  mode: (rooms) =>
+    button(T('Mode d’une pièce', 'Mode of a room'), 'mode', {
+      fields: [
+        roomField(rooms),
+        {
+          key: 'mode',
+          type: 'select',
+          required: true,
+          label: T('Mode', 'Mode'),
+          default: 'auto',
+          options: options(ROOM_MODES),
+        },
+        {
+          key: 'how',
+          type: 'select',
+          required: true,
+          label: T('Durée', 'Duration'),
+          default: 'change',
+          options: options(DURATIONS),
+        },
+      ],
+    }),
+  absence: () => planned(s).components.filter((c) => c.type === 'button'),
+});
+const roomField = (rooms, wanted) => ({
+  key: 'room',
+  type: 'select',
+  required: true,
+  label: T('Pièce', 'Room'),
+  default: rooms.some((r) => r.id === wanted) ? wanted : rooms[0].id,
+  options: rooms.map((r) => ({ value: r.id, label: T(cut(r.name, 40), cut(r.name, 40)) })),
+});
+const settings = withLive((s, request, observer) => {
+  const { menu, theme } = request?.settings ?? {};
+  if (menu !== 'page' && menu !== 'page_grand')
+    return menuCard(s, menu, { button, open: openButton }) ?? quick(s);
+  const size = menu === 'page' ? 'normal' : 'grand';
+  return pageCard(s, observer, {
+    size,
+    theme,
+    button,
+    open: s.site ? openButton(s.site) : null,
+    forms: pageForms(s),
+    show: (svg, now) =>
+      picture(
+        `page-${size}-${theme ?? 'sombre'}`,
+        svg,
+        { now: [now, s.rev, s.config], soon: moodOf(s) },
+        s.now,
+        sharp,
+      ),
+  });
+});
+/** Boutons de « Toute l'interface » qui changent la maison. */
+async function pageChange(observer, key, params, values) {
+  const { house } = observer;
+  const own = values && house.rooms.some((r) => r.id === values.room);
+  if (['chauffe', 'mode'].includes(key) && own)
+    return WIDGETS.piece.action(
+      observer,
+      key === 'mode' ? 'mode' : 'temperature',
+      { room: values.room },
+      values,
+    );
+  if (key === 'case' && own) {
+    const [t, k] = [Number(values.t), Number(values.mode)];
+    if (!(t >= 5 && t <= 25) || ![0, 1, 2, 3, 4].includes(k)) throw new Error('De 5 à 25 °C');
+    await patch(observer, {
+      rooms: house.rooms.map((r) =>
+        r.id === values.room ? { ...r, t: r.t.map((v, i) => (i === k ? t : v)) } : r,
+      ),
+    });
+    return DONE;
+  }
+  if (key === 'present' && values)
+    return WIDGETS.absence.action(observer, 'p_0', { id: values.who, in: values.in === 'oui' });
+  if (['absence', 'annuler', 'hors_gel'].includes(key))
+    return WIDGETS.absence.action(observer, key, params, values);
+  return null;
+}
 
 const DONE = T('C’est enregistré', 'Saved');
 const patch = (observer, change) => observer.setHouse({ ...observer.house, ...change });
@@ -2284,6 +2389,9 @@ export const WIDGETS = {
     async action(observer, key, params, values) {
       if (await menuAction(observer, key, values))
         return key === 'menu' ? T('Menu changé', 'Menu changed') : DONE;
+      if (pageAction(observer, key, params, values)) return T('Image changée', 'Picture changed');
+      const done = await pageChange(observer, key, params, values);
+      if (done) return done;
       if (key === 'ete') await observer.saveConfig({ summer: Boolean(params.on) });
       else if (key === 'gestion') await observer.saveConfig({ auto: Boolean(params.auto) });
       else if (key === 'reglages' && values) {

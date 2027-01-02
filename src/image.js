@@ -19,9 +19,11 @@ const prepare = () =>
     return fonts;
   })());
 
-export async function toPng(svg) {
+/** `zoom` : points de l'image pour un point du dessin. */
+export async function toPng(svg, zoom = 1) {
   const fontBuffers = await prepare();
   const image = new Resvg(svg, {
+    fitTo: { mode: 'zoom', value: zoom },
     font: { fontBuffers, defaultFontFamily: 'DejaVu Sans', sansSerifFamily: 'DejaVu Sans' },
   });
   try {

@@ -231,6 +231,9 @@ Thermopilote ajoute cinq cartes à Gladys :
   de la page Réglages. Dans les réglages de la carte, choisis un menu fixe, ou « Tous les menus » : le bouton **Changer de
   menu** passe de l'un à l'autre, pour tout le monde. Une personne qui voit ce tableau de bord peut changer ces réglages.
   Le plan, le choix des appareils, l'export et la connexion restent dans l'interface.
+  « Toute l'interface » montre les 11 onglets de la page web en images, avec des boutons dessous pour changer d'onglet,
+  avancer et modifier. Mets cette carte sur toute la largeur. Le plan s'y regarde mais ne s'y dessine pas. Toute personne qui
+  voit le tableau de bord peut utiliser ces boutons.
 
 « ≈ » devant une valeur veut dire qu'elle est estimée, par exemple dans une pièce sans capteur.
 

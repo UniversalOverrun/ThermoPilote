@@ -64,7 +64,7 @@ test('carte Réglages : le manifeste propose tous les menus, et une carte déjà
   assert.equal(menu.default, 'rapides');
   assert.deepEqual(
     menu.options.map((o) => o.value),
-    ['rapides', 'tous', ...MENU_KEYS],
+    ['rapides', 'tous', 'page', 'page_grand', ...MENU_KEYS],
   );
   const o = faux();
   assert.deepEqual(await o.card('reglages', { menu: 'rapides' }), await o.card('reglages', {}));

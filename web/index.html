@@ -1164,6 +1164,7 @@
                 p + 'w',
                 (n > 1 ? 'Watts de ce chauffage seul' : 'Watts') +
                   (i.pm === 'man' ? '' : ', en attendant la première mesure'),
+                'W',
                 0,
                 9000,
               ) +
@@ -2674,18 +2675,20 @@
         });
         while (old.childNodes.length > next.childNodes.length) old.lastChild.remove();
       };
+      // Aussi lu par la carte « Toute l'interface » du tableau de bord (src/ecran.js).
+      const content = () =>
+        lost() +
+        summer() +
+        haltList() +
+        (['maison', 'usages'].includes(V.tab) ? ask() : '') +
+        T[V.tab]();
       const render = (keep = false) => {
         if (V.level >= S.levels.length) V.level = 0;
         const f = document.activeElement?.id;
         document.body.dataset.in = '1';
         head();
         drawing = true;
-        const html =
-          lost() +
-          summer() +
-          haltList() +
-          (['maison', 'usages'].includes(V.tab) ? ask() : '') +
-          T[V.tab]();
+        const html = content();
         if (keep === true) {
           const next = document.createElement('template');
           next.innerHTML = html;

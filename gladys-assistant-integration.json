@@ -1845,8 +1845,8 @@
         "fr": "Réglages"
       },
       "description": {
-        "en": "Quick settings, or the menus of the Settings page.",
-        "fr": "Réglages rapides, ou les menus de la page Réglages."
+        "en": "Quick settings, the menus of the Settings page, or the whole interface.",
+        "fr": "Réglages rapides, menus de la page Réglages, ou toute l’interface."
       },
       "icon": "sliders",
       "settings": [
@@ -1871,6 +1871,20 @@
               "label": {
                 "en": "All menus, picked on the card",
                 "fr": "Tous les menus, à choisir sur la carte"
+              }
+            },
+            {
+              "value": "page",
+              "label": {
+                "en": "Whole interface, very large card",
+                "fr": "Toute l’interface, très grande carte"
+              }
+            },
+            {
+              "value": "page_grand",
+              "label": {
+                "en": "Whole interface, large text (phone)",
+                "fr": "Toute l’interface, gros texte (mobile)"
               }
             },
             {
@@ -1948,6 +1962,31 @@
               "label": {
                 "en": "Picture style",
                 "fr": "Style des images"
+              }
+            }
+          ]
+        },
+        {
+          "key": "theme",
+          "type": "select",
+          "label": {
+            "en": "Whole interface: colours",
+            "fr": "Toute l’interface : couleurs"
+          },
+          "default": "sombre",
+          "options": [
+            {
+              "value": "sombre",
+              "label": {
+                "en": "Dark",
+                "fr": "Sombre"
+              }
+            },
+            {
+              "value": "clair",
+              "label": {
+                "en": "Light",
+                "fr": "Clair"
               }
             }
           ]

@@ -4,20 +4,7 @@ import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { readFile } from 'node:fs/promises';
-import {
-  GRAPHS,
-  HOUSE_GRAPHS,
-  drawGraph,
-  drawHouseGraph,
-  drawLive,
-  drawMonth,
-  monthRows,
-  drawTotal,
-  houseRows,
-} from './graphes.js';
-import { liveRows, stateSvg, tankSvg, thermostatSvg } from './widgets.js';
-import { parseRanges } from './temps.js';
-import { drawHouse, frameOf } from './vue.js';
+import { graphSvg, viewSvg } from './dessins.js';
 import { configChange } from './reglages.js';
 
 const PAGE = new URL('../web/index.html', import.meta.url);
@@ -148,71 +135,20 @@ export async function createWeb({
     },
     'GET /api/view': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
-      const turns = Number(query.get('turns')) % 4 || 0;
-      const level = /^\d+$/.test(query.get('level') ?? '') ? Number(query.get('level')) : null;
-      const state = observer.snapshot();
-      return {
-        body: {
-          svg: drawHouse(state, {
-            // La même image que sur la carte Maison du tableau de bord.
-            ...frameOf(state.house.rooms.length, Boolean(query.get('narrow'))),
-            turns,
-            level,
-            look: query.get('look') ?? undefined,
-          }),
-        },
-      };
+      const level = query.get('level') ?? '';
+      const svg = viewSvg(observer.snapshot(), {
+        turns: Number(query.get('turns')) % 4 || 0,
+        level: /^\d+$/.test(level) ? Number(level) : null,
+        narrow: Boolean(query.get('narrow')),
+        look: query.get('look') ?? undefined,
+      });
+      return { body: { svg } };
     },
     'GET /api/graph': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
-      const state = observer.snapshot();
-      const { use, house, config, cheap, now } = state;
-      const sign = state.tariff.money;
-      const id = query.get('of');
-      const kind = query.get('kind');
-      if (id === 'all' && kind === 'direct') {
-        const rows = state.live ? liveRows(state) : [];
-        return { body: { svg: rows.length ? drawLive({ rows, look: config.look }) : '' } };
-      }
-      if (id === 'all' && kind === 'total') {
-        const { whole } = state;
-        return { body: { svg: whole ? drawTotal({ use: whole, look: config.look, sign }) : '' } };
-      }
-      if (id === 'all' && ['mois', 'dernier'].includes(kind)) {
-        const report = monthRows(state, kind === 'mois' ? 0 : 1);
-        return { body: { svg: report ? drawMonth(report, { look: config.look, sign }) : '' } };
-      }
-      if (id === 'all' && Object.hasOwn(HOUSE_GRAPHS, kind)) {
-        const all = houseRows(state);
-        if (!(kind === 'courbe' ? all.temps : all.rows).length) return { body: { svg: '' } };
-        const ranges = parseRanges(cheap.hours);
-        return {
-          body: { svg: drawHouseGraph(kind, { ...all, ranges, now, look: config.look, sign }) },
-        };
-      }
-      const name = [{ id: 'wh', ...house.wh }, ...house.tanks, ...house.rooms].find(
-        (r) => r.id === id,
-      )?.name;
-      const room = house.rooms.find((r) => r.id === id);
-      if (kind === 'thermostat')
-        return {
-          body: {
-            svg: !state.live
-              ? ''
-              : room
-                ? thermostatSvg(state, room)
-                : name && use[id]
-                  ? tankSvg(state, { id, name })
-                  : '',
-          },
-        };
-      if (name && kind === 'etat')
-        return { body: { svg: use[id] ? stateSvg(state, { id, name }) : '' } };
-      if (!name || !Object.hasOwn(GRAPHS, kind)) return { status: 404, body: { error: 'Inconnu' } };
-      const ranges = parseRanges(cheap.hours);
-      const svg =
-        use[id] && drawGraph(kind, { use: use[id], name, ranges, now, look: config.look, sign });
-      return { body: { svg: svg || '' } };
+      const svg = graphSvg(observer.snapshot(), query.get('of'), query.get('kind'));
+      if (svg === null) return { status: 404, body: { error: 'Inconnu' } };
+      return { body: { svg } };
     },
     'PUT /api/house': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
