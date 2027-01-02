@@ -147,6 +147,11 @@ Pour un autre chauffe-eau, clique sur **Ajouter un chauffe-eau**, jusqu'à quatr
 
 #### La mesure de puissance
 
+![Onglet Appareils : le contacteur (1), et la pince qui mesure (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/mesure-separee.png)
+
+1. Choisis d'abord l'appareil qui **commande** le chauffage.
+2. Dans **Mesure de puissance**, choisis celui qui **mesure**. Laisse vide pour garder « Automatique ».
+
 Sous chaque chauffage, **Mesure de puissance** est sur « Automatique » : si l'appareil qui commande mesure aussi, c'est
 relié tout seul. Tu peux choisir autre chose :
 
@@ -176,11 +181,22 @@ Manuel, dans **Réglages**. La limite n'est alors pas garantie : ton disjoncteur
 
 #### Mesurer un appareil sans le commander
 
+![Appareils à mesurer seulement : nom (1), mesure (2), ajouter (3)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/mesure-seulement.png)
+
+1. Donne un nom à l'appareil.
+2. Choisis la prise ou le disjoncteur qui le mesure.
+3. Recommence avec **Ajouter un appareil à mesurer**.
+
 En bas de l'onglet, **Appareils à mesurer seulement** : ordinateur, frigo, lave-linge, sur une prise ou un disjoncteur qui
 mesure. Sa puissance et sa consommation se voient dans l'onglet **Énergie**, à part du reste de la maison. Thermopilote ne
 l'allume et ne l'éteint jamais. Jusqu'à 20 appareils.
 
 #### Un fil pilote
+
+![Onglet Énergie, chauffage à fil pilote : qui règle la température (1), quand il ne doit pas chauffer (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/fil-pilote.png)
+
+1. Choisis qui règle la température.
+2. Choisis l'ordre envoyé quand il ne doit pas chauffer.
 
 Choisis le module fil pilote à la place du contacteur, puis, dans l'onglet **Énergie**, **qui règle la température** :
 
@@ -195,6 +211,11 @@ sûre.
 
 #### Un thermostat connecté
 
+![Onglet Énergie, thermostat connecté : puissance Manuelle (1), watts (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/thermostat-connecte.png)
+
+1. Sans mesure de puissance, mets **Puissance** sur Manuelle.
+2. Tape les watts du radiateur, écrits sur son étiquette.
+
 Choisis le thermostat à la place du contacteur. Thermopilote lui envoie la température de la pièce, au demi-degré, et la
 baisse à 5 °C quand il ne doit pas chauffer.
 
@@ -205,6 +226,8 @@ baisse à 5 °C quand il ne doit pas chauffer.
 - **Vanne connectée sur un radiateur à eau**, par exemple en chauffage collectif : dans l'onglet **Énergie**, mets sa puissance
   sur Manuelle et tape **0 W**. Elle ne compte alors ni dans la limite, ni dans les coûts. Si l'eau est froide, une alerte
   « la pièce ne se réchauffe pas » est possible : l'été, coche « Été ».
+
+![Vanne sur un radiateur à eau : puissance Manuelle (1), 0 W (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/vanne-eau.png)
 
 > Fil pilote et thermostats connectés ont été essayés en simulation, avec le format commun de Gladys, pas encore sur de vrais
 > appareils. Surveille les premiers jours, et écris-nous si quelque chose ne va pas.
