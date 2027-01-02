@@ -6,6 +6,7 @@ import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
 import { createWeb } from './web.js';
 import { createReadings } from './relecture.js';
+import { inAll, namesOf, translate } from './traduction.js';
 import { createNudges } from './relances.js';
 import { VIEWS, WIDGETS, imageOf, moodOf, watchImages } from './widgets.js';
 
@@ -47,13 +48,17 @@ export async function createApp({
     base,
     fetcher,
     log: output,
-    sendAlert: (data) => gladys.publishSceneEvent('alerte', data),
+    sendAlert: (data) =>
+      gladys.publishSceneEvent('alerte', { ...data, message: inOwn(data.message).slice(0, 500) }),
     saveConfig: async (change) => {
       await gladys.setConfig(change);
       await observer.setConfig(await gladys.getConfig());
       refreshWidgets();
     },
   });
+  const names = () => namesOf(observer.house);
+  /** Dans la langue du compte Gladys, quand on ne sait pas qui lit. */
+  const inOwn = (text) => translate(observer.language ?? 'fr', text, names());
   await observer.load();
   await observer.started(manifest.version);
   const { log } = observer;
@@ -108,6 +113,9 @@ export async function createApp({
             extra?.values,
             extra?.settings,
           );
+        } catch (e) {
+          e.message = inOwn(e.message);
+          throw e;
         } finally {
           readings.press(key, -1);
         }
@@ -115,7 +123,7 @@ export async function createApp({
         // Gladys relit déjà la carte touchée. Changer d'onglet ou de page ne regarde qu'elle : redessiner toutes
         // les autres retarderait son image.
         if (!VIEWS.has(action)) refreshWidgets(key);
-        return message;
+        return inAll(message, names(), 200);
       });
     }
   }
@@ -205,7 +213,7 @@ export async function createApp({
     const key = `${ok}${message.fr}`;
     if (key === status.last) return;
     status.last = key;
-    await gladys.setConnectionStatus(ok, message);
+    await gladys.setConnectionStatus(ok, inAll(message, names()));
   }
   const device = createDevice(gladys, () => observer.house);
   const badge = () =>

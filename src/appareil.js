@@ -1,6 +1,7 @@
 // L'appareil « Thermopilote » dans Gladys : deux mesures en lecture seule et le badge de connexion.
 // Gladys n'affiche ce badge que sur les appareils créés par l'intégration elle-même.
 import { MIN } from './temps.js';
+import { inAll, namesOf } from './traduction.js';
 
 const ID = 'thermopilote';
 const STALE = 5 * MIN;
@@ -103,6 +104,7 @@ export function createDevice(gladys, house) {
       if (gladys.connected && listed) await list();
       if (!gladys.connected || !gladys.devices.some((d) => d.external_id === external_id)) return;
       const badge = connection(snapshot);
+      if (badge.message) badge.message = inAll(badge.message, namesOf(snapshot.house), 200);
       const key = JSON.stringify(badge);
       if (key !== last) {
         await gladys.publishTransports([{ external_id, ...badge }]);

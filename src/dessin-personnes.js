@@ -1,6 +1,7 @@
 // Images de la carte « Personnes présentes », à la forme des cartes de Gladys et lisibles sur un téléphone : un portrait
 // par personne, ou sa journée de minuit à minuit.
 import { textWidth } from './police.js';
+import { say } from './traduction.js';
 import { lookOf, LOOKS } from './styles.js';
 import { clock, localDay } from './temps.js';
 
@@ -14,7 +15,7 @@ const middle = ' text-anchor="middle"';
 const text = (x, y, value, size, color, more = '') =>
   `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" fill="${color}"${more}>${esc(value)}</text>`;
 const fit = (value, size, max) => {
-  let shown = value;
+  let shown = say(value);
   while (shown.length > 1 && textWidth(shown, size, true) > max)
     shown = `${shown.replace(/…$/, '').slice(0, -1).trimEnd()}…`;
   return shown;

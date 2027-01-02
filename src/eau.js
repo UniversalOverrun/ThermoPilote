@@ -2,6 +2,7 @@
 // Textes gros et peu nombreux : sur un téléphone, l'image est réduite trois fois.
 import { lasting } from './graphes.js';
 import { lookOf } from './styles.js';
+import { say } from './traduction.js';
 import { MIN, clock, inRanges } from './temps.js';
 
 const [W, H] = [960, 540];
@@ -10,7 +11,10 @@ const PAUSE = 20 * MIN; // en fin de chauffe, le ballon coupe et reprend : c'est
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const r1 = (v) => Math.round(v * 10) / 10;
-const cut = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const cut = (value, max) => {
+  const text = say(value);
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
 const write = (x, y, value, size, color, { anchor = 'start', weight = 400 } = {}) =>
   `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
 const open = (label, panel) =>

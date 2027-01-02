@@ -1,6 +1,7 @@
 // Largeur des textes avec la police des images : sans navigateur, il faut la lire dans le fichier de la police.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { say } from './traduction.js';
 
 const require = createRequire(import.meta.url);
 
@@ -44,11 +45,11 @@ function readWidths(file) {
 }
 
 const fonts = {};
-/** Largeur d'un texte en pixels. */
+/** Largeur d'un texte en pixels, dans la langue où il sera écrit. */
 export function textWidth(text, size, bold = false) {
   const file = `dejavu-fonts-ttf/ttf/DejaVuSans${bold ? '-Bold' : ''}.ttf`;
   const of = (fonts[file] ??= readWidths(file));
   let total = 0;
-  for (const char of text) total += of(char);
+  for (const char of say(text)) total += of(char);
   return total * size;
 }

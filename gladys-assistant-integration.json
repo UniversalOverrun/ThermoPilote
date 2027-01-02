@@ -124,6 +124,56 @@
       }
     },
     {
+      "key": "language",
+      "type": "select",
+      "default": "auto",
+      "label": {
+        "en": "Language",
+        "fr": "Langue (language)"
+      },
+      "description": {
+        "en": "Automatic: each card uses the language of the Gladys user who looks at it. The interface and the alerts use the language of the Gladys account linked to Thermopilote.",
+        "fr": "Automatique : chaque carte suit la langue de la personne qui la regarde dans Gladys. L'interface et les alertes suivent celle du compte Gladys relié à Thermopilote."
+      },
+      "options": [
+        {
+          "value": "auto",
+          "label": {
+            "en": "Automatic",
+            "fr": "Automatique"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "Français",
+            "fr": "Français"
+          }
+        },
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "English"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "Deutsch",
+            "fr": "Deutsch"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Español",
+            "fr": "Español"
+          }
+        }
+      ]
+    },
+    {
       "key": "look",
       "type": "select",
       "label": {

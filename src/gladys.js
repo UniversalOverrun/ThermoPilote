@@ -186,6 +186,8 @@ export function reader(base, key, fetcher) {
         home: Boolean(u.current_house_id),
       }));
     },
+    /** Langue du compte qui a relié Gladys. */
+    language: async () => (await get('/api/v1/me')).language ?? null,
     /** Photos de profil, à part : elles sont lourdes et changent rarement. */
     async photos() {
       const users = await get('/api/v1/user?fields=selector,firstname,picture');

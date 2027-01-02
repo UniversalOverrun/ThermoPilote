@@ -1,6 +1,7 @@
 // Dessine en SVG le HTML de la page web, sans navigateur : seulement les balises et les classes qu'elle utilise.
 // Les tailles et les écarts sont ceux du style de web/index.html.
 import { textWidth } from './police.js';
+import { say as speak } from './traduction.js';
 
 const DARK = {
   bg: '#0c1a1e',
@@ -49,7 +50,7 @@ export function parse(html) {
   const open = [root];
   let at = 0;
   const say = (text) => {
-    if (text) open.at(-1).kids.push({ text: decode(text) });
+    if (text) open.at(-1).kids.push({ text: speak(decode(text)) });
   };
   TAG.lastIndex = 0;
   for (let m = TAG.exec(html); m; m = TAG.exec(html)) {

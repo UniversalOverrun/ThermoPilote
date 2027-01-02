@@ -3,6 +3,7 @@ import { CONTRACTS, PRICES } from './tarif.js';
 import { formatRanges, parseRanges } from './temps.js';
 
 import { givePlaces } from './cartes.js';
+import { LANGUAGES } from './langues.js';
 import { isShape, shapeOf } from './formes.js';
 import { SUN_USES } from './soleil.js';
 import { LOOKS } from './styles.js';
@@ -19,6 +20,7 @@ export const DEFAULT_CONFIG = {
   auto: true,
   summer: false,
   alerts: true,
+  language: 'auto', // 'auto' : celle du compte Gladys
   look: 'maquette',
   floors: 'superposes',
   max_power: 6000,
@@ -126,6 +128,7 @@ const CHOICES = {
   days_mode: ['auto', 'man'],
   price_mode: ['man', 'dev'],
   currency: Object.keys(MONEYS),
+  language: ['auto', ...Object.keys(LANGUAGES)],
   look: Object.keys(LOOKS),
   back_mode: ['eco', 'comfort'],
   door_mode: ['eco', 'warn'],

@@ -7,6 +7,7 @@ import { toPng } from './image.js';
 import { colorsOf, cuts, layout, parse, visible } from './mise-en-page.js';
 import { textWidth } from './police.js';
 import { lookFor } from './styles.js';
+import { mark as languageMark, say } from './traduction.js';
 
 const PAGE = new URL('../web/index.html', import.meta.url);
 const SIZES = {
@@ -23,7 +24,7 @@ let page = null;
 /** Le code de la page, prêt à donner le contenu d'un onglet. Il ne voit ni le réseau ni le disque. */
 function load() {
   const html = readFileSync(PAGE, 'utf8');
-  const code = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  const code = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
   const places = {};
   const element = () => ({ dataset: {}, style: {}, classList: { add() {}, remove() {} } });
   const context = vm.createContext({
@@ -70,7 +71,7 @@ export const graphs = () => ({ all: web().lists.ALL, one: web().lists.GRAPHS });
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const write = (x, y, text, size, fill, { bold = false, max = Infinity } = {}) => {
-  let shown = text;
+  let shown = say(text);
   while (shown.length > 1 && textWidth(shown, size, bold) > max)
     shown = `${shown.replace(/…$/, '').slice(0, -1)}…`;
   return `<text x="${x}" y="${y}" font-size="${size}"${bold ? ' font-weight="700"' : ''} fill="${fill}">${escape(shown)}</text>`;
@@ -223,7 +224,7 @@ export function screen(state, { view, page: wanted = null, part, skip = 0, size:
   const cover = (top, h) =>
     h > 0 ? `<rect y="${top}" width="${size.width}" height="${h}" fill="${C.bg}"/>` : '';
   const covers = cover(0, y - 1) + cover(low, size.height - low);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size.width} ${size.height}" width="${size.width}" height="${size.height}" font-family="DejaVu Sans"><rect width="100%" height="100%" fill="${C.bg}"/><g transform="translate(${size.edge} ${y - start})">${body}</g>${covers}${header(shown, view.tab, size, C)}${mark}</svg>`;
+  const svg = `<svg${languageMark()} xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size.width} ${size.height}" width="${size.width}" height="${size.height}" font-family="DejaVu Sans"><rect width="100%" height="100%" fill="${C.bg}"/><g transform="translate(${size.edge} ${y - start})">${body}</g>${covers}${header(shown, view.tab, size, C)}${mark}</svg>`;
   return { svg, page: at, pages: tops.length };
 }
 

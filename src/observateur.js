@@ -86,6 +86,7 @@ import {
   tanksOf,
 } from './reglages.js';
 import { costAt, pricesSigned } from './argent.js';
+import { languageOf } from './langues.js';
 import {
   KEPT,
   circuitsUsed,
@@ -234,6 +235,7 @@ export function createObserver({
   };
   let users = [];
   const photos = { at: 0, list: [] };
+  let spoken = null; // langue du compte Gladys relié
   let error = null;
   let counted = null; // personnes présentes à la dernière lecture
   let running = null;
@@ -392,6 +394,10 @@ export function createObserver({
       photos.at = now; // un refus attend aussi son tour : la carte garde ses lettres
       client.photos().then(
         (list) => (photos.list = list),
+        () => {},
+      );
+      client.language().then(
+        (code) => (spoken = code),
         () => {},
       );
     }
@@ -2720,6 +2726,11 @@ export function createObserver({
     periods: () => periodsOf(memory.months),
     monthOf: (month) => reportOf(memory.months, monthParts(), { month, now: clock() }),
     yearsOf: (years) => yearsOf(memory.months, monthParts(), { years, now: clock() }),
+    /** Langue de la page et des alertes : celle des réglages, sinon celle du compte Gladys. null : pas encore connue. */
+    get language() {
+      const chosen = config.language === 'auto' ? spoken : config.language;
+      return chosen ? languageOf(chosen) : null;
+    },
     /** Photo de profil Gladys d'une personne : par son compte, sinon par son prénom. Jamais écrite sur le disque. */
     photoOf(person) {
       const { list } = photos;
@@ -2775,6 +2786,7 @@ export function createObserver({
         tariff: tariff(),
         price: costAt(config, memory.days, clock(), memory.former), // du kWh, ou null
         rev,
+        language: observer.language,
         house,
         guessed: Object.fromEntries(
           house.rooms.map((r) => [r.id, guessTypes(r.name, house.words)]),

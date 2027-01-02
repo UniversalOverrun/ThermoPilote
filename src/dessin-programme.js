@@ -1,5 +1,6 @@
 // Image « Programme du jour » : une ligne par pièce, une couleur par mode, minuit à minuit.
 import { textWidth } from './police.js';
+import { say } from './traduction.js';
 import { clock } from './temps.js';
 import { lookOf } from './styles.js';
 
@@ -159,7 +160,7 @@ export function drawProgramme({ now, days }, { day = 0, narrow = false, look: lo
   const text = (at, y, value, px, color, { anchor = 'start', bold = false } = {}) =>
     `<text x="${r1(at)}" y="${r1(y)}" font-size="${r1(px)}" text-anchor="${anchor}"${bold ? ' font-weight="700"' : ''} fill="${color}">${esc(value)}</text>`;
   const fit = (value, px, max) => {
-    let shown = value;
+    let shown = say(value);
     while (shown.length > 1 && textWidth(shown, px, true) > max)
       shown = `${shown.replace(/…$/, '').slice(0, -1)}…`;
     return shown;

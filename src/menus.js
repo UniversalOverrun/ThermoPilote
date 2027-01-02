@@ -2,6 +2,7 @@
 // par carte et quatre champs par bouton, donc un menu à la fois.
 import { CONTRACTS } from './tarif.js';
 import { MONEYS, configChange, tanksOf } from './reglages.js';
+import { LANGUAGES } from './langues.js';
 import { formatRanges, parseRanges } from './temps.js';
 
 const T = (fr, en) => ({ fr, en });
@@ -137,6 +138,10 @@ const FIELDS = {
   ]),
   away_delay: number(T('Départ cru après', 'Departure trusted after'), 'min', 0, 120),
   sensor_hours: number(T('Capteur muet après', 'Sensor silent after'), 'h', 1, 72),
+  language: choice(T('Langue (language)', 'Language'), [
+    ['auto', T('Automatique', 'Automatic')],
+    ...Object.entries(LANGUAGES).map(([code, name]) => [code, T(name, name)]),
+  ]),
   look: choice(T('Style', 'Style'), [
     ['maquette', T('Maquette', 'Model')],
     ['epure', T('Épuré', 'Clean')],
@@ -240,7 +245,7 @@ const MENUS = {
   ],
   sun: [T('Panneaux solaires', 'Solar panels'), [[EDIT, ['sun_use']]]],
   wh: [T('Chauffe-eau', 'Water heater'), waterForms],
-  look: [T('Style des images', 'Picture style'), [[EDIT, ['look', 'floors']]]],
+  look: [T('Style des images', 'Picture style'), [[EDIT, ['look', 'floors', 'language']]]],
 };
 export const MENU_KEYS = Object.keys(MENUS);
 const TANK = /^wh[234]$/;

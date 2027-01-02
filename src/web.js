@@ -6,8 +6,10 @@ import { pipeline } from 'node:stream/promises';
 import { readFile } from 'node:fs/promises';
 import { graphSvg, viewSvg } from './dessins.js';
 import { configChange } from './reglages.js';
+import { dictionary, languageOf, namesOf, speaking } from './traduction.js';
 
 const PAGE = new URL('../web/index.html', import.meta.url);
+const ENGINE = new URL('./langues.js', import.meta.url);
 const DAY = 24 * 3600e3;
 const MAX_BODY = 512 * 1024;
 // Un fichier exporté porte jusqu'à un an d'apprentissage, de journal et de relevés.
@@ -48,7 +50,9 @@ export async function createWeb({
   version = '',
   labels = {},
 }) {
-  const page = await readFile(PAGE, 'utf8');
+  // Le même moteur de traduction des deux côtés.
+  const engine = (await readFile(ENGINE, 'utf8')).replace(/^export /gm, '');
+  const page = (await readFile(PAGE, 'utf8')).replace('/* src/langues.js */', () => engine);
   const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
     (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
   );
@@ -63,7 +67,7 @@ export async function createWeb({
   const keep = () => store?.write('connexions', Object.fromEntries(sessions));
   let tries = [];
   // Routes servies sans connexion.
-  const FREE = ['GET /api/hello', 'POST /api/login'];
+  const FREE = ['GET /api/hello', 'GET /api/language', 'POST /api/login'];
 
   const cookieOf = (req) => /(?:^|;\s*)tp=([a-f0-9]{64})/.exec(req.headers.cookie ?? '')?.[1];
   const markOf = (id) => hash(id).toString('hex');
@@ -100,8 +104,21 @@ export async function createWeb({
       throw Object.assign(new Error('Gladys ne répond pas'), { status: 502 });
     });
 
+  /** Un dessin dans la langue de la page. */
+  const inPage = (req, make) => {
+    const lang = languageOf(req.headers['x-langue']);
+    if (lang === 'fr') return make();
+    const { house, choices, users } = observer.snapshot();
+    return speaking(lang, namesOf(house, choices, users), make);
+  };
+
   const routes = {
-    'GET /api/hello': async () => ({ body: { first: !observer.linked } }),
+    'GET /api/hello': async () => ({
+      body: { first: !observer.linked, language: observer.language },
+    }),
+    'GET /api/language': async (req) => ({
+      body: JSON.parse(dictionary(new URL(req.url, 'http://x').searchParams.get('of'))),
+    }),
     // Le compte Gladys est la seule entrée. Le mot de passe va à Gladys, et n'est gardé nulle part.
     'POST /api/login': async (req) => {
       const { email, password } = await readJson(req);
@@ -137,22 +154,26 @@ export async function createWeb({
     'GET /api/view': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
       const level = query.get('level') ?? '';
-      const svg = viewSvg(observer.snapshot(), {
-        turns: Number(query.get('turns')) % 4 || 0,
-        level: /^\d+$/.test(level) ? Number(level) : null,
-        narrow: Boolean(query.get('narrow')),
-        look: query.get('look') ?? undefined,
-      });
+      const svg = inPage(req, () =>
+        viewSvg(observer.snapshot(), {
+          turns: Number(query.get('turns')) % 4 || 0,
+          level: /^\d+$/.test(level) ? Number(level) : null,
+          narrow: Boolean(query.get('narrow')),
+          look: query.get('look') ?? undefined,
+        }),
+      );
       return { body: { svg } };
     },
     'GET /api/graph': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
       if (query.get('of') === 'programme') await observer.settled();
-      const svg = graphSvg(
-        observer.snapshot(),
-        query.get('of'),
-        query.get('kind'),
-        Boolean(query.get('narrow')),
+      const svg = inPage(req, () =>
+        graphSvg(
+          observer.snapshot(),
+          query.get('of'),
+          query.get('kind'),
+          Boolean(query.get('narrow')),
+        ),
       );
       if (svg === null) return { status: 404, body: { error: 'Inconnu' } };
       return { body: { svg } };

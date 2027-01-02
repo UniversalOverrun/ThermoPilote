@@ -26,6 +26,7 @@ import { drawHouse, roomFacts } from './vue.js';
 import { drawDay, drawTank, heatings } from './eau.js';
 import { drawThermostat } from './thermostat.js';
 import { toPng } from './image.js';
+import { languageOf, namesOf, say, sayAll, saySvg, speaking } from './traduction.js';
 import {
   GRAPHS,
   HOUSE_GRAPHS,
@@ -59,7 +60,10 @@ import {
 } from './temps.js';
 
 const T = (fr, en) => ({ fr, en });
-const cut = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+const cut = (value, max) => {
+  const text = say(value);
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
 const watts = (value) => `${Math.round(value).toLocaleString('fr-FR').replace(/\s/g, ' ')} W`;
 const degrees = (temp) =>
   temp?.t == null ? '?' : `${temp.estimated ? '≈ ' : ''}${temp.t.toFixed(1).replace('.', ',')} °C`;
@@ -212,17 +216,25 @@ const figures = (use) =>
 const withLive = (get, plans) => async (observer, request) => {
   if (plans?.(request?.settings ?? {})) await observer.settled();
   const fresh = observer.snapshot();
-  if (!fresh.live) return inLines(pending(fresh));
+  // Chacun lit la carte dans la langue de son compte Gladys, sauf si une langue est choisie dans les réglages.
+  const { language } = fresh.config;
+  const lang = languageOf(language === 'auto' ? request?.language : language);
+  const names = lang === 'fr' ? [] : namesOf(fresh.house, fresh.choices, fresh.users);
+  const speak = (make) => speaking(lang, names, () => sayAll(make()));
+  if (!fresh.live) return speak(() => inLines(pending(fresh)));
   const s = steady(observer, fresh);
-  card = cardOf(request?.settings);
+  card = `${lang === 'fr' ? '' : lang}${cardOf(request?.settings)}`;
   trial = Boolean(request?.trial);
-  const content = inLines(get(s, request, observer), s.house);
-  if (stale(s))
-    content.components.unshift({
-      type: 'text',
-      variant: 'caption',
-      text: T(`Valeurs anciennes : ${dayClock(s.live.at)}`, `Old values: ${dayClock(s.live.at)}`),
-    });
+  const content = speak(() => {
+    const content = inLines(get(s, request, observer), s.house);
+    if (stale(s))
+      content.components.unshift({
+        type: 'text',
+        variant: 'caption',
+        text: T(`Valeurs anciennes : ${dayClock(s.live.at)}`, `Old values: ${dayClock(s.live.at)}`),
+      });
+    return content;
+  });
   const image = content.components.find((c) => c.type === 'image');
   // Pour comparer, le dessin suffit : fabriquer son image ferait attendre celle d'une carte touchée.
   if (image && !trial) await imageOf(image.key).catch(() => {});
@@ -250,7 +262,8 @@ let missing = () => false;
 export const watchImages = (check) => {
   missing = check;
 };
-export function picture(name, svg, { now: urgent, soon = null, temps = [] }, at, make = toPng) {
+export function picture(name, drawn, { now: urgent, soon = null, temps = [] }, at, make = toPng) {
+  const svg = saySvg(drawn);
   const [must, may] = [JSON.stringify(urgent), JSON.stringify(soon)];
   const own = `${card}|${name}`;
   const last = shown.get(own);

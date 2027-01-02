@@ -647,6 +647,9 @@
     </header>
     <main id="app"></main>
     <script>
+      /* src/langues.js */
+    </script>
+    <script>
       const $ = (s) => document.querySelector(s),
         esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
         n1 = (v) => v.toFixed(1).replace('.', ','),
@@ -681,10 +684,61 @@
         timer,
         status = '',
         offline = '';
+      // Le code et les réponses restent en français : chaque texte est traduit en arrivant à l'écran.
+      let lang = 'fr',
+        tr = (text) => text,
+        names = [];
+      const SHOWN = ['title', 'placeholder', 'aria-label', 'alt'];
+      const translateIn = (root) => {
+        if (lang === 'fr') return;
+        if (root.nodeType === 3) {
+          const text = tr(root.data);
+          if (text !== root.data) root.data = text;
+          return;
+        }
+        if (![1, 11].includes(root.nodeType) || root.nodeName === 'SCRIPT' || root.dataset?.langue)
+          return;
+        for (const name of SHOWN) {
+          const value = root.getAttribute?.(name);
+          const text = value && tr(value);
+          if (text !== value) root.setAttribute(name, text);
+        }
+        root.childNodes.forEach(translateIn);
+      };
+      const watchTexts = () =>
+        new MutationObserver((list) => {
+          for (const { type, target, addedNodes } of list)
+            if (type !== 'childList') translateIn(target);
+            else if (!target.closest?.('[data-langue]')) addedNodes.forEach(translateIn);
+        }).observe(document.body, {
+          subtree: true,
+          childList: true,
+          characterData: true,
+          attributeFilter: SHOWN,
+        });
+      // Celle des réglages ou du compte Gladys ; avant la liaison, celle du navigateur.
+      const speak = async (wanted) => {
+        const next = languageOf(wanted ?? navigator.language);
+        if (next === lang) return;
+        // Textes injoignables : la page reste en français, et réessaie au prochain passage.
+        const texts =
+          next === 'fr' ? {} : await api('GET', `/api/language?of=${next}`).catch(() => null);
+        if (!texts) return;
+        const say = createTranslator(next, texts);
+        if (next !== 'fr' && !speak.on) speak.on = watchTexts() || true;
+        lang = document.documentElement.lang = next;
+        tr = (text) => say(text, names);
+        names = next === 'fr' || !D ? [] : namesOf(D.house, D.choices, D.users);
+        if (V.looks) V.looks = {};
+        if (V.graphs) V.graphs = {};
+      };
       const api = async (method, path, body) => {
         const r = await fetch(path, {
           method,
-          headers: body ? { 'Content-Type': 'application/json' } : {},
+          headers: {
+            ...(body ? { 'Content-Type': 'application/json' } : {}),
+            ...(lang === 'fr' ? {} : { 'x-langue': lang }),
+          },
           body: body && JSON.stringify(body),
         });
         const j = await r.json().catch(() => ({ error: 'Thermopilote ne répond pas' }));
@@ -713,6 +767,7 @@
           cfgCount++;
           for (const k in sent) if (cfg[k] === sent[k]) delete cfg[k];
           take(d);
+          await speak(D.language);
           if (!Object.keys(cfg).length) status = 'Enregistré, aussi dans Gladys';
         } catch (e) {
           if (e.status === 401) return enter();
@@ -742,6 +797,8 @@
       const take = (d, count = cfgCount) => {
         if (D && count !== cfgCount) d.config = D.config;
         D = d;
+        // Les noms choisis par l'utilisateur ne sont jamais traduits.
+        names = lang === 'fr' ? [] : namesOf(d.house, d.choices, d.users);
         if (!dirty && !drag && d.rev >= rev) {
           S = d.house;
           rev = d.rev;
@@ -2272,7 +2329,7 @@
       const GROUPS = [
         ['Chauffage', ['heat', 'back', 'night', 'window', 'door', 'people']],
         ['Électricité et eau chaude', ['power', 'hours', 'sun', 'water']],
-        ['Affichage et alertes', ['look', 'places', 'alerts']],
+        ['Affichage et alertes', ['language', 'look', 'places', 'alerts']],
         ['Sauvegarde et aide', ['export', 'help']],
         ['Accès', ['gladys', 'password']],
       ];
@@ -3120,6 +3177,19 @@
                   `${chk('config.alerts', 'Envoyer les alertes aux scènes de Gladys')}<small>Dans Gladys, crée une scène avec le déclencheur « Alerte Thermopilote », puis l'action « Envoyer un message » avec le texte de l'alerte. Chaque panne est envoyée une seule fois. Une panne urgente toujours là est rappelée toutes les 24 h.</small><div>${btn('alert', "Envoyer une alerte d'essai")}</div>`,
               ],
               [
+                'language',
+                'Langue (language)',
+                conf('language') === 'auto' ? 'Automatique' : LANGUAGES[conf('language')],
+                () =>
+                  `<div class="row">${btn('cfg:language:auto', 'Automatique', conf('language') === 'auto')}${Object.entries(
+                    LANGUAGES,
+                  )
+                    .map(([k, l]) => btn(`cfg:language:${k}`, l, conf('language') === k))
+                    .join(
+                      '',
+                    )}</div><small>Automatique : chaque carte suit la langue de la personne qui la regarde dans Gladys. Cette page et les alertes suivent celle du compte Gladys relié.</small>`,
+              ],
+              [
                 'look',
                 'Style de la maison et des graphiques',
                 LOOKS.find(([k]) => k === conf('look'))?.[1] ?? '',
@@ -3281,6 +3351,7 @@
               )
             : null;
           const top = spot?.getBoundingClientRect().top;
+          translateIn(next.content);
           patch($('#app'), next.content);
           const moved = spot?.isConnected ? spot.getBoundingClientRect().top - top : 0;
           if (moved) scrollBy(0, moved);
@@ -3328,6 +3399,7 @@
       // Gladys pas encore reliée : la connexion la relie en même temps.
       const enter = async (msg = '') => {
         const hello = await api('GET', '/api/hello').catch(() => null);
+        await speak(hello?.language);
         login(msg, Boolean(hello?.first));
       };
       let poll;
@@ -3335,6 +3407,7 @@
         try {
           const first = !D;
           take(await api('GET', '/api/state'));
+          await speak(D.language);
           // Une maison déjà dessinée s'ouvre sur sa vue, sinon sur le plan.
           if (first && V.tab === 'maison' && D.linked && S.rooms.length) V.tab = 'vue';
           render();
@@ -3368,6 +3441,7 @@
         const count = cfgCount;
         try {
           take(await api('GET', '/api/state'), count);
+          await speak(D.language);
         } catch (e) {
           if (e.status === 401) return enter('Reconnecte-toi.');
           offline = 'Thermopilote ne répond pas. Les valeurs affichées sont peut-être anciennes.';
@@ -3785,7 +3859,7 @@
           for (const x of same()) {
             x.disabled = false;
             x.removeAttribute('aria-busy');
-            if (x.textContent === text) x.innerHTML = label;
+            if ([text, tr(text)].includes(x.textContent)) x.innerHTML = label;
           }
         }
       };
@@ -3887,7 +3961,8 @@
           send(
             b,
             async () => {
-              if (!confirm("Remettre les réglages et l'apprentissage d'avant l'import ?")) return;
+              if (!confirm(tr("Remettre les réglages et l'apprentissage d'avant l'import ?")))
+                return;
               const d = await api('POST', '/api/import/undo', {});
               dirty = 0;
               rev = 0;
@@ -4027,7 +4102,7 @@
           send(
             b,
             async () => {
-              if (!confirm("Couper l'accès à Gladys ? Thermopilote ne lira plus rien.")) return;
+              if (!confirm(tr("Couper l'accès à Gladys ? Thermopilote ne lira plus rien."))) return;
               take(await api('POST', '/api/unlink', {}));
               render();
             },
