@@ -19,6 +19,7 @@ const isPresence = (f) =>
 
 const isOpening = (f) =>
   f.category === 'opening-sensor' || (f.type === 'binary' && isPresence(f) && !isBatteryLow(f));
+const isAir = (f, type) => f.category === 'air-conditioning' && f.type === type;
 const isBatteryLow = (f) => f.category === 'battery-low';
 const isEmptyBattery = (f) =>
   f.category === 'battery' && f.type === 'integer' && f.last_value !== null && f.last_value <= 1;
@@ -40,7 +41,7 @@ function describe(feature, entry, now) {
   if (isPower(feature) || sunKind(feature))
     return `${Math.round(value * (entry.unit === 'kilowatt' ? 1000 : 1))} W`;
   const drive = driveOf(feature);
-  if (drive === 'target' && entry.unit === 'fahrenheit')
+  if (drive && drive !== 'pilot' && entry.unit === 'fahrenheit')
     return orderText(drive, ((value - 32) * 5) / 9);
   if (drive) return orderText(drive, value);
   if (isSwitch(feature)) return value === 1 ? 'allumé' : 'éteint';
@@ -117,7 +118,10 @@ export function indexDevices(devices, now = Date.now(), gauges = {}) {
             ? power.selector
             : null,
       };
-      const drive = driveOf(feature);
+      let drive = driveOf(feature);
+      // Sans marche et arrêt à part (Matter), rien ne dit comment éteindre cette clim.
+      const onOff = device.features.filter((f) => isAir(f, 'binary') && !f.read_only);
+      if (drive === 'ac' && onOff.length !== 1) drive = null;
       if (drive) {
         const sister = (type) =>
           device.features.find((f) => f.category === 'thermostat' && f.type === type);
@@ -126,6 +130,10 @@ export function indexDevices(devices, now = Date.now(), gauges = {}) {
           const mode = sister('mode');
           entry.mode = mode && !mode.read_only ? mode.selector : null;
           entry.state = sister('operating-state')?.selector ?? null;
+        }
+        if (drive === 'ac') {
+          const mode = device.features.find((f) => isAir(f, 'mode') && !f.read_only);
+          Object.assign(entry, { binary: onOff[0].selector, mode: mode?.selector ?? null });
         }
       }
       const sun = sunKind(feature);
@@ -211,7 +219,8 @@ export function readHeater(index, selector) {
     label: feature.label,
     measure: feature.power ?? selector,
     on: finite(feature.value) === null ? null : Number(feature.value) === 1,
-    changedAt: feature.since ?? feature.at,
+    changedAt: index.features[feature.binary]?.since ?? feature.since ?? feature.at,
+    setAt: feature.since ?? feature.at,
     power: power === null ? null : power * factor,
     powerAt: measured?.at ?? 0,
     ...(feature.drive ? readDrive(feature, index.features) : {}),

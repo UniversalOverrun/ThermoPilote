@@ -17,6 +17,7 @@ export const FATE = {
     ...['holds', 'trip', 'early', 'emptySince', 'inside', 'heat', 'chill', 'resets', 'alerts'],
     ...['changes', 'presence', 'days', 'daysOf', 'versions', 'names', 'powerSeen'],
     'months',
+    ...['coasts', 'coolRates', 'season'],
   ],
   relu: {
     filled: 'courbes complétées avec Gladys après l’import',
@@ -31,6 +32,9 @@ export const FATE = {
     runs: 'chauffe en cours de mesure : l’arrêt la fausserait, la suivante sera mesurée',
     coolings: 'refroidissement en cours de mesure : même raison',
     climbing: 'montée en cours de mesure : même raison',
+    coasting: 'remontée après un arrêt, en cours de mesure : même raison',
+    coolRuns: 'rafraîchissement en cours de mesure : même raison',
+    lights: 'allumages d’un poêle depuis 24 h : comptés de nouveau',
     windows: 'détection de fenêtre sans capteur : compare les dernières minutes, sans trou',
     others: 'chaleur d’appoint en cours : observée de nouveau',
     nearby: 'attente près d’un appoint : comptée de nouveau',
@@ -138,7 +142,7 @@ export function readSuite(raw, now) {
       if (one[time] > now) delete found[key][id];
   for (const [id, hold] of Object.entries(found.holds ?? {}))
     if (
-      !(hold.t >= 5 && hold.t <= 25) ||
+      !(hold.t >= 5 && hold.t <= (/froid$/.test(hold.state ?? '') ? 32 : 25)) ||
       (hold.until && (hold.until <= now || hold.until > now + 3 * DAY))
     )
       delete found.holds[id];

@@ -33,6 +33,11 @@ const FIELDS = {
   control: yes(T('Commander les appareils', 'Control the devices')),
   auto: yes(T('Gestion automatique', 'Automatic management')),
   summer: yes(T('Été : couper tous les chauffages', 'Summer: all heaters off')),
+  season: choice(T('Saison des clims', 'Season for air conditioners'), [
+    ['auto', T('Automatique', 'Automatic')],
+    ['winter', T('Hiver', 'Winter')],
+    ['summer', T('Été', 'Summer')],
+  ]),
   alerts: yes(T('Envoyer les alertes aux scènes', 'Send alerts to scenes')),
   max_power: number(T('Puissance maximale', 'Maximum power'), 'W', 500, 36000),
   margin: number(T('Marge de sécurité', 'Safety margin'), 'W', 0, 5000),
@@ -169,7 +174,13 @@ const waterForms = [
   [T('Puissance et arrêt', 'Power and stop'), ['wh_power_mode', 'wh_power', 'wh_empty_hours']],
 ];
 const MENUS = {
-  general: [T('Général', 'General'), [[EDIT, ['control', 'auto', 'summer', 'alerts']]]],
+  general: [
+    T('Général', 'General'),
+    [
+      [EDIT, ['control', 'auto', 'summer', 'alerts']],
+      [T('Saison des clims', 'Air conditioner season'), ['season']],
+    ],
+  ],
   heat: [
     T('Allumage des chauffages', 'Heater switching'),
     [[EDIT, ['min_on', 'min_off', 'max_on', 'hysteresis']]],

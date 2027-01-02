@@ -63,6 +63,7 @@ export function findFaults({
       );
   }
   const seen = new Set();
+  const cold = []; // vannes ouvertes sans effet : l'eau vient du même endroit pour toutes
   for (const h of house.heaters) {
     const r = readings[h.id];
     // Un contacteur partagé ne donne qu'un seul défaut.
@@ -91,11 +92,14 @@ export function findFaults({
     if (r.power === null) {
       // Sans mesure de puissance, seule la température dit que le radiateur ne chauffe pas.
       const cool = learned.unheated?.[h.dev];
-      if (!forced && r.on && cool?.min >= NO_HEAT && temps[h.roomId]?.t < h.eco)
-        add(
-          `chauffage:${h.id}`,
-          `${h.room} : allumé ${Math.floor(cool.min / 60)} h sans que la pièce se réchauffe. Panne, radiateur éteint ou réglé plus bas à la main, ou fenêtre ouverte`,
-        );
+      if (!forced && r.on && cool?.min >= NO_HEAT && temps[h.roomId]?.t < h.eco) {
+        if (h.ty === 'eau') cold.push(h);
+        else
+          add(
+            `chauffage:${h.id}`,
+            `${h.room} : allumé ${Math.floor(cool.min / 60)} h sans que la pièce se réchauffe. Panne, radiateur éteint ou réglé plus bas à la main, ou fenêtre ouverte`,
+          );
+      }
       continue;
     }
     const settled = now - r.changedAt > 5 * MIN;
@@ -104,7 +108,7 @@ export function findFaults({
     // pause aussi : son propre réglage, inconnu ici, peut être Éco. On compare donc à Éco.
     const zero = learned.pauses?.[h.id]?.zero;
     const minutes = zero ? Math.floor((now - zero) / MIN) : 0;
-    const cold = t?.t != null && t.t < h.eco;
+    const chilly = t?.t != null && t.t < h.eco;
     const silent = !forced && r.on && r.power < 50 && minutes >= LONG_PAUSE;
     const state = learned.resets?.[h.dev];
     const rule = config.control ? ruleOf({ items: house.heaters }, h.dev) : null;
@@ -114,7 +118,7 @@ export function findFaults({
         `${h.room} : toujours aucune puissance après ${state.tries} coupure${state.tries > 1 ? 's' : ''} du courant. Panne, ou radiateur éteint ou réglé plus bas à la main. Nouvel essai demain`,
       );
     // Sinon Thermopilote coupe et remet le courant tout seul : pas encore d'alerte.
-    else if (silent && cold && !rule)
+    else if (silent && chilly && !rule)
       add(
         `chauffage:${h.id}`,
         `${h.room} : allumé, mais aucune puissance depuis plus de ${LONG_PAUSE} min alors que la pièce est froide. Panne, ou radiateur éteint ou réglé plus bas à la main`,
@@ -137,6 +141,17 @@ export function findFaults({
       );
     }
   }
+  if (cold.length > 1)
+    add(
+      'eau-froide',
+      `L’eau du chauffage semble froide : ${cold.length} vannes ouvertes sans que les pièces se réchauffent (${cold.map((h) => h.room).join(', ')}). Chaudière ou chauffage de l’immeuble à vérifier`,
+    );
+  else
+    for (const h of cold)
+      add(
+        `chauffage:${h.id}`,
+        `${h.room} : vanne ouverte depuis plus de 3 h sans que la pièce se réchauffe. Radiateur fermé à la main, à purger, ou eau froide`,
+      );
   for (const l of leaks)
     add(`porte:${l.id}`, `${l.room} : porte ouverte vers ${l.to}, la chaleur s’en va`);
   if (house.meter && meter === null)

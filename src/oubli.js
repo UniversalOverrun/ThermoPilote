@@ -6,7 +6,17 @@ import { HOUR } from './temps.js';
 export const UNDO = 7 * 24 * HOUR;
 
 // Mesures en cours : elles parlent d'avant. Jamais remises par une annulation, elles seraient trop vieilles.
-const RUNNING = ['runs', 'coolings', 'climbing', 'others', 'nearby', 'windows', 'breaks'];
+const RUNNING = [
+  'runs',
+  'coolings',
+  'climbing',
+  'others',
+  'nearby',
+  'windows',
+  'breaks',
+  'coasting',
+  'coolRuns',
+];
 const WATER = ['hours', 'full', 'short'];
 
 /**
@@ -32,6 +42,8 @@ export function forget(memory, { what, id }, places, now) {
   const speed = (room) => {
     set(['rates', room.id]);
     set(['climbs', room.id]);
+    set(['coasts', room.id]);
+    set(['coolRates', room.id]);
     // L'historique de Gladys parle aussi d'avant : il n'est pas relu.
     set(['replay', room.id], { left: 0, at: now, sum: { rise: 0, hours: 0 } });
   };

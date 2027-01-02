@@ -6,11 +6,15 @@ import { givePlaces } from './cartes.js';
 import { isShape, shapeOf } from './formes.js';
 import { SUN_USES } from './soleil.js';
 import { LOOKS } from './styles.js';
+import { KINDS as HEATER_TYPES } from './types.js';
 import { ACTIVITIES, DAYS, ROOM_TYPES, SLOT_MODES } from './usages.js';
 
 export const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'];
 export const FIXED = ['', 'Confort', 'Nuit', 'Éco', 'Hors-gel'];
 export const DEFAULT_TARGETS = [19, 17, 17, 16, 7];
+/** Températures d'été d'une pièce avec une clim : Confort, Nuit, Éco. */
+export const COOL_TARGETS = [26, 26, 28];
+export const COOL_RANGE = [18, 32];
 
 const WATER_NAME = 'Chauffe-eau';
 
@@ -18,6 +22,7 @@ export const DEFAULT_CONFIG = {
   control: false,
   auto: true,
   summer: false,
+  season: 'auto', // clims réversibles : 'auto' d'après la température dehors, 'winter' ou 'summer'
   alerts: true,
   look: 'maquette',
   floors: 'superposes',
@@ -102,6 +107,7 @@ export function normalizeConfig(raw = {}) {
   config.week_day = ['1', '2', '3', '4', '5'].includes(String(config.week_day))
     ? String(config.week_day)
     : 'none';
+  if (!CHOICES.season.includes(config.season)) config.season = 'auto';
   if (!MONEYS[config.currency]) config.currency = 'EUR';
   config.next_prices = String(config.next_prices).trim();
   // Tempo et EJP imposent leurs heures ; celles saisies restent gardées dans Gladys.
@@ -126,6 +132,7 @@ const CHOICES = {
   days_mode: ['auto', 'man'],
   price_mode: ['man', 'dev'],
   currency: Object.keys(MONEYS),
+  season: ['auto', 'winter', 'summer'],
   look: Object.keys(LOOKS),
   back_mode: ['eco', 'comfort'],
   door_mode: ['eco', 'warn'],
@@ -322,6 +329,10 @@ export function normalizeHouse(raw = {}) {
         // Verrouillée : ni déplacée ni redimensionnée par accident sur le plan.
         ...(room?.lock ? { lock: true } : {}),
         t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
+        // En été, avec une clim : Confort, Nuit, Éco.
+        ...(Array.isArray(room?.c)
+          ? { c: COOL_TARGETS.map((fallback, k) => number(room.c[k], ...COOL_RANGE, fallback)) }
+          : {}),
         // Vitesse de chauffe : apprise, ou choisie à la main (°C par heure).
         rm: oneOf(room?.rm, ['auto', 'man'], 'auto'),
         rv: number(room?.rv, 0.1, 6, 1),
@@ -384,6 +395,9 @@ export function normalizeHouse(raw = {}) {
               // Fil pilote : qui règle la température (Thermopilote ou le radiateur), et l'ordre quand il ne chauffe pas.
               by: oneOf(item.by, ['tp', 'rad'], 'tp'),
               lo: oneOf(item.lo, ['off', 'frost', 'eco'], 'off'),
+              // Type de chauffage ; '' : inconnu. `dry` : le contacteur est sur l'entrée thermostat du poêle, pas sur son courant.
+              ty: oneOf(item.ty, HEATER_TYPES, ''),
+              ...(item.ty === 'poele' && item.dry ? { dry: true } : {}),
             }
           : {}),
       })),

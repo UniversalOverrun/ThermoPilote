@@ -415,3 +415,59 @@ export function learnWater(memory, reading, now) {
     memory.start = null;
   }
 }
+
+const HEATED = 15 * MIN; // chauffe la plus courte qui compte
+const RISES = 90 * MIN; // temps laissé à la chaleur du radiateur pour arriver
+/**
+ * De combien la pièce monte encore après l'arrêt du chauffage. `runs` : { [pièce]: { from, t, off, top, seen } } ;
+ * `memory` : { [pièce]: { v, n } }. Une température `null` (fenêtre, appoint) annule la mesure.
+ */
+export function learnCoast(memory, runs, id, { heating, temperature }, now) {
+  const run = runs[id];
+  const finish = () => {
+    const old = memory[id];
+    const n = Math.min(50, (old?.n ?? 0) + 1);
+    const rise = between(run.top - run.t, 0, 2);
+    memory[id] = { v: ema(old?.v, rise, Math.max(0.25, 1 / n)), n };
+    delete runs[id];
+  };
+  if (temperature === null || (run && now - run.seen > PAUSED)) {
+    delete runs[id];
+    return;
+  }
+  if (heating) {
+    // Rallumé trop tôt pour voir la fin de la montée : cet arrêt ne compte que s'il a duré un peu.
+    if (run?.off && now - run.off >= HEATED * 2) finish();
+    const from = runs[id] && !run.off ? run.from : now;
+    runs[id] = { from, t: temperature, off: null, top: temperature, seen: now };
+    return;
+  }
+  if (!run) return;
+  run.seen = now;
+  if (!run.off) {
+    if (now - run.from < HEATED) {
+      delete runs[id];
+      return;
+    }
+    run.off = now;
+  }
+  run.top = Math.max(run.top, temperature);
+  if (now - run.off >= RISES || temperature <= run.top - 0.3) finish();
+}
+
+const MEAN = 72 * HOUR; // la saison suit la température dehors des trois derniers jours
+const WARM = 20; // °C en moyenne : les clims peuvent refroidir
+const COOL = 16; // °C : le chauffage reprend
+const COLD_ROOM = 16; // °C dans une pièce : plus la saison de refroidir
+/** Saison des clims réversibles. `memory` : { at, t, cool }, gardé d'un passage à l'autre et modifié sur place. */
+export function followSeason(memory, { outside, inside = [], now }) {
+  if (outside !== null) {
+    const share = memory.at ? Math.min(1, (now - memory.at) / MEAN) : 1;
+    memory.t = (memory.t ?? outside) + (outside - (memory.t ?? outside)) * share;
+    memory.at = now;
+  }
+  const t = memory.t ?? null;
+  if (t !== null && t >= WARM) memory.cool = true;
+  if (t === null || t <= COOL || inside.some((v) => v < COLD_ROOM)) memory.cool = false;
+  return memory.cool;
+}

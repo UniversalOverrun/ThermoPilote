@@ -4,11 +4,15 @@
 const PILOT = { off: 0, frost: 1, eco: 2, comfort: 5 }; // valeurs du format commun de Gladys
 const PILOT_NAMES = ['Arrêt', 'Hors-gel', 'Éco', 'Confort −1 °C', 'Confort −2 °C', 'Confort'];
 const MODE = { off: 0, heat: 1, cool: 2 };
+const AC = { auto: 0, cool: 1, heat: 2 }; // modes d'une clim, format commun de Gladys
 const LOW = 5; // °C : un thermostat réglé si bas ne chauffe pas
 const NEAR = 0.3; // °C : même température, à l'arrondi près
 export const EARLY = 1; // °C au-dessus de la consigne : avant, il peut encore se rallumer seul
 
-/** Ce que l'appareil sait recevoir : ordre de fil pilote, température, ou null (marche et arrêt). */
+/**
+ * Ce que l'appareil sait recevoir : ordre de fil pilote, température, clim (marche, chaud ou froid, température), ou null
+ * (marche et arrêt).
+ */
 export const driveOf = (f) =>
   f.read_only
     ? null
@@ -16,7 +20,9 @@ export const driveOf = (f) =>
       ? 'pilot'
       : f.category === 'thermostat' && f.type === 'target-temperature'
         ? 'target'
-        : null;
+        : f.category === 'air-conditioning' && f.type === 'target-temperature'
+          ? 'ac'
+          : null;
 
 const finite = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 const celsius = (v, unit) => (v !== null && unit === 'fahrenheit' ? ((v - 32) * 5) / 9 : v);
@@ -34,6 +40,18 @@ export function readDrive(feature, features) {
     max: celsius(finite(feature.max), feature.unit),
   };
   const raw = celsius(value, feature.unit);
+  if (feature.drive === 'ac') {
+    const power = finite(features[feature.binary]?.value);
+    return {
+      drive: 'ac',
+      raw,
+      limits,
+      fahrenheit: feature.unit === 'fahrenheit',
+      on: power === null ? null : power === 1,
+      acMode: mode,
+      devs: { binary: feature.binary, mode: feature.mode },
+    };
+  }
   return {
     drive: 'target',
     raw,
@@ -43,13 +61,14 @@ export function readDrive(feature, features) {
     on:
       raw === null || mode === MODE.cool ? null : mode !== MODE.off && raw > lowest(limits) + 0.25,
     modeDev: mode === MODE.off ? feature.mode : null,
+    devs: { mode: feature.mode },
     ...(state === null ? {} : { idle: state !== 1 }),
   };
 }
 
 /** Il se règle tout seul : il n'attend que sa température ou son mode, et la place de chauffer. */
 export const isSoft = (reading, item) =>
-  reading?.drive === 'target' || (reading?.drive === 'pilot' && item?.by === 'rad');
+  ['target', 'ac'].includes(reading?.drive) || (reading?.drive === 'pilot' && item?.by === 'rad');
 
 /**
  * Radiateur à fil pilote qui se règle seul : en Éco ou en Hors-gel, il a le droit de chauffer si c'est la température
@@ -66,6 +85,11 @@ export const allowed = (reading, item, order) =>
  * Valeur à envoyer. `stop` : arrêt complet voulu (maintenance, été), et pas seulement un manque de place.
  */
 export function orderOf({ reading, item, room, on, stop, target }) {
+  if (stopsByMode(reading, item)) {
+    if (!on || target === null) return null;
+    const { min, max } = reading.limits;
+    return Math.max(min ?? 5, Math.min(Math.round(target * 2) / 2, max ?? 32));
+  }
   if (reading?.drive === 'pilot') {
     if (!on) return stop ? PILOT.off : PILOT[item.lo ?? 'off'];
     if (item.by !== 'rad' || target === null) return PILOT.comfort;
@@ -80,6 +104,46 @@ export function orderOf({ reading, item, room, on, stop, target }) {
   return Math.max(low + 0.5, Math.min(wanted, reading.limits.max ?? wanted));
 }
 
+/** Il s'éteint pour de bon, au lieu de recevoir une température basse : une clim, ou un poêle qui a un mode. */
+export const stopsByMode = (reading, item) =>
+  reading?.drive === 'ac' ||
+  (item?.ty === 'poele' && reading?.drive === 'target' && Boolean(reading.devs?.mode));
+
+/** Une clim en train de refroidir. `season` : la maison est en été, ce qui dit ce que fait le mode automatique. */
+export const isCooling = (reading, season) =>
+  reading?.drive === 'ac' &&
+  Boolean(reading.on) &&
+  (reading.acMode === AC.cool || (reading.acMode === AC.auto && season));
+
+/** Mode à donner à une clim, ou null. */
+export const acModeOf = (reading, cool) =>
+  reading?.drive === 'ac' && reading.devs.mode ? (cool ? AC.cool : AC.heat) : null;
+
+/** Ce qu'il faut envoyer à Gladys, dans l'ordre : [[appareil, valeur]]. */
+export function messagesOf({ dev, on, ...order }) {
+  const value = [dev, valueFor({ on, ...order })];
+  const { devs } = order;
+  if (order.drive === 'ac')
+    return on
+      ? [
+          // Le mode d'abord : certaines clims gardent une température pour chaque mode.
+          ...(order.mode == null ? [] : [[devs.mode, order.mode]]),
+          value,
+          [devs.binary, 1],
+        ]
+      : [[devs.binary, 0]];
+  if (order.byMode) return on ? [[devs.mode, MODE.heat], value] : [[devs.mode, MODE.off]];
+  return order.modeDev ? [[order.modeDev, 1], value] : [value];
+}
+
+/** Un ordre, pour le journal : « réglé sur 19 °C », « allumé en froid, 26 °C », « éteint ». */
+export const orderWords = ({ on, drive, set, mode }) => {
+  const value = orderText(drive, set);
+  if (value === null) return on ? 'allumé' : 'éteint';
+  if (drive !== 'ac') return `réglé sur ${value}`;
+  return `allumé${mode == null ? '' : mode === AC.cool ? ' en froid' : ' en chaud'}, ${value}`;
+};
+
 /** L'appareil est-il déjà comme demandé ? */
 export const isSet = (raw, set) => set == null || (raw != null && Math.abs(raw - set) < NEAR);
 
@@ -93,6 +157,6 @@ export const orderText = (drive, value) =>
     ? null
     : drive === 'pilot'
       ? (PILOT_NAMES[value] ?? '?')
-      : drive === 'target'
+      : ['target', 'ac'].includes(drive)
         ? `${String(Math.round(value * 10) / 10).replace('.', ',')} °C`
         : null;

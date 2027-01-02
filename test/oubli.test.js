@@ -24,16 +24,18 @@ const full = () => ({
   rates: room(2),
   climbs: room([[1, 2, 3]]),
   cooling: room(40),
+  coasts: room({ v: 0.4, n: 4 }),
+  coolRates: room(1),
   replay: room({ left: 2 }),
   offsets: {
     at: 5,
     v: { 'a>b': { v: 2 }, 'b>a': { v: -2 }, 'a>b|open': { v: 1 }, 'b>c': { v: 3 } },
   },
   ...Object.fromEntries(
-    ['runs', 'coolings', 'climbing', 'others', 'nearby', 'windows', 'breaks'].map((k) => [
-      k,
-      room({ k }),
-    ]),
+    [
+      ...['runs', 'coolings', 'climbing', 'others', 'nearby', 'windows', 'breaks'],
+      ...['coasting', 'coolRuns'],
+    ].map((k) => [k, room({ k })]),
   ),
   settling: {},
   water: { hours: 3, full: [1], short: 1, heatAt: 7, day: { used: 1 } },

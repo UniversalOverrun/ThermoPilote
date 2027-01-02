@@ -25,7 +25,16 @@ import { tripDone } from './absence.js';
 import { decide } from './decision.js';
 import { alertData, newAlerts } from './alertes.js';
 import { placeName } from './cartes.js';
-import { allowed, isSet, isSoft, orderText, valueFor } from './reglables.js';
+import {
+  allowed,
+  isCooling,
+  isSet,
+  isSoft,
+  messagesOf,
+  orderText,
+  orderWords,
+} from './reglables.js';
+import { isFree } from './types.js';
 import { findFaults, watchUnheated } from './defauts.js';
 import { lasting } from './graphes.js';
 import {
@@ -69,7 +78,9 @@ import {
   learnOffsets,
   learnPower,
   forgetStart,
+  learnCoast,
   learnRate,
+  followSeason,
   learnWater,
   rateOf,
   replayRate,
@@ -135,7 +146,7 @@ import {
 } from './tarif.js';
 import { makeDeal, readDeal } from './contrat.js';
 import { HOUR, MIN, formatRanges, localDay, parseRanges } from './temps.js';
-import { forGood, holdOver, holdable, newHold, untilText } from './consigne.js';
+import { forGood, holdOver, holdable, newHold, rangeOf, untilText } from './consigne.js';
 
 const READING = 20e3; // temps donné à l'historique à chaque passage
 const REPLAYED = 14; // jours relus pour connaître la vitesse de chauffe
@@ -181,6 +192,12 @@ export function createObserver({
     runs: {}, // mesures en cours, gardées pendant un redémarrage
     months: {}, // totaux par mois, pendant dix ans, et par jour pendant deux mois
     breaks: {}, // dernière pause de l'apprentissage, par pièce
+    coasts: {}, // de combien chaque pièce monte encore après l'arrêt
+    coasting: {},
+    coolRates: {}, // °C par heure, clim en froid
+    coolRuns: {},
+    season: {}, // saison des clims réversibles, d'après la température dehors
+    lights: {}, // allumages des poêles
     nearby: {}, // pièces à côté d'un appoint : depuis quand leurs chauffes sont ignorées
     settling: {}, // capteurs de retour après un long silence
     others: {}, // chaleur qui ne vient pas du radiateur, pièce par pièce
@@ -406,7 +423,9 @@ export function createObserver({
       [
         house.wh.dev,
         ...house.tanks.map((t) => t.dev),
-        ...house.items.filter((i) => ['heater', 'window', 'door'].includes(i.k)).map((i) => i.dev),
+        ...house.items
+          .filter((i) => ['heater', 'window', 'door'].includes(i.k))
+          .flatMap((i) => [i.dev, index.features[i.dev]?.binary]),
       ],
       memory.changes,
     );
@@ -451,6 +470,21 @@ export function createObserver({
       ]),
     );
     const air = await outside(client, now);
+    // Clims réversibles : la saison vaut pour toute la maison, jamais chaud et froid en même temps.
+    const clims = house.items.filter((i) => readings[i.id]?.drive === 'ac').map((i) => i.id);
+    const warmOut = followSeason(memory.season, {
+      outside: air,
+      inside: Object.values(measured),
+      now,
+    });
+    const cooling =
+      clims.length > 0 && (config.season === 'auto' ? warmOut : config.season === 'summer');
+    const cooled = new Set(
+      house.rooms
+        .filter((r) => itemsOf(house, r, 'heater').some((i) => isCooling(readings[i.id], cooling)))
+        .map((r) => r.id),
+    );
+    followLights(readings, now);
     seenInside = measured;
     drops = Object.fromEntries(
       house.rooms.map((r) => [
@@ -466,7 +500,8 @@ export function createObserver({
       drops,
       house,
       index,
-      measured: steady,
+      // Une pièce que la clim refroidit chute vite, fenêtre fermée.
+      measured: Object.fromEntries(Object.entries(steady).filter(([id]) => !cooled.has(id))),
       memory: memory.windows,
       config,
       heating: heatingNow,
@@ -518,7 +553,7 @@ export function createObserver({
     // Apprentissage
     const warming = {};
     for (const [id, reading] of Object.entries(readings)) {
-      warming[id] = trackPauses(memory.pauses, id, reading, now);
+      warming[id] = trackPauses(memory.pauses, id, reading, now) && !isCooling(reading, cooling);
       learnPower(memory.power, id, reading, memory.powerSeen);
     }
     feelMonth(memory.months, { outside: air, now });
@@ -639,6 +674,7 @@ export function createObserver({
       windows.quick[room.id] ||
       others[room.id] ||
       shower[room.id] ||
+      cooled.has(room.id) ||
       unsure.has(room.id);
     // Un appoint dans une pièce voisine plus chaude passe par la porte : la chauffe d'ici paraîtrait trop rapide.
     const near = (room) =>
@@ -706,6 +742,28 @@ export function createObserver({
         },
         now,
       );
+      learnCoast(
+        memory.coasts,
+        memory.coasting,
+        room.id,
+        {
+          heating: heating[room.id],
+          temperature: spoiled(room) ? null : (measured[room.id] ?? null),
+        },
+        now,
+      );
+      // Une clim en froid : la même mesure, à l'envers.
+      if (cooled.has(room.id) || memory.coolRuns[room.id])
+        learnRate(
+          memory.coolRates,
+          memory.coolRuns,
+          room.id,
+          {
+            heating: cooled.has(room.id) && !airing(room),
+            temperature: measured[room.id] === undefined ? null : -measured[room.id],
+          },
+          now,
+        );
       learnCooling(
         memory.cooling,
         memory.coolings,
@@ -843,6 +901,9 @@ export function createObserver({
       sun: config.sun_use === 'off' ? null : readSun(index, sunSource(house, choices.sun), now),
       sunState: config.sun_use === 'off' ? {} : sunState,
       virtual: memory.virtual,
+      clims,
+      cooling,
+      lights: memory.lights,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
     };
     const wished = wishes;
@@ -875,7 +936,7 @@ export function createObserver({
       const seen = temps[room.id];
       watchUnheated(memory.unheated, {
         dev: item.dev,
-        on: reading.on === true && !reading.idle,
+        on: reading.on === true && !reading.idle && !cooled.has(room.id),
         t: seen.estimated ? null : seen.t,
         closed: !windows.rooms[room.id]?.open,
         now,
@@ -1455,11 +1516,15 @@ export function createObserver({
     for (const item of house.items) {
       const reading = readings[item.id];
       const order = memory.orders[item.dev];
-      const room = reading?.drive === 'target' && roomOf(house, item);
+      const room = ['target', 'ac'].includes(reading?.drive) && roomOf(house, item);
       const own = room && live?.decision.rooms[room.id];
       if (!own || !reading.on || !order?.ok || !order.want || isSet(reading.raw, order.set))
         continue;
-      if (reading.changedAt <= order.at || reading.raw > 25 || !holdable(own)) continue;
+      const [low, high] = rangeOf(own);
+      if (reading.setAt <= order.at || reading.raw < low || reading.raw > high || !holdable(own))
+        continue;
+      // Une clim passée de chaud à froid peut reprendre la température qu'elle gardait pour ce mode.
+      if (order.mode != null && reading.acMode !== order.mode) continue;
       order.set = reading.raw;
       memory.holds[room.id] = newHold({ t: reading.raw, hours: null }, own, now);
       previous[`t:${room.id}`] = null;
@@ -1473,13 +1538,32 @@ export function createObserver({
 
   const readOne = (index, item) => {
     const reading = readHeater(index, item.dev);
-    return { ...reading, on: allowed(reading, item, memory.orders[item.dev]) };
+    // L'électricité d'une vanne ou d'un poêle ne dit rien de sa chaleur.
+    const power = isFree(item) ? { power: null } : {};
+    return { ...reading, ...power, on: allowed(reading, item, memory.orders[item.dev]) };
   };
+
+  /** Allumages des poêles sur 24 h : ils s'usent à chacun. */
+  function followLights(readings, now) {
+    const stoves = house.items.filter((i) => i.ty === 'poele' && readings[i.id]);
+    for (const dev of Object.keys(memory.lights))
+      if (!stoves.some((i) => i.dev === dev)) delete memory.lights[dev];
+    for (const item of stoves) {
+      const { on } = readings[item.id];
+      const own = (memory.lights[item.dev] ??= { on: null, list: [] });
+      own.list = own.list.filter((t) => now - t < 24 * HOUR);
+      // Un réglage changé pendant qu'il chauffe n'est pas un allumage.
+      if (on === true && own.on === false) own.list.push(now);
+      own.on = on ?? own.on;
+    }
+  }
 
   /** Se règle seul et ne dit pas s'il chauffe : au-dessus de sa température, il attend. */
   function guessIdle(reading, item) {
     if (!isSoft(reading, item) || reading.power !== null || reading.idle !== undefined)
       return reading;
+    // Une clim ou un poêle est éteint quand la pièce est bien : allumé, il chauffe.
+    if (reading.drive === 'ac' || item.ty === 'poele') return reading;
     const t = live?.temps[roomOf(house, item).id]?.t ?? null;
     const aim =
       reading.drive === 'target'
@@ -1493,7 +1577,7 @@ export function createObserver({
     for (const h of decision.heaters) {
       const dev = house.items.find((i) => i.id === h.id)?.dev;
       // Un fil pilote ou un thermostat ne coupe pas le courant.
-      if (!dev || h.forced || h.drive) continue;
+      if (!dev || h.forced || h.drive || h.free) continue;
       const rule = ruleOf(house, dev);
       const room = house.rooms.find((r) => r.id === h.room);
       const need =
@@ -1544,8 +1628,8 @@ export function createObserver({
       // Un arrêt forcé vient peut-être d'être demandé pendant ce passage.
       if (on && house.stops[dev]) continue;
       try {
-        if (order.modeDev) await sendValue(base, access.key, order.modeDev, 1, fetcher);
-        await sendValue(base, access.key, dev, valueFor({ on, ...order }), fetcher);
+        for (const [selector, value] of messagesOf({ dev, on, ...order }))
+          await sendValue(base, access.key, selector, value, fetcher);
       } catch (e) {
         if (e.status === 401) throw e;
         faults.push({ key: `envoi:${id}`, text: `${name} : ordre non envoyé. ${e.message}` });
@@ -1555,11 +1639,7 @@ export function createObserver({
       }
       if (!again) {
         previous[`o:${id}`] = null;
-        note(
-          now,
-          `o:${id}`,
-          `Commande : ${name} ${order.drive ? `réglé sur ${orderText(order.drive, order.set)}` : on ? 'allumé' : 'éteint'}`,
-        );
+        note(now, `o:${id}`, `Commande : ${name} ${orderWords({ on, ...order })}`);
         // Les chiffres de l'instant : avec eux, le fichier d'aide dit pourquoi.
         const own = [...decision.heaters, ...decision.waters].find((x) => x.id === id);
         const one = own?.rooms?.[0];
@@ -1784,6 +1864,10 @@ export function createObserver({
       'nearby',
       'settling',
       'coolings',
+      'coasts',
+      'coasting',
+      'coolRates',
+      'coolRuns',
       'climbs',
       'climbing',
       'replay',
@@ -1815,7 +1899,10 @@ export function createObserver({
     }
     // Les mesures en cours parlent de l'ancien plan.
     if (!next.same) memory.holds = {};
-    Object.assign(memory, { runs: {}, coolings: {}, climbing: {}, others: {}, virtual: {} });
+    Object.assign(memory, {
+      ...{ runs: {}, coolings: {}, climbing: {}, others: {}, virtual: {} },
+      ...{ coasting: {}, coolRuns: {} },
+    });
     if (next.suite && mergeSuite(memory, next.suite, { at: next.shown.at ?? 0, now: clock() }))
       // Nouvelle installation : un arrêt forcé d'avant reste un arrêt forcé.
       house = normalizeHouse({ ...house, stops: { ...next.house.stops, ...house.stops } });

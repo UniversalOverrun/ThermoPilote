@@ -58,13 +58,18 @@ function circuits({ house, decision, orders, meter, config, now }) {
       dev: h.dev,
       id: h.id,
       name: h.rooms.map((id) => house.rooms.find((r) => r.id === id)?.name).join(' et '),
-      want: h.on,
+      want: h.refused ? null : h.on,
       real: h.real,
+      refused: h.refused,
       power: h.rest ? 0 : h.power,
       drive: h.drive,
       raw: h.raw,
       set: h.set ?? null,
       modeDev: h.modeDev,
+      devs: h.devs,
+      byMode: h.byMode,
+      mode: h.on ? (h.acMode ?? null) : null,
+      hasMode: h.hasMode,
       fahrenheit: h.fahrenheit,
       forced: forced(h.dev),
     }));
@@ -92,12 +97,17 @@ function circuits({ house, decision, orders, meter, config, now }) {
     ...heaters,
   ].map((c) =>
     // Arrêt forcé : ce qu'il consommerait encore est déjà dans le compteur, rien n'est réservé.
-    c.forced === null ? c : { ...c, want: false, power: meter === null ? c.power : 0 },
+    c.forced === null || c.refused ? c : { ...c, want: false, power: meter === null ? c.power : 0 },
   );
 }
 
 /** Dans l'état demandé : marche ou arrêt, et le bon ordre ou la bonne température. */
-const like = (c, want, set) => c.real === want && isSet(c.raw, set);
+const like = (c, want, set, mode) =>
+  c.real === want && isSet(c.raw, set) && (!want || mode == null || c.hasMode === mode);
+const sameOrder = (order, c) =>
+  order.want === c.want &&
+  (order.set ?? null) === (c.set ?? null) &&
+  (order.mode ?? null) === (c.mode ?? null);
 
 /**
  * Ordres à envoyer maintenant, arrêts d'abord. `orders` est gardé d'un passage à l'autre et modifié
@@ -114,9 +124,9 @@ export function planOrders({ readAt, now, orders, ...input }) {
     const order = (orders[c.dev] ??= {});
     order.flips = (order.flips ?? []).filter((t) => now - t < HOUR);
     if (order.want === undefined || c.real === null) continue;
-    if (!order.ok && readAt > order.at && like(c, order.want, order.set))
+    if (!order.ok && readAt > order.at && like(c, order.want, order.set, order.mode))
       Object.assign(order, { ok: true, tries: 0 });
-    else if (order.ok && !like(c, order.want, order.set)) {
+    else if (order.ok && !like(c, order.want, order.set, order.mode)) {
       // Quelqu'un, ou un autre automatisme, a changé le contacteur.
       order.flips.push(now);
       delete order.want;
@@ -130,16 +140,17 @@ export function planOrders({ readAt, now, orders, ...input }) {
     const order = orders[c.dev];
     const open = order.want !== undefined && !order.ok;
     if (c.want === null || c.real === null) return false;
-    const same = order.want === c.want && (order.set ?? null) === (c.set ?? null);
-    if (like(c, c.want, c.set) && !(open && !same)) return false;
+    const same = sameOrder(order, c);
+    if (like(c, c.want, c.set, c.mode) && !(open && !same)) return false;
     return !(open && same && now - order.at < (order.tries < TRIES ? RETRY : SLOW));
   };
   const give = (c) => {
     const order = orders[c.dev];
-    const again = order.want === c.want && (order.set ?? null) === (c.set ?? null) && !order.ok;
+    const again = sameOrder(order, c) && !order.ok;
     Object.assign(order, {
       want: c.want,
       ...(c.drive ? { set: c.set } : {}),
+      ...(c.mode == null && order.mode == null ? {} : { mode: c.mode }),
       ok: false,
       at: now,
       first: again ? order.first : now,
@@ -157,6 +168,9 @@ export function planOrders({ readAt, now, orders, ...input }) {
             set: c.set,
             fahrenheit: c.fahrenheit,
             modeDev: c.want ? c.modeDev : null,
+            devs: c.devs,
+            byMode: c.byMode,
+            mode: c.mode,
           }
         : {}),
     });

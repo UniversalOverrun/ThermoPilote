@@ -111,6 +111,24 @@
       "default": false
     },
     {
+      "key": "season",
+      "type": "select",
+      "label": {
+        "en": "Season for reversible air conditioners",
+        "fr": "Saison des clims réversibles"
+      },
+      "description": {
+        "en": "For the whole house: never heating and cooling at the same time. Automatic follows the outdoor temperature of the last three days. Without an air conditioner, nothing changes.",
+        "fr": "Pour toute la maison : jamais chaud et froid en même temps. Automatique suit la température dehors des trois derniers jours. Sans clim, rien ne change."
+      },
+      "default": "auto",
+      "options": [
+        { "value": "auto", "label": { "en": "Automatic", "fr": "Automatique" } },
+        { "value": "winter", "label": { "en": "Winter: heating", "fr": "Hiver : chauffer" } },
+        { "value": "summer", "label": { "en": "Summer: cooling", "fr": "Été : rafraîchir" } }
+      ]
+    },
+    {
       "key": "alerts",
       "type": "boolean",
       "default": true,

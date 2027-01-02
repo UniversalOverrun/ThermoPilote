@@ -22,7 +22,8 @@ import {
   dayClock,
   clock,
 } from './temps.js';
-import { EARLY, isSoft, orderOf } from './reglables.js';
+import { EARLY, acModeOf, isSoft, orderOf, stopsByMode } from './reglables.js';
+import { LIGHTS, isFree, paceOf, refusesSwitch, startRate, typeOf } from './types.js';
 import { holdOver, holdable, stateOf, usualTarget } from './consigne.js';
 import { leakOf } from './portes.js';
 import { lockTrip, planTrip, restartWhy, tripPhase } from './absence.js';
@@ -48,14 +49,16 @@ const OCCUPIED = 3; // demi-degrés
 export const BLIND = { on: 15, off: 45 }; // minutes
 
 export const powerOf = (item, learned) =>
-  (item.pm !== 'man' && learned[item.id]) || Number(item.w) || 0;
+  typeOf(item).watts ?? ((item.pm !== 'man' && learned[item.id]) || Number(item.w) || 0);
 
 /**
  * Puissance d'un contacteur et de tous ses chauffages. La mesure vaut pour l'ensemble, donc elle
  * n'est comptée qu'une fois. Les watts saisis, eux, sont ceux de chaque chauffage et s'ajoutent.
  */
 export function circuitPower(items, learned) {
-  const measured = items.filter((i) => i.pm !== 'man' && learned[i.id]).map((i) => learned[i.id]);
+  const measured = items
+    .filter((i) => !isFree(i) && i.pm !== 'man' && learned[i.id])
+    .map((i) => learned[i.id]);
   if (measured.length) return Math.max(...measured);
   return items.reduce((sum, i) => sum + powerOf(i, {}), 0);
 }
@@ -82,6 +85,12 @@ export function circuitsOf({ house, readings, tanks = [], learned }) {
 
 /** Vitesse de chauffe de chaque pièce : choisie à la main, sinon apprise. Absente : 1 °C par heure. */
 const ratesOf = (house, learned = {}) => ({
+  // Avant toute mesure : la vitesse ordinaire de ce type de chauffage.
+  ...Object.fromEntries(
+    house.rooms
+      .map((r) => [r.id, startRate(itemsOf(house, r, 'heater'))])
+      .filter(([, rate]) => rate !== 1),
+  ),
   ...learned,
   ...Object.fromEntries(house.rooms.filter((r) => r.rm === 'man').map((r) => [r.id, r.rv])),
 });
@@ -178,7 +187,8 @@ function thermalHome({ house, config, temps, learned, outside }, goal = null) {
         comfort: goal ? goal(room) : room.t[LEVEL[room.fix] ?? LEVEL[backMode(config)]],
         away: room.t[3],
         frost: room.t[4],
-        power: heatPower(house, items, learned.power) / 1000,
+        // Presque rien pour une chaleur qui ne vient pas de l'électricité : elle ne compte pas dans le prix.
+        power: items.every(isFree) ? 0.01 : heatPower(house, items, learned.power) / 1000,
         rate: learned.rates?.[room.id] ?? null,
         tau: learned.cooling?.[room.id] ?? null,
       };
@@ -494,8 +504,12 @@ function wantWater({ config, home, emptyHours, trip, phase, water, now }) {
  * { [chauffage]: { on, since } }. Rend la nouvelle décision et le nouvel état virtuel.
  */
 export function decide(given) {
+  // En été, une maison avec une clim : elle peut refroidir, tout le reste est coupé.
+  const clims = new Set(given.clims);
+  const cooling = Boolean(given.cooling && clims.size);
   const input = {
     ...given,
+    config: cooling ? { ...given.config, summer: false } : given.config,
     learned: { ...given.learned, rates: ratesOf(given.house, given.learned?.rates) },
   };
   const {
@@ -656,7 +670,9 @@ export function decide(given) {
   const likely = likelyRooms({ house, people, config, now });
   const usedBy = (room) =>
     people.filter((p) => likely[p.id]?.rooms.includes(room.id)).map((p) => p.name);
+  const coolsIn = (room) => cooling && usable(house, room).some((i) => clims.has(i.id));
   const ownOf = (room) => {
+    if (cooling && !coolsIn(room)) return { mode: 'Arrêt', why: 'Été : chauffage coupé' };
     const wanted = roomMode({
       room,
       home: { mode, why },
@@ -671,8 +687,12 @@ export function decide(given) {
       early,
       started: input.started?.rooms[room.id] ?? null,
     });
-    return home ? wanted : beforeBack(config, wanted);
+    const own = home ? wanted : beforeBack(config, wanted);
+    // Les températures choisies pour l'hiver ne servent pas à refroidir.
+    return cooling ? { ...own, t: null, cool: true } : own;
   };
+  /** Un chauffage électrique au moins : lui seul profite des heures creuses ou évite un jour cher. */
+  const electric = (room) => !itemsOf(house, room, 'heater').every(isFree);
 
   // Courant en trop des panneaux : l'eau qui attendait les heures creuses, puis une pièce occupée.
   const sunUse = input.sun || input.sunState?.runs ? (config.sun_use ?? 'off') : 'off';
@@ -714,7 +734,8 @@ export function decide(given) {
       const id = `r:${room.id}`;
       const ours = Boolean(sunBefore.runs?.[id]);
       const held = input.holds?.[room.id] && !holdOver(input.holds[room.id], own, now);
-      if (!items.length || held || own.fixed || own.mode !== 'Confort' || goal === null) return [];
+      if (!items.length || cooling || !electric(room)) return [];
+      if (held || own.fixed || own.mode !== 'Confort' || goal === null) return [];
       if (temp?.t == null || temp.estimated || windows[room.id]?.open) return [];
       if (
         temp.t < goal - config.hysteresis ||
@@ -810,6 +831,18 @@ export function decide(given) {
       .map((r) => [r.id, usualTarget(r, ownOf(r))]),
   );
   const leaks = [];
+  /** Le type d'une clim vient de l'appareil, pas d'un choix. */
+  const ofType = (item) => (clims.has(item.id) ? { ...item, ty: 'clim' } : item);
+  /**
+   * Radiateur à accumulation : il se charge aux heures creuses pour la journée, avec 1 °C d'avance, et pas le reste du
+   * temps, sauf contre le gel. Sans heures creuses, il suit la pièce comme les autres.
+   */
+  const storeTarget = (room, own, target) =>
+    !config.ranges?.length || !['Confort', 'Nuit', 'Éco'].includes(own.mode)
+      ? target
+      : inRanges(config.ranges, now)
+        ? room.t[LEVEL[own.fixed ? own.mode : 'Confort']] + 1
+        : room.t[4];
   for (const room of house.rooms) {
     const temp = temps[room.id] ?? { t: null };
     const own = ownOf(room);
@@ -829,7 +862,15 @@ export function decide(given) {
     if (sunRoom?.room === room && sun.runs[`r:${room.id}`]) {
       target += 1;
       rooms[room.id].why += '. 1 °C de plus : courant en trop des panneaux';
-    } else if (!held && !own.fixed && target !== null && own.mode === 'Confort' && rises) {
+    } else if (
+      !held &&
+      !own.fixed &&
+      !own.cool &&
+      target !== null &&
+      own.mode === 'Confort' &&
+      rises &&
+      electric(room)
+    ) {
       target += 1;
       rooms[room.id].why += '. 1 °C de plus avant la fin des heures creuses';
     }
@@ -837,17 +878,22 @@ export function decide(given) {
     const saves =
       dear &&
       config.dear_drop > 0 &&
+      electric(room) &&
       !held &&
       target !== null &&
       ['Confort', 'Nuit', 'Éco'].includes(own.mode);
     if (saves) {
-      const lower = Math.min(target, Math.max(room.t[3], target - config.dear_drop));
-      if (lower < target) rooms[room.id].why += `. ${rate(now).name} : un peu moins chaud`;
+      const lower = own.cool
+        ? target + config.dear_drop
+        : Math.min(target, Math.max(room.t[3], target - config.dear_drop));
+      if (own.cool) rooms[room.id].why += `. ${rate(now).name} : un peu moins frais`;
+      else if (lower < target) rooms[room.id].why += `. ${rate(now).name} : un peu moins chaud`;
       target = lower;
     }
     // Porte ouverte vers une pièce moins chauffée : chauffer plus qu'elle ne sert qu'à la chauffer, elle. Jamais
     // sous la consigne Éco de la pièce, et une température choisie à la main passe devant.
-    const leak = held || target === null ? null : leakOf(room, { doors, house, targets, temps });
+    const leak =
+      held || own.cool || target === null ? null : leakOf(room, { doors, house, targets, temps });
     if (leak) {
       const lower = Math.min(target, Math.max(room.t[2], leak.level));
       const eco = config.door_mode !== 'warn';
@@ -860,20 +906,39 @@ export function decide(given) {
     }
     let lowTrust = false;
     const sure = target; // pour un appareil qui se règle avec son propre capteur
-    if (target !== null && temp.estimated && temp.confidence < 30 && target > room.t[4]) {
+    if (
+      !own.cool &&
+      target !== null &&
+      temp.estimated &&
+      temp.confidence < 30 &&
+      target > room.t[4]
+    ) {
       target = room.t[4];
       lowTrust = true;
     }
     // Fenêtre ouverte : on garde seulement la protection contre le gel.
-    if (airing && target !== null) target = Math.min(target, room.t[4]);
+    if (airing && target !== null && !own.cool) target = Math.min(target, room.t[4]);
     const mean = { target, lowTrust };
+    const { cool = false } = own;
     for (const item of itemsOf(house, room, 'heater')) {
-      const soft = isSoft(readings[item.id], item);
-      const own = soft && mean.lowTrust;
-      target = own ? sure : mean.target;
-      if (own && airing) target = Math.min(target, room.t[4]);
+      // Sans température sûre, l'appareil se règle avec son propre capteur.
+      const alone = isSoft(readings[item.id], item);
+      const banded = Boolean(typeOf(ofType(item)).band) && temp.t !== null && !mean.lowTrust;
+      const soft = alone && !banded;
+      // Dans une pièce que la clim refroidit, les autres chauffages sont coupés.
+      const off = own.mode === 'Arrêt' || (cool && !clims.has(item.id));
+      const trusts = soft && mean.lowTrust;
+      target = off ? null : trusts ? sure : mean.target;
+      if (trusts && airing && target !== null && !cool) target = Math.min(target, room.t[4]);
       lowTrust = mean.lowTrust && !soft;
-      const gap = own || temp.t === null || target === null ? null : target - temp.t;
+      if (item.ty === 'accu' && !off && !held && target !== null)
+        target = storeTarget(room, own, target);
+      const gap =
+        trusts || temp.t === null || target === null
+          ? null
+          : cool
+            ? temp.t - target
+            : target - temp.t;
       const key = item.dev || item.id;
       const same = circuitsToDecide.get(key);
       if (!same)
@@ -887,13 +952,15 @@ export function decide(given) {
           airing,
           stopped,
           soft,
+          off,
+          cool,
         });
       else {
         same.items.push(item);
         if (!same.rooms.includes(room)) same.rooms.push(room);
         // Un contacteur partagé suit la pièce qui a le plus besoin de chaleur.
         if ((same.stopped && !stopped) || (gap !== null && (same.gap === null || gap > same.gap)))
-          Object.assign(same, { room, target, gap, lowTrust, airing, stopped });
+          Object.assign(same, { room, target, gap, lowTrust, airing, stopped, off, cool });
       }
     }
   }
@@ -903,34 +970,49 @@ export function decide(given) {
     const known = c.items.map((i) => virtual[i.id]).filter(Boolean);
     const before = known.sort((a, b) => b.since - a.since)[0] ?? { on: false, since: 0 };
     const age = (now - before.since) / MIN;
+    const pace = paceOf(c.items.map(ofType), config, learned.coasts?.[c.room.id]);
+    const refused = refusesSwitch(c.items[0], readings[c.items[0].id]?.drive);
+    // Chaleur encore en route : elle arrive seule, inutile de rallumer pour elle.
+    const coming = !before.on && before.since > 0 && age < pace.wait ? pace.cut : 0;
+    const [starts, ends] = pace.band ?? [config.hysteresis + coming, config.hysteresis - pace.cut];
     const blind = c.gap === null && c.target !== null && !c.soft;
-    const turn = before.on
-      ? age < BLIND.on
-      : !before.since || age >= Math.max(BLIND.off, config.min_off);
+    const turn = before.on ? age < BLIND.on : !before.since || age >= Math.max(BLIND.off, pace.off);
     return {
       ...c,
+      pace,
+      refused,
       forced,
       item: c.items[0],
       blind,
-      power: circuitPower(c.items, learned.power ?? {}),
+      power: circuitPower(c.items.map(ofType), learned.power ?? {}),
       before,
       age,
       wants: blind
         ? turn
         : c.soft
           ? // Il se rallume seul : la place lui est gardée tant qu'il en est proche.
-            c.target !== null && (c.gap === null || c.gap > -EARLY)
-          : c.gap !== null && c.gap > (before.on ? -config.hysteresis : config.hysteresis),
+            c.target !== null && !(c.cool && c.airing) && (c.gap === null || c.gap > -EARLY)
+          : c.gap !== null && !(c.cool && c.airing) && c.gap > (before.on ? -ends : starts),
     };
   });
 
-  const waiting = heaters.some((h) => h.wants && !h.before.on);
+  const waiting = heaters.some((h) => h.wants && !h.before.on && !h.pace.free);
   /** Se règle seul, et déjà à température : il passe après ceux qui ont froid. */
   const calm = (h) => h.soft && h.gap !== null && h.gap <= 0;
+  /**
+   * Durée minimale de marche. Une fenêtre ouverte passe devant, sauf pour un poêle : l'arrêter en plein allumage
+   * l'encrasse.
+   */
+  const stays = (h) =>
+    h.before.on &&
+    h.age < h.pace.on &&
+    h.gap !== null &&
+    (!h.airing || h.item.ty === 'poele') &&
+    !calm(h);
   const rank = (h) => {
     if (h.blind) return h.wants ? 0 : 4; // chauffe courte : elle ne doit pas attendre son tour sans fin
-    if (h.before.on && h.age < config.min_on && h.gap !== null && !h.airing && !calm(h)) return 0; // durée minimale de marche
-    if (h.before.on && h.age >= config.max_on && waiting) return 3; // laisse son tour
+    if (stays(h)) return 0;
+    if (h.before.on && h.age >= config.max_on && waiting && !h.pace.free) return 3; // laisse son tour
     return h.wants ? 1 : 4;
   };
   const steps = (h) =>
@@ -964,34 +1046,55 @@ export function decide(given) {
     const reading = readings[h.item.id];
     const heats =
       reading?.on && (reading.power === null ? reading.idle === false : reading.power >= 50);
-    const mustStay =
-      h.before.on && h.age < config.min_on && h.gap !== null && !h.airing && !calm(h);
-    const mustRest = !h.before.on && h.before.since > 0 && h.age < config.min_off;
+    const mustStay = stays(h);
+    const mustRest = !h.before.on && h.before.since > 0 && h.age < h.pace.off;
+    const lights = (input.lights?.[h.item.dev]?.list ?? []).filter(
+      (t) => now - t < 24 * HOUR,
+    ).length;
+    // Un poêle s'use à chaque allumage. Près du gel, il s'allume quand même.
+    const enough =
+      h.item.ty === 'poele' &&
+      !h.before.on &&
+      lights >= LIGHTS &&
+      h.target !== null &&
+      h.target - (h.gap ?? 0) > h.room.t[4] + 1;
     if (!h.item.dev) state = 'Aucun contacteur choisi';
     else if (h.forced)
       state = reading?.on ? 'Arrêt forcé, encore allumé' : 'Arrêt forcé (maintenance)';
-    else if (mode === 'Arrêt')
-      state = config.summer ? 'Doit rester coupé : c’est l’été' : 'Arrêt demandé';
+    else if (h.refused) state = 'Poêle sur une prise : jamais coupé par Thermopilote';
+    else if (mode === 'Arrêt' || h.off)
+      state = config.summer || cooling ? 'Doit rester coupé : c’est l’été' : 'Arrêt demandé';
+    else if (h.cool && h.target === null) state = 'Clim éteinte : personne à rafraîchir';
     else if (h.stopped) state = 'Arrêt choisi pour cette pièce';
     else if (h.gap === null && !h.blind && !h.soft) state = 'Température inconnue';
     else if (h.blind && !h.wants)
       state = h.before.on ? 'Fin de la chauffe courte' : 'Pause entre deux chauffes courtes';
     else if (!h.wants && !mustStay) {
-      state = h.airing ? 'Fenêtre ouverte : chauffage en pause' : 'Assez chaud';
+      state = h.airing
+        ? `Fenêtre ouverte : ${h.cool ? 'clim' : 'chauffage'} en pause`
+        : h.cool
+          ? 'Assez frais'
+          : 'Assez chaud';
       // Son thermostat attend déjà : inutile de changer sa température. S'il chauffe quand même, il est coupé.
-      on = rest = h.soft && !heats;
-    } else if (mustRest) state = `Repos encore ${Math.ceil(config.min_off - h.age)} min`;
-    else if (h.power <= left - (h.before.on ? 0 : doubt)) {
+      on = rest = h.soft && !heats && !stopsByMode(reading, h.item);
+    } else if (mustRest) state = `Repos encore ${Math.ceil(h.pace.off - h.age)} min`;
+    else if (enough) state = `Déjà ${LIGHTS} allumages en 24 h : le poêle attend`;
+    else if (h.pace.free || h.power <= left - (h.before.on ? 0 : doubt)) {
       on = true;
       left -= h.power;
       used += h.power;
+      const fine = h.cool ? 'Assez frais' : 'Assez chaud';
       state = calm(h)
-        ? 'Assez chaud'
+        ? fine
         : !h.wants
-          ? `Assez chaud, marche minimale encore ${Math.ceil(config.min_on - h.age)} min`
+          ? `${fine}, marche minimale encore ${Math.ceil(h.pace.on - h.age)} min`
           : config.control
-            ? 'Chauffage demandé'
-            : 'Devrait chauffer';
+            ? h.cool
+              ? 'Froid demandé'
+              : 'Chauffage demandé'
+            : h.cool
+              ? 'Devrait refroidir'
+              : 'Devrait chauffer';
     } else if (h.before.on) state = 'À couper : puissance dépassée';
     else
       state =
@@ -1009,10 +1112,13 @@ export function decide(given) {
       on,
       state: h.lowTrust
         ? `${state} (température trop incertaine : protection contre le gel)`
-        : h.blind && h.item.dev && mode !== 'Arrêt'
+        : h.blind && h.item.dev && !h.refused && mode !== 'Arrêt'
           ? `${state} (température inconnue : ${BLIND.on} min par heure)`
           : state,
       power: h.power,
+      cool: h.cool,
+      free: h.pace.free,
+      refused: h.refused,
       ...(reading?.drive
         ? {
             drive: reading.drive,
@@ -1025,10 +1131,14 @@ export function decide(given) {
               item: h.item,
               room: h.room,
               on,
-              stop: h.forced || h.stopped || mode === 'Arrêt',
+              stop: h.forced || h.stopped || h.off || mode === 'Arrêt',
               target: h.target,
             }),
             modeDev: reading.modeDev ?? null,
+            devs: reading.devs ?? null,
+            byMode: stopsByMode(reading, h.item),
+            acMode: acModeOf(reading, h.cool),
+            hasMode: reading.acMode ?? null,
             fahrenheit: reading.fahrenheit ?? false,
           }
         : {}),
@@ -1080,6 +1190,7 @@ export function decide(given) {
       ),
     },
     likely,
+    cooling,
     heaters: result,
     leaks,
     power: {
