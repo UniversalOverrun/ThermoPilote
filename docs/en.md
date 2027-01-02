@@ -125,11 +125,16 @@ Planned power against your limit, then a chart of your choice for the whole home
 prices are known. Below: the power, priority and forced stop of each device. Energy use comes from the power measured by each
 switch. The history kept by Gladys is read once, up to 30 days.
 
-### Activités (activities)
+### Programme (schedule)
 
-![Activities tab: what each room is for](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/activites.png)
+![Schedule tab: the day of each room, midnight to midnight](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/programme.png)
 
-Say what each room is for: sleeping, washing, cooking, working… The hours are estimated, or replaced by your own, up to
+The picture shows the day of each room and of the water heater: one colour per mode, with the temperature. The white line is the
+time right now. Before it, what happened; after it, what is **planned** from your hours, habits and absences. Stripes mean
+heating ahead of time. "Demain" shows tomorrow. An open window or a change by hand alters what follows. A gap in the past
+means Thermopilote was stopped.
+
+Below, say what each room is for: sleeping, washing, cooking, working… The hours are estimated, or replaced by your own, up to
 6 time slots. Each activity can have its own temperature. A room can also keep the same mode while someone is home; it
 switches to away when everyone leaves.
 
@@ -171,6 +176,7 @@ The pictures in this part come from a real Gladys dashboard, in French, filled w
 Thermopilote adds five cards to Gladys:
 
 - **Home**: the drawing of your home, each room's temperature and target, off-peak or peak hours, and the mode.
+  Or “Today's schedule”: the day of each room and the next changes.
 - **Energy and water heater**: power right now, power still available, and the state of each room
   or a chart.
 - **Absence**: departure, return, restart time and frost protection. Or "Who is home", and since when.

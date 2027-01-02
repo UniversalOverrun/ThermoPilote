@@ -1152,15 +1152,40 @@
     {
       "key": "maison",
       "label": {
-        "en": "Home",
-        "fr": "Maison"
+        "en": "Home or today's schedule",
+        "fr": "Maison ou programme du jour"
       },
       "description": {
-        "en": "Home mode and room temperatures.",
-        "fr": "Mode de la maison et température des pièces."
+        "en": "Home mode and room temperatures, or the schedule of the day.",
+        "fr": "Mode de la maison et températures, ou programme de la journée."
       },
       "icon": "home",
       "settings": [
+        {
+          "key": "card",
+          "type": "select",
+          "label": {
+            "en": "Card",
+            "fr": "Carte"
+          },
+          "default": "maison",
+          "options": [
+            {
+              "value": "maison",
+              "label": {
+                "en": "Home: mode and temperatures",
+                "fr": "Maison : mode et températures"
+              }
+            },
+            {
+              "value": "programme",
+              "label": {
+                "en": "Today's schedule, room by room",
+                "fr": "Programme du jour, pièce par pièce"
+              }
+            }
+          ]
+        },
         {
           "key": "names",
           "type": "select",

@@ -159,11 +159,16 @@ de 7 jours le mois d'avant, météo inconnue, ou temps trop doux. Les totaux son
 Qui est là, tes habitudes de présence et l'avance de chauffe. Les habitudes s'apprennent en quatre semaines, ou se
 remplacent par des horaires fixes.
 
-### Activités
+### Programme
 
-![Onglet Activités : ce qu’on fait dans chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/activites.png)
+![Onglet Programme : la journée de chaque pièce, minuit à minuit](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/programme.png)
 
-Dis à quoi sert chaque pièce : dormir, se laver, cuisiner, travailler…
+L'image montre la journée de chaque pièce et du chauffe-eau : une couleur par mode, avec la température. Le trait blanc est
+l'heure qu'il est. Avant lui, ce qui s'est passé ; après lui, ce qui est **prévu** avec tes horaires, tes habitudes et tes
+absences. Les rayures sont la préchauffe. « Demain » montre le jour suivant. Un imprévu, une fenêtre ouverte ou un changement
+à la main modifie la suite. Un vide dans le passé veut dire que Thermopilote était arrêté.
+
+En dessous, dis à quoi sert chaque pièce : dormir, se laver, cuisiner, travailler…
 
 - Les **horaires** sont estimés. « Horaires choisis » part de ces heures, que tu peux changer, avec jusqu'à 6 plages.
 - Une activité peut avoir **sa propre température**. Vide, celle du mode s'applique.
@@ -221,7 +226,8 @@ Les images de cette partie viennent d'un vrai tableau de bord Gladys, rempli ave
 Thermopilote ajoute cinq cartes à Gladys :
 
 - **Maison** : le dessin de ta maison, la température de chaque pièce et la température demandée (« Cible »), heures
-  creuses ou pleines, et le mode. Les boutons de mode apparaissent en gestion manuelle.
+  creuses ou pleines, et le mode. Les boutons de mode apparaissent en gestion manuelle. Dans les réglages de la carte,
+  « Programme du jour » montre à la place la journée de chaque pièce et les prochains changements.
 - **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque
   pièce ou un graphique.
 - **Absence** : départ, retour, heure de relance et choix du hors-gel. Dans les réglages de la carte, « Personnes présentes »
@@ -629,7 +635,7 @@ Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appa
   arrêt quand la maison est vide depuis 24 h.
 - **L'eau chaude sert plutôt** : le matin, le soir ou les deux. Avec plusieurs plages d'heures creuses, le ballon chauffe
   dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En automatique, ce sont les horaires « Se
-  laver » choisis dans **Activités**, sinon la plus longue plage.
+  laver » choisis dans **Programme**, sinon la plus longue plage.
 - **Panneaux solaires** : à quoi sert le courant en trop. Rien au départ, voir la partie 7.
 
 **Affichage et alertes**

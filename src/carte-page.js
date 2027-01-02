@@ -11,7 +11,7 @@ const EN = {
   appareils: 'Devices',
   energie: 'Energy',
   personnes: 'People',
-  usages: 'Activities',
+  usages: 'Schedule',
   temp: 'Temperatures',
   appris: 'Learning',
   absences: 'Absences',
@@ -73,6 +73,13 @@ export const viewOf = (house) => {
   if (!views.has(key)) views.set(key, { ...START, page: null });
   return views.get(key);
 };
+
+/** Jour montré du programme. « Demain » revient seul à aujourd'hui au bout d'une heure. */
+export const dayOf = (at, now) => (at.day && now - at.dayAt < 60 * 60e3 ? 1 : 0);
+export const dayButton = (at, now, button) =>
+  dayOf(at, now)
+    ? button(T('Voir aujourd’hui', 'See today'), 'jour', { params: { day: 0 } })
+    : button(T('Voir demain', 'See tomorrow'), 'jour', { params: { day: 1 } });
 
 const short = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 const select = (key, label, value, list) => ({
@@ -173,7 +180,11 @@ function own(s, at, { button, open, forms }) {
       form('back', 0, T('Avance du chauffage', 'Heating lead time')),
     ];
   }
-  if (at.tab === 'usages') return heated(s).length ? [forms.mode(heated(s))] : [];
+  if (at.tab === 'usages')
+    return [
+      ...(s.programme ? [dayButton(at, s.now, button)] : []),
+      ...(heated(s).length ? [forms.mode(heated(s))] : []),
+    ];
   if (at.tab === 'temp')
     return heated(s).length
       ? [
@@ -243,11 +254,16 @@ export function pageCard(s, observer, { size, theme, button, open, forms, show }
       turns: at.turns,
       all: at.all,
       graph: at.graph,
+      day: dayOf(at, s.now) ? 'demain' : 'jour',
       alerts: at.alerts,
       part,
     },
     page: at.page,
-    part: part ? `part-${part}` : at.tab === 'vue' && size === 'grand' ? at.spot : null,
+    part: part
+      ? `part-${part}`
+      : size === 'grand'
+        ? ({ vue: at.spot, usages: 'programme' }[at.tab] ?? null)
+        : null,
     size,
     theme,
   });
@@ -315,6 +331,8 @@ export function pageAction(observer, key, params, values) {
       turns: (at.turns + Number(values.spin)) % 4,
       page: null,
     });
+  } else if (key === 'jour') {
+    Object.assign(at, { day: params?.day ? 1 : 0, dayAt: Date.now(), page: null });
   } else if (key === 'niveau') {
     check(house.levels[Number(values?.level)] !== undefined);
     Object.assign(at, { level: Number(values.level), page: null });

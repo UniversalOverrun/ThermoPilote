@@ -45,7 +45,7 @@ function load() {
       rev = D.rev;
       const pictures = (of) => new Proxy({}, { get: (_, id) => of(id) || '<p>Pas encore assez de mesures.</p>' });
       V = { level: 0, tool: 'select', sel: null, ...input.view };
-      V.graphs = pictures((id) => input.graph(id, id === 'all' ? V.all : V.graph));
+      V.graphs = pictures((id) => input.graph(id, { all: V.all, programme: V.day }[id] ?? V.graph));
       V.looks = pictures(input.look);
       head();
       return { html: content(), state: $('#state').textContent, badge: $('#obs').textContent, faults: D.live?.faults.length };
@@ -145,7 +145,7 @@ export function screen(state, { view, page: wanted = null, part, size: name, the
   };
   const shown = context.show();
   const gap = narrow ? 14 : 24;
-  const tall = size.height - size.top - gap - 8;
+  const tall = size.height - size.top - gap - (narrow ? 8 : 20);
   const made = layout(parse(shown.html), size.width - 2 * size.edge, {
     theme,
     tall: tall - (narrow ? 20 : 160),

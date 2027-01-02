@@ -2,6 +2,7 @@
 import { readSun, sunSource } from './soleil.js';
 import { randomUUID } from 'node:crypto';
 import { isOwn } from './appareil.js';
+import { midnight, programme } from './programme.js';
 import { createArchive, rowOf, slotOf } from './archive.js';
 import { changesOf, pour, readGladys } from './dossier.js';
 import { DAY, makeCopy, readCopy } from './copie.js';
@@ -233,6 +234,8 @@ export function createObserver({
   let reread = null;
   const tries = new Map(); // lectures d'historique sans réponse : { n, next }
   let importing = null; // import en cours : { done, total }
+  let given = null; // ce que la dernière décision a reçu, pour prévoir la suite
+  let programmeNow = { key: null, value: null };
   let last = null; // dernière lecture de Gladys
   let whole = null; // dernière lecture complète : { at, devices }
   let watched = 0; // dernier passage de quelqu'un sur l'interface
@@ -764,7 +767,7 @@ export function createObserver({
         resets: memory.resets,
       });
     speeds = speedsNow({ measured, heats, powers, now });
-    const decision = decide({
+    given = {
       house,
       config,
       people: present,
@@ -794,7 +797,8 @@ export function createObserver({
       sunState: config.sun_use === 'off' ? {} : sunState,
       virtual: memory.virtual,
       emptyHours: memory.emptySince ? (now - memory.emptySince) / HOUR : 0,
-    });
+    };
+    const decision = decide(given);
     memory.virtual = decision.virtual;
     memory.trip = decision.tripLock;
     memory.early = decision.ahead.early;
@@ -995,6 +999,31 @@ export function createObserver({
     ['hc', 'super'].includes(config.contract)
       ? config.ranges
       : (t) => rateAt(config, memory.days, t).low;
+
+  /** Le programme, refait toutes les 5 minutes et dès que quelque chose change. */
+  function programmeOf() {
+    if (!given || !live) return null;
+    const { decision } = live;
+    const key = JSON.stringify([
+      Math.floor(given.now / (5 * MIN)),
+      rev,
+      config,
+      decision.mode,
+      live.people.map((p) => p.in),
+      Object.values(decision.rooms).map((r) => [r.mode, r.usual, r.hold]),
+      decision.waters.map((w) => w.on),
+    ]);
+    if (key !== programmeNow.key) {
+      let value = null;
+      try {
+        value = programme({ ...given, house, config }, archive.since(midnight(given.now) - HOUR));
+      } catch (e) {
+        log.warn(`Programme du jour non calculé : ${e.message}`);
+      }
+      programmeNow = { key, value };
+    }
+    return programmeNow.value;
+  }
 
   const costTime = () => (t) => costAt(config, memory.days, t, memory.former);
   /** Prix des jours déjà comptés. Un prix corrigé à la main recompte les jours gardés, pas un prix prévu. */
@@ -2574,6 +2603,7 @@ export function createObserver({
           habitsSince: memory.habits.since ?? null,
           habitsReady: habitsReady(memory.habits, clock()),
         },
+        programme: programmeOf(),
         history: memory.history,
         marks: memory.marks,
         use: {

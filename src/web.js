@@ -146,7 +146,12 @@ export async function createWeb({
     },
     'GET /api/graph': async (req) => {
       const query = new URL(req.url, 'http://x').searchParams;
-      const svg = graphSvg(observer.snapshot(), query.get('of'), query.get('kind'));
+      const svg = graphSvg(
+        observer.snapshot(),
+        query.get('of'),
+        query.get('kind'),
+        Boolean(query.get('narrow')),
+      );
       if (svg === null) return { status: 404, body: { error: 'Inconnu' } };
       return { body: { svg } };
     },

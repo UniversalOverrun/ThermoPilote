@@ -1,0 +1,213 @@
+// « Programme du jour » : la suite vient de la vraie décision, le passé vient des relevés.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/integration-sdk';
+import { rowOf } from '../src/archive.js';
+import { decide } from '../src/decision.js';
+import { drawProgramme } from '../src/dessin-programme.js';
+import { midnight, programme } from '../src/programme.js';
+import { clock } from '../src/temps.js';
+import { WIDGETS, imageOf } from '../src/widgets.js';
+import { at, config, entree, maison } from './aide.js';
+
+const MIN = 60e3;
+const HOUR = 60 * MIN;
+// Un mercredi. Une personne absente de 8 h à 17 h, chaque jour.
+const now = at('2026-12-30T10:00');
+const person = { id: 'a', name: 'Adulte', how: 'hours', a: '17:00', b: '08:00' };
+const given = (over = {}) => {
+  const house = maison({ people: [person], habit: 'fix', ...over.house });
+  return entree({ now, people: [{ ...person, in: false }], ...over, house });
+};
+const line = (plan, id, day = 0) => plan.days[day].lines.find((l) => l.id === id);
+const partAt = (plan, id, t) =>
+  [0, 1].flatMap((d) => line(plan, id, d).parts).find((p) => p.from <= t && t < p.end);
+const modeAt = (plan, id, text) => partAt(plan, id, at(text))?.mode;
+
+test('de maintenant à demain minuit, chaque pièce a toujours un mode, sans trou ni chevauchement', () => {
+  const plan = programme(given(), []);
+  for (const id of ['salon', 'cuisine', 'chambre']) {
+    const parts = [0, 1].flatMap((d) => line(plan, id, d).parts);
+    assert.equal(parts[0].from, now);
+    assert.equal(parts.at(-1).end, midnight(now, 2));
+    parts.slice(1).forEach((p, i) => assert.equal(p.from, parts[i].end));
+  }
+  assert.equal(modeAt(plan, 'salon', '2026-12-30T12:00'), 'Absence');
+  assert.equal(modeAt(plan, 'salon', '2026-12-30T18:00'), 'Confort');
+  assert.equal(modeAt(plan, 'salon', '2026-12-31T12:00'), 'Absence');
+  assert.ok(plan.sure);
+});
+
+test('une heure à venir donne le même mode que la vraie décision prise à cette heure', () => {
+  const start = given();
+  const plan = programme(start, []);
+  for (const [text, home] of [
+    ['2026-12-30T12:30', false],
+    ['2026-12-30T19:30', true],
+    ['2026-12-31T03:00', true],
+    ['2026-12-31T07:30', true],
+  ]) {
+    const real = decide({ ...start, now: at(text), people: [{ ...person, in: home }] });
+    const part = partAt(plan, 'chambre', at(text));
+    assert.equal(part.mode, real.rooms.chambre.mode, text);
+    assert.equal(part.target, real.rooms.chambre.usual, text);
+  }
+});
+
+test('prévoir ne change rien à ce que la vraie décision a reçu', () => {
+  const start = given({
+    holds: { salon: { t: 21, until: now + HOUR } },
+    learned: { water: { day: { key: null, used: 0 } } },
+  });
+  const before = structuredClone(start);
+  programme(start, []);
+  assert.deepEqual(start, before);
+});
+
+test('un changement à la main se voit jusqu’à sa fin, puis le réglage normal revient', () => {
+  const people = [{ ...person, in: true }];
+  const house = { people: [{ ...person, a: '00:00', b: '23:59' }] };
+  const start = given({
+    house,
+    people: people.map((p) => ({ ...p, a: '00:00', b: '23:59' })),
+    holds: { salon: { t: 21, until: now + 2 * HOUR } },
+  });
+  const plan = programme(start, []);
+  assert.equal(partAt(plan, 'salon', now + HOUR).target, 21);
+  assert.equal(partAt(plan, 'salon', now + 3 * HOUR).target, 19);
+});
+
+test('une absence prévue passe avant les habitudes, et le retour est chauffé à l’avance', () => {
+  const abs = {
+    on: true,
+    d1: '2026-12-30',
+    h1: '12:00',
+    d2: '2026-12-31',
+    h2: '18:00',
+    how: 'abs',
+  };
+  const plan = programme(given({ house: { abs } }), []);
+  // D'habitude là à 19 h : cette fois non.
+  assert.equal(modeAt(plan, 'salon', '2026-12-30T19:00'), 'Absence');
+  assert.equal(modeAt(plan, 'salon', '2026-12-31T19:00'), 'Confort');
+  const back = at('2026-12-31T18:00');
+  assert.notEqual(partAt(plan, 'salon', back - 10 * MIN).mode, 'Absence');
+});
+
+test('sans habitudes connues, la présence ne change pas, et c’est dit', () => {
+  const free = { id: 'a', name: 'Adulte', how: 'button', in: true };
+  const plan = programme(given({ house: { people: [free], habit: 'auto' }, people: [free] }), []);
+  assert.equal(plan.sure, false);
+  assert.equal(modeAt(plan, 'salon', '2026-12-31T12:00'), 'Confort');
+});
+
+test('le passé : mode gardé, mode retrouvé des anciens relevés, arrêt de Thermopilote laissé vide', () => {
+  const from = midnight(now);
+  const aims = { Nuit: 1, Confort: 0, Absence: 3 };
+  const rows = [];
+  for (let t = from; t < now; t += 15 * MIN) {
+    const h = (t - from) / HOUR;
+    if (h >= 2 && h < 4) continue;
+    const mode = h < 6 ? 'Nuit' : h < 8 ? 'Confort' : 'Absence';
+    const decision = {
+      mode,
+      home: h < 8,
+      heaters: [{ id: 'h1', on: false, rooms: ['salon'], target: maison().rooms[0].t[aims[mode]] }],
+      waters: [{ id: 'wh', on: h >= 4 && h < 5 }],
+      rooms: { salon: { mode } },
+    };
+    const row = rowOf({
+      now: t,
+      live: { decision, temps: { salon: { t: 18 } }, people: [] },
+    });
+    // Jusqu'à 6 h : relevés d'une ancienne version, sans le mode.
+    if (h < 6) row.rooms.salon.length = 3;
+    rows.push(row);
+  }
+  const plan = programme(given(), rows);
+  assert.deepEqual(
+    line(plan, 'salon')
+      .parts.slice(0, 4)
+      .map((p) => [clock(p.from), clock(p.end), p.mode, p.target]),
+    [
+      ['00h00', '02h00', 'Nuit', 17],
+      ['04h00', '06h00', 'Nuit', 17],
+      ['06h00', '08h00', 'Confort', 19],
+      ['08h00', clock(line(plan, 'salon').parts[3].end), 'Absence', 16],
+    ],
+  );
+  const water = line(plan, 'wh').parts.filter((p) => p.end <= now);
+  assert.deepEqual(
+    water.map((p) => [clock(p.from), clock(p.end)]),
+    [['04h00', '05h00']],
+  );
+});
+
+test('le chauffe-eau : une chauffe prévue demain, dans les heures creuses, puis il s’arrête', () => {
+  const plan = programme(
+    given({ learned: { water: { hours: 2, day: { key: null, used: 0 } } } }),
+    [],
+  );
+  const parts = [0, 1].flatMap((d) => line(plan, 'wh', d).parts);
+  assert.ok(parts.length);
+  for (const p of parts) {
+    const h = new Date(p.from).getHours();
+    assert.ok((h >= 1 && h < 6) || (h >= 14 && h < 17), clock(p.from));
+    assert.ok(p.end - p.from <= 5 * HOUR);
+  }
+});
+
+test('changements à venir : dans l’ordre, dix au plus, réunis, et « demain » après minuit', () => {
+  const plan = programme(given(), []);
+  const [today, tomorrow] = plan.next;
+  assert.ok(today.length && today.length <= 10 && tomorrow.length <= 10);
+  assert.ok(today.every((e) => /^(demain, )?\d\dh\d\d$/.test(e.at)));
+  assert.ok(tomorrow.every((e) => /^\d\dh\d\d$/.test(e.at)));
+  assert.ok(tomorrow.some((e) => e.text === 'Toute la maison : Absence' && e.at === '08h00'));
+  assert.ok([...today, ...tomorrow].every((e) => e.text.length <= 40));
+});
+
+test('jours de changement d’heure : 23 ou 25 heures, et l’image reste juste', () => {
+  for (const [text, hours] of [
+    ['2027-03-28T01:00', 23],
+    ['2027-10-31T01:00', 25],
+  ]) {
+    const plan = programme(given({ now: at(text) }), []);
+    assert.equal((plan.days[0].end - plan.days[0].from) / HOUR, hours);
+    const svg = drawProgramme(plan);
+    assert.ok(!/NaN|undefined/.test(svg));
+  }
+});
+
+test('carte : choix de la carte Maison, image et boutons acceptés, l’ancienne carte ne change pas', async () => {
+  const start = given();
+  const house = start.house;
+  const state = {
+    now: Date.now(),
+    rev: 1,
+    site: 'http://x:1',
+    config: config(),
+    house,
+    use: {},
+    whole: null,
+    cheap: { hours: '' },
+    live: { at: Date.now(), decision: decide(start), temps: start.temps },
+    programme: programme(start, []),
+  };
+  const observer = { snapshot: () => state, house, config: state.config };
+  const get = () => WIDGETS.maison.get(observer, { settings: { card: 'programme' } });
+  const key = (content) => content.components.at(-1).action;
+  const today = await get();
+  assert.deepEqual(validateWidgetContent(today), []);
+  assert.deepEqual(validateWidgetImage(await imageOf(today.components[0].key)), []);
+  assert.deepEqual(key(today).params, { day: 1 });
+  await WIDGETS.maison.action(observer, 'jour', { day: 1 });
+  const tomorrow = await get();
+  assert.deepEqual(validateWidgetContent(tomorrow), []);
+  assert.notEqual(tomorrow.components[0].key, today.components[0].key);
+  assert.deepEqual(key(tomorrow).params, { day: 0 });
+  // « Demain » ne reste pas affiché pour toujours.
+  state.now += 2 * HOUR;
+  state.live.at = state.now;
+  assert.deepEqual(key(await get()).params, { day: 1 });
+});

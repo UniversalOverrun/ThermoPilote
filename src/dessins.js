@@ -10,6 +10,7 @@ import {
   houseRows,
   monthRows,
 } from './graphes.js';
+import { drawProgramme } from './dessin-programme.js';
 import { parseRanges } from './temps.js';
 import { drawHouse, frameOf } from './vue.js';
 import { liveRows, stateSvg, tankSvg, thermostatSvg } from './widgets.js';
@@ -19,10 +20,14 @@ export const viewSvg = (state, { turns = 0, level = null, narrow = false, look }
   drawHouse(state, { ...frameOf(state.house.rooms.length, narrow), turns, level, look });
 
 /** Un graphique : '' tant qu'il n'y a pas de mesure, null s'il n'existe pas. */
-export function graphSvg(state, id, kind) {
+export function graphSvg(state, id, kind, narrow = false) {
   const { use, house, config, cheap, now } = state;
   const sign = state.tariff.money;
   const { look } = config;
+  if (id === 'programme') {
+    if (!state.programme?.days[0].lines.length) return '';
+    return drawProgramme(state.programme, { day: kind === 'demain' ? 1 : 0, narrow, look });
+  }
   if (id === 'all' && kind === 'direct') {
     const rows = state.live ? liveRows(state) : [];
     return rows.length ? drawLive({ rows, look }) : '';

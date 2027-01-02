@@ -7,7 +7,8 @@ import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { menuAction, menuCard } from './menus.js';
-import { pageAction, pageCard, sharp } from './carte-page.js';
+import { dayButton, dayOf, pageAction, pageCard, sharp, viewOf } from './carte-page.js';
+import { drawProgramme } from './dessin-programme.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { drawDay, drawTank, heatings } from './eau.js';
 import { drawThermostat } from './thermostat.js';
@@ -2282,10 +2283,80 @@ const known = (list, value) => {
   return value;
 };
 
+/** Carte « Programme du jour » : l'image, puis les prochains changements, un par ligne. */
+const schedule = withLive((s, request, observer) => {
+  const plan = s.programme;
+  if (!plan?.days[0].lines.length)
+    return {
+      components: [
+        {
+          type: 'text',
+          variant: 'body',
+          text: T('Aucun chauffage dans ta maison.', 'No heater in your home.'),
+        },
+      ],
+    };
+  const at = viewOf(observer);
+  const day = dayOf(at, s.now);
+  const { look } = s.config;
+  const rows = plan.next[day];
+  return {
+    components: [
+      {
+        type: 'image',
+        key: picture(
+          `programme${day}`,
+          drawProgramme(plan, { day, look }),
+          {
+            now: [look, localDay(s.now), s.rev],
+            soon: rows,
+          },
+          s.now,
+        ),
+        fit: 'contain',
+        alt: T(
+          day ? 'Programme de demain' : 'Programme d’aujourd’hui',
+          day ? 'Schedule for tomorrow' : 'Schedule for today',
+        ),
+      },
+      ...(rows.length
+        ? [
+            {
+              type: 'status',
+              items: rows.map(({ text, at: hour }) => ({
+                label: cut(text, 40),
+                value: hour,
+                color: 'info',
+              })),
+            },
+          ]
+        : []),
+      ...(plan.sure
+        ? []
+        : [
+            {
+              type: 'text',
+              variant: 'caption',
+              text: T(
+                'Habitudes pas encore apprises : calculé comme si la présence ne changeait pas.',
+                'Habits not learned yet: worked out as if nobody came or left.',
+              ),
+            },
+          ]),
+      dayButton(at, s.now, button),
+    ],
+  };
+});
+
 export const WIDGETS = {
   maison: {
-    get: house,
-    async action(observer, key) {
+    get: (observer, request) =>
+      (request?.settings?.card === 'programme' ? schedule : house)(observer, request),
+    async action(observer, key, params) {
+      if (key === 'jour') {
+        pageAction(observer, key, params);
+        return DONE;
+      }
       if (observer.config.auto) throw new Error('Passe d’abord en gestion manuelle');
       await patch(observer, { manual: MODES.find(([k]) => k === known(MODES, key))[1] });
       return DONE;

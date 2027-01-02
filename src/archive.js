@@ -1,5 +1,6 @@
 // Un an de relevés et de décisions, un fichier par mois. Gladys garde les mesures des capteurs, mais pas ce
 // que Thermopilote a estimé, visé et décidé : c'est ce qui sert à comprendre un problème après coup.
+import { modeCode } from './programme.js';
 import { HOUR, MIN, localDay } from './temps.js';
 
 const KEPT = 12; // mois gardés, en plus de celui en cours
@@ -28,11 +29,11 @@ export function rowOf({ live, outside, now }) {
     out: round(outside),
     home: people.filter((p) => p.in).length,
     meter: round(decision.power?.meter ?? null, 1),
-    // Par pièce : température, estimée ou non (1 ou 0), température visée.
+    // Par pièce : température, estimée ou non (1 ou 0), température visée, mode.
     rooms: Object.fromEntries(
       Object.entries(temps).map(([id, { t, estimated }]) => [
         id,
-        [round(t), estimated ? 1 : 0, round(aims.get(id))],
+        [round(t), estimated ? 1 : 0, round(aims.get(id)), modeCode(decision.rooms?.[id]?.mode)],
       ]),
     ),
     ...(live.doors?.some((d) => d.open)
@@ -140,6 +141,8 @@ export function createArchive(store) {
       dirty = false;
       await store.write(fileOf(current.month), current);
     },
+    /** Relevés du mois en cours depuis `from`, déjà en mémoire. */
+    since: (from) => current?.rows.filter((r) => r.t >= from) ?? [],
     /** Tout ce qui est gardé, du plus ancien au plus récent. */
     async year(now) {
       const own = await open(now);

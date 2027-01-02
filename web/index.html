@@ -1297,16 +1297,19 @@
         bath: ['wash'],
       };
       const usual = (r) => [...new Set(typesOf(r).flatMap((t) => USUAL[t] ?? []))];
-      const guessed = (r, k) => {
+      const guessed = (r, k, brief) => {
         const L = usual(r);
         if (r.uses?.length) return '';
         if (!L.length)
           return r.fix
             ? ''
             : `<small>${!typesOf(r).length ? 'Type inconnu : la pièce suit le mode de la maison. Choisis son type sur le plan.' : typesOf(r).every((t) => ['hall', 'wc'].includes(t)) ? 'Lieu de passage (estimé) : elle reste en Éco en journée.' : 'La pièce suit le mode de la maison.'}</small>`;
+        // Les heures se voient déjà sur l'image du programme.
+        if (brief)
+          return `<div>${L.map((a) => ACTS[a][0]).join(', ')} <span class="mut">(estimé)</span></div><div>${btn('keep:' + k, 'Modifier')}</div>`;
         return `<ul>${L.map((a) => `<li><b>${ACTS[a][0]}</b> <span class="mut">(estimé)</span><br><small>Tout le monde, ${ACTS[a][1].replace('nuit', `nuit (${esc(D.config.night)})`)}</small></li>`).join('')}</ul>${r.fix ? '' : '<small>Appliqué automatiquement au mode de la pièce.</small>'}<div>${btn('keep:' + k, 'Modifier')}</div>`;
       };
-      // Même contenu sur le plan et dans l'onglet Activités.
+      // Même contenu sur le plan et dans l'onglet Programme.
       const fixed = (r, k) =>
         `<div class="row" role="group" aria-label="Mode de la pièce">${[
           ['', 'Selon les activités'],
@@ -1319,8 +1322,8 @@
           .join(
             '',
           )}</div>${r.fix ? `<small>${String(r.t[MODES.indexOf(r.fix)]).replace('.', ',')} °C quand quelqu'un est là, sans suivre les activités ni la nuit.${r.fix === 'Hors-gel' ? '' : ' Quand tout le monde est absent, elle passe en Absence.'} Les activités ci-dessous ne changent pas son chauffage : elles servent au chauffe-eau (« Se laver ») et à deviner où est chacun.</small>` : ''}`;
-      const activities = (r, k) =>
-        `${fixed(r, k)}${guessed(r, k)}${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div>`;
+      const activities = (r, k, brief) =>
+        `${fixed(r, k)}${guessed(r, k, brief)}${(r.uses ?? []).map((u, j) => use(r, k, u, j)).join('')}<div>${btn('adduse:' + k, 'Ajouter une activité')}</div>`;
       const hereNow = (r) => {
         const l = D.live?.decision?.likely ?? {},
           who = S.people.filter((q) => l[q.id]?.rooms.includes(r.id)).map((q) => q.name);
@@ -1599,10 +1602,22 @@
         setTimeout(() => loadGraph('all', V.all));
         return `<div class="st"><h3>Toute la maison, pièce par pièce</h3><div class="row">${ALL.map(([g, l]) => btn('all:' + g, l, V.all === g)).join('')}</div><div class="graph" data-graph="all" style="max-width:760px">${V.graphs?.all ?? LOADING}</div></div>`;
       };
+      V.day = 'jour';
+      /** Le même dessin que la carte « Programme du jour », et les prochains changements. */
+      const schedule = () => {
+        const p = D.programme;
+        if (!p?.days[0].lines.length) return '';
+        setTimeout(() => loadGraph('programme', V.day));
+        const next = p.next[V.day === 'demain' ? 1 : 0];
+        return `<div class="row">${btn('day:jour', "Aujourd'hui", V.day === 'jour')}${btn('day:demain', 'Demain', V.day === 'demain')}</div><div id="programme"><div class="graph" data-graph="programme" style="max-width:900px;aspect-ratio:auto">${V.graphs?.programme ?? LOADING}</div></div>${next.length ? `<ul class="calc" style="max-width:900px">${next.map((e) => `<li><span>${esc(e.text)}</span><b>${e.at}</b></li>`).join('')}</ul>` : ''}${p.sure ? '' : '<small>Habitudes pas encore apprises : calculé comme si la présence ne changeait pas.</small>'}`;
+      };
       V.graph = GRAPHS.some(([k]) => k === kept()) ? kept() : 'cadran';
       const loadGraph = async (of, kind = V.graph) => {
         try {
-          const { svg } = await api('GET', `/api/graph?of=${of}&kind=${kind}`);
+          const { svg } = await api(
+            'GET',
+            `/api/graph?of=${of}&kind=${kind}${of === 'programme' && innerWidth < 640 ? '&narrow=1' : ''}`,
+          );
           if (V.graphs?.[of] === svg && svg) return;
           V.graphs = { ...V.graphs, [of]: svg };
           const box = document.querySelector(`[data-graph="${of}"]`);
@@ -2060,14 +2075,14 @@
  <div class="side st"><h3>Chauffer avant l'arrivée</h3><div class="row">${btn('adv:auto', 'Avance auto', S.adv === 'auto')}${btn('adv:fix', 'Avance fixe', S.adv === 'fix')}</div>${S.adv === 'fix' ? rng('advMin', 'Avance', 5, 240, 5, 'min') : "<p>L'avance suit la vitesse de chauffe apprise dans chaque pièce, avec 1 °C par heure pour commencer.</p>"}${ahead()}</div></div>`;
         },
         usages: () =>
-          `<div class="st"><h2>Qui utilise chaque pièce ?</h2><p>Une pièce passe en absence quand ses occupants sont absents, même si quelqu'un d'autre est à la maison. Elle passe en Éco seulement si elle reste inutilisée plusieurs heures : refroidir puis réchauffer pour une courte pause gagne très peu. Sans rien remplir, tout est estimé d'après le type de pièce et appliqué automatiquement. Pour qu'une pièce suive simplement le mode de la maison, choisis le type « Autre » sur le plan.</p>${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}</div><ul>${S.rooms
+          `<div class="st"><h2>Programme du jour</h2>${schedule()}${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}<h2>Régler chaque pièce</h2></div><ul>${S.rooms
             .map((r, k) => {
               const m = D.live?.decision?.rooms?.[r.id];
               return `<li class="l" style="align-items:start"><div style="flex:1 1 170px"><h3>${esc(r.name)}</h3><small>${
                 typesOf(r)
                   .map((t) => TYPES[t])
                   .join(' et ') || 'Type à choisir'
-              }</small><br><small>${m ? `${m.mode} : ${esc(m.why)}` : esc(S.levels[r.l])}</small>${hereNow(r)}</div><div class="st t" style="flex:4 1 290px">${activities(r, k)}</div></li>`;
+              }</small><br><small>${m ? `${m.mode} : ${esc(m.why)}` : esc(S.levels[r.l])}</small>${hereNow(r)}</div><div class="st t" style="flex:4 1 290px">${activities(r, k, true)}</div></li>`;
             })
             .join('')}</ul>${S.rooms.length ? '' : noRoom()}`,
         temp: () =>
@@ -2613,7 +2628,7 @@
         ['appareils', 'Appareils'],
         ['energie', 'Énergie'],
         ['personnes', 'Personnes'],
-        ['usages', 'Activités'],
+        ['usages', 'Programme'],
         ['temp', 'Températures'],
         ['appris', 'Apprentissage'],
         ['absences', 'Absences'],
@@ -2843,6 +2858,10 @@
         all: (v) => {
           V.all = v;
           if (V.graphs) delete V.graphs.all;
+        },
+        day: (v) => {
+          V.day = v;
+          if (V.graphs) delete V.graphs.programme;
         },
         ghost: () => (V.ghost = V.ghost === false),
         floor: (v) => (V.floor = v === '' ? null : +v),

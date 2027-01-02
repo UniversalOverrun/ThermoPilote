@@ -15,6 +15,14 @@ Les changements visibles de Thermopilote. Le format suit
   web. Les boutons changent d'onglet, font défiler et modifient. À mettre en très grand ; un choix « gros texte » existe
   pour le téléphone.
 
+- Carte « Programme du jour » : la journée de chaque pièce et du chauffe-eau, minuit à minuit, une couleur par mode, et les
+  prochains changements. Le bouton « Voir demain » montre le jour suivant. C'est un choix de la carte Maison.
+
+### Changed
+
+- L'onglet « Activités » s'appelle « Programme » : la même image remplace le texte et les heures écrites pièce par pièce. Les
+  réglages de chaque pièce restent en dessous. Les heures estimées se lisent toujours dans l'onglet Plan.
+
 ### Fixed
 
 - Onglet Énergie : « W » manquait après la puissance saisie d'un chauffage.

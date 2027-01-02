@@ -527,6 +527,7 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
         {
           x: (room - w) / 2,
           y: 0,
+          w,
           h,
           solid: true,
           draw: (X, Y) =>
@@ -631,7 +632,7 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
   function block(n, from, max) {
     const b = draw(n, from, max);
     // Repère pour ouvrir l'écran à cet endroit.
-    return ['view', 'sheet'].includes(n.attrs.id)
+    return ['view', 'sheet', 'programme'].includes(n.attrs.id)
       ? { ...b, ops: [{ x: 0, y: 0, h: b.h, id: n.attrs.id, draw: () => '' }, ...b.ops] }
       : b;
   }
@@ -772,11 +773,17 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
     if (has(n, 'graph')) {
       const wide = Math.min(max, parseFloat(n.style['max-width']) || max);
       const b = stack(list, css, wide, 0);
-      return {
-        w: wide,
+      // Dessin réduit pour tenir dans l'écran : le fond garde sa largeur à lui, et reste avec le dessin.
+      const [only] = b.ops.length === 1 ? b.ops : [];
+      const own = only?.w ? Math.min(wide, only.w) : wide;
+      return whole({
+        w: own,
         h: b.h,
-        ops: [box(0, 0, wide, b.h, { fill: C.soft, round: 10, solid: false }), ...b.ops],
-      };
+        ops: [
+          box(0, 0, own, b.h, { fill: C.soft, round: 10, solid: false }),
+          ...(only?.w ? [{ ...only, x: 0 }] : b.ops),
+        ],
+      });
     }
     if (n.attrs.id === 'view') {
       const b = stack(list, css, max, 0);
