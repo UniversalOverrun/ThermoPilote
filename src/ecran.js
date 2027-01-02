@@ -188,7 +188,7 @@ export function screen(state, { view, page: wanted = null, part, skip = 0, size:
       next: t.next + y0,
     }));
   // Gros texte : au-dessus du dessin, il n'y a que des boutons, déjà sous l'image. Il vient donc en premier.
-  let tops = cutsFrom((big && placeOf({ vue: 'view', usages: 'programme' }[view.tab])) || 0);
+  let tops = cutsFrom((big && placeOf({ vue: 'view', temp: 'programme' }[view.tab])) || 0);
   const y0 = placeOf(part);
   let first = 0;
   if (y0 !== null) {
@@ -204,8 +204,9 @@ export function screen(state, { view, page: wanted = null, part, skip = 0, size:
   const at = Math.max(0, Math.min(tops.length - 1, wanted ?? first)) + skip;
   if (at >= tops.length) return { svg: null, page: at, pages: tops.length };
   const { top: start, end } = tops[at];
+  // Comptées depuis le haut de l'écran : un texte ajouté plus haut dans la page ne change pas cette image.
   const body = visible(made, tops[at], tall)
-    .map((o) => o.draw(o.x, o.y))
+    .map((o) => o.draw(o.x, o.y - start))
     .join('');
   const y = size.top + gap;
   const mark =
@@ -219,11 +220,11 @@ export function screen(state, { view, page: wanted = null, part, skip = 0, size:
         )
       : '';
   // Ce qui dépasse en haut et en bas est recouvert : une zone découpée (clipPath) faisait échouer certaines images.
-  const low = y + end - start + 1;
+  const low = Math.round((y + end - start + 1) * 10) / 10;
   const cover = (top, h) =>
     h > 0 ? `<rect y="${top}" width="${size.width}" height="${h}" fill="${C.bg}"/>` : '';
   const covers = cover(0, y - 1) + cover(low, size.height - low);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size.width} ${size.height}" width="${size.width}" height="${size.height}" font-family="DejaVu Sans"><rect width="100%" height="100%" fill="${C.bg}"/><g transform="translate(${size.edge} ${y - start})">${body}</g>${covers}${header(shown, view.tab, size, C)}${mark}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size.width} ${size.height}" width="${size.width}" height="${size.height}" font-family="DejaVu Sans"><rect width="100%" height="100%" fill="${C.bg}"/><g transform="translate(${size.edge} ${y})">${body}</g>${covers}${header(shown, view.tab, size, C)}${mark}</svg>`;
   return { svg, page: at, pages: tops.length };
 }
 

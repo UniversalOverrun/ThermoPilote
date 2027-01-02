@@ -8,10 +8,17 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Changed
 
+- Interface : les menus sont rangés, 10 onglets au lieu de 11. « Programme » et « Températures » sont réunis dans **Températures**.
+  Tout ce qui se règle sur un appareil est dans **Appareils** (chauffage, chauffe-eau, capteurs, fenêtres et portes), et **Énergie**
+  sert à regarder. Tes réglages sont gardés.
+- Nouvelles places : nuit dans Températures, vitesse de chauffe dans Apprentissage, délai de départ dans Personnes, température
+  avant un retour dans Absences, ordre des pièces et accès à Gladys dans Réglages. Le Plan ne garde que le dessin.
+- Carte « Toute l'interface » : les parties de Températures et d'Appareils s'ouvrent aussi avec un bouton.
 - Présentation dans le catalogue de Gladys : tout est calculé en local, et tes données ne sont envoyées à aucun serveur.
 
 ### Fixed
 
+- Carte « Toute l'interface » étalée sur plusieurs cartes : une image identique n'est plus rechargée quand un texte s'ajoute plus haut.
 - L'image d'un thermostat pouvait rester vide une dizaine de secondes après − ou +. L'actualisation des autres cartes attend
   maintenant que la carte touchée soit affichée.
 - Dessin de la maison : un chauffage qui s'allume ou s'éteint se voit aussitôt, et non jusqu'à 5 minutes après la carte de la

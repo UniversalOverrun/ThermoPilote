@@ -315,9 +315,6 @@
       .fold .side {
         padding: 0;
       }
-      .fold .side:only-child > h3 {
-        display: none;
-      }
       .calc {
         list-style: none;
         margin: 0;
@@ -387,6 +384,9 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+      .now li {
+        flex-wrap: nowrap;
       }
       .now li > small {
         flex: 0 0 34%;
@@ -1042,7 +1042,7 @@
       };
       const temp = (r) => D.live?.temps?.[r.id] ?? { t: null },
         dec = (i) => D.live?.decision.heaters.find((h) => h.ids.includes(i.id));
-      const devName = (list, ref) => D.choices[list].find((c) => c.value === ref)?.label;
+      const devName = (list, ref) => listOf(list).find((c) => c.value === ref)?.label;
       const pv = (i) => (i.pm !== 'man' && D.learned.power[i.id]) || +i.w || 0;
       const col = (t) => {
         if (t == null) return '#66767b';
@@ -1707,7 +1707,7 @@
                   .map((q) => esc(q.name))
                   .join(' ni ')
               : ''
-          }</small>${shapeBar(r)}${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
+          }</small>${shapeBar(r)}${kind(r, x.i)}
  <div class="st t"><b>Température</b>${
    e.t == null
      ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>'
@@ -1723,15 +1723,19 @@
        : `<span>${n1(e.t)} °C, mesurée</span>`
  }${damp(r)}</div>
  <div class="st t"><b>VMC</b>${chk(p + 'vmc', 'Bouche de VMC dans cette pièce')}<small>Elle emporte un peu de chaleur. Compté quand la température de la pièce est estimée.</small></div>
- ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}${its(r, 'heater').length ? `<div class="st t">${speed(r, x.i)}</div>` : ''}
- <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : o.s ? ` (${n1(o.s)} m² l'une sur l'autre)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${r.lock ? '' : btn('del', 'Supprimer la pièce')}`;
+ ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}
+ <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : o.s ? ` (${n1(o.s)} m² l'une sur l'autre)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div><div class="row">${btn('go:temp:t-' + r.id, 'Régler ses horaires')}${btn('go:appareils:a-' + r.id, 'Régler ses appareils')}</div>${r.lock ? '' : btn('del', 'Supprimer la pièce')}`;
         }
         if (x?.t === 'i' && S.items[x.i]) {
           const i = S.items[x.i],
             r = roomOf(i),
             p = 'items.' + x.i + '.',
-            a = i.k === 'sensor' || i.k === 'heater';
-          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' || i.k === 'door' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + drive(i, p) + rearm(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
+            a = i.k === 'sensor' || i.k === 'heater',
+            glass = i.k === 'window' || i.k === 'door',
+            // Pièce dont la partie s'ouvre dans l'onglet Appareils.
+            home = glass ? sides(i).find(Boolean) : a && r,
+            list = glass ? 'window' : i.k;
+          return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${home ? `<p>${glass ? "Capteur d'ouverture" : 'Appareil'} : <b>${i.dev ? esc(devName(list, i.dev) ?? 'introuvable dans Gladys') : 'aucun'}</b></p><div>${btn('go:appareils:a-' + home.id, 'Choisir et régler')}</div>` : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
         return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire un carré orange pour agrandir une pièce.</p><p>Touche un mur pour lire sa longueur, ou la changer.</p><p>Pour ajouter une pièce : « Pièce », puis trace un rectangle. Ou « Tracer », puis touche chaque coin : toutes les formes sont possibles.</p>';
       };
@@ -1777,7 +1781,7 @@
           return `<div>${L.map((a) => ACTS[a][0]).join(', ')} <span class="mut">(estimé)</span></div><div>${btn('keep:' + k, 'Modifier')}</div>`;
         return `<ul>${L.map((a) => `<li><b>${ACTS[a][0]}</b> <span class="mut">(estimé)</span><br><small>Tout le monde, ${ACTS[a][1].replace('nuit', `nuit (${esc(D.config.night)})`)}</small></li>`).join('')}</ul>${r.fix ? '' : '<small>Appliqué automatiquement au mode de la pièce.</small>'}<div>${btn('keep:' + k, 'Modifier')}</div>`;
       };
-      // Même contenu sur le plan et dans l'onglet Programme.
+      // Mode et activités d'une pièce, onglet Températures.
       const fixed = (r, k) =>
         `<div class="row" role="group" aria-label="Mode de la pièce">${[
           ['', 'Selon les activités'],
@@ -2085,17 +2089,13 @@
           own = (key) => (t ? t[key] : conf(key)),
           L = t ? (D.learned.tanks?.[id] ?? { waterDay: 3 }) : D.learned,
           w = D.live?.decision.waters.find((z) => z.id === id);
-        return `<div class="side st"><h3>${esc(name)}</h3>${selc(
-          pre + 'wh_mode',
-          'Fonctionnement',
-          [
-            ['smart', "Automatique : l'intégration décide"],
-            ['auto', "Heures creuses, si quelqu'un est là"],
-            ['hc', 'Heures creuses, même en absence'],
-            ['force', 'Marche forcée'],
-            ['off', 'Arrêt'],
-          ],
-        )}${selc(pre + 'wh_time', 'Temps de chauffe par jour', [
+        return `<div class="side st">${selc(pre + 'wh_mode', 'Fonctionnement', [
+          ['smart', "Automatique : l'intégration décide"],
+          ['auto', "Heures creuses, si quelqu'un est là"],
+          ['hc', 'Heures creuses, même en absence'],
+          ['force', 'Marche forcée'],
+          ['off', 'Arrêt'],
+        ])}${selc(pre + 'wh_time', 'Temps de chauffe par jour', [
           ['auto', 'Automatique'],
           ['man', 'Choisi à la main'],
           ['free', 'Sans limite : toutes les heures creuses'],
@@ -2109,7 +2109,7 @@
                 ['both', 'Matin et soir : temps partagé'],
               ]) +
               (own('wh_use') === 'auto'
-                ? `<small>En ce moment : <b>${{ morning: 'le matin', evening: 'le soir', both: 'matin et soir' }[L.waterUse] ?? 'la plage la plus longue'}</b>, d'après ${L.waterUse ? 'tes horaires « Se laver »' : 'tes heures creuses. Choisis des horaires « Se laver » dans Activités pour préciser'}.</small>`
+                ? `<small>En ce moment : <b>${{ morning: 'le matin', evening: 'le soir', both: 'matin et soir' }[L.waterUse] ?? 'la plage la plus longue'}</b>, d'après ${L.waterUse ? 'tes horaires « Se laver »' : 'tes heures creuses. Choisis des horaires « Se laver » dans Températures pour préciser'}.</small>`
                 : '')
         }${own('wh_time') === 'free' ? '' : '<small>Placé à la fin des heures creuses. Une fois par semaine, le ballon chauffe complètement, par hygiène.</small>'}${w ? `<small>En ce moment : ${w.on ? 'à chauffer' : 'éteint'}. ${esc(w.why)}${w.wait ? '. ' + esc(w.wait) : ''}</small>` : ''}${halt(id, t?.dev ?? S.wh.dev)}${num(pre + 'wh_empty_hours', 'En automatique, arrêt après une maison vide pendant', 'heures', 6, 168)}<b>Puissance du chauffe-eau</b>${selc(
           pre + 'wh_power_mode',
@@ -2161,7 +2161,16 @@
         if (!p?.days[0].lines.length) return '';
         setTimeout(() => loadGraph('programme', V.day));
         const next = p.next[V.day === 'demain' ? 1 : 0];
-        return `<div class="row">${btn('day:jour', "Aujourd'hui", V.day === 'jour')}${btn('day:demain', 'Demain', V.day === 'demain')}</div><div id="programme"><div class="graph" data-graph="programme" style="max-width:900px;aspect-ratio:auto">${V.graphs?.programme ?? LOADING}</div></div>${next.length ? `<ul class="calc" style="max-width:900px">${next.map((e) => `<li><span>${esc(e.text)}</span><b>${e.at}</b></li>`).join('')}</ul>` : ''}${p.sure ? '' : '<small>Habitudes pas encore apprises : calculé comme si la présence ne changeait pas.</small>'}`;
+        return `<div class="row">${btn('day:jour', "Aujourd'hui", V.day === 'jour')}${btn('day:demain', 'Demain', V.day === 'demain')}</div><div id="programme"><div class="graph" data-graph="programme" style="max-width:900px;aspect-ratio:auto">${V.graphs?.programme ?? LOADING}</div></div>${
+          next.length
+            ? `<ul class="calc" style="max-width:900px">${next
+                .slice(0, V.more || V.still ? 99 : 3)
+                .map((e) => `<li><span>${esc(e.text)}</span><b>${e.at}</b></li>`)
+                .join(
+                  '',
+                )}</ul>${next.length > 3 && !V.still ? `<div>${btn('more', V.more ? 'Voir moins' : `Voir les ${next.length - 3} suivants`)}</div>` : ''}`
+            : ''
+        }${p.sure ? '' : '<small>Habitudes pas encore apprises : calculé comme si la présence ne changeait pas.</small>'}`;
       };
       V.graph = GRAPHS.some(([k]) => k === kept()) ? kept() : 'cadran';
       // Un appareil seulement mesuré n'a ni température, ni heures de chauffe.
@@ -2270,11 +2279,11 @@
       };
       // Page Réglages, rangée par sujet.
       const GROUPS = [
-        ['Chauffage', ['heat', 'back', 'night', 'window', 'door', 'people']],
-        ['Électricité et eau chaude', ['power', 'hours', 'sun', 'water']],
+        ['Chauffage', ['heat', 'window', 'door']],
+        ['Électricité', ['power', 'order', 'hours', 'sun']],
         ['Affichage et alertes', ['look', 'places', 'alerts']],
         ['Sauvegarde et aide', ['export', 'help']],
-        ['Accès', ['gladys', 'password']],
+        ['Accès', ['link', 'gladys', 'password']],
       ];
       const LOOKS = [
         ['maquette', 'Maquette'],
@@ -2479,9 +2488,79 @@
       const PRIVATE = `<p class="note"><b>Ne publie pas ce fichier</b>, par exemple sur GitHub : les heures de présence montrent quand la maison est vide. Envoie-le en privé.</p>`;
       const problem = () =>
         `<small>Un fichier à envoyer quand quelque chose ne va pas. Les décisions du moment et les versions y sont toujours.</small>${PRIVATE}${choose('probleme')}<label class="c"><input type="checkbox" id="names"${V.names ? ' checked' : ''}> Garder les vrais noms</label><small>${V.names ? 'Les vrais noms des personnes, des pièces et des appareils seront dans le fichier.' : 'Les noms des personnes, des pièces et des appareils sont remplacés.'} Le mot de passe, la clé d'accès et la position n'y sont jamais.</small>${make('probleme', 'Préparer le fichier')}`;
-      // Le même choix dans l'onglet Absences et dans les Réglages.
+      // Onglet Absences.
       const backMode = () =>
         `<h3>Température avant ton retour</h3><div class="row">${btn('cfg:back_mode:eco', 'Éco (automatique)', conf('back_mode') === 'eco')}${btn('cfg:back_mode:comfort', 'Confort', conf('back_mode') !== 'eco')}</div><small>${conf('back_mode') === 'eco' ? "La maison est en Éco à l'heure du retour. Le Confort commence quand quelqu'un rentre." : "La maison est déjà en Confort à l'heure du retour."} Ce choix sert pour les absences prévues et les retours habituels.</small>`;
+      const list = (k) =>
+        slots(k)
+          .map(([a, b]) => `${a} à ${b}`)
+          .join(', ') || 'aucune plage';
+      const hours = (k, l) =>
+        `<div class="st t"><b>${l}</b>${
+          slots(k)
+            .map(
+              ([a, b], i) =>
+                `<span class="row"><input type="time" aria-label="${l}, début ${i + 1}" id="config.${k}.${i}.0" data-s="config.${k}.${i}.0" value="${a}">à<input type="time" aria-label="${l}, fin ${i + 1}" id="config.${k}.${i}.1" data-s="config.${k}.${i}.1" value="${b}">${btn(`rmslot:${k}:${i}`, 'Retirer')}</span>`,
+            )
+            .join('') || '<small>Aucune plage</small>'
+        }<div>${btn('addslot:' + k, 'Ajouter une plage')}</div></div>`;
+      /** Une partie à ouvrir : une seule à la fois dans la page. `now` : sa valeur du moment. */
+      const fold = (k, title, now, body) =>
+        `<section class="fold"><button type="button" id="part-${k}" data-a="part:${k}" aria-expanded="${V.part === k}"><span><b>${title}</b><br><small>${now}</small></span><i></i></button>${V.part === k ? `<div class="st">${body()}</div>` : ''}</section>`;
+      const WATER = {
+        smart: 'Automatique',
+        auto: "Heures creuses, si quelqu'un est là",
+        hc: 'Heures creuses',
+        force: 'Marche forcée',
+        off: 'Arrêt',
+      };
+      // Tout ce qui se règle sur les appareils d'une pièce.
+      const gear = (r, k) => {
+        const row = (i, label) => {
+            const q = S.items.indexOf(i);
+            return `<div class="row" style="flex-wrap:nowrap">${pick(`items.${q}.dev`, i.k, label)}<button type="button" class="b" data-a="rmi:${q}" aria-label="Retirer cet appareil">Retirer</button></div>`;
+          },
+          set = (i) => {
+            const p = `items.${S.items.indexOf(i)}.`;
+            return first(i)
+              ? `${gauge(i.dev)}${pwr(i, p)}${drive(i, p)}${rearm(i, p)}${halt(i.id, i.dev)}`
+              : `${pwr(i, p)}<small>Même contacteur que le chauffage précédent.</small>`;
+          },
+          glass = S.items.filter(
+            (i) => (i.k === 'window' || i.k === 'door') && sides(i).includes(r),
+          );
+        return `<div class="half"><div class="st"><h3>Chauffage</h3>${its(r, 'heater')
+          .map((i) => row(i, 'Chauffage de la pièce ' + esc(r.name)) + set(i))
+          .join(
+            '',
+          )}<div>${btn('addi:heater:' + k, 'Ajouter un chauffage')}</div></div><div class="st"><h3>Température</h3>${its(
+          r,
+          'sensor',
+        )
+          .map((i) => row(i, 'Capteur de la pièce ' + esc(r.name)))
+          .join(
+            '',
+          )}<div>${btn('addi:sensor:' + k, 'Ajouter un capteur')}</div><h3>Fenêtres et portes</h3>${glass
+          .map((i, n) => {
+            const p = `items.${S.items.indexOf(i)}.`,
+              to = i.k === 'door' && sides(i).find((q) => q && q !== r);
+            return `<div class="st t"><b>${KN[i.k]}${to ? ' vers ' + esc(to.name) : glass.filter((g) => g.k === i.k).length > 1 ? ' ' + (glass.slice(0, n).filter((g) => g.k === i.k).length + 1) : ''}</b>${pane(i, p)}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}</div>`;
+          })
+          .join(
+            '',
+          )}<small>${glass.length ? 'Pour en ajouter, pose-les sur le plan.' : "Aucune. Pose-les d'abord sur le plan."}</small></div></div>`;
+      };
+      const gearNow = (r) =>
+        [
+          its(r, 'heater')
+            .map((i) => `${esc(devName('heater', i.dev) ?? 'Chauffage à choisir')}, ${W(pv(i))}`)
+            .join(' · '),
+          its(r, 'sensor')
+            .map((i) => esc(devName('sensor', i.dev) ?? 'Capteur à choisir'))
+            .join(' · ') || 'Aucun capteur',
+        ]
+          .filter(Boolean)
+          .join(' · ');
       const T = {
         vue: () => {
           const r = S.rooms.find((q) => q.id === V.room);
@@ -2491,36 +2570,38 @@
         maison:
           () => `${D.linked ? '' : link()}<div class="st"><h2>Dessine ta maison</h2><div class="sub">${S.levels.map((l, i) => btn('lv:' + i, esc(l), V.level === i)).join('')}${btn('addlv', 'Ajouter un niveau')}</div><div class="row"><label class="f">Nom du niveau<input id="levels.${V.level}" data-s="levels.${V.level}" value="${esc(S.levels[V.level])}" maxlength="40"></label>${S.levels.length > 1 && !S.rooms.some((r) => r.l === V.level) ? btn('dellv', 'Supprimer ce niveau') : ''}</div><div class="sub" role="group" aria-label="Outils">${TOOLS.map((t) => btn('tool:' + t[0], t[1], V.tool === t[0])).join('')}${btn('undo', 'Annuler')}${V.level ? btn('ghost', `Voir en dessous : ${esc(S.levels[V.level - 1])}`, V.ghost !== false) : ''}</div></div>
 <div class="two"><div class="st t"><svg id="plan" class="${V.tool}" viewBox="0 0 ${GW * U} ${GH * U}" tabindex="0" role="application" aria-label="Plan de la maison">${planSvg()}</svg>${traceBar()}${wallBar()}<small>1 grand carreau = 1 m. Bleu : frais, orange : chaud. ≈ : température estimée.</small></div><div class="side st" id="info">${info()}</div></div>`,
-        appareils:
-          () => `<div class="st"><h2>Choisis les appareils de chaque pièce</h2><p>Seuls les appareils choisis ici sont utilisés. La mesure de puissance est reliée automatiquement quand elle vient du même appareil. Sinon, choisis celui qui mesure.</p></div>${
+        appareils: () => {
+          const tanks = [null, ...S.tanks];
+          return `<div class="st"><h2>Appareils</h2><p>Tout ce qui se règle sur un appareil est ici. Seuls les appareils choisis sont utilisés.</p></div>${D.linked ? '' : link()}${
             S.rooms.length
-              ? `<ul>${S.rooms
-                  .map(
-                    (r, k) =>
-                      `<li class="l" style="align-items:start"><div style="flex:1 1 150px"><h3>${esc(r.name)}</h3><small>${esc(S.levels[r.l])}</small></div>${[
-                        'sensor',
-                        'heater',
-                      ]
-                        .map(
-                          (t) =>
-                            `<div class="st t" style="flex:3 1 290px"><b>${t === 'sensor' ? 'Température' : 'Chauffage'}</b>${its(
-                              r,
-                              t,
-                            )
-                              .map((i) => {
-                                const q = S.items.indexOf(i);
-                                return `<div class="row" style="flex-wrap:nowrap">${pick('items.' + q + '.dev', t, 'Appareil de la pièce ' + esc(r.name))}<button type="button" class="b" data-a="rmi:${q}" aria-label="Retirer cet appareil">Retirer</button></div>${t === 'heater' && first(i) ? gauge(i.dev) : ''}`;
-                              })
-                              .join(
-                                '',
-                              )}<div>${btn('addi:' + t + ':' + k, t === 'sensor' ? 'Ajouter un capteur' : 'Ajouter un chauffage')}</div></div>`,
-                        )
-                        .join('')}</li>`,
-                  )
-                  .join('')}</ul>`
+              ? `<div class="st"><h3>Pièces</h3><div class="folds">${S.rooms.map((r, k) => fold('a-' + r.id, esc(r.name), gearNow(r), () => gear(r, k))).join('')}</div></div>`
               : noRoom()
-          }
- <div class="half"><div class="st"><label class="f">Chauffe-eau${pick('wh.dev', 'switch', 'Chauffe-eau')}</label>${gauge(S.wh.dev)}${S.tanks.length ? nameOf('wh.name') : ''}${S.tanks.map((t, k) => `<label class="f">${esc(t.name)}${pick(`tanks.${k}.dev`, 'switch', esc(t.name))}</label>${gauge(t.dev)}${nameOf(`tanks.${k}.name`)}<div>${btn('rmtank:' + k, 'Retirer ce chauffe-eau')}</div>`).join('')}${S.wh.dev && S.tanks.length < 3 ? `<div>${btn('addtank', 'Ajouter un chauffe-eau')}</div>` : ''}${S.tanks.length ? "<small>Chacun a ses réglages dans l'onglet Réglages. Le premier passe avant les autres quand la puissance manque.</small>" : ''}</div><label class="f">Compteur général de la maison (facultatif)${pick('meter', 'meter', 'Compteur général')}</label></div><div class="st"><h3>Appareils à mesurer seulement</h3><p>Une prise ou un disjoncteur qui mesure sa puissance : ordinateur, frigo, lave-linge. Thermopilote affiche sa puissance et sa consommation, et en tient compte. Il ne l'allume et ne l'éteint jamais.</p>${S.plugs.map((q, k) => `<div class="row">${nameOf(`plugs.${k}.name`)}<label class="f" style="flex:3 1 240px">Mesure de puissance${pick(`plugs.${k}.dev`, 'plug', 'Appareil à mesurer ' + (k + 1))}</label>${btn('rmplug:' + k, 'Retirer')}</div>`).join('')}${S.plugs.length < 20 ? `<div>${btn('addplug', 'Ajouter un appareil à mesurer')}</div>` : ''}</div>${D.linked ? `<div class="st"><h3>Accès à Gladys</h3><p>Relié${D.account?.name ? ' avec le compte de ' + esc(D.account.name) : ''}${D.account?.admin ? '. Ce compte est administrateur. La clé d’accès peut aussi être au nom d’un compte simple' : ''}.</p><div>${btn('unlink', "Couper l'accès")}</div></div>` : link()}`,
+          }<div class="st"><h3>Maison</h3><div class="folds">${tanks
+            .map((t, n) => {
+              const k = n - 1,
+                p = t ? `tanks.${k}.` : 'wh.',
+                dev = (t ?? S.wh).dev,
+                name = esc(t?.name ?? (S.wh.name || 'Chauffe-eau'));
+              return fold(
+                'a-' + (t?.id ?? 'wh'),
+                name,
+                dev
+                  ? `${esc(devName('switch', dev) ?? 'introuvable dans Gladys')} · ${WATER[t ? t.wh_mode : conf('wh_mode')]}`
+                  : 'Aucun appareil choisi',
+                () =>
+                  `<label class="f">Appareil${pick(p + 'dev', 'switch', name)}</label>${gauge(dev)}${S.tanks.length ? nameOf(p + 'name') : ''}${tank(t, k)}${S.tanks.length ? '<small>Le premier chauffe-eau passe avant les autres quand la puissance manque.</small>' : ''}${t ? `<div>${btn('rmtank:' + k, 'Retirer ce chauffe-eau')}</div>` : ''}`,
+              );
+            })
+            .join(
+              '',
+            )}${fold('a-meter', 'Compteur général', S.meter ? esc(devName('meter', S.meter) ?? 'introuvable dans Gladys') : 'Aucun (facultatif)', () => `<label class="f">Compteur général de la maison (facultatif)${pick('meter', 'meter', 'Compteur général')}</label>`)}${fold(
+            'a-plugs',
+            'Appareils à mesurer seulement',
+            S.plugs.map((q) => esc(q.name || 'Sans nom')).join(', ') || 'Aucun',
+            () =>
+              `<p>Une prise ou un disjoncteur qui mesure sa puissance : ordinateur, frigo, lave-linge. Thermopilote affiche sa puissance et sa consommation, et en tient compte. Il ne l'allume et ne l'éteint jamais.</p>${S.plugs.map((q, k) => `<div class="row">${nameOf(`plugs.${k}.name`)}<label class="f" style="flex:3 1 240px">Mesure de puissance${pick(`plugs.${k}.dev`, 'plug', 'Appareil à mesurer ' + (k + 1))}</label>${btn('rmplug:' + k, 'Retirer')}</div>`).join('')}${S.plugs.length < 20 ? `<div>${btn('addplug', 'Ajouter un appareil à mesurer')}</div>` : ''}`,
+          )}${fold('a-mute', 'Capteurs muets', `Prévenir après ${conf('sensor_hours')} h sans nouvelles`, () => num('config.sensor_hours', 'Capteur considéré muet après', 'heures', 1, 72))}</div>${S.wh.dev && S.tanks.length < 3 ? `<div>${btn('addtank', 'Ajouter un chauffe-eau')}</div>` : ''}</div>`;
+        },
         energie: () => {
           const d = D.live?.decision;
           if (!d) return wait;
@@ -2571,37 +2652,32 @@
             wide = Math.max(P.max, now),
             extra = P.total - now;
           return `<div class="st"><h2>${P.meter == null ? '≈ ' : ''}${W(now)} sur ${W(P.max)}</h2><p>${P.meter == null ? "Pas de compteur général : le reste de la maison n'est pas mesuré. Thermopilote lui garde une place, sans pouvoir garantir la limite." : 'Ce que la maison consomme en ce moment, lu au compteur.'}</p><div class="bar" aria-hidden="true">${[rest, ...own].map((s) => `<i style="width:${((s.w * (s === rest ? 1 : fit)) / wide) * 100}%;background:${s.color}" title="${s.name} ${W(s.w)}"><span>${s.name}</span></i>`).join('')}</div><ul class="key">${[rest, ...own].map((s) => `<li><i style="background:${s.color}"></i><span>${s.name}</span><b>${s.w ? `${s.about ? '≈ ' : ''}${W(s.w)}` : (s.idle ?? W(0))}</b></li>`).join('')}</ul><ul class="calc"><li><span>Encore libre${P.max > P.limit ? `<br><small>${P.meter == null ? 'Marge et place gardée pour le reste de la maison' : 'Marge de sécurité'} : ${W(P.max - P.limit)}, déjà retirés</small>` : ''}</span><b${P.over ? ' class="err"' : ''}>${P.over ? (now > P.max ? `dépassé de ${W(now - P.max)}` : 'rien') : P.late ? `≈ ${W(P.guess)}, à confirmer` : W(P.left)}</b></li>${D.live.decision.sun ? `<li><span>Courant en trop des panneaux</span><b>${W(Math.max(0, D.live.decision.sun.net))}</b></li>` : ''}<li><span>Réservé en plus<br><small>Démarrage ou pause d'un chauffage</small></span><b>${P.meter != null && extra >= 200 ? W(extra) : 'rien'}</b></li>${S.meter ? `<li><span>Retard du compteur<br><small>Attente avant d'allumer autre chose</small></span><b>${P.delay} min${D.config.meter_delay_mode === 'man' ? ', choisi à la main' : ''}</b></li>` : ''}</ul></div>
- ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>${esc(D.peak.name)}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul class="now">${d.waters.map((w) => `<li class="l"><span><span class="dot ${w.on ? 'on' : ''}"></span><b>${esc(w.name)}</b><small>${esc(w.why)}</small></span><small>${w.dev ? real(w) : 'Aucun appareil choisi'}</small></li>`).join('')}${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<small>${esc(h.state)}${h.usedBy.length && !h.forced ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small>
- <h3>En cas d'égalité</h3><p class="mut">Une pièce sans doute occupée passe d'abord, puis la plus loin de sa consigne. Une pièce vide mais bien plus froide (1,5 °C de plus) passe quand même devant. À égalité, cet ordre décide.</p><ul>${S.rooms
-   .filter((r) => its(r, 'heater').length)
-   .sort((a, b) => a.rk - b.rk)
+ ${D.peak ? `<p><span class="dot ${D.peak.off ? 'on' : ''}"></span><b>${esc(D.peak.name)}</b>${D.peak.until ? ` jusqu'à ${new Date(D.peak.until).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>` : ''}${everyRoom()}<div class="two"><div class="st"><h3>${conf('control') ? 'Ce que Thermopilote commande' : 'Ce que Thermopilote ferait'}</h3><ul class="now">${d.waters.map((w) => `<li class="l"><span><span class="dot ${w.on ? 'on' : ''}"></span><b>${esc(w.name)}</b><small>${esc(w.why)}</small></span><small>${w.dev ? real(w) : 'Aucun appareil choisi'}</small></li>`).join('')}${H.map((h) => `<li class="l"><span><span class="dot ${heat(h)}"></span><b>${nm(h)}</b> ${W(h.power)}<small>${esc(h.state)}${h.usedBy.length && !h.forced ? `. Passe avant une pièce vide : ${esc(h.usedBy.join(' et '))} y ${h.usedBy.length > 1 ? 'sont' : 'est'} sans doute` : ''}</small></span><small>${real(h)}</small></li>`).join('')}</ul><small>À gauche, la décision de Thermopilote. À droite, ${conf('control') ? 'ce que fait vraiment chaque appareil' : 'ce que fait ton installation actuelle'}.</small></div>
+ <div class="st"><div class="side st"><h3>Arrêt forcé (maintenance)</h3><small>Coupe un appareil pour travailler dessus. Aussi dans l'onglet Appareils.</small>${[
+   ...d.waters.filter((w) => w.dev).map((w) => [w.id, w.dev, esc(w.name)]),
+   ...S.items
+     .filter((i) => i.k === 'heater' && i.dev && roomOf(i) && first(i))
+     .map((i) => [i.id, i.dev, esc(roomOf(i).name) + nth(i)]),
+ ]
    .map(
-     (r) =>
-       `<li class="l"><b>${esc(r.name)}</b><button type="button" class="b" data-a="up:${r.id}" aria-label="Monter ${esc(r.name)}">Monter</button></li>`,
+     ([id, dev, name]) =>
+       `<div class="row sp"><span>${name}</span>${halted(dev) ? btn(`halt:${id}:0`, 'Réactiver', null, 'hot') : btn(`halt:${id}:1`, 'Arrêter')}</div>`,
    )
-   .join('')}</ul></div>
- <div class="st"><h3>Puissance des appareils</h3><ul>${S.items
-   .map((i, k) => [i, k])
-   .filter(([i]) => i.k === 'heater')
-   .map(
-     ([i, k]) =>
-       `<li class="st t" style="padding:12px 0;border-bottom:1px solid var(--line)"><b>${esc(roomOf(i)?.name || 'Hors des pièces')}${nth(i)} <small>${esc(devName('heater', i.dev) || '')}</small></b>${pwr(i, 'items.' + k + '.')}${first(i) ? drive(i, 'items.' + k + '.') + rearm(i, 'items.' + k + '.') + halt(i.id, i.dev) : '<small>Même contacteur que le chauffage précédent.</small>'}</li>`,
-   )
-   .join('')}</ul>${d.waters
-   .filter((w) => w.dev || w.id === 'wh')
+   .join(
+     '',
+   )}</div><div class="row">${btn('tab:appareils', 'Régler un appareil')}${btn('tab:reglages', 'Régler la limite et les heures')}</div></div></div><div class="half">${d.waters
+   .filter((w) => w.dev)
    .map(
      (w) =>
-       `<div class="side st"><p>${esc(w.name)} : <b>${W(w.power)}</b>${(w.id === 'wh' ? D.config : S.tanks.find((t) => t.id === w.id))?.wh_power_mode === 'auto' && D.learned.power[w.id] ? ', mesurés' : ''}${w.id === 'wh' && D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p>${w.dev ? `<h3>Consommation</h3>${useOf(w.id)}` : ''}${halt(w.id, w.dev)}</div>`,
+       `<div class="side st" style="max-width:760px"><h3>${esc(w.name)}</h3><p><b>${W(w.power)}</b>${(w.id === 'wh' ? D.config : S.tanks.find((t) => t.id === w.id))?.wh_power_mode === 'auto' && D.learned.power[w.id] ? ', mesurés' : ''}${w.id === 'wh' && D.learned.water ? `, chauffe complète en ${n1(D.learned.water)} h` : ''}</p>${useOf(w.id)}</div>`,
    )
    .join('')}${S.plugs
    .filter((q) => D.live.plugs?.[q.id])
    .map(
      (q) =>
-       `<div class="side st"><p>${esc(q.name || 'Appareil mesuré')} : <b>${D.live.plugs[q.id].power == null ? 'pas de mesure' : W(D.live.plugs[q.id].power)}</b>, mesuré seulement</p><h3>Consommation</h3>${useOf(q.id)}</div>`,
+       `<div class="side st" style="max-width:760px"><h3>${esc(q.name || 'Appareil mesuré')}</h3><p><b>${D.live.plugs[q.id].power == null ? 'pas de mesure' : W(D.live.plugs[q.id].power)}</b>, mesuré seulement</p>${useOf(q.id)}</div>`,
    )
-   .join(
-     '',
-   )}<div>${btn('tab:reglages', 'Régler la limite, les heures et le chauffe-eau')}</div></div></div>`;
+   .join('')}</div>`;
         },
         personnes: () => {
           const people = D.live?.people ?? [],
@@ -2633,7 +2709,9 @@
                   : ''
               }${btn('rmp:' + i, 'Retirer')}</li>`;
             })
-            .join('')}</ul><div>${btn('addp', 'Ajouter une personne')}</div></div>
+            .join(
+              '',
+            )}</ul><div>${btn('addp', 'Ajouter une personne')}</div><div class="half">${num('config.away_delay', 'Délai avant de croire à un départ', 'min', 0, 120)}</div></div>
  <div class="two"><div class="st"><h3>Habitudes de présence</h3><div class="row">${btn('habit:auto', 'Apprises', S.habit === 'auto')}${btn('habit:fix', 'Horaires fixes', S.habit === 'fix')}</div>${
    S.habit === 'auto'
      ? `<p>${L.habitsReady ? 'Les habitudes sont utilisées.' : `Apprentissage en cours${L.habitsSince ? ' depuis le ' + new Date(L.habitsSince).toLocaleDateString('fr-FR') : ''}. Il faut quatre semaines. ${S.people.some((p) => p.how === 'hours') ? 'En attendant, les horaires fixes servent.' : 'En attendant, seule la présence compte.'}`}</p>${habitGrid()}<h3>Quand chauffer en avance ?</h3><div class="row">${btn('probM:auto', 'Calcul automatique', S.probM === 'auto')}${btn('probM:man', 'Réglage manuel', S.probM === 'man')}</div>${S.probM === 'man' ? rng('prob', "Chauffer à partir d'une probabilité de", 20, 95, 5, '%') : ''}${chance()}`
@@ -2641,19 +2719,39 @@
  }</div>
  <div class="side st"><h3>Chauffer avant l'arrivée</h3><div class="row">${btn('adv:auto', 'Avance auto', S.adv === 'auto')}${btn('adv:fix', 'Avance fixe', S.adv === 'fix')}</div>${S.adv === 'fix' ? rng('advMin', 'Avance', 5, 240, 5, 'min') : "<p>L'avance suit la vitesse de chauffe apprise dans chaque pièce, avec 1 °C par heure pour commencer.</p>"}${ahead()}</div></div>`;
         },
-        usages: () =>
-          `<div class="st"><h2>Programme du jour</h2>${schedule()}${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}<h2>Régler chaque pièce</h2></div><ul>${S.rooms
-            .map((r, k) => {
-              const m = D.live?.decision?.rooms?.[r.id];
-              return `<li class="l" style="align-items:start"><div style="flex:1 1 170px"><h3>${esc(r.name)}</h3><small>${
-                typesOf(r)
-                  .map((t) => TYPES[t])
-                  .join(' et ') || 'Type à choisir'
-              }</small><br><small>${m ? `${m.mode} : ${esc(m.why)}` : esc(S.levels[r.l])}</small>${hereNow(r)}</div><div class="st t" style="flex:4 1 290px">${activities(r, k, true)}</div></li>`;
-            })
-            .join('')}</ul>${S.rooms.length ? '' : noRoom()}`,
-        temp: () =>
-          `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}<br><small>°C</small></th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div><div class="st"><h2>Vitesse de chauffe</h2><p>Elle sert à démarrer à la bonne heure avant une arrivée ou un retour d'absence. Elle s'affine toute seule à chaque chauffe.</p><div class="half">${S.rooms.map((r, i) => (its(r, 'heater').length ? `<div class="side st"><b>${esc(r.name)}</b>${speed(r, i)}</div>` : '')).join('')}</div></div>`,
+        temp: () => {
+          const does = (r) =>
+              r.fix
+                ? 'Toujours ' + r.fix
+                : [...new Set(r.uses?.length ? r.uses.map((u) => u.act) : usual(r))]
+                    .map((a) => ACTS[a][0])
+                    .join(', ') || 'Suit le mode de la maison',
+            rows = S.rooms
+              .map((r, i) =>
+                its(r, 'heater').length
+                  ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>`
+                  : '',
+              )
+              .join('');
+          return `<div class="st"><h2>Températures</h2><p class="mut">Températures et horaires de chaque pièce.</p>${schedule()}${S.people.length ? '' : `<p class="note">Ajoute d'abord les habitants dans l'onglet Personnes.</p>`}</div>${
+            S.rooms.length ? '' : noRoom()
+          }${
+            rows
+              ? `<div class="st"><h2>Les températures</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}<br><small>°C</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${S.rooms.every((r) => its(r, 'heater').length) ? '' : "<small>Les pièces sans chauffage n'apparaissent pas.</small>"}</div>`
+              : ''
+          }<div class="st"><h2>Les horaires</h2><div class="folds">${fold('t-night', 'Nuit', `${list('night')}, pour toute la maison`, () => hours('night', 'Horaires de nuit'))}${S.rooms
+            .map((r, k) =>
+              fold('t-' + r.id, esc(r.name), does(r), () => {
+                const m = D.live?.decision?.rooms?.[r.id];
+                return `<small>${
+                  typesOf(r)
+                    .map((t) => TYPES[t])
+                    .join(' et ') || 'Type à choisir sur le plan'
+                }${m ? `. ${m.mode} : ${esc(m.why)}` : ''}${hereNow(r)}</small>${activities(r, k, true)}`;
+              }),
+            )
+            .join('')}</div></div>`;
+        },
         appris: () => {
           const gap = (v) =>
               Math.abs(v) < 0.15
@@ -2697,7 +2795,11 @@
             all = (D.learned.lessons ?? [])
               .map((L) => ({ ...L, name: S.rooms.find((r) => r.id === L.id)?.name }))
               .filter((L) => L.name != null),
-            none = all.filter((L) => L.sensor === 'none');
+            none = all.filter((L) => L.sensor === 'none'),
+            pace = (id) => {
+              const k = S.rooms.findIndex((r) => r.id === id);
+              return speed(S.rooms[k], k);
+            };
           // Ce qui ne dépend pas d'une pièce : chauffe-eau, habitudes, compteur.
           const common = () => {
             const G = D.learned,
@@ -2741,7 +2843,6 @@
                         'effet du chauffage',
                         'Appris',
                       ],
-                      ['Vitesse de chauffe', `${n1(L.rate)} °C par heure`, '', origin(L.from.rate)],
                       ['Puissance du chauffage', W(L.power), '', origin(L.from.power, typed)],
                     ]
                   : []),
@@ -2791,7 +2892,7 @@
               L.links.length
                 ? `<div><b>Écart habituel, chauffages éteints</b><ul class="calc">${L.links.map((k) => row([`Face à ${esc(k.name)}`, gap(k.gap)])).join('')}</ul></div>`
                 : ''
-            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}${year.length ? `<div><b>Un an de chauffes</b><ul class="calc">${year.map(row).join('')}</ul></div>` : ''}<div><b>Refroidissement en 15 minutes</b><ul class="calc">${cooling.map(row).join('')}</ul></div>${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}${again([['sensor', L.id], ...(L.heated ? [['heater', L.id]] : []), ['room', L.id]], L.heated ? 'Capteur déplacé, chauffage changé ?' : 'Capteur déplacé ?')}</div>`;
+            }${known.length ? `<div><b>Chaleur</b><ul class="calc">${known.map(row).join('')}</ul></div>` : ''}${L.heated ? `<div class="st t">${pace(L.id)}</div>` : ''}${year.length ? `<div><b>Un an de chauffes</b><ul class="calc">${year.map(row).join('')}</ul></div>` : ''}<div><b>Refroidissement en 15 minutes</b><ul class="calc">${cooling.map(row).join('')}</ul></div>${missing.length ? `<small>Pas encore mesuré : ${missing.join(', ')}.</small>` : ''}${again([['sensor', L.id], ...(L.heated ? [['heater', L.id]] : []), ['room', L.id]], L.heated ? 'Capteur déplacé, chauffage changé ?' : 'Capteur déplacé ?')}</div>`;
           };
           return `<div class="st"><h2>Ce que Thermopilote a appris</h2><p>Quand les capteurs marchent, chaque pièce apprend ses habitudes. Elles servent à estimer sa température le jour où son capteur tombe en panne. L'apprentissage est complet après 7 jours de mesures.</p><small>Chaque valeur dit si elle est apprise, par défaut ou choisie à la main.</small></div>${
             all.length
@@ -2812,7 +2913,12 @@
                                   origin(L.from.power, typed),
                                 ]),
                               )
-                              .join('')}</ul>`
+                              .join('')}</ul>${none
+                              .filter((L) => L.heated)
+                              .map(
+                                (L) => `<div class="st t"><b>${esc(L.name)}</b>${pace(L.id)}</div>`,
+                              )
+                              .join('')}`
                           : ''
                       }</div>`
                     : ''
@@ -2857,16 +2963,7 @@
         },
         reglages: () => {
           const two = (k, a, b) =>
-              `<div class="row">${btn(`cfg:${k}:auto`, a, conf(k) === 'auto')}${btn(`cfg:${k}:man`, b, conf(k) === 'man')}</div>`,
-            hours = (k, l) =>
-              `<div class="st t"><b>${l}</b>${
-                slots(k)
-                  .map(
-                    ([a, b], i) =>
-                      `<span class="row"><input type="time" aria-label="${l}, début ${i + 1}" id="config.${k}.${i}.0" data-s="config.${k}.${i}.0" value="${a}">à<input type="time" aria-label="${l}, fin ${i + 1}" id="config.${k}.${i}.1" data-s="config.${k}.${i}.1" value="${b}">${btn(`rmslot:${k}:${i}`, 'Retirer')}</span>`,
-                  )
-                  .join('') || '<small>Aucune plage</small>'
-              }<div>${btn('addslot:' + k, 'Ajouter une plage')}</div></div>`;
+            `<div class="row">${btn(`cfg:${k}:auto`, a, conf(k) === 'auto')}${btn(`cfg:${k}:man`, b, conf(k) === 'man')}</div>`;
           // Seules les cases utiles au contrat choisi sont affichées.
           const kind = conf('contract'),
             sheetOf = CONTRACTS[kind],
@@ -2998,23 +3095,13 @@
                     }`
               }`;
             };
-          const list = (k) =>
-              slots(k)
-                .map(([a, b]) => `${a} à ${b}`)
-                .join(', ') || 'aucune plage',
-            mode = {
-              smart: 'Automatique',
-              auto: "Heures creuses, si quelqu'un est là",
-              hc: 'Heures creuses',
-              force: 'Marche forcée',
-              off: 'Arrêt',
-            },
-            SUN = {
+          const SUN = {
               off: 'À rien',
               water: "L'eau chaude",
               both: "L'eau chaude, puis une pièce occupée",
               rooms: 'Une pièce occupée seulement',
             },
+            ranked = S.rooms.filter((r) => its(r, 'heater').length).sort((a, b) => a.rk - b.rk),
             // [clé, titre, valeur du moment, contenu] : une seule partie ouverte à la fois.
             parts = [
               [
@@ -3050,19 +3137,13 @@
                 },
               ],
               [
-                'water',
-                'Chauffe-eau',
-                S.tanks.length ? `${S.tanks.length + 1} chauffe-eau` : mode[conf('wh_mode')],
-                () => tank(null, -1) + S.tanks.map(tank).join(''),
+                'order',
+                'Ordre des pièces',
+                ranked.map((r) => esc(r.name)).join(', ') || 'Aucun chauffage',
+                () =>
+                  `<small>Quand la puissance manque, une pièce sans doute occupée passe d'abord, puis la plus loin de sa consigne. Une pièce vide mais bien plus froide (1,5 °C de plus) passe quand même devant. À égalité, cet ordre décide.</small><ul>${ranked.map((r) => `<li class="l"><b>${esc(r.name)}</b><button type="button" class="b" data-a="up:${r.id}" aria-label="Monter ${esc(r.name)}">Monter</button></li>`).join('')}</ul>`,
               ],
               ['hours', "Contrat d'électricité", contractNow(), contract],
-              [
-                'back',
-                'Avant un retour',
-                conf('back_mode') === 'eco' ? 'Maison en Éco' : 'Maison en Confort',
-                backMode,
-              ],
-              ['night', 'Nuit', list('night'), () => hours('night', 'Horaires de nuit')],
               [
                 'heat',
                 'Allumage des chauffages',
@@ -3103,14 +3184,7 @@
                 'Porte intérieure restée ouverte',
                 conf('door_mode') === 'warn' ? 'Prévenir seulement' : 'Chauffer moins',
                 () =>
-                  `<div class="row">${btn('cfg:door_mode:eco', 'Chauffer moins (automatique)', conf('door_mode') !== 'warn')}${btn('cfg:door_mode:warn', 'Prévenir seulement', conf('door_mode') === 'warn')}</div><small>Pour une porte avec un capteur, choisi sur la porte dans l'onglet Plan. Ouverte plus de 5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous sa température Éco.</small>`,
-              ],
-              [
-                'people',
-                'Présence et capteurs',
-                `Départ cru après ${conf('away_delay')} min`,
-                () =>
-                  `${num('config.away_delay', 'Délai avant de croire à un départ', 'min', 0, 120)}${num('config.sensor_hours', 'Capteur considéré muet après', 'heures', 1, 72)}`,
+                  `<div class="row">${btn('cfg:door_mode:eco', 'Chauffer moins (automatique)', conf('door_mode') !== 'warn')}${btn('cfg:door_mode:warn', 'Prévenir seulement', conf('door_mode') === 'warn')}</div><small>Pour une porte avec un capteur, choisi dans l'onglet Appareils. Ouverte plus de 5 minutes vers une pièce moins chauffée, la pièce ne chauffe pas plus que sa voisine, et jamais sous sa température Éco.</small>`,
               ],
               [
                 'alerts',
@@ -3136,6 +3210,19 @@
                     ],
                   ]
                 : []),
+              [
+                'link',
+                'Accès à Gladys',
+                !D.linked
+                  ? 'Pas encore relié'
+                  : D.account?.name
+                    ? `Relié avec le compte de ${esc(D.account.name)}`
+                    : 'Relié',
+                () =>
+                  D.linked
+                    ? `<p>Relié${D.account?.name ? ' avec le compte de ' + esc(D.account.name) : ''}${D.account?.admin ? '. Ce compte est administrateur. La clé d’accès peut aussi être au nom d’un compte simple' : ''}.</p><div>${btn('unlink', "Couper l'accès")}</div>`
+                    : link(),
+              ],
               [
                 'gladys',
                 'Lien avec la Configuration de Gladys',
@@ -3163,10 +3250,7 @@
               `<div class="st"><h3>${title}</h3><div class="folds">${parts
                 .filter(([k]) => keys.includes(k))
                 .sort(([a], [b]) => keys.indexOf(a) - keys.indexOf(b))
-                .map(
-                  ([k, l, now, body]) =>
-                    `<section class="fold"><button type="button" id="part-${k}" data-a="part:${k}" aria-expanded="${V.part === k}"><span><b>${l}</b><br><small>${now}</small></span><i></i></button>${V.part === k ? `<div class="st">${body()}</div>` : ''}</section>`,
-                )
+                .map(([k, l, now, body]) => fold(k, l, now, body))
                 .join('')}</div></div>`,
           ).join('')}`;
         },
@@ -3191,15 +3275,14 @@
       };
       const TABS = [
         ['vue', 'Maison'],
-        ['maison', 'Plan'],
-        ['appareils', 'Appareils'],
+        ['temp', 'Températures'],
         ['energie', 'Énergie'],
         ['personnes', 'Personnes'],
-        ['usages', 'Programme'],
-        ['temp', 'Températures'],
-        ['appris', 'Apprentissage'],
         ['absences', 'Absences'],
         ['journal', 'Journal'],
+        ['appris', 'Apprentissage'],
+        ['maison', 'Plan'],
+        ['appareils', 'Appareils'],
         ['reglages', 'Réglages'],
       ];
       const head = () => {
@@ -3262,7 +3345,7 @@
         lost() +
         summer() +
         haltList() +
-        (['maison', 'usages'].includes(V.tab) ? ask() : '') +
+        (['maison', 'temp'].includes(V.tab) ? ask() : '') +
         T[V.tab]();
       const render = (keep = false) => {
         if (V.level >= S.levels.length) V.level = 0;
@@ -3403,6 +3486,8 @@
         'cfg',
         'lost',
         'part',
+        'go',
+        'more',
         'next',
         'nonext',
         'savenext',
@@ -3457,6 +3542,12 @@
           scrollTo(0, 0);
         },
         part: (k) => (V.part = V.part === k ? null : k),
+        more: () => (V.more = !V.more),
+        // D'un onglet à une partie ouverte d'un autre.
+        go: (v) => {
+          [V.tab, V.part] = v.split(':');
+          setTimeout(() => document.getElementById('part-' + V.part)?.scrollIntoView());
+        },
         addtank: () => {
           const id = ['wh2', 'wh3', 'wh4'].find((i) => !S.tanks.some((t) => t.id === i));
           if (!id) return;

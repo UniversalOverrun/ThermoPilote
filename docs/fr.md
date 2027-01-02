@@ -102,7 +102,7 @@ internet.
 2. **Tracer** : pour une pièce d'une autre forme, touche chaque coin, puis touche le premier pour la fermer.
 3. **Capteur** : touche l'endroit où il se trouve.
 4. **Chauffage** : pareil, comme pour les portes, les fenêtres et les escaliers.
-5. Touche un élément du plan : ses réglages s'affichent ici.
+5. Touche un élément du plan : sa place s'affiche ici. **Choisir et régler** ouvre ses réglages dans l'onglet **Appareils**.
 
 « Annuler » revient en arrière.
 
@@ -137,13 +137,19 @@ Coche « Bouche de VMC » pour les pièces qui en ont une : la température esti
 
 ### Choisir les appareils
 
-![Onglet Appareils : capteur et contacteur de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
+![Onglet Appareils : ouvrir une pièce (1), son chauffage (2), son capteur (3)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
 
-1. Ouvre l'onglet **Appareils**.
-2. Choisis le capteur de température de chaque pièce. Tape quelques lettres pour chercher.
-3. Choisis l'appareil qui commande chaque chauffage : contacteur, fil pilote ou thermostat connecté.
+**Tout ce qui se règle sur un appareil est dans l'onglet Appareils.** L'onglet **Énergie** sert à regarder ce qu'il consomme.
 
-Pour un autre chauffe-eau, clique sur **Ajouter un chauffe-eau**, jusqu'à quatre.
+1. Ouvre l'onglet **Appareils**, puis touche une pièce.
+2. Choisis l'appareil qui commande le chauffage : contacteur, fil pilote ou thermostat connecté.
+3. Choisis le capteur de température. Tape quelques lettres pour chercher.
+
+Chaque pièce se règle au même endroit : puissance, réarmement, arrêt forcé, capteurs de température, de fenêtre et de porte. Une
+fenêtre ou une porte se pose d'abord sur le plan.
+
+Sous les pièces, la partie **Maison** : le chauffe-eau et ses réglages, le compteur général, les appareils à mesurer seulement, et le
+délai avant de signaler un capteur muet. Pour un autre chauffe-eau, clique sur **Ajouter un chauffe-eau**, jusqu'à quatre.
 
 #### La mesure de puissance
 
@@ -162,8 +168,8 @@ Une mesure ne sert qu'à un seul appareil, sinon la même puissance serait compt
 
 #### Sans mesure de puissance
 
-Un contacteur classique suffit. Donne alors la puissance du radiateur, écrite sur son étiquette, dans l'onglet
-**Énergie**. Ce qui change :
+Un contacteur classique suffit. Donne alors la puissance du radiateur, écrite sur son étiquette, juste en
+dessous. Ce qui change :
 
 | Ce que Thermopilote sait faire  | Sans mesure                                                               |
 | ------------------------------- | ------------------------------------------------------------------------- |
@@ -187,18 +193,18 @@ Manuel, dans **Réglages**. La limite n'est alors pas garantie : ton disjoncteur
 2. Choisis la prise ou le disjoncteur qui le mesure.
 3. Recommence avec **Ajouter un appareil à mesurer**.
 
-En bas de l'onglet, **Appareils à mesurer seulement** : ordinateur, frigo, lave-linge, sur une prise ou un disjoncteur qui
+Onglet **Appareils**, partie **Appareils à mesurer seulement** : ordinateur, frigo, lave-linge, sur une prise ou un disjoncteur qui
 mesure. Sa puissance et sa consommation se voient dans l'onglet **Énergie**, à part du reste de la maison. Thermopilote ne
 l'allume et ne l'éteint jamais. Jusqu'à 20 appareils.
 
 #### Un fil pilote
 
-![Onglet Énergie, chauffage à fil pilote : qui règle la température (1), quand il ne doit pas chauffer (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/fil-pilote.png)
+![Onglet Appareils, chauffage à fil pilote : qui règle la température (1), quand il ne doit pas chauffer (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/fil-pilote.png)
 
 1. Choisis qui règle la température.
 2. Choisis l'ordre envoyé quand il ne doit pas chauffer.
 
-Choisis le module fil pilote à la place du contacteur, puis, dans l'onglet **Énergie**, **qui règle la température** :
+Choisis le module fil pilote à la place du contacteur, puis, juste en dessous, **qui règle la température** :
 
 - **Thermopilote, avec le capteur de la pièce** (au départ). Il envoie « Confort » pour chauffer, et l'ordre d'arrêt dès que
   la pièce est assez chaude. Règle le Confort du radiateur 2 °C plus haut que la température voulue, sinon il s'arrête
@@ -211,7 +217,7 @@ sûre.
 
 #### Un thermostat connecté
 
-![Onglet Énergie, thermostat connecté : puissance Manuelle (1), watts (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/thermostat-connecte.png)
+![Onglet Appareils, thermostat connecté : puissance Manuelle (1), watts (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/thermostat-connecte.png)
 
 1. Sans mesure de puissance, mets **Puissance** sur Manuelle.
 2. Tape les watts du radiateur, écrits sur son étiquette.
@@ -223,7 +229,7 @@ baisse à 5 °C quand il ne doit pas chauffer.
 - Une température changée sur le thermostat est gardée jusqu'au prochain changement de mode, comme avec − et +.
 - Il mesure avec son propre capteur. Un capteur de la pièce, dans Gladys, aide Thermopilote à mieux choisir qui chauffe.
 - Réglé sur « froid » (climatiseur), il n'est pas touché.
-- **Vanne connectée sur un radiateur à eau**, par exemple en chauffage collectif : dans l'onglet **Énergie**, mets sa puissance
+- **Vanne connectée sur un radiateur à eau**, par exemple en chauffage collectif : mets sa puissance
   sur Manuelle et tape **0 W**. Elle ne compte alors ni dans la limite, ni dans les coûts. Si l'eau est froide, une alerte
   « la pièce ne se réchauffe pas » est possible : l'été, coche « Été ».
 
@@ -289,60 +295,28 @@ Tu peux changer la température de trois façons :
 
 Une fenêtre ouverte ou le départ de tout le monde passe avant.
 
-### Plan et Appareils
+### Températures
 
-Ils servent à la mise en route, et à chaque changement dans la maison : voir plus haut.
+![Onglet Températures : la journée (1), les températures (2), les horaires (3)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/temperatures.png)
 
-### Énergie
+Les températures et les horaires de chaque pièce, sur une seule page.
 
-![Onglet Énergie : puissance en ce moment et part de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
-
-En haut, ce que la maison consomme en ce moment, face à ta limite, avec une couleur par appareil. « Réservé en plus » :
-la puissance gardée pour un chauffage qui démarre, ou qui fait une courte pause. Puis un graphique au choix pour toute la maison, et un autre pour chaque
-pièce : watts en direct, cadran de 24 h, heures creuses et pleines, anneaux, 14 jours, températures, bilan du mois. Le coût s'affiche si
-tes prix sont saisis.
-
-Sur le **Cadran 24 h**, chaque pièce a son anneau. Le dernier, gris, est **Autre consommation** : tout ce que Thermopilote ne
-commande pas, comme le four ou la télévision. Plus il est foncé, plus la consommation était forte, et l'heure la plus forte est
-écrite dessous. Il lui faut un compteur général dans Gladys, et 24 heures pour se remplir.
-
-Plus bas, les réglages de chaque appareil : puissance mesurée ou donnée, priorité, fil pilote, arrêt forcé, radiateur à
-réarmer. « ≈ » devant une valeur : elle est estimée, faute de mesure.
-
-La consommation est calculée avec la puissance mesurée de chaque appareil. L'historique gardé par Gladys est relu une
-fois, sur 30 jours au plus.
-
-**Bilan** (« 30 derniers jours », « Ce mois-ci » et « Mois dernier ») : les kWh et le coût de chaque pièce, du chauffe-eau et du reste de
-la maison, face aux 30 jours ou au mois d'avant, ramenés au même nombre de jours. Pour les chauffages, le froid dehors est pris en compte :
-il faut la météo dans Gladys. Un tiret remplace la comparaison quand elle tromperait : moins de 3 jours mesurés, moins
-de 7 jours avant, météo inconnue, ou temps trop doux. Les totaux par mois sont gardés dix ans, et suivent dans un export.
-
-### Personnes
-
-![Onglet Personnes : choisir une personne, toucher une case, lire le détail](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
-
-Qui est là, tes habitudes de présence et l'avance de chauffe. Les habitudes s'apprennent en quatre semaines, ou se
-remplacent par des **Horaires fixes**.
-
-1. Choisis **Tout le monde**, ou une seule personne. Chacune a sa couleur.
-2. Touche une case : un jour et une heure.
-3. Lis le détail : la part du temps où la personne était là, et sur combien de semaines.
-
-Une couleur vive veut dire « toujours là », une couleur sombre « jamais là », et une case grise « pas encore mesuré ».
-
-La grille montre **une semaine type**, pas la dernière semaine : chaque case fait la moyenne de toutes les semaines pour ce
-jour et cette heure, et les semaines récentes comptent plus.
-
-### Programme
-
-![Onglet Programme : la journée de chaque pièce, minuit à minuit](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/programme.png)
+#### La journée (1)
 
 L'image montre la journée de chaque pièce et du chauffe-eau : une couleur par mode, avec la température. Le trait blanc est
 l'heure qu'il est. Avant lui, ce qui s'est passé ; après lui, ce qui est **prévu** avec tes horaires, tes habitudes et tes
 absences. Les rayures sont la préchauffe. « Demain » montre le jour suivant. Un imprévu, une fenêtre ouverte ou un changement
 à la main modifie la suite. Un vide dans le passé veut dire que Thermopilote était arrêté.
 
-En dessous, dis à quoi sert chaque pièce : dormir, se laver, cuisiner, travailler…
+#### Les températures (2)
+
+Un tableau : une ligne par pièce, une colonne par mode. Sur un téléphone, fais-le glisser sur le côté pour voir Absence et Hors-gel. Les
+pièces sans chauffage n'y sont pas.
+
+#### Les horaires (3)
+
+Ouvre **Nuit** pour les heures de nuit de toute la maison, ou une pièce pour dire à quoi elle sert : dormir, se laver, cuisiner,
+travailler…
 
 - Les **horaires** sont estimés, d'après la présence. Pour les choisir, voir juste en dessous.
 - Une activité peut avoir **sa propre température**. Vide, celle du mode s'applique.
@@ -361,10 +335,56 @@ Par exemple, un bureau en Confort de 8h30 à 18h, puis en Éco jusqu'à 22h. Si 
 devant, puis la plus chaude. Si tu tapes une **Température** pour l'activité, elle passe avant celle du mode. **Reprendre les
 heures estimées** efface tes choix.
 
-### Températures
+### Énergie
 
-Un tableau : une ligne par pièce, une colonne par mode. En dessous, la **vitesse de chauffe**, mesurée toute seule quand
-la pièce a un capteur, ou choisie à la main. Sans mesure, 1 °C par heure.
+![Onglet Énergie : puissance en ce moment et part de chaque pièce](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
+
+En haut, ce que la maison consomme en ce moment, face à ta limite, avec une couleur par appareil. « Réservé en plus » :
+la puissance gardée pour un chauffage qui démarre, ou qui fait une courte pause. Puis un graphique au choix pour toute la maison, et un autre pour chaque
+pièce : watts en direct, cadran de 24 h, heures creuses et pleines, anneaux, 14 jours, températures, bilan du mois. Le coût s'affiche si
+tes prix sont saisis.
+
+Sur le **Cadran 24 h**, chaque pièce a son anneau. Le dernier, gris, est **Autre consommation** : tout ce que Thermopilote ne
+commande pas, comme le four ou la télévision. Plus il est foncé, plus la consommation était forte, et l'heure la plus forte est
+écrite dessous. Il lui faut un compteur général dans Gladys, et 24 heures pour se remplir.
+
+Plus bas, ce que Thermopilote décide face à ce que fait chaque appareil, et le bouton **Arrêter** de chacun (arrêt forcé). « ≈ » devant
+une valeur : elle est estimée, faute de mesure. Cet onglet sert à regarder : pour régler un appareil, ouvre **Appareils**.
+
+La consommation est calculée avec la puissance mesurée de chaque appareil. L'historique gardé par Gladys est relu une
+fois, sur 30 jours au plus.
+
+**Bilan** (« 30 derniers jours », « Ce mois-ci » et « Mois dernier ») : les kWh et le coût de chaque pièce, du chauffe-eau et du reste de
+la maison, face aux 30 jours ou au mois d'avant, ramenés au même nombre de jours. Pour les chauffages, le froid dehors est pris en compte :
+il faut la météo dans Gladys. Un tiret remplace la comparaison quand elle tromperait : moins de 3 jours mesurés, moins
+de 7 jours avant, météo inconnue, ou temps trop doux. Les totaux par mois sont gardés dix ans, et suivent dans un export.
+
+### Personnes
+
+![Onglet Personnes : choisir une personne, toucher une case, lire le détail](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
+
+Qui est là, tes habitudes de présence et l'avance de chauffe. Les habitudes s'apprennent en quatre semaines, ou se
+remplacent par des **Horaires fixes**. Le **délai avant de croire à un départ** est juste sous la liste.
+
+1. Choisis **Tout le monde**, ou une seule personne. Chacune a sa couleur.
+2. Touche une case : un jour et une heure.
+3. Lis le détail : la part du temps où la personne était là, et sur combien de semaines.
+
+Une couleur vive veut dire « toujours là », une couleur sombre « jamais là », et une case grise « pas encore mesuré ».
+
+La grille montre **une semaine type**, pas la dernière semaine : chaque case fait la moyenne de toutes les semaines pour ce
+jour et cette heure, et les semaines récentes comptent plus.
+
+### Absences
+
+Voir la partie « Absences et retours ».
+
+### Journal
+
+![Onglet Journal : points à vérifier et décisions](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/journal.png)
+
+En haut, **À vérifier** : ce qui demande ton attention, pièce par pièce. En dessous, chaque décision avec sa raison. Une
+semaine est gardée, un mois pour les défauts.
 
 ### Apprentissage
 
@@ -375,7 +395,8 @@ température quand un capteur tombe en panne. L'apprentissage est complet après
 
 On y voit aussi la vitesse de chauffe, la puissance, la baisse rapide qui fait croire à une fenêtre ouverte, puis les
 chauffe-eau, les habitudes de présence et le retard du compteur. Chaque valeur dit si elle est apprise, par défaut ou
-choisie à la main. Les réglages restent à leur place habituelle.
+choisie à la main. La
+**vitesse de chauffe** de chaque pièce peut aussi se choisir à la main, sur sa carte. Sans mesure, 1 °C par heure.
 
 **Refroidissement** : mesuré chauffage éteint et fenêtre fermée. Il faut 2 h en tout, en plusieurs fois. Les 30 premières
 minutes de chaque arrêt ne comptent pas, car l'air se refroidit alors plus vite que les murs, et un arrêt de moins d'une heure
@@ -413,22 +434,16 @@ au lieu d'attendre. Les boutons sont dans l'onglet **Apprentissage**.
 - Une erreur ? **Remettre l'apprentissage d'avant** s'affiche au même endroit pendant 7 jours. Seul le dernier choix peut
   être annulé, et un import l'efface.
 
-### Absences
+### Plan et Appareils
 
-Voir la partie « Absences et retours ».
-
-### Journal
-
-![Onglet Journal : points à vérifier et décisions](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/journal.png)
-
-En haut, **À vérifier** : ce qui demande ton attention, pièce par pièce. En dessous, chaque décision avec sa raison. Une
-semaine est gardée, un mois pour les défauts.
+**Plan** dessine la maison, **Appareils** règle tout ce qui est branché. Ils servent à la mise en route, et à chaque changement dans la maison : voir plus haut.
 
 ### Réglages
 
 ![Onglet Réglages : les parties à ouvrir](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/reglages.png)
 
-Appuie sur une partie pour l'ouvrir. Chaque réglage est expliqué à la fin de ce mode d'emploi.
+Ce qui vaut pour toute la maison : puissance maximale, ordre des pièces, contrat, alertes, style, sauvegarde, accès à Gladys. Appuie sur
+une partie pour l'ouvrir. Chaque réglage est expliqué à la fin de ce mode d'emploi.
 
 ## 6. Les tableaux de bord
 
@@ -581,7 +596,7 @@ Carte **Maison**, réglage « Carte » :
   dessous. Un bouton montre demain ;
 - **Programme du jour, très gros texte** : les mêmes lignes, écrites presque deux fois plus grand. Aucune pièce n'est retirée.
 
-Les couleurs sont expliquées dans la partie 5, onglet **Programme**.
+Les couleurs sont expliquées dans la partie 5, onglet **Températures**.
 
 ### Les personnes présentes
 
@@ -604,7 +619,7 @@ Carte **Réglages**, réglage « Menu à afficher » :
 
 - **Réglages rapides** : gestion automatique ou manuelle, été, puissance maximale, avance, défauts ;
 - **un menu fixe**, ou **Tous les menus** : le bouton **Changer de menu** passe de l'un à l'autre ;
-- **Toute l'interface, très grande carte** : les 11 onglets de la page web en images, avec des boutons dessous pour changer
+- **Toute l'interface, très grande carte** : les 10 onglets de la page web en images, avec des boutons dessous pour changer
   d'onglet, avancer et modifier. Mets cette carte sur toute la largeur ;
 - **Toute l'interface, gros texte** : pareil, écrit presque deux fois plus grand, sans rien enlever. La page est donc plus
   longue, et avance avec les boutons ;
@@ -748,7 +763,7 @@ prévois-en une autre.
 
 ### Éco ou Confort avant ton retour
 
-Dans **Absences** ou **Réglages**, choisis la température de la maison à l'heure du retour. En **Éco (automatique)**,
+Dans l'onglet **Absences**, choisis la température de la maison à l'heure du retour. En **Éco (automatique)**,
 la relance est plus courte et le Confort commence quand quelqu'un rentre. En **Confort**, la maison est déjà chaude.
 Ce choix sert aussi pour les retours habituels. Une pièce en mode fixe garde le sien.
 
@@ -802,7 +817,7 @@ Un appoint électrique compte dans la puissance de la maison, si Gladys connaît
 ### Un radiateur se met en défaut
 
 Certains radiateurs ne chauffent plus tant qu'on n'a pas coupé puis remis le
-courant. Coche la case de ce chauffage, onglet **Énergie** : allumé à 0 W depuis 30 min dans une pièce trop froide,
+courant. Coche la case de ce chauffage, onglet **Appareils** : allumé à 0 W depuis 30 min dans une pièce trop froide,
 il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un contacteur et une mesure de puissance.
 « Réarmer maintenant » le fait tout de suite. Un radiateur souvent en défaut doit être vérifié ou remplacé.
 
@@ -810,7 +825,7 @@ il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un 
 
 ![Bouton Arrêt forcé dans l'onglet Énergie](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/arret-force.png)
 
-Dans l'onglet **Énergie**, clique sur **Arrêt forcé (maintenance)** (1) sous l'appareil. **Ce n'est pas une sécurité
+Dans l'onglet **Énergie**, clique sur **Arrêter** (1) en face de l'appareil. Le même bouton est dans **Appareils**. **Ce n'est pas une sécurité
 électrique : coupe toujours le disjoncteur avant d'intervenir.**
 
 Le même arrêt existe sur les cartes : **Température ou mode** pour une pièce, **Réglages** pour le chauffe-eau. Il passe avant
@@ -937,6 +952,10 @@ changées pour quelques heures n'y sont pas.
 Les réglages généraux sont à deux endroits : l'onglet **Configuration** dans Gladys et l'onglet **Réglages** de l'interface.
 Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appareil sont seulement dans l'interface.
 
+Dans l'interface, quelques réglages sont là où tu en as besoin : la nuit dans **Températures**, le chauffe-eau et les capteurs muets dans
+**Appareils**, le départ dans **Personnes**, le retour dans **Absences**. L'**ordre des pièces** décide quand la puissance manque et que
+tout le reste est égal : onglet **Réglages**.
+
 **En haut**
 
 - **Commander les appareils** : décoché au départ. Thermopilote observe seulement.
@@ -970,7 +989,7 @@ Un changement d'un côté se retrouve de l'autre. Ceux d'une pièce ou d'un appa
   arrêt quand la maison est vide depuis 24 h.
 - **L'eau chaude sert plutôt** : le matin, le soir ou les deux. Avec plusieurs plages d'heures creuses, le ballon chauffe
   dans celle qui finit juste avant. « Matin et soir » partage le temps du jour. En automatique, ce sont les horaires « Se
-  laver » choisis dans **Programme**, sinon la plus longue plage.
+  laver » choisis dans **Températures**, sinon la plus longue plage.
 - **Panneaux solaires** : à quoi sert le courant en trop. Rien au départ, voir la partie 7.
 
 **Affichage et alertes**

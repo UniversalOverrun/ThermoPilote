@@ -175,7 +175,7 @@ Le mode d’emploi en images, avec des flèches, est dans [docs/fr.md](docs/fr.m
 Une intégration externe ne voit pas les appareils des autres intégrations.
 On se connecte à l'interface avec un compte administrateur de Gladys. Le mot de passe est vérifié par Gladys et n'est
 gardé nulle part. La première connexion crée une clé d'accès. Elle reste dans le dossier de données de Thermopilote et n'est
-jamais envoyée au navigateur. Pour qu'elle soit au nom d'un autre compte, non administrateur : onglet Appareils,
+jamais envoyée au navigateur. Pour qu'elle soit au nom d'un autre compte, non administrateur : onglet Réglages,
 « Couper l'accès », puis « Relier Gladys ».
 
 L'interface est en `http` sur le réseau de la maison, comme Gladys par son adresse locale : n'ouvre jamais ce port sur
