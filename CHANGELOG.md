@@ -6,6 +6,17 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Type de chauffage, facultatif, pour chaque appareil : convecteur, panneau rayonnant, inertie, accumulation, soufflant, plancher,
+  radiateur à eau, clim, poêle à granulés. Il donne un meilleur point de départ à l'apprentissage.
+- Clims réversibles au format commun de Gladys : chaud l'hiver, froid l'été, avec leurs températures d'été. Une seule saison pour
+  toute la maison, automatique ou choisie. Cadran bleu quand la pièce se refroidit.
+- Poêles à granulés : marche et arrêt minimaux, allumages par jour limités, pièces qu'ils chauffent aussi. Ils s'éteignent par leur
+  mode, jamais en coupant leur courant.
+- Radiateurs à eau : leur vanne ne compte ni dans la limite de puissance, ni dans les coûts. Un seul message si l'eau est froide.
+- Chaque pièce apprend de combien elle monte encore après l'arrêt du chauffage, et coupe d'autant plus tôt.
+
 ### Changed
 
 - Interface : les menus sont rangés, 10 onglets au lieu de 11. « Programme » et « Températures » sont réunis dans **Températures**.

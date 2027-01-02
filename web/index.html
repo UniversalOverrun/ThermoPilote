@@ -2589,7 +2589,7 @@
           set = (i) => {
             const p = `items.${S.items.indexOf(i)}.`;
             return first(i)
-              ? `${gauge(i.dev)}${pwr(i, p)}${drive(i, p)}${rearm(i, p)}${halt(i.id, i.dev)}`
+              ? `${i.ty === 'eau' ? '' : gauge(i.dev)}${pwr(i, p)}${drive(i, p)}${rearm(i, p)}${halt(i.id, i.dev)}`
               : `${pwr(i, p)}<small>Même contacteur que le chauffage précédent.</small>`;
           },
           glass = S.items.filter(

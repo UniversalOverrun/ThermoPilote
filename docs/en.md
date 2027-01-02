@@ -141,7 +141,7 @@ Tick « Bouche de VMC » for rooms with an air extraction vent: the estimated te
 **Everything you set on a device is in the Appareils tab.** The **Énergie** tab is for looking at what it uses.
 
 1. Open the **Appareils** tab, then touch a room.
-2. Pick the device that drives the heater: switch, pilot wire or smart thermostat.
+2. Pick the device that drives the heater: switch, pilot wire, smart thermostat, valve, stove or air conditioner.
 3. Pick the temperature sensor. Type a few letters to search.
 
 Each room is set in one place: power, reset, forced stop, temperature, window and door sensors. Windows and doors are first placed on
@@ -209,14 +209,92 @@ to 5 °C when it must not heat.
 
 - **Turn off its own schedule** and anything else in Gladys that drives it.
 - A temperature changed on the thermostat is kept until the next mode change, as with − and +.
-- Set to « cool » (air conditioner), it is left alone.
-- **Smart valve on a hot water radiator**, such as shared heating: set its power to Manuelle and type
-  **0 W**. It then counts neither in the limit nor in the costs. With cold water, a « room does not warm up » alert may show.
-
-![Valve on a hot water radiator: manual power (1), 0 W (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/vanne-eau.png)
+- An air conditioner that Gladys shows as a plain thermostat is left alone when set to cool.
 
 > Pilot wires and smart thermostats were tested in simulation with the common Gladys format, not yet on real devices. Watch the
 > first days, and tell us if something is wrong.
+
+#### The type of heater
+
+![Devices tab: open the room (1), pick the type (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/type-chauffage.png)
+
+1. In the **Appareils** tab, open the room.
+2. Under the device, pick **Type de chauffage**.
+
+This is optional: on "Je ne sais pas" (I don't know), everything works as before. The type gives a better starting point, then
+Thermopilote learns.
+
+| Type                                                 | What it changes                                                         |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| Convecteur, panneau rayonnant (convector, radiant)   | Heats fast, stops at once.                                              |
+| Soufflant ou sèche-serviettes (fan, towel rail)      | Heats very fast, short runs.                                            |
+| Inertie sèche ou fluide (dry or fluid inertia)       | Stops a little before the target: it keeps heating once off.            |
+| Accumulation (storage heater)                        | Charges during off-peak hours, then gives its heat back during the day. |
+| Plancher chauffant (floor heating)                   | Very slow: starts earlier, stops earlier, runs longer.                  |
+| Radiateur à eau (hot water radiator)                 | A valve: no power limit, no electricity cost.                           |
+| Clim ou pompe à chaleur (air conditioner, heat pump) | For one driven by a plain switch. A real one is recognised by itself.   |
+| Poêle à granulés (pellet stove)                      | Few ignitions, and its power supply is never cut.                       |
+
+Thermopilote measures how much each room keeps warming **after the stop**, and stops that much earlier. It needs three stops.
+See "Coupe avant la cible" in the **Apprentissage** tab.
+
+#### A hot water radiator
+
+![Devices tab: the valve (1), the type Radiateur à eau (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/vanne-eau.png)
+
+1. Pick the valve: an electric valve or a switch (open, closed), or a smart radiator head.
+2. Set **Type de chauffage** to "Radiateur à eau".
+
+For a boiler or the shared heating of a building. The valve counts neither in the power limit nor in the costs, and off-peak
+hours change nothing. When several rooms do not warm up together, you get a single message: the water is probably cold.
+
+#### A pellet stove
+
+![Stove: type (1), minimum run (2), ignitions per day (3), rooms it also heats (4)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/poele.png)
+
+1. Pick the stove, then the type "Poêle à granulés".
+2. Set the shortest run and the shortest stop: 60 min by default.
+3. Set the ignitions per day: 3 at most by default.
+4. Touch the rooms it also heats. Their heaters wait while it is lit, unless the room is more than 1 °C below its target.
+
+The stove must show in Gladys as a thermostat, with an off and a heat mode. Thermopilote uses that mode, so the stove finishes
+its own shutdown. Turn off its own schedule.
+
+![Stove on a switch: type (1), wired to the thermostat input (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/poele-contact.png)
+
+**On a plug or a switch**, Thermopilote leaves it alone: cutting the power of a burning stove can damage it or fill the room with
+smoke. If your switch is wired to the **thermostat input** of the stove, a contact made for this by the manufacturer, tick the
+box (2). When in doubt, ask your installer.
+
+#### A reversible air conditioner
+
+![Air conditioner: the device (1), its power (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/clim.png)
+
+1. Pick the air conditioner instead of a switch. It is recognised when Gladys shows its power, mode and temperature.
+2. With no power measurement, set **Puissance** to Manuelle and type its watts.
+
+Its own Gladys integration must already work. Thermopilote turns it on and off, chooses heat or cool, and sends the temperature.
+Turn off its own schedule.
+
+![Settings tab: Allumage des chauffages (1), Saison (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/saison.png)
+
+1. In **Réglages**, open **Allumage des chauffages**.
+2. **Saison** (season): leave it on automatic, or pick winter or summer.
+
+The season applies to the whole home: never heat in one room and cold in another. On automatic it follows the outdoor average
+over 3 days: summer from 20 °C up, winter from 16 °C down. In between, nothing changes. This setting and the summer temperatures
+show only with an air conditioner.
+
+![Temperatures tab: the summer temperatures (1)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/temperatures-ete.png)
+
+In **Températures**, set those of the summer (1): 26 °C for comfort and night, 28 °C for Eco by default. When you are away, the
+air conditioner is off. While it cools, the dial of the room is blue.
+
+**A portable unit, or one with a remote only**, must first be linked to Gladys, for instance with an infrared box that Gladys
+shows as an air conditioner.
+
+> Heater types, stoves, valves and air conditioners were tested in simulation with the common Gladys format, not yet on real
+> devices. Watch the first days, and tell us if something is wrong.
 
 ### Say who is home
 
@@ -632,7 +710,7 @@ Heating may restart hours earlier on purpose, when electricity is cheaper; the c
   reports humidity. So does a sensor back after a long silence, for 1 to 3 h, while its temperature settles.
 - **Heater that trips**: if ticked for that heater, when it is on but draws nothing for 30 min in a cold room, its power is
   cut for 1 min then restored, up to 3 times, then an alert is sent.
-- **Summer: all heaters off** comes before everything else, frost protection included. The water heater
+- **Summer: all heaters off** comes before everything else, frost protection included. An air conditioner may still cool, never heat. The water heater
   goes on. Without "Control the devices", turn the heaters off in Gladys too.
 - **Forced off (maintenance)** blocks one heater or water heater until you turn it back on, even after an
   update. It comes before everything else. It is not an electrical safety device: always switch off the
@@ -727,6 +805,7 @@ water heater and silent sensors in **Appareils**, departures in **Personnes**, r
 - **Meter delay**: automatic: 5 min at least, or 1 to 2 min when the meter sends a real reading every few seconds. If it slows down,
   the delay goes back up by itself. It is read every 5 to 10 seconds: when an oven goes over
   the limit, a heater is cut as soon as the meter says so. Between two readings the oven stays invisible: keep a margin.
+- **Season**: automatic, winter or summer. Used only with a reversible air conditioner.
 - **Heater turns**: 5 min on and 5 min off at least, 30 min before leaving its turn.
 - **Hysteresis**: 0.2 °C on each side of the target.
 - **Night**: `22:30-06:30`. **Off-peak hours**: for example `22:00-06:00`.

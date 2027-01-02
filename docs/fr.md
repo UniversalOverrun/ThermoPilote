@@ -146,7 +146,7 @@ Coche « Bouche de VMC » pour les pièces qui en ont une : la température esti
 **Tout ce qui se règle sur un appareil est dans l'onglet Appareils.** L'onglet **Énergie** sert à regarder ce qu'il consomme.
 
 1. Ouvre l'onglet **Appareils**, puis touche une pièce.
-2. Choisis l'appareil qui commande le chauffage : contacteur, fil pilote ou thermostat connecté.
+2. Choisis l'appareil qui commande le chauffage : contacteur, fil pilote, thermostat connecté, vanne, poêle ou clim.
 3. Choisis le capteur de température. Tape quelques lettres pour chercher.
 
 Chaque pièce se règle au même endroit : puissance, réarmement, arrêt forcé, capteurs de température, de fenêtre et de porte. Une
@@ -232,15 +232,94 @@ baisse à 5 °C quand il ne doit pas chauffer.
 - **Arrête sa propre programmation**, et toute autre commande dans Gladys : sinon les deux se contredisent.
 - Une température changée sur le thermostat est gardée jusqu'au prochain changement de mode, comme avec − et +.
 - Il mesure avec son propre capteur. Un capteur de la pièce, dans Gladys, aide Thermopilote à mieux choisir qui chauffe.
-- Réglé sur « froid » (climatiseur), il n'est pas touché.
-- **Vanne connectée sur un radiateur à eau**, par exemple en chauffage collectif : mets sa puissance
-  sur Manuelle et tape **0 W**. Elle ne compte alors ni dans la limite, ni dans les coûts. Si l'eau est froide, une alerte
-  « la pièce ne se réchauffe pas » est possible : l'été, coche « Été ».
-
-![Vanne sur un radiateur à eau : puissance Manuelle (1), 0 W (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/vanne-eau.png)
+- Un climatiseur réglé sur « froid », vu par Gladys comme un simple thermostat, n'est pas touché.
 
 > Fil pilote et thermostats connectés ont été essayés en simulation, avec le format commun de Gladys, pas encore sur de vrais
 > appareils. Surveille les premiers jours, et écris-nous si quelque chose ne va pas.
+
+#### Le type de chauffage
+
+![Onglet Appareils : ouvrir la pièce (1), choisir le type (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/type-chauffage.png)
+
+1. Dans l'onglet **Appareils**, ouvre la pièce.
+2. Sous l'appareil, choisis le **Type de chauffage**.
+
+C'est facultatif : sur « Je ne sais pas », tout marche comme avant. Le type donne un meilleur point de départ, puis
+Thermopilote apprend.
+
+| Type                          | Ce que ça change                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| Convecteur, panneau rayonnant | Chauffe vite, s'arrête tout de suite.                                                |
+| Soufflant ou sèche-serviettes | Chauffe très vite, allumages courts.                                                 |
+| Inertie sèche ou fluide       | S'arrête un peu avant la cible : il continue de chauffer après l'arrêt.              |
+| Accumulation                  | Se charge pendant les heures creuses, puis rend sa chaleur dans la journée.          |
+| Plancher chauffant            | Très lent : démarre plus tôt, s'arrête plus tôt, reste allumé plus longtemps.        |
+| Radiateur à eau               | Une vanne : ni limite de puissance, ni coût en électricité.                          |
+| Clim ou pompe à chaleur       | Pour une clim commandée par un simple contacteur. Une vraie clim est reconnue seule. |
+| Poêle à granulés              | Peu d'allumages, et son courant n'est jamais coupé.                                  |
+
+Thermopilote mesure de combien chaque pièce monte encore **après l'arrêt**, et coupe d'autant plus tôt. Il lui faut trois
+arrêts. Le résultat est dans l'onglet **Apprentissage**, ligne « Coupe avant la cible ».
+
+#### Un radiateur à eau
+
+![Onglet Appareils : la vanne (1), le type Radiateur à eau (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/vanne-eau.png)
+
+1. Choisis la vanne : une vanne électrique ou un contacteur (ouvert, fermé), ou une tête thermostatique connectée.
+2. Mets **Type de chauffage** sur « Radiateur à eau ».
+
+Pour une chaudière ou le chauffage commun d'un immeuble. La vanne ne compte ni dans la limite de puissance, ni dans les
+coûts, et les heures creuses ne changent rien. Si plusieurs pièces ne se réchauffent pas en même temps, tu reçois un seul
+message : l'eau est sans doute froide, comme hors saison dans un immeuble.
+
+#### Un poêle à granulés
+
+![Poêle : type (1), marche minimale (2), allumages par jour (3), pièces chauffées aussi (4)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/poele.png)
+
+1. Choisis le poêle, puis le type « Poêle à granulés ».
+2. Règle la **marche minimale** et l'**arrêt minimal** : 60 min au départ.
+3. Règle le nombre d'**allumages par jour** : 3 au plus au départ.
+4. Touche les pièces qu'il **chauffe aussi**. Leurs radiateurs attendent quand il est allumé, sauf s'il fait plus de 1 °C de
+   moins que la température voulue.
+
+Il faut un poêle relié à Gladys comme un thermostat, avec un mode arrêt et chauffe. Thermopilote l'allume et l'éteint par ce
+mode, pour qu'il finisse son extinction. Arrête sa propre programmation.
+
+![Poêle sur un contacteur : type (1), branché sur l'entrée thermostat (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/poele-contact.png)
+
+**Sur une prise ou un contacteur**, Thermopilote n'y touche pas : couper le courant d'un poêle allumé peut l'abîmer ou enfumer
+la pièce. Si ton contacteur est branché sur l'**entrée thermostat** du poêle, un contact prévu pour ça par le fabricant, coche la
+case (2). Dans le doute, demande à ton installateur.
+
+#### Une clim réversible
+
+![Clim : l'appareil (1), sa puissance (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/clim.png)
+
+1. Choisis la clim à la place du contacteur. Elle est reconnue si Gladys montre sa marche, son mode et sa température.
+2. Sans mesure de puissance, mets **Puissance** sur Manuelle et tape ses watts.
+
+L'intégration Gladys de ta clim doit déjà marcher. Thermopilote l'allume, l'éteint, choisit chaud ou froid, et envoie la
+température. Arrête sa propre programmation.
+
+![Onglet Réglages : Allumage des chauffages (1), Saison (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/saison.png)
+
+1. Dans **Réglages**, ouvre **Allumage des chauffages**.
+2. **Saison** : laisse « Automatique », ou choisis Hiver ou Été.
+
+La saison vaut pour toute la maison : jamais du chaud dans une pièce et du froid dans une autre. En automatique, elle suit la
+moyenne dehors sur 3 jours : été à partir de 20 °C, hiver à partir de 16 °C. Entre les deux, rien ne change. Ce réglage et les
+températures d'été n'apparaissent qu'avec une clim.
+
+![Onglet Températures : les températures d'été (1)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/temperatures-ete.png)
+
+Dans **Températures**, règle celles de l'été (1) : 26 °C en Confort et la nuit, 28 °C en Éco au départ. En absence, la clim est
+éteinte. Pendant qu'elle refroidit, le cadran de la pièce est bleu et dit « Refroidit ».
+
+**Une clim mobile, ou un modèle à télécommande**, doit d'abord être reliée à Gladys, par exemple avec un boîtier infrarouge que
+Gladys montre comme une clim. Sinon, Thermopilote ne peut rien lui demander.
+
+> Types de chauffage, poêles, vannes et clims ont été essayés en simulation, avec le format commun de Gladys, pas encore sur de
+> vrais appareils. Surveille les premiers jours, et écris-nous si quelque chose ne va pas.
 
 ### Dire qui est là
 
@@ -315,7 +394,7 @@ absences. Les rayures sont la préchauffe. « Demain » montre le jour suivant. 
 #### Les températures (2)
 
 Un tableau : une ligne par pièce, une colonne par mode. Sur un téléphone, fais-le glisser sur le côté pour voir Absence et Hors-gel. Les
-pièces sans chauffage n'y sont pas.
+pièces sans chauffage n'y sont pas. Avec une clim, un second tableau donne les températures d'été.
 
 #### Les horaires (3)
 
@@ -839,7 +918,7 @@ rallumé autrement, Thermopilote renvoie l'arrêt et te prévient. Des chauffage
 ### Couper tous les chauffages l'été
 
 Coche **Été : couper tous les chauffages** dans les réglages, ou utilise la carte **Réglages**. Cela passe avant tout
-le reste, hors-gel compris. Le chauffe-eau continue. Sans « Commander les appareils », coupe aussi les chauffages dans
+le le reste, hors-gel compris. Le chauffe-eau continue. Une clim peut encore refroidir, jamais chauffer. Sans « Commander les appareils », coupe aussi les chauffages dans
 Gladys.
 
 ### Recevoir les alertes sur ton téléphone
@@ -970,7 +1049,9 @@ tout le reste est égal : onglet **Réglages**.
 
 **Chauffage**
 
-- **Marche minimale** et **arrêt minimal** : 5 min. Ils évitent les allumages trop courts.
+- **Saison** : Automatique, Hiver ou Été. Sert seulement avec une clim réversible.
+- **Marche minimale** et **arrêt minimal** : 5 min. Ils évitent les allumages trop courts. Un plancher, un poêle ou une clim
+  garde au moins le temps de son type.
 - **Marche maximale** : 30 min avant de laisser son tour, quand la puissance manque.
 - **Hystérésis** : 0,2 °C. Pour 17 °C demandés, le chauffage repart à 16,8 °C et s'arrête à 17,2 °C.
 - **Avant un retour** : maison en Éco (automatique) ou en Confort.
