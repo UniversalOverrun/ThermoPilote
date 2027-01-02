@@ -6,6 +6,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+## [0.1.64] - 2027-01-02
+
 ### Added
 
 - Fil pilote : Thermopilote envoie Confort, Éco, Hors-gel ou Arrêt, en réglant lui-même la température ou en laissant faire le
@@ -1018,7 +1020,8 @@ Les changements visibles de Thermopilote. Le format suit
 - Recherche au clavier dans les listes d'appareils, sans tenir compte des accents.
 - Textes plus clairs quand personne n'est déclaré.
 
-[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.63...HEAD
+[Unreleased]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.64...HEAD
+[0.1.64]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.63...v0.1.64
 [0.1.63]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.62...v0.1.63
 [0.1.62]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.61...v0.1.62
 [0.1.61]: https://github.com/UniversalOverrun/ThermoPilote/compare/v0.1.60...v0.1.61
