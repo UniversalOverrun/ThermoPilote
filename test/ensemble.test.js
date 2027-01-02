@@ -686,6 +686,16 @@ test('carte thermostat : − et +, changement de mode, retour au réglage normal
   await act('mode', { mode: 'Confort', how: '1' });
   assert.equal(room().hold.mode, 'Confort');
   await act('mode', { mode: 'auto', how: 'change' });
+  // Une température tapée, avec le même bouton. Température et mode ensemble : refusé, rien ne change.
+  const form = (await card()).find((c) => c.action?.key === 'mode').action;
+  assert.equal(form.fields[0].type, 'number');
+  const send = (values) => gladys.fake.widgetAction('piece', 'mode', form.params, { values });
+  assert.equal((await send({ t: 21.5, mode: 'same', how: 'change' })).success, true);
+  assert.equal(room().hold.t, 21.5);
+  assert.match((await send({ t: 20, mode: 'Nuit', how: 'change' })).error, /pas les deux/);
+  assert.equal((await send({ t: 40, mode: 'same', how: 'change' })).success, false);
+  assert.equal(room().hold.t, 21.5);
+  await act('mode', { mode: 'auto', how: 'change' });
   assert.equal(room().hold, null);
   assert.equal(room().mode, 'Éco');
   assert.equal(fix(), 'Éco');

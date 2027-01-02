@@ -114,7 +114,8 @@ An order without effect is sent again, then reported. A switch changed several t
 ![Home tab: the 3D home and the selected room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/maison.png)
 
 The picture is the same as on the **Maison** dashboard card. Touch a room or its name to see its temperature, mode, reason and energy use. « Cible » is the target. A full flame means that the
-heater really is heating. You can change the temperature until the next mode change, for a few hours, or for good
+heater really is heating, a grey one that it is off. Badges: blue, window open; purple, heated by something else; red, heater
+to check; grey, forced off; dark orange, silent sensor (?) or weak battery; orange arrow, warming up before someone arrives. You can change the temperature until the next mode change, for a few hours, or for good
 (« Définitif »). On dashboard cards a change always ends: « Définitif » is only on this page. An open window or an empty home still comes first.
 
 ### Énergie (energy)
@@ -181,6 +182,7 @@ Thermopilote adds five cards to Gladys:
   or a chart.
 - **Absence**: departure, return, restart time and frost protection. Or "Who is home", and since when: a
   portrait for each person, or the day of each person, with the expected hours in stripes. An empty part is not known yet.
+  Photos come from Gladys accounts.
 - **One room or the water heater**: pick which one in the card settings.
 - **Settings**: quick settings (automatic or manual, summer, maximum power, faults), or the menus of the Settings page:
   one fixed menu, or "All menus" with a **Change menu** button. Anyone who sees the dashboard can change them.
@@ -223,7 +225,7 @@ With several bedrooms, the **Réglages** tab of the interface tells which one is
 
 This is the **Energy and water heater** card, added three times with a different chart: total of the home with its cost,
 share of each room over 7 days, and temperatures over 24 h. You can also pick the list of rooms, live watts, a 24 h dial,
-rings, bars over 14 days, or the monthly report: kWh and cost per room against the month before, for as many days and the
+rings, bars over 14 days, or the report of the last 30 days (buttons go back month by month, to one year, or compare years): kWh and cost per room against the period before, for as many days and the
 same cold outside (needs the weather in Gladys). A dash shows when a comparison would mislead.
 
 ### How rooms are named on the drawing
@@ -240,9 +242,9 @@ only, or bubbles.
 Drawings do not react to touch: use the buttons.
 
 - **+ 0.5 °C** and **− 0.5 °C** change the room temperature.
-- **Change mode** picks a mode and how long it lasts, or a forced stop.
+- **Temperature or mode**: type a temperature, or pick a mode or a forced stop, and how long it lasts.
 - **Plan an absence** asks for departure and return.
-- **Something unusual**, for hot water: no hot water left, a lot of water used, or guests tonight. It ends by itself once
+- **Something unusual**, on the water heater card: no hot water left, a lot of water used, or guests tonight. It ends by itself once
   the water is hot, and does not change what has been learned.
 - **Open the interface** works even through Gladys Plus, if you can reach your home network.
 
@@ -261,6 +263,8 @@ In automatic mode there is nothing to do.
   for a year, and compared with days with as many people and the same cold.
 - The tank's own thermostat stops it when the water is hot. Once a week, it heats until that stop.
 - With more off-peak hours during the day, it tops up the water used.
+
+On its card, **Duration and power** offers automatic or manual. Save “Manual”, then open it again to type the value.
 
 Five modes: automatic, off-peak if someone is home, off-peak even when away, always on, off.
 

@@ -126,7 +126,10 @@ de Gladys. Tu peux aussi donner des horaires, ou un bouton. Sans personne, la ma
 ![Onglet Maison : la maison en 3D et la pièce choisie](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/maison.png)
 
 C'est la même image que sur la carte **Maison** du tableau de bord. Touche une pièce ou son nom : tu vois sa température, son mode, la raison et sa consommation. « Cible » est la température
-demandée. Une flamme pleine veut dire que le radiateur chauffe vraiment.
+demandée. Une flamme pleine veut dire que le radiateur chauffe vraiment, une flamme grise qu'il est éteint. Une pastille s'ajoute par
+état : **bleue**, fenêtre ouverte ; **violette**, chauffée par autre chose ; **rouge**, chauffage à vérifier ; **grise**,
+arrêt forcé ; **orange foncé**, capteur muet (?) ou pile faible ; **flèche orange**, préchauffe avant une arrivée. Les mêmes
+symboles sont sur la carte de la pièce.
 
 Tu peux changer la température **jusqu'au prochain changement de mode**, **pendant** quelques heures, ou pour de bon avec
 **Définitif**. Sur les cartes du tableau de bord, un changement a toujours une fin : « Définitif » n'est que dans cette
@@ -150,10 +153,10 @@ Plus bas, les réglages de chaque appareil : puissance mesurée ou donnée, prio
 La consommation est calculée avec la puissance mesurée par chaque contacteur. L'historique gardé par Gladys est relu une
 fois, sur 30 jours au plus.
 
-**Bilan du mois** (« Ce mois-ci » et « Mois dernier ») : les kWh et le coût de chaque pièce, du chauffe-eau et du reste de
-la maison, face au mois d'avant ramené au même nombre de jours. Pour les chauffages, le froid dehors est pris en compte :
-il faut la météo dans Gladys. Un tiret remplace la comparaison quand elle tromperait : moins de 3 jours dans le mois, moins
-de 7 jours le mois d'avant, météo inconnue, ou temps trop doux. Les totaux sont gardés un an, et suivent dans un export.
+**Bilan** (« 30 derniers jours », « Ce mois-ci » et « Mois dernier ») : les kWh et le coût de chaque pièce, du chauffe-eau et du reste de
+la maison, face aux 30 jours ou au mois d'avant, ramenés au même nombre de jours. Pour les chauffages, le froid dehors est pris en compte :
+il faut la météo dans Gladys. Un tiret remplace la comparaison quand elle tromperait : moins de 3 jours mesurés, moins
+de 7 jours avant, météo inconnue, ou temps trop doux. Les totaux par mois sont gardés dix ans, et suivent dans un export.
 
 ### Personnes
 
@@ -231,10 +234,12 @@ Thermopilote ajoute cinq cartes à Gladys :
   « Programme du jour » montre à la place la journée de chaque pièce et les prochains changements. « Très gros texte »
   garde toutes les lignes, pour un téléphone.
 - **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque
-  pièce ou un graphique.
+  pièce ou un graphique. Le bilan s'ouvre sur les 30 derniers jours : ses boutons remontent les mois un par un, et
+  « Choisir la période » montre un mois, une année, ou compare les années.
 - **Absence** : départ, retour, heure de relance et choix du hors-gel. Dans les réglages de la carte, « Personnes présentes »
   montre à la place qui est à la maison et depuis quand : un **portrait** par personne, ou la **journée de chacun**, de
   minuit à minuit, avec en rayures les heures prévues. Une partie vide veut dire « pas encore connu ».
+  La photo est celle du compte Gladys, retrouvée par le compte ou le même prénom ; sans photo, c'est la première lettre.
 - **Une pièce ou le chauffe-eau** : tu choisis laquelle dans les réglages de la carte.
 - **Réglages** : réglages rapides (gestion automatique ou manuelle, été, puissance maximale, avance, défauts), ou les menus
   de la page Réglages. Dans les réglages de la carte, choisis un menu fixe, ou « Tous les menus » : le bouton **Changer de
@@ -303,15 +308,15 @@ des numéros repris dans la liste, les températures seules, ou des bulles sur l
 
 ### Commander depuis les cartes
 
-![Les formulaires « Changer de mode » et « Prévoir une absence » ouverts dans les cartes](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-boutons.jpg)
+![Les formulaires « Température ou mode » et « Prévoir une absence » ouverts dans les cartes](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/tableau-boutons.jpg)
 
 Les dessins ne réagissent pas au toucher : utilise les boutons.
 
 - **+ 0,5 °C** et **− 0,5 °C** changent la température de la pièce.
-- **Changer de mode** choisit un mode et sa durée, ou l'arrêt forcé. Un changement tient jusqu'au prochain changement de
+- **Température ou mode** : tape la température voulue, ou choisis un mode ou l'arrêt forcé, avec sa durée. Un changement tient jusqu'au prochain changement de
   mode, ou le temps que tu choisis. L'arrêt forcé dure jusqu'à « Réactiver ».
 - **Prévoir une absence** demande le départ et le retour.
-- **Signaler un imprévu**, pour l'eau chaude : voir la partie 7.
+- **Signaler un imprévu** et les réglages de l'eau chaude sont sur la carte du chauffe-eau : voir la partie 7.
 - **Ouvrir l'interface** mène à l'interface, même depuis Gladys Plus, si tu as accès au réseau de la maison.
 
 ### Sur le téléphone
@@ -335,6 +340,9 @@ Tu n'as rien à faire : en automatique, Thermopilote choisit quand et combien de
 - Une chauffe interrompue est rattrapée dans la plage suivante.
 
 **Prochaine chauffe**, sur la carte, est l'heure où le ballon s'allumera vraiment.
+
+Sur sa carte, **Durée et puissance** propose « Automatique » ou « Manuel » pour le temps de chauffe de l'eau par jour et pour la
+puissance du chauffe-eau. Après avoir enregistré « Manuel », rouvre ce bouton : la valeur à saisir est là.
 
 ### Les cinq fonctionnements
 
@@ -485,7 +493,7 @@ il est coupé 1 min puis rallumé, 3 fois au plus, avant une alerte. Il faut un 
 Dans l'onglet **Énergie**, clique sur **Arrêt forcé (maintenance)** (1) sous l'appareil. **Ce n'est pas une sécurité
 électrique : coupe toujours le disjoncteur avant d'intervenir.**
 
-Le même arrêt existe sur les cartes : **Changer de mode** pour une pièce, **Réglages** pour le chauffe-eau. Il passe avant
+Le même arrêt existe sur les cartes : **Température ou mode** pour une pièce, **Réglages** pour le chauffe-eau. Il passe avant
 tout, hors-gel et marche forcée compris, et dure jusqu'à « Réactiver », même après une mise à jour. Si l'appareil est
 rallumé autrement, Thermopilote renvoie l'arrêt et te prévient. Des chauffages sur le même contacteur s'arrêtent ensemble.
 

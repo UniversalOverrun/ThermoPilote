@@ -502,7 +502,7 @@ const house = withLive((s, { settings }) => {
       s.config.summer,
       s.config.look,
       s.config.floors,
-      facts.map((f) => [f.window, f.other]),
+      facts.map((f) => [f.window, f.other, f.stop, f.lost, f.low, f.early]),
       s.live.openings?.filter((o) => o.ok && o.open).map((o) => o.id),
       ['bulles', 'cotes'].includes(names) && facts.map((f) => f.target), // « Cible 17° » y est écrit
     ],
@@ -711,7 +711,7 @@ const resume = (id) =>
     confirm: true,
     params: { id },
   });
-/** Quand personne n'est là, « Changer de mode » est caché : l'arrêt forcé garde son bouton. */
+/** Quand personne n'est là, « Température ou mode » est caché : l'arrêt forcé garde son bouton. */
 const force = (id) =>
   button(T('Arrêt forcé', 'Force off'), 'arret', { confirm: true, params: { id } });
 /** Ligne du chauffe-eau : ce qu'il fait en vrai, sinon pourquoi il est éteint. */
@@ -1593,6 +1593,7 @@ export const thermostatOf = (s, room) => {
     estimated: Boolean(temp?.estimated),
     humidity: s.live.humidity?.[room.id] ?? null,
     health: s.live.health?.[room.id] ?? null,
+    facts: roomFacts(s, room),
     target: heaters.find((h) => !h.forced)?.target ?? null,
     mode:
       heaters.length && heaters.every((h) => h.forced)
@@ -1633,6 +1634,10 @@ const ROOM_MODES = [
   ['Arrêt', T('Arrêt', 'Off')],
 ];
 const STOP = ['stop', T('Arrêt forcé (maintenance)', 'Forced off (maintenance)')];
+const SAME = [
+  'same',
+  T('Garder le mode, changer la température', 'Keep the mode, change temperature'),
+];
 const STEPS = { moins: -0.5, plus: 0.5 };
 /** Carte « Thermostat » : le cadran, puis de vrais boutons, car une image ne réagit pas au toucher. */
 const thermostatCard = (s, found) => {
@@ -1646,7 +1651,9 @@ const thermostatCard = (s, found) => {
   const wrong = s.live.faults.find((f) => items.has(f.key.split(':')[1]));
   const params = { room: found.id };
   const stop = stopped(heaters);
-  const { t, humidity, health, name, ...now } = shown;
+  const { t, humidity, health, name, facts, ...rest } = shown;
+  const { t: _t, target: _aim, ...icons } = facts;
+  const now = { ...rest, icons };
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
@@ -1680,16 +1687,17 @@ const thermostatCard = (s, found) => {
           ? [
               button(T('− 0,5 °C', '− 0.5 °C'), 'moins', { params }),
               button(T('+ 0,5 °C', '+ 0.5 °C'), 'plus', { params, style: 'primary' }),
-              button(T('Changer de mode', 'Change mode'), 'mode', {
-                params,
+              button(T('Température ou mode', 'Temperature or mode'), 'mode', {
+                params: { ...params, t: shown.target ?? 19 },
                 fields: [
+                  heatField(shown.target),
                   {
                     key: 'mode',
                     type: 'select',
                     required: true,
                     label: T('Mode', 'Mode'),
-                    default: 'auto',
-                    options: options([...ROOM_MODES, STOP]),
+                    default: 'same',
+                    options: options([SAME, ...ROOM_MODES, STOP]),
                   },
                   {
                     key: 'how',
@@ -2024,23 +2032,22 @@ const DURATIONS = [
     T(`Pendant ${h} h`, `For ${h} ${h > 1 ? 'hours' : 'hour'}`),
   ]),
 ];
-const HEATS = Array.from({ length: 31 }, (_, i) => {
-  const value = String(10 + i / 2);
-  return [value, T(`${value.replace('.', ',')} °C`, `${value} °C`)];
+/** La température à taper : la consigne du moment, puis celle que l'on veut, au demi-degré près. */
+const heatField = (target) => ({
+  key: 't',
+  type: 'number',
+  required: true,
+  min: 5,
+  max: 25,
+  label: T('Température (°C)', 'Temperature (°C)'),
+  default: target ?? 19,
 });
 const heatButtons = (own, found, target) => [
   button(T('Changer la température', 'Change temperature'), 'temperature', {
     style: 'primary',
     params: { room: found.id },
     fields: [
-      {
-        key: 't',
-        type: 'select',
-        required: true,
-        label: T('Température', 'Temperature'),
-        default: within(options(HEATS), String(target), '19'),
-        options: options(HEATS),
-      },
+      heatField(target),
       {
         key: 'how',
         type: 'select',
@@ -2260,14 +2267,7 @@ const pageForms = (s) => ({
     button(T('Changer la température', 'Change temperature'), 'chauffe', {
       fields: [
         roomField(rooms, wanted),
-        {
-          key: 't',
-          type: 'select',
-          required: true,
-          label: T('Température', 'Temperature'),
-          default: '19',
-          options: options(HEATS),
-        },
+        heatField(null),
         {
           key: 'how',
           type: 'select',
@@ -2542,6 +2542,10 @@ export const WIDGETS = {
       }
       if (key === 'arret')
         return T(cut(await observer.setStop(params.id, true), 200), 'Forced off');
+      if (key === 'mode' && values?.mode === 'same') key = 'temperature';
+      // Une température tapée et un mode choisi : l'un effacerait l'autre.
+      if (key === 'mode' && values?.t != null && Number(values.t) !== params.t)
+        throw new Error('Choisis une température ou un mode, pas les deux');
       if (key === 'mode' && values?.mode === 'stop')
         return T(cut(await observer.setStop(params.room, true), 200), 'Forced off');
       if (key === 'mode' && values) {
@@ -2556,7 +2560,7 @@ export const WIDGETS = {
       if (key === 'temperature' && values) {
         const how = known(DURATIONS, values.how);
         const said = await observer.setTemperature(params.room, {
-          t: Number(known(HEATS, values.t)),
+          t: Number(values.t),
           how: Number(how) ? 'hours' : how,
           hours: Number(how) || null,
         });

@@ -1,9 +1,11 @@
 // Cadran de thermostat : consigne, température mesurée, chauffage allumé ou éteint, et le mode en cours.
+import { SIGNS, flame, signs } from './symboles.js';
 import { lookOf } from './styles.js';
 
 const [W, H] = [960, 540];
 const [LOW, HIGH] = [5, 25]; // °C, les limites des réglages
 const [CX, CY, R] = [300, 270, 214];
+const SIDE = 548; // les symboles, entre le cadran et les modes
 const [START, SWEEP] = [0.335, 0.83]; // ouvert à droite, du bas vers le haut
 
 // Dessins au trait, dans un carré de 24.
@@ -37,6 +39,7 @@ const arc = (from, to, color, width) =>
 /**
  * `state` : { on, label } d'après le contacteur. `mode` : celui de la pièce. `t`, `humidity` et
  * `target` valent null quand on ne les connaît pas ; `humidity` : { v, estimated } ;
+ * `facts` : voir `roomFacts`, pour la flamme et les pastilles, comme sur la maison.
  * `health` : { battery, low, signal, lost } du capteur (`lost` : « muet 9 j » s'il ne répond plus).
  */
 export function drawThermostat({
@@ -48,6 +51,7 @@ export function drawThermostat({
   target,
   mode,
   state,
+  facts = {},
   look: lookName,
 }) {
   const look = lookOf(lookName);
@@ -121,6 +125,14 @@ export function drawThermostat({
     }
   }
 
+  // Dans l'ouverture du cadran, à droite : la flamme, puis une pastille par état.
+  const count = Object.keys(SIGNS).filter((key) => facts[key]).length;
+  const icons = (facts.heated ? 1 : 0) + count;
+  const begin = CY - (icons - 1) * 26;
+  const side =
+    (facts.heated ? flame(facts.heating, SIDE - 29, begin - 30, 58) : '') +
+    signs(facts, SIDE, begin + (facts.heated ? 56 : 0), 23, { down: true });
+
   const [left, top, step] = [600, 42, 78];
   const modes = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel', 'Arrêt']
     .map((label, i) => {
@@ -129,5 +141,5 @@ export function drawThermostat({
       return `${active ? `<rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="${accent}" opacity="0.22"/><rect x="${left}" y="${y}" width="290" height="68" rx="34" fill="none" stroke="${accent}" stroke-width="3"/>` : ''}${icon(ICONS[label], left + 26, y + 15, 38, active ? strong : soft)}${text(left + 88, y + 47, label, 36, active ? strong : soft, { anchor: 'start', weight: active ? 700 : 400 })}`;
     })
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Thermostat : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${dial}${inside}${corner}${modes}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="Thermostat : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>${dial}${inside}${side}${corner}${modes}</svg>`;
 }

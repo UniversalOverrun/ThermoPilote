@@ -12,8 +12,19 @@ Les changements visibles de Thermopilote. Le format suit
 - « Toute l'interface, gros texte » : texte presque deux fois plus grand, sans rien retirer.
 - « Toute l'interface en plusieurs cartes » : la page se suit sur deux à six cartes posées l'une sous l'autre.
 
+- Bilan des 30 derniers jours, face aux 30 d'avant. Sur la carte : remonter les mois, voir une année, comparer les années. Les
+  totaux par mois sont gardés dix ans au lieu d'un.
+- Mêmes symboles sur la maison et sur la carte d'une pièce : flamme, fenêtre ouverte, autre chaleur, chauffage à vérifier, et
+  trois nouveaux : arrêt forcé, capteur muet ou pile faible, préchauffe.
+- « Personnes présentes » : photo du compte Gladys à la place de la lettre.
+
+- Carte d'une pièce : température à taper, avec le bouton « Température ou mode ».
+
 ### Changed
 
+- Chauffe-eau : ses phrases, « Signaler un imprévu » et ses réglages ne sont plus que sur sa carte.
+- Chauffe-eau : « Automatique » ou « Manuel » pour le temps de chauffe et la puissance, à la place de « 0 = automatique ». La
+  valeur n'est proposée qu'en manuel, dans tous les menus.
 - « Programme du jour » : pendant une chauffe de l'eau, sa ligne reste dans la liste, avec l'heure de la fin.
 - « Programme du jour » : températures, heures et noms des pièces plus gros.
 
@@ -25,6 +36,8 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Fixed
 
+- Longue absence : l'enregistrer bloquait tout Thermopilote, plusieurs secondes ou plus. Le calcul est bien plus court, et la
+  commande des appareils continue pendant ce temps.
 - Image vide après un bouton, par exemple « − 0,5 °C » : Gladys refusait l'image quand la carte était actualisée au même
   moment, et l'écran ne la redemandait pas.
 - « Personnes présentes : journée de chacun » : la journée déjà passée est remplie dès l'installation, au quart d'heure près

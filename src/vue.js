@@ -1,5 +1,6 @@
 // La maison vue de biais, à 45°, étage par étage. Rend un dessin SVG : l'interface l'affiche tel
 // quel, et image.js en fait une image pour le tableau de bord.
+import { flame, signs } from './symboles.js';
 import { roomOf } from './maison.js';
 import { lookOf } from './styles.js';
 
@@ -142,6 +143,11 @@ export function roomFacts({ house, live }, room) {
   const items = new Set(
     house.items.filter((i) => i.l === room.l && roomOf(house, i)?.id === room.id).map((i) => i.id),
   );
+  const wrong = (live?.faults ?? [])
+    .map((f) => f.key.split(':'))
+    .filter(([, id]) => items.has(id))
+    .map(([kind]) => kind);
+  const health = live?.health?.[room.id];
   return {
     t: temp?.t ?? null,
     estimated: Boolean(temp?.estimated),
@@ -150,35 +156,14 @@ export function roomFacts({ house, live }, room) {
     heating: heaters.some((h) => isRunning(live, h)),
     window: Boolean(live?.windows?.[room.id]),
     other: Boolean(live?.others?.[room.id]),
-    alert: (live?.faults ?? []).some((f) => items.has(f.key.split(':')[1])),
+    alert: wrong.some((kind) => !/^(capteur|temperature|fenetre)$/.test(kind)),
+    lost:
+      wrong.some((kind) => /^(capteur|temperature|fenetre)$/.test(kind)) || Boolean(health?.lost),
+    low: Boolean(health?.low),
+    stop: heaters.length > 0 && heaters.every((h) => h.forced),
+    early: Boolean(live?.decision?.rooms?.[room.id]?.started),
   };
 }
-
-const FLAME = 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z';
-/** Flamme pleine et orange : ça chauffe. Vide et grise : éteint. (x, y) : coin en haut à gauche. */
-const flame = (on, x, y, size) =>
-  `<g data-flame="${on ? 'on' : 'off'}" transform="translate(${r1(x)} ${r1(y)}) scale(${r1((size / 24) * 100) / 100})"><path d="${FLAME}" fill="${on ? '#ff7a1a' : 'none'}" stroke="${on ? '#e85d04' : '#84909a'}" stroke-width="${on ? 1.4 : 2.2}" stroke-linejoin="round"/></g>`;
-
-const SIGNS = {
-  alert: ['#e5394a', 'M12 5v9M12 18.4v.2', 3.6],
-  window: ['#1e9bd7', 'M6 5h12v14H6zM12 5v14M6 12h12', 2],
-  // Trois vagues d'air chaud : un appoint, un sèche-linge, le soleil. Pas une flamme : ce n'est pas le radiateur.
-  other: [
-    '#8b5cd6',
-    'M6 5c3 2.5-3 4.5 0 7s-3 4.5 0 7M12 5c3 2.5-3 4.5 0 7s-3 4.5 0 7M18 5c3 2.5-3 4.5 0 7s-3 4.5 0 7',
-    2.2,
-  ],
-};
-/** Pastilles à cheval sur le coin en haut à droite d'une bulle : elles ne cachent ni nom ni valeur. */
-const signs = (facts, x, y, r) =>
-  Object.keys(SIGNS)
-    .filter((key) => facts[key])
-    .map((key, i) => {
-      const [color, d, width] = SIGNS[key];
-      const cx = x - i * r * 2.1;
-      return `<g data-sign="${key}"><circle cx="${r1(cx)}" cy="${r1(y)}" r="${r1(r)}" fill="${color}" stroke="#ffffff" stroke-width="2"/><g transform="translate(${r1(cx - r * 0.8)} ${r1(y - r * 0.8)}) scale(${r1(((r * 1.6) / 24) * 100) / 100})"><path d="${d}" fill="none" stroke="#ffffff" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/></g></g>`;
-    })
-    .join('');
 
 /**
  * `names` : 'bulles', 'cotes' (noms sur les côtés), 'rangs' (noms au-dessus et au-dessous, pour un
