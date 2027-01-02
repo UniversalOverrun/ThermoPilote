@@ -800,41 +800,152 @@
         const o = D.live?.openings?.find((z) => z.id === i.id);
         return o?.ok ? { ...o, open: o.open !== (Boolean(o.inv) !== Boolean(i.inv)) } : o;
       };
-      const inR = (r, i) =>
-        i.l === r.l && i.x >= r.x && i.x <= r.x + r.w && i.y >= r.y && i.y <= r.y + r.h;
-      const strict = (r, i) =>
-        inR(r, i) && i.x > r.x && i.x < r.x + r.w && i.y > r.y && i.y < r.y + r.h;
+      // Copie du bloc de src/formes.js : mêmes calculs ici et dans les décisions.
+      // formes:début
+      const outline = (r) =>
+        r.pts ?? [
+          [r.x, r.y],
+          [r.x + r.w, r.y],
+          [r.x + r.w, r.y + r.h],
+          [r.x, r.y + r.h],
+        ];
+      /** Murs d'une pièce : deux bouts, longueur et direction. */
+      const edgesOf = (r) => {
+        const p = outline(r);
+        if (!r.pts)
+          return [
+            { a: p[0], b: p[3], len: r.h, u: [0, 1] },
+            { a: p[1], b: p[2], len: r.h, u: [0, 1] },
+            { a: p[0], b: p[1], len: r.w, u: [1, 0] },
+            { a: p[3], b: p[2], len: r.w, u: [1, 0] },
+          ];
+        return p.map((a, i) => {
+          const b = p[(i + 1) % p.length];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9;
+          return { a, b, len, u: [(b[0] - a[0]) / len, (b[1] - a[1]) / len] };
+        });
+      };
+      /** Point d'un mur le plus proche : `t` mètres depuis son début, à `d` mètres. */
+      const onEdge = ({ a, len, u }, x, y) => {
+        const t = Math.max(0, Math.min(len, (x - a[0]) * u[0] + (y - a[1]) * u[1]));
+        const at = [a[0] + u[0] * t, a[1] + u[1] * t];
+        return { t, x: at[0], y: at[1], d: Math.hypot(x - at[0], y - at[1]) };
+      };
+      const signedArea = (pts) =>
+        pts.reduce((s, [x, y], i) => {
+          const [p, q] = pts[(i + 1) % pts.length];
+          return s + x * q - p * y;
+        }, 0) / 2;
+      const areaOf = (r) => (r.pts ? Math.abs(signedArea(r.pts)) : r.w * r.h);
+      const within = (pts, x, y) =>
+        pts.reduce((into, [ax, ay], i) => {
+          const [bx, by] = pts[(i + 1) % pts.length];
+          return ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !into : into;
+        }, false);
+      const onWall = (r, i) => edgesOf(r).some((e) => onEdge(e, i.x, i.y).d < 2e-3);
+      const inBox = (r, i) => {
+        const k = r.pts ? 2e-3 : 0;
+        return (
+          i.l === r.l &&
+          i.x >= r.x - k &&
+          i.x <= r.x + r.w + k &&
+          i.y >= r.y - k &&
+          i.y <= r.y + r.h + k
+        );
+      };
+      const inRoom = (r, i) => inBox(r, i) && (!r.pts || within(r.pts, i.x, i.y) || onWall(r, i));
+      const strictlyIn = (r, i) =>
+        inBox(r, i) &&
+        (r.pts
+          ? within(r.pts, i.x, i.y) && !onWall(r, i)
+          : i.x > r.x && i.x < r.x + r.w && i.y > r.y && i.y < r.y + r.h);
+      const side = (a, b, [x, y]) => (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
+      /** Deux murs se coupent vraiment, pas seulement par un bout. */
+      const crossed = (e, f) =>
+        side(e.a, e.b, f.a) * side(e.a, e.b, f.b) < -1e-6 &&
+        side(f.a, f.b, e.a) * side(f.a, f.b, e.b) < -1e-6;
+      /** Points juste à l'intérieur d'une pièce, un par mur. */
+      const probes = (r) =>
+        edgesOf(r).flatMap(({ a, len, u }) =>
+          [-0.02, 0.02]
+            .map((d) => ({
+              l: r.l,
+              x: a[0] + (u[0] * len) / 2 - u[1] * d,
+              y: a[1] + (u[1] * len) / 2 + u[0] * d,
+            }))
+            .filter((i) => strictlyIn(r, i)),
+        );
       const overlap = (a, b) =>
         a.l === b.l &&
         Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) &&
-        Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y);
-      const area = (r) => r.w * r.h;
+        Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y) &&
+        (!(a.pts || b.pts) ||
+          edgesOf(a).some((e) => edgesOf(b).some((f) => crossed(e, f))) ||
+          probes(a).some((i) => strictlyIn(b, i)) ||
+          probes(b).some((i) => strictlyIn(a, i)));
+      /** Direction à travers un mur, pour un objet posé dessus. `a` : angle du mur en degrés, s'il est incliné. */
+      const across = (i) =>
+        i.a == null
+          ? i.v
+            ? [1, 0]
+            : [0, 1]
+          : [-Math.sin((i.a * Math.PI) / 180), Math.cos((i.a * Math.PI) / 180)];
+      /** Un contour utilisable : au moins 3 coins, des murs qui ne se croisent pas, une vraie surface. */
+      const isShape = (pts) => {
+        if (pts.length < 3 || Math.abs(signedArea(pts)) < 0.25) return false;
+        const walls = edgesOf({ pts });
+        return walls.every((e, i) => {
+          const next = (i + 1) % walls.length;
+          const turns = e.u[0] * walls[next].u[0] + e.u[1] * walls[next].u[1];
+          return (
+            e.len > 0.05 &&
+            turns > -0.999 &&
+            walls.every(
+              (f, j) =>
+                j === i || (!crossed(e, f) && (j === next || onEdge(f, e.b[0], e.b[1]).d > 0.02)),
+            )
+          );
+        });
+      };
+      /** Place et forme d'un contour. Un simple rectangle droit n'a pas besoin de `pts`. */
+      const shapeOf = (list) => {
+        const mm = (v) => Math.round(v * 1000) / 1000;
+        const pts = list.map((p) => p.map(mm));
+        const [xs, ys] = [pts.map((p) => p[0]), pts.map((p) => p[1])];
+        const [x, y] = [Math.min(...xs), Math.min(...ys)];
+        const box = { x, y, w: mm(Math.max(...xs) - x), h: mm(Math.max(...ys) - y) };
+        const plain =
+          pts.length === 4 && Math.abs(Math.abs(signedArea(pts)) - box.w * box.h) < 1e-6;
+        return { ...box, pts: plain ? undefined : pts };
+      };
+      // formes:fin
       // Mêmes règles que src/maison.js : la plus petite pièce passe devant la grande.
       const roomOf = (i) => {
-          const s = S.rooms.filter((q) => strict(q, i));
-          return (s.length ? s : S.rooms.filter((q) => inR(q, i))).reduce(
-            (a, q) => (a && !(overlap(a, q) && area(q) < area(a)) ? a : q),
+          const s = S.rooms.filter((q) => strictlyIn(q, i));
+          return (s.length ? s : S.rooms.filter((q) => inRoom(q, i))).reduce(
+            (a, q) => (a && !((s.length || overlap(a, q)) && areaOf(q) < areaOf(a)) ? a : q),
             undefined,
           );
         },
         its = (r, k) => S.items.filter((i) => i.k === k && roomOf(i) === r);
-      const sides = ({ l, v, x, y }) =>
-        [-0.3, 0.3].map((d) => roomOf({ l, x: v ? x + d : x, y: v ? y : y + d }));
+      const sides = (i) => {
+        const [nx, ny] = i.n ?? across(i);
+        return [-0.3, 0.3].map((d) => roomOf({ l: i.l, x: i.x + d * nx, y: i.y + d * ny }));
+      };
       const touch = (a, b) => {
         if (a === b || a.l !== b.l) return 0;
-        const [m, g] = area(a) <= area(b) ? [a, b] : [b, a];
+        const [m, g] = areaOf(a) <= areaOf(b) ? [a, b] : [b, a];
         let t = 0;
-        [
-          [1, m.x],
-          [1, m.x + m.w],
-          [0, m.y],
-          [0, m.y + m.h],
-        ].forEach(([v, c]) => {
-          const len = v ? m.h : m.w,
-            n = Math.ceil(len * 4);
+        edgesOf(m).forEach(({ a: from, len, u }) => {
+          const n = Math.ceil(len * 4);
           for (let k = 0; k < n; k++) {
             const p = ((k + 0.5) * len) / n,
-              z = sides({ l: m.l, v, x: v ? c : m.x + p, y: v ? m.y + p : c });
+              z = sides({
+                l: m.l,
+                x: from[0] + u[0] * p,
+                y: from[1] + u[1] * p,
+                n: m.pts ? [-u[1], u[0]] : [u[1], u[0]],
+              });
             if (z.includes(m) && z.includes(g)) t += len / n;
           }
         });
@@ -871,16 +982,49 @@
         return `<label class="f">Mène à<select id="${p}to" data-s="${p}to"><option value="">Automatique : ${auto ? esc(auto.name) : 'aucune pièce au même endroit'}</option>${L.map((q) => `<option value="${q.id}" ${q.id === i.to ? 'selected' : ''}>${esc(q.name)} (${esc(S.levels[q.l])})</option>`).join('')}</select></label><small>${!r ? "Pose l'escalier dans une pièce." : stairTo(i) ? `La chaleur passe entre ${esc(r.name)} et ${esc(stairTo(i).name)}.` : "Dessine la pièce de l'autre étage pour relier l'escalier."}</small>`;
       };
       // Pièces posées devant celle-ci, puis surface et plus grande partie restées visibles.
-      const front = (r) => S.rooms.filter((q) => q !== r && overlap(q, r) && area(q) < area(r));
+      const front = (r) => S.rooms.filter((q) => q !== r && overlap(q, r) && areaOf(q) < areaOf(r));
       const seen = (r) => {
-        if (!front(r).length) return area(r);
+        if (!front(r).length) return areaOf(r);
         let n = 0;
         for (let x = r.x + 0.125; x < r.x + r.w; x += 0.25)
           for (let y = r.y + 0.125; y < r.y + r.h; y += 0.25) n += roomOf({ l: r.l, x, y }) === r;
         return n / 16;
       };
-      const free = (r) =>
-        front(r).reduce((f, q) => {
+      // Pièce de forme libre : le plus grand carré autour du point le plus loin des murs.
+      const spots = new Map();
+      const roomy = (r, others) => {
+        const key = JSON.stringify([r, ...others].map(outline));
+        if (spots.has(key)) return spots.get(key);
+        if (spots.size > 200) spots.clear();
+        const walls = [r, ...others].flatMap(edgesOf);
+        const all = [];
+        for (let x = r.x + 0.125; x < r.x + r.w; x += 0.25)
+          for (let y = r.y + 0.125; y < r.y + r.h; y += 0.25) {
+            const i = { l: r.l, x, y };
+            if (!strictlyIn(r, i) || others.some((q) => inRoom(q, i))) continue;
+            const d = Math.min(...walls.map((e) => onEdge(e, x, y).d));
+            all.push({ d, x, y });
+          }
+        // Presque aussi loin des murs : le plus au milieu.
+        const mid = ['x', 'y'].map((a) => all.reduce((t, o) => t + o[a], 0) / (all.length || 1)),
+          most = Math.max(...all.map((o) => o.d)) * 0.9,
+          off = (o) => Math.hypot(o.x - mid[0], o.y - mid[1]),
+          best = all
+            .filter((o) => o.d >= most)
+            .reduce((a, o) => (a && off(a) <= off(o) ? a : o), null) ?? {
+            d: 0,
+            x: r.x + r.w / 2,
+            y: r.y + r.h / 2,
+          };
+        const k = Math.max(0.25, best.d);
+        const box = { l: r.l, x: best.x - k, y: best.y - k, w: 2 * k, h: 2 * k };
+        spots.set(key, box);
+        return box;
+      };
+      const free = (r) => {
+        const others = front(r);
+        if (r.pts || others.some((q) => q.pts)) return roomy(r, others);
+        return others.reduce((f, q) => {
           if (!overlap(f, q)) return f;
           const R = f.x + f.w,
             B = f.y + f.h;
@@ -892,9 +1036,10 @@
               { ...f, y: q.y + q.h, h: B - q.y - q.h },
             ]
               .filter((o) => o.w > 0 && o.h > 0)
-              .reduce((a, o) => (a && area(a) >= area(o) ? a : o), null) || f
+              .reduce((a, o) => (a && areaOf(a) >= areaOf(o) ? a : o), null) || f
           );
         }, r);
+      };
       const temp = (r) => D.live?.temps?.[r.id] ?? { t: null },
         dec = (i) => D.live?.decision.heaters.find((h) => h.ids.includes(i.id));
       const devName = (list, ref) => D.choices[list].find((c) => c.value === ref)?.label;
@@ -908,6 +1053,82 @@
           m = (p, q, f) => p.map((v, i) => Math.round(v + (q[i] - v) * f));
         return `rgb(${k < 0.5 ? m(a, b, k * 2) : m(b, c, k * 2 - 1)})`;
       };
+      // Poignées de la pièce choisie. Sur un petit écran, le plan est réduit : elles sont dessinées plus grandes.
+      const unit = () => (GW * U) / Math.max(200, $('#plan')?.clientWidth || 600);
+      const ring = (pts) => edgesOf({ pts });
+      const shaping = (r) => !r.lock && Boolean(r.pts || V.shape === r.id);
+      const handles = (r) => {
+        if (!r || r.lock) return [];
+        const p = outline(r);
+        if (!shaping(r)) return p.map(([x, y], n) => ({ m: 'size', n, x, y }));
+        const R = Math.max(13, 9 * unit()) / U,
+          walls = ring(p),
+          turn = signedArea(p) > 0 ? 1 : -1,
+          // Le rond bleu sort du plus long mur qui a de la place.
+          away = walls
+            .map((e, n) => ({
+              m: 'spin',
+              n,
+              len: e.len,
+              from: [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2],
+              x: (e.a[0] + e.b[0]) / 2 + e.u[1] * turn * R * 3,
+              y: (e.a[1] + e.b[1]) / 2 - e.u[0] * turn * R * 3,
+            }))
+            .filter((h) => h.x > R && h.y > R && h.x < GW - R && h.y < GH - R)
+            .sort((a, b) => b.len - a.len);
+        return [
+          ...away.slice(0, 1),
+          ...walls
+            .map((e, n) => ({
+              m: 'edge',
+              n,
+              x: (e.a[0] + e.b[0]) / 2,
+              y: (e.a[1] + e.b[1]) / 2,
+              len: e.len,
+              deg: (Math.atan2(e.u[1], e.u[0]) * 180) / Math.PI,
+            }))
+            .filter((h) => h.len > 4.2 * R),
+          ...p.map(([x, y], n) => ({ m: 'pt', n, x, y })),
+        ];
+      };
+      const tagSvg = (x, y, text) => {
+        const k = Math.max(1, unit() * 0.75),
+          w = (text.length * 12 + 24) * k,
+          X = Math.max(w / 2, Math.min(GW * U - w / 2, x * U)),
+          Y = Math.max(20 * k, y * U);
+        return `<g pointer-events="none"><rect x="${X - w / 2}" y="${Y - 18 * k}" width="${w}" height="${36 * k}" rx="${18 * k}" fill="#08252c" stroke="#7fe3ff" stroke-width="2.5"/><text x="${X}" y="${Y + 7 * k}" text-anchor="middle" fill="#7fe3ff" font-size="${20 * k}" font-weight="700">${text}</text></g>`;
+      };
+      const gripSvg = (r) => {
+        const R = Math.max(13, 9 * unit()),
+          Q = Math.max(18, 9 * unit());
+        return handles(r)
+          .map((h) => {
+            const x = h.x * U,
+              y = h.y * U,
+              at = `data-h="${h.m}:${h.n}"`;
+            if (h.m === 'size')
+              return `<rect ${at} x="${x - Q}" y="${y - Q}" width="${2 * Q}" height="${2 * Q}" rx="5" fill="var(--hot)" stroke="#fff" stroke-width="3"/>`;
+            if (h.m === 'edge')
+              return `<rect ${at} x="${x - R * 1.3}" y="${y - R * 0.6}" width="${R * 2.6}" height="${R * 1.2}" rx="${R * 0.6}" fill="#fff" stroke="#c63d0a" stroke-width="3" transform="rotate(${h.deg} ${x} ${y})"/>`;
+            if (h.m === 'spin')
+              return `<path d="M${h.from[0] * U} ${h.from[1] * U}L${x} ${y}" stroke="#12a5c9" stroke-width="4"/><circle ${at} cx="${x}" cy="${y}" r="${R * 1.1}" fill="#12a5c9" stroke="#fff" stroke-width="3"/>`;
+            return `<circle ${at} cx="${x}" cy="${y}" r="${R}" fill="${V.pt === h.n ? '#fff' : 'var(--hot)'}" stroke="${V.pt === h.n ? 'var(--hot)' : '#fff'}" stroke-width="${V.pt === h.n ? 6 : 3}"/>`;
+          })
+          .join('');
+      };
+      /** Contour en cours de tracé, avec ses points numérotés. */
+      const lineSvg = () => {
+        const p = V.line ?? [];
+        if (V.tool !== 'trace' || !p.length) return '';
+        const R = Math.max(13, 9 * unit());
+        return `<g pointer-events="none"><path d="M${p.map(([x, y]) => `${x * U} ${y * U}`).join('L')}" fill="none" stroke="var(--hot)" stroke-width="7" stroke-linejoin="round"/>${p.length > 2 ? `<path d="M${p.at(-1)[0] * U} ${p.at(-1)[1] * U}L${p[0][0] * U} ${p[0][1] * U}" stroke="var(--hot)" stroke-width="3" stroke-dasharray="9 8"/>` : ''}${p.map(([x, y], n) => `<circle cx="${x * U}" cy="${y * U}" r="${n ? R : R * 1.3}" fill="var(--hot)" stroke="#fff" stroke-width="3"/><text x="${x * U}" y="${y * U + R * 0.42}" text-anchor="middle" font-size="${R * 1.25}" font-weight="700" fill="#10262c">${n + 1}</text>`).join('')}</g>`;
+      };
+      const turned = (i, x, y) =>
+        i.a != null ? `rotate(${i.a} ${x} ${y})` : i.v ? `rotate(90 ${x} ${y})` : '';
+      const poly = (r) =>
+        outline(r)
+          .map(([x, y]) => `${x * U},${y * U}`)
+          .join(' ');
       const planSvg = () => {
         const l = V.level;
         let s = '';
@@ -916,7 +1137,7 @@
         let grip = '';
         const order = S.rooms
           .map((r, k) => [r, k])
-          .sort((a, b) => area(b[0]) - area(a[0]) || b[1] - a[1]);
+          .sort((a, b) => areaOf(b[0]) - areaOf(a[0]) || b[1] - a[1]);
         order.forEach(([r, k]) => {
           if (r.l !== l) return;
           const e = temp(r),
@@ -925,9 +1146,8 @@
             w = f.w * U,
             cx = (f.x + f.w / 2) * U,
             cy = (f.y + f.h / 2) * U;
-          s += `<g data-r="${k}"><rect x="${r.x * U}" y="${r.y * U}" width="${r.w * U}" height="${r.h * U}" fill="${col(e.t)}" stroke="var(--ink)" stroke-width="${q ? 9 : 6}"/><text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="${w < 150 ? 17 : 22}" font-weight="600">${esc(r.name)}</text><text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="#fff" font-size="20">${e.t == null ? '?' : (e.estimated ? '≈ ' : '') + n1(e.t) + ' °C'}</text>${D.live?.windows?.[r.id] ? `<text x="${cx}" y="${cy + 44}" text-anchor="middle" fill="#ffd9a8" font-size="16" font-weight="600">${D.live.windows[r.id].by === 'chute' ? 'Fenêtre ouverte ?' : 'Fenêtre ouverte'}</text>` : ''}</g>`;
-          if (q)
-            grip = `<rect data-size="${k}" x="${(r.x + r.w) * U - 18}" y="${(r.y + r.h) * U - 18}" width="36" height="36" rx="5" fill="var(--hot)" stroke="#fff" stroke-width="3"/>`;
+          s += `<g data-r="${k}">${r.pts ? `<polygon points="${poly(r)}" stroke-linejoin="round"` : `<rect x="${r.x * U}" y="${r.y * U}" width="${r.w * U}" height="${r.h * U}"`} fill="${col(e.t)}" stroke="var(--ink)" stroke-width="${q ? 9 : 6}"/>${r.lock && (q || w > 120) ? `<g data-lock transform="translate(${cx} ${cy - 46})" fill="none" stroke="#fff" stroke-width="3"><path d="M-6 -1v-5a6 6 0 0 1 12 0v5"/><rect x="-9" y="-1" width="18" height="13" rx="3" fill="#fff"/></g>` : ''}<text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="#fff" font-size="${w < 150 ? 17 : 22}" font-weight="600">${esc(r.name)}</text><text x="${cx}" y="${cy + 22}" text-anchor="middle" fill="#fff" font-size="20">${e.t == null ? '?' : (e.estimated ? '≈ ' : '') + n1(e.t) + ' °C'}</text>${D.live?.windows?.[r.id] ? `<text x="${cx}" y="${cy + 44}" text-anchor="middle" fill="#ffd9a8" font-size="16" font-weight="600">${D.live.windows[r.id].by === 'chute' ? 'Fenêtre ouverte ?' : 'Fenêtre ouverte'}</text>` : ''}</g>`;
+          if (q) grip = gripSvg(r);
         });
         // L'étage du dessous, en transparence, pour aligner les murs et l'escalier.
         if (l && V.ghost !== false) {
@@ -936,7 +1156,7 @@
           S.rooms
             .filter((r) => r.l === l - 1)
             .forEach((r) => {
-              s += `<rect x="${r.x * U}" y="${r.y * U}" width="${r.w * U}" height="${r.h * U}" fill="#7fe3ff" fill-opacity=".08"/><text x="${free(r).x * U + 8}" y="${free(r).y * U + 18}" fill="#7fe3ff" stroke="none" font-size="15">${esc(r.name)}</text>`;
+              s += `<polygon points="${poly(r)}" fill="#7fe3ff" fill-opacity=".08"/><text x="${free(r).x * U + 8}" y="${free(r).y * U + 18}" fill="#7fe3ff" stroke="none" font-size="15">${esc(r.name)}</text>`;
             });
           S.items
             .filter((i) => i.l === l - 1 && i.k === 'stairs')
@@ -952,7 +1172,7 @@
           const x = i.x * U,
             y = i.y * U,
             q = V.sel?.t === 'i' && V.sel.i === k,
-            rot = i.v ? `rotate(90 ${x} ${y})` : '',
+            rot = turned(i, x, y),
             on = i.k === 'heater' && dec(i)?.real;
           let g = '';
           if (i.k === 'door' && i.dev && opening(i)?.ok)
@@ -980,11 +1200,13 @@
             g = `<g transform="${rot}"><rect x="${x - 26}" y="${y - 10}" width="52" height="20" rx="4" fill="${on ? '#ffd9a8' : '#fff'}" stroke="#12414b" stroke-width="2"/><path d="M${x - 16} ${y - 6}v12m8-12v12m8-12v12m8-12v12m8-12v12" stroke="${on ? '#c63d0a' : '#12414b'}" stroke-width="3"/></g>`;
           s += `<g data-i="${k}"><rect x="${x - 24}" y="${y - 24}" width="48" height="48" fill="transparent" ${q ? 'stroke="var(--hot)" stroke-width="3" stroke-dasharray="6 4"' : ''}/>${g}</g>`;
         });
-        return s + grip;
+        if (V.tool === 'trace') grip = '';
+        return s + grip + lineSvg() + (drag?.tag ? tagSvg(...drag.tag) : '');
       };
       const TOOLS = [
           ['select', 'Déplacer'],
           ['room', 'Pièce'],
+          ['trace', 'Tracer'],
           ['door', 'Porte'],
           ['open', 'Ouverture'],
           ['window', 'Fenêtre'],
@@ -1000,6 +1222,19 @@
           sensor: 'Capteur de température',
           heater: 'Chauffage',
         };
+      const anyAngle = () => btn('angle', "N'importe quel angle", Boolean(V.any));
+      const traceBar = () => {
+        if (V.tool !== 'trace') return '';
+        const n = V.line?.length ?? 0,
+          r = S.rooms.find((q) => q.id === V.redo);
+        return `<div class="st t" id="trace"><b>${r ? `Nouveau contour : ${esc(r.name)}` : 'Nouvelle pièce'}</b><span>${n < 3 ? 'Touche chaque coin de la pièce, un par un.' : 'Touche le point 1 pour fermer la pièce.'}</span>${V.hint ? `<span class="err" role="alert">${esc(V.hint)}</span>` : ''}<div class="row">${n > 2 ? btn('close', 'Fermer la pièce', null, 'hot') : ''}${n ? btn('back', 'Retirer le dernier point') : ''}${anyAngle()}${btn('tool:select', 'Abandonner')}</div></div>`;
+      };
+      const shapeBar = (r) => {
+        if (r.lock)
+          return '<small>Verrouillée : sa place et sa forme ne changent plus. Ses réglages restent modifiables.</small>';
+        const on = shaping(r);
+        return `<div class="st t">${V.hint ? `<span class="err" role="alert">${esc(V.hint)}</span>` : ''}${on ? `<span>${V.addc ? "Touche un mur à l'endroit du nouveau coin, puis tire-le." : 'Ronds orange : les coins. Barres blanches : les murs. Rond bleu : tourner la pièce.'}</span>` : ''}<div class="row">${r.pts ? '' : btn('shape', 'Changer la forme', on)}${on ? btn('addc', 'Ajouter un coin', Boolean(V.addc)) : ''}${on && V.pt != null && outline(r).length > 3 ? btn('rmc', 'Retirer ce coin') : ''}${on ? anyAngle() : ''}${btn('redo', 'Retracer cette pièce')}${r.pts ? btn('square', 'Revenir à un rectangle') : ''}</div><small>La pièce garde son nom, ses appareils, ses réglages et ce qu'elle a appris.</small></div>`;
+      };
       // Boutons au travail : grisés avec leur texte du moment, même si l'écran se redessine.
       const working = {};
       /** Semaine type : toute la maison, ou une seule personne, chacune avec sa couleur. */
@@ -1272,14 +1507,14 @@
                 };
               })
               .filter((o) => o.k);
-          return `<h3>${esc(r.name)}</h3><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${n1(r.w)} × ${n1(r.h)} m, soit ${n1(seen(r))} m²${
+          return `<div class="row"><h3>${esc(r.name)}</h3>${chk(p + 'lock', 'Verrouiller')}</div><label class="f">Nom<input id="${p}name" data-s="${p}name" value="${esc(r.name)}" maxlength="24"></label><small>${r.pts ? `${r.pts.length} coins` : `${n1(r.w)} × ${n1(r.h)} m`}, soit ${n1(seen(r))} m²${
             front(r).length
               ? ', sans ' +
                 front(r)
                   .map((q) => esc(q.name))
                   .join(' ni ')
               : ''
-          }</small>${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
+          }</small>${shapeBar(r)}${kind(r, x.i)}<div class="st t"><b>Activités</b>${activities(r, x.i)}</div>
  <div class="st t"><b>Température</b>${
    e.t == null
      ? '<span>Inconnue : aucun capteur valide dans la pièce ou à côté</span>'
@@ -1296,7 +1531,7 @@
  }${damp(r)}</div>
  <div class="st t"><b>VMC</b>${chk(p + 'vmc', 'Bouche de VMC dans cette pièce')}<small>Elle emporte un peu de chaleur. Compté quand la température de la pièce est estimée.</small></div>
  ${D.live?.decision?.rooms?.[r.id] && its(r, 'heater').length ? `<div class="st t"><b>Mode de la pièce</b><span>${D.live.decision.rooms[r.id].mode} : ${esc(D.live.decision.rooms[r.id].why)}</span></div>` : ''}${D.live?.windows?.[r.id] ? `<div class="st t"><b>Fenêtre</b><span>${esc(D.live.windows[r.id].why)}. Chauffage en pause, hors-gel gardé.</span></div>` : ''}${its(r, 'heater').length ? `<div class="st t">${speed(r, x.i)}</div>` : ''}
- <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : o.s ? ` (${n1(o.s)} m² l'une sur l'autre)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${btn('del', 'Supprimer la pièce')}`;
+ <div class="st t"><b>Échanges de chaleur</b>${N.length ? N.map((o) => `<span>${esc(o.q.name)} : ${PASS[o.k]}${o.m ? ` (${n1(o.m)} m de mur commun)` : o.s ? ` (${n1(o.s)} m² l'une sur l'autre)` : ''}</span>`).join('') : '<span>Aucune pièce collée</span>'}</div>${r.lock ? '' : btn('del', 'Supprimer la pièce')}`;
         }
         if (x?.t === 'i' && S.items[x.i]) {
           const i = S.items[x.i],
@@ -1305,7 +1540,7 @@
             a = i.k === 'sensor' || i.k === 'heater';
           return `<h3>${KN[i.k]}</h3><p>${a ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces : il ne sera pas utilisé') : i.k === 'stairs' ? (r ? 'Dans la pièce ' + esc(r.name) : 'Hors des pièces') : 'À poser sur un mur'}</p>${i.k === 'stairs' ? stair(i, p) : ''}${i.k === 'window' || i.k === 'door' ? pane(i, p) : ''}${i.k === 'window' && !i.dev ? chk(p + 'shut', "Cette fenêtre ne s'ouvre jamais") : ''}${a ? `<label class="f">Appareil Gladys${pick(p + 'dev', i.k, 'Appareil Gladys')}</label>` : ''}${i.k === 'heater' ? pwr(i, p) + rearm(i, p) + halt(i.id, i.dev) : ''}${i.k === 'sensor' ? '' : btn('turn', 'Tourner')}${btn('del', 'Supprimer')}`;
         }
-        return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire le carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce, choisis « Pièce » puis trace un rectangle.</p>';
+        return '<h3>Rien de sélectionné</h3><p>Touche une pièce, un capteur ou un chauffage pour voir ses réglages. Tire un carré orange pour agrandir une pièce.</p><p>Pour ajouter une pièce : « Pièce », puis trace un rectangle. Ou « Tracer », puis touche chaque coin : toutes les formes sont possibles.</p>';
       };
       const ACTS = {
         sleep: ['Dormir', 'pendant ton horaire de nuit'],
@@ -1983,7 +2218,7 @@
         },
         maison:
           () => `${D.linked ? '' : link()}<div class="st"><h2>Dessine ta maison</h2><div class="sub">${S.levels.map((l, i) => btn('lv:' + i, esc(l), V.level === i)).join('')}${btn('addlv', 'Ajouter un niveau')}</div><div class="row"><label class="f">Nom du niveau<input id="levels.${V.level}" data-s="levels.${V.level}" value="${esc(S.levels[V.level])}" maxlength="40"></label>${S.levels.length > 1 && !S.rooms.some((r) => r.l === V.level) ? btn('dellv', 'Supprimer ce niveau') : ''}</div><div class="sub" role="group" aria-label="Outils">${TOOLS.map((t) => btn('tool:' + t[0], t[1], V.tool === t[0])).join('')}${btn('undo', 'Annuler')}${V.level ? btn('ghost', `Voir en dessous : ${esc(S.levels[V.level - 1])}`, V.ghost !== false) : ''}</div></div>
-<div class="two"><div class="st t"><svg id="plan" class="${V.tool}" viewBox="0 0 ${GW * U} ${GH * U}" tabindex="0" role="application" aria-label="Plan de la maison">${planSvg()}</svg><small>1 grand carreau = 1 m. Bleu : frais, orange : chaud. ≈ : température estimée.</small></div><div class="side st" id="info">${info()}</div></div>`,
+<div class="two"><div class="st t"><svg id="plan" class="${V.tool}" viewBox="0 0 ${GW * U} ${GH * U}" tabindex="0" role="application" aria-label="Plan de la maison">${planSvg()}</svg>${traceBar()}<small>1 grand carreau = 1 m. Bleu : frais, orange : chaud. ≈ : température estimée.</small></div><div class="side st" id="info">${info()}</div></div>`,
         appareils:
           () => `<div class="st"><h2>Choisis les appareils de chaque pièce</h2><p>Seuls les appareils choisis ici sont utilisés. La mesure de puissance est reliée automatiquement quand elle vient du même contacteur.</p></div>${
             S.rooms.length
@@ -2848,6 +3083,12 @@
         refreshView();
       };
       const quiet = new Set([
+        'angle',
+        'shape',
+        'addc',
+        'redo',
+        'back',
+        'close',
         'habwho',
         'slot',
         'log',
@@ -2994,9 +3235,45 @@
         },
         lv: (v) => {
           V.level = +v;
-          V.sel = null;
+          V.sel = V.line = V.redo = V.hint = null;
+          if (V.tool === 'trace') V.tool = 'select';
         },
-        tool: (v) => (V.tool = v),
+        tool: (v) => {
+          V.tool = v;
+          V.line = V.redo = V.hint = null;
+        },
+        angle: () => (V.any = !V.any),
+        shape: () => {
+          const r = S.rooms[V.sel.i];
+          V.shape = V.shape === r.id ? null : r.id;
+          V.pt = V.addc = V.hint = null;
+        },
+        addc: () => (V.addc = !V.addc),
+        rmc: () => {
+          const r = S.rooms[V.sel.i],
+            pts = outline(r).filter((_, n) => n !== V.pt);
+          if (!isShape(pts)) return (V.hint = 'Sans ce coin, les murs se croiseraient.');
+          mark();
+          reshape(r, pts);
+          V.pt = V.hint = null;
+        },
+        square: () => {
+          mark();
+          reshape(S.rooms[V.sel.i], outline({ ...S.rooms[V.sel.i], pts: null }));
+          V.pt = V.hint = null;
+        },
+        redo: () => {
+          V.redo = S.rooms[V.sel.i].id;
+          V.tool = 'trace';
+          V.line = [];
+          V.hint = null;
+          $('#plan')?.scrollIntoView({ block: 'center' });
+        },
+        back: () => {
+          V.line.pop();
+          V.hint = null;
+        },
+        close: () => closeLine(),
         habit: (v) => (S.habit = v),
         habwho: (v) => (V.who = v),
         slot: (v) => (V.slot = v),
@@ -3021,6 +3298,8 @@
           undo = [];
         },
         undo: () => {
+          if (V.line?.length) return V.line.pop();
+          V.pt = V.hint = null;
           const u = undo.pop();
           if (u) {
             [S.rooms, S.items] = JSON.parse(u);
@@ -3028,7 +3307,7 @@
           }
         },
         del: () => {
-          if (!V.sel) return;
+          if (!V.sel || (V.sel.t === 'r' && S.rooms[V.sel.i].lock)) return;
           mark();
           (V.sel.t === 'r' ? S.rooms : S.items).splice(V.sel.i, 1);
           V.sel = null;
@@ -3036,7 +3315,9 @@
         turn: () => {
           mark();
           const i = S.items[V.sel.i];
-          i.v = i.v ? 0 : 1;
+          // Sur un mur incliné, la porte s'ouvre de l'autre côté ; le chauffage fait un quart de tour.
+          if (i.a != null) i.a = (i.a + (i.k === 'heater' ? 90 : 180)) % 360;
+          else i.v = i.v ? 0 : 1;
         },
         rmi: (v) => {
           mark();
@@ -3598,34 +3879,370 @@
         const b = $('#plan').getBoundingClientRect();
         return [((e.clientX - b.left) / b.width) * GW, ((e.clientY - b.top) / b.height) * GH];
       };
+      const fine = (v) => Math.round(v * 1000) / 1000;
+      /** Oriente un objet le long d'un mur. Droit : `v`. Incliné : `a`, l'angle en degrés. */
+      const face = (i, u) => {
+        const old = across(i);
+        delete i.a;
+        if (Math.abs(u[0]) < 1e-3 || Math.abs(u[1]) < 1e-3) i.v = Math.abs(u[1]) > 0.5 ? 1 : 0;
+        else {
+          // Le côté où la porte s'ouvre ne change pas.
+          const k = -u[1] * old[0] + u[0] * old[1] < 0 ? -1 : 1;
+          i.v = 0;
+          i.a = Math.round(((Math.atan2(u[1] * k, u[0] * k) * 180) / Math.PI + 360) * 10) / 10;
+          i.a %= 360;
+        }
+      };
       const wall = (i) => {
         let best;
         S.rooms
           .filter((r) => r.l === i.l)
           .forEach((r) =>
-            [
-              [r.x, 1],
-              [r.x + r.w, 1],
-              [r.y, 0],
-              [r.y + r.h, 0],
-            ].forEach(([c, v]) => {
-              const inside = v ? i.y >= r.y && i.y <= r.y + r.h : i.x >= r.x && i.x <= r.x + r.w,
-                d = Math.abs((v ? i.x : i.y) - c);
-              if (inside && d < 0.8 && (!best || d < best.d)) best = { d, v, c };
+            edgesOf(r).forEach((e) => {
+              const at = onEdge(e, i.x, i.y);
+              if (at.d < 0.8 && (!best || at.d < best.d - 1e-9)) best = { ...at, u: e.u };
             }),
           );
-        if (best) {
-          i.v = best.v;
-          i[best.v ? 'x' : 'y'] = best.c;
-        }
+        if (!best) return;
+        face(i, best.u);
+        i.x = fine(best.x);
+        i.y = fine(best.y);
       };
       // Un chauffage posé près d'un mur se met dans le sens du mur, sans s'y coller.
       const along = (i) => {
         const r = roomOf(i);
         if (!r) return;
-        const side = Math.min(i.x - r.x, r.x + r.w - i.x),
-          top = Math.min(i.y - r.y, r.y + r.h - i.y);
-        if (Math.min(side, top) <= 0.75) i.v = side < top ? 1 : 0;
+        const near = edgesOf(r)
+          .map((e) => ({ ...onEdge(e, i.x, i.y), u: e.u }))
+          .reduce((a, b) => (b.d < a.d ? b : a));
+        if (near.d <= 0.75) face(i, near.u);
+      };
+      const shift = (r, dx, dy) => {
+        if (r.pts) r.pts = r.pts.map(([x, y]) => [fine(x + dx), fine(y + dy)]);
+      };
+      const reshape = (r, pts) => {
+        Object.assign(r, shapeOf(pts));
+        if (!r.pts) delete r.pts;
+      };
+      const isAt = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
+      const neighboursOf = (r) => S.rooms.filter((q) => q !== r && q.l === V.level);
+      /**
+       * Où va un coin : sur un coin ou un mur d'une autre pièce s'il en est tout près, sinon là où ses murs
+       * partent à angle droit ou à 45° de `ends`, sinon sur la grille.
+       */
+      const aim = (r, ends, x, y) => {
+        const near = neighboursOf(r),
+          reach = Math.max(0.3, (10 * unit()) / U),
+          put = (p) => [clamp(fine(p[0]), 0, GW), clamp(fine(p[1]), 0, GH)],
+          closest = (list, max) =>
+            list
+              .map((p) => ({ p, d: Math.hypot(p[0] - x, p[1] - y) }))
+              .filter((o) => o.d < max)
+              .sort((a, b) => a.d - b.d)[0]?.p,
+          corner = closest(near.flatMap(outline), reach);
+        if (corner) return put(corner);
+        const grid = V.any
+          ? [Math.round(x * 20) / 20, Math.round(y * 20) / 20]
+          : [snap(x), snap(y)];
+        const on = closest(
+          near
+            .flatMap(edgesOf)
+            .map((e) => onEdge(e, ...grid))
+            .filter((o) => o.d < 0.2)
+            .map((o) => [o.x, o.y]),
+          reach,
+        );
+        if (on) return put(on);
+        if (V.any) return put(grid);
+        const rays = ends.map((p) =>
+          [0, 1, 2, 3].map((k) => ({
+            a: p,
+            u: [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)],
+          })),
+        );
+        // Un seul bout : un point de la grille le long d'une de ses directions.
+        const spots = (rays[1] ?? []).flatMap((f) =>
+          rays[0].flatMap((e) => {
+            const c = e.u[0] * f.u[1] - e.u[1] * f.u[0];
+            if (Math.abs(c) < 0.1) return [];
+            const t = ((f.a[0] - e.a[0]) * f.u[1] - (f.a[1] - e.a[1]) * f.u[0]) / c;
+            return [[e.a[0] + e.u[0] * t, e.a[1] + e.u[1] * t]];
+          }),
+        );
+        (rays[0] ?? []).forEach(({ a, u }) => {
+          const step = 0.25 / Math.max(Math.abs(u[0]), Math.abs(u[1])),
+            t = Math.round(((x - a[0]) * u[0] + (y - a[1]) * u[1]) / step) * step;
+          spots.push([a[0] + u[0] * t, a[1] + u[1] * t]);
+        });
+        return put(closest(spots, 0.3) ?? grid);
+      };
+      /** Angle entre un mur et l'horizontale, de 0 à 90°. */
+      const slope = (a, b) => {
+        const d = Math.abs((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI);
+        return Math.round(d > 90 ? 180 - d : d) + '°';
+      };
+      /** Poignée touchée, ou la plus proche du doigt. Rend le déplacement qui commence. */
+      const grabbed = (e, x, y) => {
+        const i = V.sel?.t === 'r' ? V.sel.i : -1,
+          r = S.rooms[i];
+        if (!r || r.lock || r.l !== V.level) return null;
+        const snapshot = JSON.stringify([S.rooms, S.items]);
+        let [m, n] = e.target.closest('[data-h]')?.dataset.h.split(':') ?? [];
+        if (V.addc) {
+          // Un coin de plus : sur le mur touché, puis il suit le doigt.
+          const hit = ring(outline(r))
+            .map((w, k) => ({ ...onEdge(w, x, y), k, w }))
+            .reduce((a, b) => (b.d < a.d ? b : a));
+          const t = clamp(snap(hit.t), 0.25, hit.w.len - 0.25);
+          if (hit.d > Math.max(0.5, (24 * unit()) / U) || hit.w.len < 0.6) return null;
+          const pts = outline(r).map((p) => [...p]);
+          pts.splice(hit.k + 1, 0, [hit.w.a[0] + hit.w.u[0] * t, hit.w.a[1] + hit.w.u[1] * t]);
+          const on = holding(r);
+          on.forEach((o) => (o.n += o.n > hit.k ? 1 : 0));
+          reshape(r, pts);
+          V.addc = null;
+          V.pt = hit.k + 1;
+          return begin(r, i, { m: 'pt', n: hit.k + 1, x, y, on, snapshot });
+        }
+        if (!m && e.pointerType === 'touch' && !e.target.closest('[data-i]')) {
+          const most = Math.min((18 * unit()) / U, Math.min(r.w, r.h) / 3);
+          const h = handles(r)
+            .map((h) => ({ ...h, d: Math.hypot(h.x - x, h.y - y) }))
+            .sort((a, b) => a.d - b.d)[0];
+          if (h?.d < most) [m, n] = [h.m, h.n];
+        }
+        if (!m) return null;
+        V.pt = m === 'pt' ? +n : null;
+        return begin(r, i, { m, n: +n, x, y, on: holding(r), snapshot });
+      };
+      const copy = (o) => JSON.parse(JSON.stringify(o));
+      /** Portes et fenêtres des murs extérieurs d'une pièce : elles suivent leur mur. */
+      const holding = (r) =>
+        S.items
+          .filter((i) => isW(i) && i.l === r.l)
+          .flatMap((i) => {
+            const pair = sides(i);
+            if (!pair.includes(r) || pair.some((q) => q && q !== r)) return [];
+            const hit = ring(outline(r))
+              .map((w, n) => ({ ...onEdge(w, i.x, i.y), n }))
+              .reduce((a, b) => (b.d < a.d ? b : a));
+            return hit.d < 0.1 ? [{ i, n: hit.n, was: copy(i) }] : [];
+          });
+      const begin = (r, i, more) => ({
+        ...more,
+        i,
+        from: outline(r).map((p) => [...p]),
+        had: S.items.filter((q) => !isW(q) && roomOf(q) === r),
+        was: S.items.filter((q) => !isW(q) && roomOf(q) === r).map(copy),
+      });
+      const pull = (x, y) => {
+        if (drag.m === 'line') {
+          if (drag.shut) return;
+          V.line.splice(-1, 1, aim(redone(), ends(V.line.slice(0, -1)), x, y));
+          const [a, b] = V.line.slice(-2);
+          drag.tag = b && !isAt(a, b, 0.1) ? [b[0], b[1] - 0.9, slope(a, b)] : null;
+          return;
+        }
+        const r = S.rooms[drag.i],
+          { from, n } = drag,
+          last = from.length;
+        let pts = from.map((p) => [...p]),
+          moved = (k) => k,
+          tag = null;
+        if (drag.m === 'size') {
+          // Coins dans l'ordre : haut gauche, haut droit, bas droit, bas gauche. Le coin opposé ne bouge pas.
+          const [ox, oy] = from[(n + 2) % 4],
+            right = n === 1 || n === 2,
+            low = n > 1,
+            X = right ? ox + clamp(snap(x - ox), 1, GW - ox) : clamp(snap(x), 0, ox - 1),
+            Y = low ? oy + clamp(snap(y - oy), 1, GH - oy) : clamp(snap(y), 0, oy - 1);
+          pts = outline({
+            x: Math.min(ox, X),
+            y: Math.min(oy, Y),
+            w: Math.abs(X - ox),
+            h: Math.abs(Y - oy),
+          });
+        }
+        if (drag.m === 'pt') {
+          const [a, b] = [from[(n + last - 1) % last], from[(n + 1) % last]];
+          pts[n] = aim(r, [a, b], x, y);
+          tag = [pts[n][0], pts[n][1] - 0.9, `${slope(a, pts[n])} · ${slope(pts[n], b)}`];
+        }
+        if (drag.m === 'edge') {
+          const walls = ring(from),
+            e = walls[n],
+            [before, after] = [walls[(n + last - 1) % last], walls[(n + 1) % last]],
+            N = [-e.u[1], e.u[0]],
+            dot = (p) => p[0] * N[0] + p[1] * N[1],
+            straight = Math.abs(e.u[0] * e.u[1]) < 1e-3,
+            s0 = (x - drag.x) * N[0] + (y - drag.y) * N[1];
+          let s = straight ? snap(dot(e.a) + s0) - dot(e.a) : snap(s0);
+          const line = neighboursOf(r)
+            .flatMap(edgesOf)
+            .filter((f) => Math.abs(f.u[0] * e.u[1] - f.u[1] * e.u[0]) < 0.02)
+            .map((f) => dot(f.a) - dot(e.a) - s)
+            .filter((d) => Math.abs(d) < 0.2)
+            .sort((a, b) => Math.abs(a) - Math.abs(b))[0];
+          s += line ?? 0;
+          // Les murs d'à côté s'allongent. Dans le même alignement, ils restent et un nouveau mur les relie.
+          const meet = (p, w) => {
+            const c = w.u[0] * N[0] + w.u[1] * N[1];
+            return Math.abs(c) < 0.05 ? null : [p[0] + (w.u[0] * s) / c, p[1] + (w.u[1] * s) / c];
+          };
+          const slid = (p) => [p[0] + N[0] * s, p[1] + N[1] * s],
+            A = meet(e.a, before),
+            B = meet(e.b, after);
+          pts[n] = A ?? slid(e.a);
+          pts[(n + 1) % last] = B ?? slid(e.b);
+          if (!B && s) {
+            if (n + 1 < last) pts.splice(n + 2, 0, [...e.b]);
+            else pts = [[...e.b], ...pts.slice(1), pts[0]];
+          }
+          if (!A && s) pts.splice(n, 0, [...e.a]);
+          moved = (k) => k + (!A && s && k >= n ? 1 : 0) + (!B && s && k > n ? 1 : 0);
+        }
+        let spun = 0;
+        if (drag.m === 'spin') {
+          const c = middle(from),
+            dir = (p) => (Math.atan2(p[1] - c[1], p[0] - c[0]) * 180) / Math.PI,
+            e = ring(from)[n],
+            base = (Math.atan2(e.u[1], e.u[0]) * 180) / Math.PI,
+            step = V.any ? 1 : 15;
+          spun = Math.round((base + dir([x, y]) - dir([drag.x, drag.y])) / step) * step - base;
+          pts = from.map((p) => spin(p, c, spun));
+          const w = ring(pts)[n];
+          tag = [x, y - 0.9, slope(w.a, w.b)];
+        }
+        pts = pts.map(([a, b]) => [fine(a), fine(b)]);
+        if (pts.some(([a, b]) => a < 0 || b < 0 || a > GW || b > GH) || !isShape(pts)) return;
+        drag.tag = tag;
+        reshape(r, pts);
+        const walls = ring(pts);
+        drag.on.forEach(({ i, n: k, was }) => {
+          const e = walls[moved(k)],
+            p = drag.m === 'spin' ? spin([was.x, was.y], middle(from), spun) : [was.x, was.y],
+            at = onEdge(e, ...p);
+          i.v = was.v;
+          if (was.a == null) delete i.a;
+          else i.a = was.a;
+          face(i, e.u);
+          i.x = fine(at.x);
+          i.y = fine(at.y);
+        });
+        if (drag.m === 'spin')
+          drag.had.forEach((i, k) => {
+            const was = drag.was[k];
+            [i.x, i.y] = spin([was.x, was.y], middle(from), spun).map(fine);
+            if (i.k !== 'heater') return;
+            const d = (((was.a ?? (was.v ? 90 : 0)) + spun) * Math.PI) / 180;
+            face(i, [Math.cos(d), Math.sin(d)]);
+          });
+      };
+      const middle = (pts) => {
+        const b = shapeOf(pts);
+        return [b.x + b.w / 2, b.y + b.h / 2];
+      };
+      const spin = ([x, y], [cx, cy], deg) => {
+        const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+        return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c];
+      };
+      /** Une pièce déplacée s'accroche au coin d'une voisine quand l'une des deux a une forme libre. */
+      const dock = (r, x, y) => {
+        const near = neighboursOf(r).filter((q) => r.pts || q.pts);
+        let best = { d: 0.3, x, y };
+        outline(r).forEach((p) =>
+          near.flatMap(outline).forEach((q) => {
+            const [dx, dy] = [q[0] - (p[0] - r.x + x), q[1] - (p[1] - r.y + y)],
+              d = Math.hypot(dx, dy),
+              to = { d, x: fine(x + dx), y: fine(y + dy) };
+            if (d < best.d && to.x >= 0 && to.y >= 0 && to.x + r.w <= GW && to.y + r.h <= GH)
+              best = to;
+          }),
+        );
+        return [best.x, best.y];
+      };
+      /** Capteurs, chauffages et escaliers de la pièce restés dehors : remis à l'intérieur, près du mur. */
+      const keepIn = (r, list, all = false) =>
+        list.forEach((i) => {
+          const now = roomOf(i);
+          if (now === r || (now && !all)) return;
+          const spots = edgesOf(r)
+            .map((e) => ({ ...onEdge(e, i.x, i.y), e }))
+            .sort((a, b) => a.d - b.d)
+            .flatMap(({ x, y, e }) =>
+              [-0.35, 0.35].map((d) => ({ l: r.l, x: x - e.u[1] * d, y: y + e.u[0] * d })),
+            );
+          const f = free(r),
+            to = spots.find((p) => strictlyIn(r, p) && roomOf(p) === r) ?? {
+              x: f.x + f.w / 2,
+              y: f.y + f.h / 2,
+            };
+          i.x = fine(to.x);
+          i.y = fine(to.y);
+          if (i.k === 'heater') along(i);
+        });
+      // Tracer : chaque appui pose un coin, que l'on peut ajuster avant de lâcher.
+      const redone = () => S.rooms.find((q) => q.id === V.redo);
+      const ends = (line) => (line.length > 1 ? [line.at(-1), line[0]] : line.slice());
+      const tracePoint = (x, y) => {
+        V.line ??= [];
+        if (V.line.length > 2 && isAt(V.line[0], [x, y], Math.max(0.4, (16 * unit()) / U))) {
+          // Fermée au relâchement, comme un bouton.
+          drag = { m: 'line', shut: true };
+          return;
+        }
+        if (V.line.length >= 24) return;
+        V.line.push(aim(redone(), ends(V.line), x, y));
+        drag = { m: 'line' };
+      };
+      const endPoint = () => {
+        const p = V.line,
+          k = p.length - 1;
+        if (k < 1) return;
+        const walls = ring(p).slice(0, k);
+        if (isAt(p[k], p[k - 1], 0.1)) p.pop();
+        else if (walls.slice(0, -1).some((w) => crossed(w, walls[k - 1]))) {
+          p.pop();
+          V.hint = 'Ce mur en croiserait un autre : choisis un autre endroit.';
+        }
+      };
+      const closeLine = () => {
+        const pts = V.line ?? [];
+        if (!isShape(pts)) {
+          V.hint = 'Les murs se croisent ou la pièce est trop petite. Retire un point.';
+          return;
+        }
+        mark();
+        let r = redone();
+        if (r) {
+          // Même pièce : seul son contour change. Ses appareils restent avec elle.
+          const on = holding(r),
+            had = S.items.filter((i) => !isW(i) && roomOf(i) === r);
+          reshape(r, pts);
+          on.forEach(({ i }) => {
+            const e = edgesOf(r)
+              .map((w) => ({ ...onEdge(w, i.x, i.y), u: w.u }))
+              .reduce((a, b) => (b.d < a.d ? b : a));
+            face(i, e.u);
+            i.x = fine(e.x);
+            i.y = fine(e.y);
+          });
+          keepIn(r, had, true);
+        } else {
+          r = {
+            id: uid('r'),
+            l: V.level,
+            name: 'Nouvelle pièce',
+            t: [19, 17, 17, 16, 7],
+            rk: S.rooms.length + 1,
+          };
+          reshape(r, pts);
+          S.rooms.push(r);
+        }
+        V.sel = { t: 'r', i: S.rooms.indexOf(r) };
+        V.tool = 'select';
+        V.line = V.redo = V.hint = V.pt = null;
+        save();
       };
       const isW = (i) => ['door', 'open', 'window'].includes(i.k),
         redraw = () => {
@@ -3635,6 +4252,12 @@
         const pl = e.target.closest('#plan');
         if (!pl) return;
         const [x, y] = pos(e);
+        V.hint = null;
+        if (V.tool === 'trace') {
+          tracePoint(x, y);
+          pl.setPointerCapture(e.pointerId);
+          return redraw();
+        }
         if (V.tool === 'room') {
           mark();
           S.rooms.push({
@@ -3649,7 +4272,7 @@
             rk: S.rooms.length + 1,
           });
           V.sel = { t: 'r', i: S.rooms.length - 1 };
-          drag = { m: 'size', i: V.sel.i, add: 1 };
+          drag = { m: 'size', n: 2, i: V.sel.i, add: 1, from: outline(S.rooms[V.sel.i]), on: [] };
         } else if (V.tool !== 'select') {
           mark();
           const i = { id: uid(V.tool[0]), k: V.tool, l: V.level, x: snap(x), y: snap(y), v: 0 };
@@ -3664,26 +4287,29 @@
           save();
           return render();
         } else {
-          const z = e.target.closest('[data-size]'),
+          const z = grabbed(e, x, y),
             i = e.target.closest('[data-i]'),
             r = e.target.closest('[data-r]');
-          if (z) drag = { m: 'size', i: +z.dataset.size };
+          if (z) drag = z;
           else if (i) {
             V.sel = { t: 'i', i: +i.dataset.i };
             const o = S.items[V.sel.i];
             drag = { m: 'item', i: V.sel.i, dx: x - o.x, dy: y - o.y };
           } else if (r) {
+            if (V.sel?.t !== 'r' || V.sel.i !== +r.dataset.r) V.pt = V.addc = null;
             V.sel = { t: 'r', i: +r.dataset.r };
             const o = S.rooms[V.sel.i];
-            drag = {
-              m: 'room',
-              i: V.sel.i,
-              dx: x - o.x,
-              dy: y - o.y,
-              in: S.items.filter((q) => q.k !== 'door' && q.k !== 'open' && roomOf(q) === o),
-            };
+            // Verrouillée : on la choisit, elle ne bouge pas.
+            if (!o.lock)
+              drag = {
+                m: 'room',
+                i: V.sel.i,
+                dx: x - o.x,
+                dy: y - o.y,
+                in: S.items.filter((q) => q.k !== 'door' && q.k !== 'open' && roomOf(q) === o),
+              };
           } else V.sel = null;
-          if (drag) drag.snapshot = JSON.stringify([S.rooms, S.items]);
+          if (drag) drag.snapshot ??= JSON.stringify([S.rooms, S.items]);
         }
         pl.setPointerCapture(e.pointerId);
         redraw();
@@ -3692,25 +4318,26 @@
       document.addEventListener('pointermove', (e) => {
         if (!drag || !$('#plan')) return;
         const [x, y] = pos(e);
-        if (drag.m === 'size') {
-          const r = S.rooms[drag.i];
-          r.w = clamp(snap(x - r.x), 1, GW - r.x);
-          r.h = clamp(snap(y - r.y), 1, GH - r.y);
-        }
+        if (['size', 'pt', 'edge', 'spin', 'line'].includes(drag.m)) pull(x, y);
         if (drag.m === 'item') {
           const i = S.items[drag.i];
           i.x = clamp(snap(x - drag.dx), 0, GW);
           i.y = clamp(snap(y - drag.dy), 0, GH);
           if (isW(i)) wall(i);
+          else if (i.k === 'heater' && (i.a != null || roomOf(i)?.pts)) along(i);
         }
         if (drag.m === 'room') {
           const r = S.rooms[drag.i],
-            nx = clamp(snap(x - drag.dx), 0, GW - r.w),
-            ny = clamp(snap(y - drag.dy), 0, GH - r.h);
+            [nx, ny] = dock(
+              r,
+              clamp(snap(x - drag.dx), 0, GW - r.w),
+              clamp(snap(y - drag.dy), 0, GH - r.h),
+            );
           drag.in.forEach((q) => {
             q.x += nx - r.x;
             q.y += ny - r.y;
           });
+          shift(r, nx - r.x, ny - r.y);
           r.x = nx;
           r.y = ny;
         }
@@ -3718,6 +4345,13 @@
       });
       const end = () => {
         if (!drag) return;
+        if (drag.m === 'line') {
+          const { shut } = drag;
+          drag = null;
+          shut ? closeLine() : endPoint();
+          return render();
+        }
+        if (drag.had) keepIn(S.rooms[drag.i], drag.had);
         if (drag.snapshot && drag.snapshot !== JSON.stringify([S.rooms, S.items]))
           undo.push(drag.snapshot);
         // Toucher sans rien déplacer n'est pas une modification.
@@ -3742,11 +4376,15 @@
           act.del();
         } else if (k) {
           e.preventDefault();
-          mark();
           const r = V.sel.t === 'r',
-            o = (r ? S.rooms : S.items)[V.sel.i];
-          o.x = clamp(o.x + k[0], 0, GW - (r ? o.w : 0));
-          o.y = clamp(o.y + k[1], 0, GH - (r ? o.h : 0));
+            o = (r ? S.rooms : S.items)[V.sel.i],
+            x = clamp(o.x + k[0], 0, GW - (r ? o.w : 0)),
+            y = clamp(o.y + k[1], 0, GH - (r ? o.h : 0));
+          if (r && o.lock) return;
+          mark();
+          if (r) shift(o, x - o.x, y - o.y);
+          o.x = x;
+          o.y = y;
         } else return;
         save();
         render();

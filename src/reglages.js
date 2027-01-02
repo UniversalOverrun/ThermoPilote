@@ -3,6 +3,7 @@ import { CONTRACTS, PRICES } from './tarif.js';
 import { formatRanges, parseRanges } from './temps.js';
 
 import { givePlaces } from './cartes.js';
+import { isShape, shapeOf } from './formes.js';
 import { SUN_USES } from './soleil.js';
 import { LOOKS } from './styles.js';
 import { ACTIVITIES, DAYS, ROOM_TYPES, SLOT_MODES } from './usages.js';
@@ -260,6 +261,15 @@ export function tanksOf(house, config) {
   ];
 }
 
+const WALLED = ['door', 'open', 'window', 'heater'];
+/** Contour libre d'une pièce. Impossible à utiliser : la pièce reste le rectangle qui l'entoure. */
+function shape(raw) {
+  const pts = list(raw, 24).map((p) => [number(p?.[0], 0, 28, NaN), number(p?.[1], 0, 18, NaN)]);
+  if (pts.flat().some(Number.isNaN) || !isShape(pts)) return {};
+  const { pts: free, ...box } = shapeOf(pts);
+  return free ? { ...box, pts: free } : box;
+}
+
 /** Ne garde que des valeurs connues et bornées : ce contenu vient du navigateur. */
 export function normalizeHouse(raw = {}) {
   const base = emptyHouse();
@@ -285,6 +295,9 @@ export function normalizeHouse(raw = {}) {
         y: number(room?.y, 0, 18, 0),
         w: number(room?.w, 0.5, 28, 3),
         h: number(room?.h, 0.5, 18, 3),
+        ...shape(room?.pts),
+        // Verrouillée : ni déplacée ni redimensionnée par accident sur le plan.
+        ...(room?.lock ? { lock: true } : {}),
         t: DEFAULT_TARGETS.map((fallback, k) => number(room?.t?.[k], 5, 25, fallback)),
         // Vitesse de chauffe : apprise, ou choisie à la main (°C par heure).
         rm: oneOf(room?.rm, ['auto', 'man'], 'auto'),
@@ -326,6 +339,10 @@ export function normalizeHouse(raw = {}) {
         x: number(item.x, 0, 28, 0),
         y: number(item.y, 0, 18, 0),
         v: item.v ? 1 : 0,
+        // Angle du mur, en degrés, quand il est incliné.
+        ...(WALLED.includes(item.k) && Number.isFinite(item.a)
+          ? { a: (((Math.round(item.a * 10) / 10) % 360) + 360) % 360 }
+          : {}),
         ...(item.k === 'sensor' || item.k === 'heater' ? { dev: text(item.dev, 200) } : {}),
         // Jamais ouverte : une chute de température ne la fera pas croire ouverte.
         ...((item.k === 'window' || item.k === 'door') && item.shut ? { shut: true } : {}),

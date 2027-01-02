@@ -8,6 +8,10 @@ Les changements visibles de Thermopilote. Le format suit
 
 ### Added
 
+- Plan : pièces de toutes formes. « Tracer » pose les coins un par un ; « Changer la forme » tire les coins et les murs, ajoute
+  un coin et tourne la pièce. Murs à 45° ou à n'importe quel angle, aussi sur la maison en 3D, avec leurs portes et fenêtres.
+- Plan : « Retracer cette pièce » refait le contour d'une pièce sans perdre ses appareils, ses réglages ni ce qu'elle a appris.
+- Plan : un carré orange à chaque coin d'une pièce, et une case « Verrouiller » à côté de son nom.
 - « Programme du jour, très gros texte » : toutes les pièces et l'eau chaude, écrites presque deux fois plus grand.
 - « Toute l'interface, gros texte » : texte presque deux fois plus grand, sans rien retirer.
 - « Toute l'interface en plusieurs cartes » : la page se suit sur deux à six cartes posées l'une sous l'autre.

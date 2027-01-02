@@ -74,11 +74,20 @@ while you sign in. Only sign in from a network you trust, and never open this po
 
 ![Plan tab: room, sensor and heater tools, settings panel](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
-1. Pick **Pièce** (room), then draw a rectangle. For an L-shaped room, draw it full size, then put the small room
-   over its corner.
+1. Pick **Pièce** (room), then draw a rectangle. For any other shape, pick **Tracer** (trace), then touch each corner;
+   touch the first point to close the room.
 2. Pick **Capteur** (sensor), then touch the place where it is.
 3. Do the same with **Chauffage** (heater), doors, windows and stairs.
 4. Touch anything on the plan to see its settings here.
+
+To change a room, touch it:
+
+- the orange squares resize it, one at each corner;
+- **Changer la forme** (change shape): drag a corner or a wall, add a corner, or turn the room with the blue dot. Walls snap
+  to right angles or 45°; « N'importe quel angle » (any angle) frees them;
+- **Retracer cette pièce** (redraw) gives it a new outline. It keeps its devices, settings and everything it learned, which
+  deleting it would lose;
+- **Verrouiller** (lock), next to its name, prevents moving or resizing it by accident.
 
 Tick « Bouche de VMC » for rooms with an air extraction vent: the estimated temperature is then more accurate.
 

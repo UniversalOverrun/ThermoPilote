@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { KEPT } from './copie.js';
 import { pastOf } from './historiques.js';
 import { FACTORS } from './montees.js';
+import { inRoom } from './formes.js';
 import { DEFAULT_CONFIG, configChange, normalizeHouse } from './reglages.js';
 import { readSuite, suiteOf } from './suite.js';
 import { CONTRACTS } from './tarif.js';
@@ -136,15 +137,7 @@ const KINDS = {
   window: 'Capteur de fenêtre',
   door: 'Capteur de porte',
 };
-const roomAt = (house, item) =>
-  house.rooms.find(
-    (r) =>
-      r.l === item.l &&
-      item.x >= r.x &&
-      item.x <= r.x + r.w &&
-      item.y >= r.y &&
-      item.y <= r.y + r.h,
-  );
+const roomAt = (house, item) => house.rooms.find((r) => inRoom(r, item));
 
 /** Retire chaque appareil que Gladys ne connaît pas ici, et dit lesquels : rien ne vise un appareil inconnu. */
 export function keepKnown(house, known) {

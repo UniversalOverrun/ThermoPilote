@@ -76,11 +76,20 @@ internet.
 
 ![Onglet Plan : outils Pièce, Capteur et Chauffage, et panneau de réglages](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/plan.png)
 
-1. Choisis **Pièce**, puis trace un rectangle. Pour une pièce en L, dessine-la en grand, puis pose la petite pièce
-   sur son coin.
+1. Choisis **Pièce**, puis trace un rectangle. Pour une pièce d'une autre forme, choisis **Tracer**, puis touche chaque
+   coin ; touche le premier point pour la fermer.
 2. Choisis **Capteur**, puis touche l'endroit où il se trouve.
 3. Fais pareil avec **Chauffage**, et avec les portes, fenêtres et escaliers.
 4. Touche un élément du plan : ses réglages s'affichent ici.
+
+Pour corriger une pièce, touche-la :
+
+- les carrés orange l'agrandissent, à chaque coin ;
+- **Changer la forme** : tire un coin ou un mur, ajoute un coin, ou tourne la pièce avec le rond bleu. Les murs se placent
+  à angle droit ou à 45° ; « N'importe quel angle » les libère ;
+- **Retracer cette pièce** refait son contour. Elle garde ses appareils, ses réglages et ce qu'elle a appris, alors que la
+  supprimer les ferait perdre ;
+- **Verrouiller**, à côté de son nom, évite de la déplacer ou de la redimensionner par accident.
 
 Coche « Bouche de VMC » pour les pièces qui en ont une : la température estimée sera plus juste. « Annuler » revient en
 arrière.

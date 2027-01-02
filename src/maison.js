@@ -1,25 +1,9 @@
 // Plan de la maison : pièces voisines, portes, et température estimée d'une pièce sans capteur.
 
 import { countOf, heatSeen, offsetOf, trustOf } from './apprentissage.js';
+import { across, areaOf, edgesOf, inRoom, overlap, strictlyIn } from './formes.js';
 
-export const inRoom = (room, item) =>
-  item.l === room.l &&
-  item.x >= room.x &&
-  item.x <= room.x + room.w &&
-  item.y >= room.y &&
-  item.y <= room.y + room.h;
-
-const strictlyIn = (room, item) =>
-  inRoom(room, item) &&
-  item.x > room.x &&
-  item.x < room.x + room.w &&
-  item.y > room.y &&
-  item.y < room.y + room.h;
-
-const overlap = (a, b) =>
-  a.l === b.l &&
-  Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) &&
-  Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y);
+export { inRoom };
 
 /**
  * Pièce qui contient ce point. Quand deux pièces se superposent, la plus petite gagne :
@@ -30,7 +14,9 @@ export function roomOf(house, item) {
   const list = inside.length ? inside : house.rooms.filter((room) => inRoom(room, item));
   return list.reduce(
     (best, room) =>
-      best && !(overlap(best, room) && room.w * room.h < best.w * best.h) ? best : room,
+      best && !((inside.length || overlap(best, room)) && areaOf(room) < areaOf(best))
+        ? best
+        : room,
     undefined,
   );
 }
@@ -40,28 +26,27 @@ export const itemsOf = (house, room, kind) =>
 
 const SIDE = 0.3;
 
-/** Pièces visibles de part et d'autre d'un point de mur (`v` : mur vertical). */
-export const sides = (house, { l, v, x, y }) =>
-  [-SIDE, SIDE].map((d) => roomOf(house, { l, x: v ? x + d : x, y: v ? y : y + d }));
+/** Pièces visibles de part et d'autre d'un point de mur (`v` : mur vertical, `a` : angle d'un mur incliné). */
+export const sides = (house, item) => {
+  const [nx, ny] = item.n ?? across(item);
+  return [-SIDE, SIDE].map((d) =>
+    roomOf(house, { l: item.l, x: item.x + d * nx, y: item.y + d * ny }),
+  );
+};
 
 /** Longueur du mur commun visible, en mètres. On suit les murs de la plus petite pièce. */
 export function sharedWall(house, a, b) {
   if (a === b || a.l !== b.l) return 0;
-  const [small, big] = a.w * a.h <= b.w * b.h ? [a, b] : [b, a];
-  const { l, x, y, w, h } = small;
+  const [small, big] = areaOf(a) <= areaOf(b) ? [a, b] : [b, a];
   let total = 0;
-  for (const [v, c] of [
-    [1, x],
-    [1, x + w],
-    [0, y],
-    [0, y + h],
-  ]) {
-    const length = v ? h : w;
-    const steps = Math.ceil(length * 4);
+  for (const { a: from, len, u } of edgesOf(small)) {
+    const steps = Math.ceil(len * 4);
     for (let k = 0; k < steps; k += 1) {
-      const p = ((k + 0.5) * length) / steps;
-      const pair = sides(house, v ? { l, v, x: c, y: y + p } : { l, v, x: x + p, y: c });
-      if (pair.includes(small) && pair.includes(big)) total += length / steps;
+      const p = ((k + 0.5) * len) / steps;
+      const at = { l: small.l, x: from[0] + u[0] * p, y: from[1] + u[1] * p, n: [u[1], u[0]] };
+      if (small.pts) at.n = [-u[1], u[0]];
+      const pair = sides(house, at);
+      if (pair.includes(small) && pair.includes(big)) total += len / steps;
     }
   }
   return total > 0.2 ? total : 0;
@@ -100,7 +85,9 @@ export function sharedFloor(house, a, b) {
   const [w, h] = [Math.min(a.x + a.w, b.x + b.w) - x, Math.min(a.y + a.h, b.y + b.h) - y];
   if (w <= 0 || h <= 0 || !aligned(house, Math.min(a.l, b.l), Math.max(a.l, b.l))) return 0;
   // Points tous les 50 cm : une petite pièce posée dans le coin d'une grande cache son sol.
-  const [cols, rows] = [Math.ceil(w * 2), Math.ceil(h * 2)];
+  // Plus serrés quand un mur est incliné.
+  const fine = house.rooms.some((r) => r.pts && (r.l === a.l || r.l === b.l)) ? 4 : 2;
+  const [cols, rows] = [Math.ceil(w * fine), Math.ceil(h * fine)];
   let seen = 0;
   for (let i = 0; i < cols; i += 1)
     for (let j = 0; j < rows; j += 1) {
@@ -172,7 +159,7 @@ function defaultsOf(room, n) {
   if (n.link !== 'floor') return DEFAULTS[n.link];
   const { offset, confidence } = DEFAULTS[over ? 'above' : 'below'];
   // Une pièce au-dessus d'une petite partie seulement en dit moins.
-  const part = Math.min(1, n.floor / (room.w * room.h));
+  const part = Math.min(1, n.floor / areaOf(room));
   return { offset, confidence: confidence - 15 * (1 - part) };
 }
 // Degrés gagnés par heure de chauffe récente, tant que ce n'est pas appris. Une pièce ouverte sur une
@@ -250,7 +237,7 @@ function bodyOf(room, near, power, cold) {
     (sum, n) => sum + (FLOWS[n.link] ?? 0) + n.wall * WALL + n.floor * FLOOR,
     0,
   );
-  const outer = room.w * room.h * LEAKS + (room.vmc ? VMC_FLOW : 0);
+  const outer = areaOf(room) * LEAKS + (room.vmc ? VMC_FLOW : 0);
   return {
     gain: Math.min(GAIN_TOP, power / (inner + outer) / FADES),
     drop: (Math.max(0, cold) * outer) / (inner + outer),
@@ -270,7 +257,7 @@ function helping(house, room, known, { measured, offsets, heats, powers, outside
   )?.room;
   if (!own || !next || offsets[`${room.id}>${next.id}`]) return null;
   const t = measured[next.id];
-  const lost = next.w * next.h * LEAKS * (t - (outside ?? t - 10));
+  const lost = areaOf(next) * LEAKS * (t - (outside ?? t - 10));
   const lacks = lost - (powers[next.id] * (heats[next.id] ?? 0)) / FADES;
   const more = Math.min(3, Math.max(-1.5, lacks / FLOWS.open));
   return { t: t + more, weight: HELP * Math.min(1, own) };

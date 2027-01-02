@@ -1,5 +1,6 @@
 // La maison vue de biais, à 45°, étage par étage. Rend un dessin SVG : l'interface l'affiche tel
 // quel, et image.js en fait une image pour le tableau de bord.
+import { across, edgesOf } from './formes.js';
 import { flame, signs } from './symboles.js';
 import { roomOf } from './maison.js';
 import { lookOf } from './styles.js';
@@ -41,8 +42,21 @@ function rotate({ rooms, items }, turns, size) {
   for (let k = 0; k < turns; k += 1) {
     const height = h;
     house = {
-      rooms: house.rooms.map((r) => ({ ...r, x: height - r.y - r.h, y: r.x, w: r.h, h: r.w })),
-      items: house.items.map((i) => ({ ...i, x: height - i.y, y: i.x, v: i.v ? 0 : 1 })),
+      rooms: house.rooms.map((r) => ({
+        ...r,
+        x: height - r.y - r.h,
+        y: r.x,
+        w: r.h,
+        h: r.w,
+        ...(r.pts ? { pts: r.pts.map(([x, y]) => [height - y, x]) } : {}),
+      })),
+      items: house.items.map((i) => ({
+        ...i,
+        x: height - i.y,
+        y: i.x,
+        v: i.v ? 0 : 1,
+        ...(i.a == null ? {} : { a: i.a + 90 }),
+      })),
     };
     [w, h] = [h, w];
   }
@@ -51,9 +65,138 @@ function rotate({ rooms, items }, turns, size) {
 
 const HALF = { door: 0.42, open: 0.62, window: 0.6 };
 
+const CLOSE = 0.02; // m : deux murs plus proches que cela n'en font qu'un
+const apart = (values, gap) =>
+  values.sort((a, b) => a - b).filter((v, i, all) => !i || v - all[i - 1] > gap);
+
+/**
+ * Même chose quand une pièce n'est pas un rectangle. L'étage est coupé en bandes verticales à chaque coin et
+ * à chaque croisement : entre deux bandes, les murs ne se croisent pas et bornent des cases simples.
+ * Murs : { p, q, n, before, after, item }, `n` tourné vers l'avant du dessin.
+ */
+function slantedWalls(house, l, rooms) {
+  const plan = { rooms, items: [] };
+  const owner = (x, y) => roomOf(plan, { l, x, y });
+  const edges = rooms.flatMap(edgesOf).map((e) => (e.a[0] <= e.b[0] ? e : { a: e.b, b: e.a }));
+  const upright = edges.filter((e) => e.b[0] - e.a[0] <= 0.005);
+  const lines = edges
+    .filter((e) => e.b[0] - e.a[0] > 0.005)
+    .map(({ a, b }) => {
+      const slope = (b[1] - a[1]) / (b[0] - a[0]);
+      return { from: a[0], to: b[0], slope, y: (x) => a[1] + slope * (x - a[0]) };
+    });
+  const meets = lines.flatMap((e, i) =>
+    lines.slice(i + 1).flatMap((f) => {
+      if (Math.abs(e.slope - f.slope) < 1e-6) return [];
+      const x = e.from + (f.y(e.from) - e.y(e.from)) / (e.slope - f.slope);
+      return x > Math.max(e.from, f.from) && x < Math.min(e.to, f.to) ? [x] : [];
+    }),
+  );
+  const xs = apart([...edges.flatMap((e) => [e.a[0], e.b[0]]), ...meets], 0.005);
+  const cells = [];
+  const found = []; // murs avant les ouvertures
+  const extend = (p, q, n, before, after) => {
+    if (before === after || Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.01) return;
+    const last = found.find(
+      (w) =>
+        w.before === before &&
+        w.after === after &&
+        Math.hypot(w.q[0] - p[0], w.q[1] - p[1]) < 0.01 &&
+        w.n[0] * n[0] + w.n[1] * n[1] > 0.9999,
+    );
+    if (last) last.q = q;
+    else found.push({ p, q, n, before, after });
+  };
+  for (let i = 1; i < xs.length; i += 1) {
+    const [x0, x1] = [xs[i - 1], xs[i]];
+    const mid = (x0 + x1) / 2;
+    const own = lines
+      .filter((e) => e.from <= mid && e.to >= mid)
+      .sort((a, b) => a.y(mid) - b.y(mid))
+      .filter((e, k, all) => !k || e.y(mid) - all[k - 1].y(mid) > Math.min(CLOSE, (x1 - x0) / 4));
+    let above;
+    own.forEach((top, k) => {
+      const low = own[k + 1];
+      const under = low && owner(mid, (top.y(mid) + low.y(mid)) / 2);
+      const flat = Math.hypot(1, top.slope);
+      // Vers l'avant du dessin : x et y qui augmentent.
+      const way = top.slope > 1 ? -1 : 1;
+      const n = [(-top.slope / flat) * way, way / flat];
+      const pair = way > 0 ? [above, under] : [under, above];
+      extend([x0, top.y(x0)], [x1, top.y(x1)], n, ...pair);
+      if (under) {
+        const corners = [
+          [x0, top.y(x0)],
+          [x1, top.y(x1)],
+          [x1, low.y(x1)],
+          [x0, low.y(x0)],
+        ];
+        const has = (x, y) => x >= x0 && x <= x1 && y >= top.y(x) && y <= low.y(x);
+        const middle = [mid, (top.y(mid) + low.y(mid)) / 2];
+        const size = (x1 - x0) * (low.y(mid) - top.y(mid));
+        cells.push({ room: under, corners, has, middle, size });
+      }
+      above = under;
+    });
+  }
+  for (const x of apart(
+    upright.map((e) => e.a[0]),
+    0.005,
+  )) {
+    const here = upright.filter((e) => Math.abs(e.a[0] - x) <= 0.005);
+    const ends = here.map((e) => [e.a[1], e.b[1]].sort((a, b) => a - b));
+    const stops = apart(
+      [
+        ...ends.flat(),
+        ...lines.filter((e) => e.from <= x + 0.005 && e.to >= x - 0.005).map((e) => e.y(x)),
+      ],
+      0.005,
+    );
+    for (let k = 1; k < stops.length; k += 1) {
+      const y = (stops[k - 1] + stops[k]) / 2;
+      if (!ends.some(([a, b]) => a <= y && b >= y)) continue;
+      extend([x, stops[k - 1]], [x, stops[k]], [1, 0], owner(x - CLOSE, y), owner(x + CLOSE, y));
+    }
+  }
+  const gaps = house.items.filter((i) => i.l === l && HALF[i.k]);
+  const walls = found.flatMap((wall) => {
+    const { p, q, n } = wall;
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const u = [(q[0] - p[0]) / length, (q[1] - p[1]) / length];
+    const holes = gaps
+      .map((item) => {
+        const [dx, dy] = [item.x - p[0], item.y - p[1]];
+        const way = across(item);
+        const along = Math.abs(way[0] * n[0] + way[1] * n[1]) > 0.95;
+        return {
+          item,
+          at: dx * u[0] + dy * u[1],
+          ok: along && Math.abs(dx * n[0] + dy * n[1]) < 0.3,
+        };
+      })
+      .filter((g) => g.ok);
+    const stops = [
+      0,
+      length,
+      ...holes.flatMap((g) => [g.at - HALF[g.item.k], g.at + HALF[g.item.k]]),
+    ]
+      .filter((t) => t >= 0 && t <= length)
+      .sort((a, b) => a - b);
+    const at = (t) => [p[0] + u[0] * t, p[1] + u[1] * t];
+    return stops.slice(1).flatMap((to, k) => {
+      const from = stops[k];
+      if (to - from < 0.01) return [];
+      const hole = holes.find((g) => Math.abs((from + to) / 2 - g.at) <= HALF[g.item.k]);
+      return [{ ...wall, p: at(from), q: at(to), item: hole?.item }];
+    });
+  });
+  return { cells, walls };
+}
+
 /** Murs d'un étage : limites entre deux cases qui n'ont pas la même pièce, ouvertures découpées. */
 function wallsOf(house, l) {
   const rooms = house.rooms.filter((r) => r.l === l);
+  if (rooms.some((r) => r.pts)) return slantedWalls(house, l, rooms);
   const axis = (a, size) =>
     [...new Set(rooms.flatMap((r) => [r[a], r[a] + r[size]]))].sort((p, q) => p - q);
   const [xs, ys] = [axis('x', 'w'), axis('y', 'h')];
@@ -117,6 +260,13 @@ function wallsOf(house, l) {
 /** Plus grande partie visible d'une pièce, pour y poser son étiquette. */
 function anchorOf(cells, room) {
   const own = cells.filter((c) => c.room === room);
+  if (own[0]?.corners) {
+    const sum = own.reduce((s, c) => s + c.size, 0);
+    const [x, y] = [0, 1].map((k) => own.reduce((s, c) => s + c.middle[k] * c.size, 0) / sum);
+    return own.some((c) => c.has(x, y))
+      ? [x, y]
+      : own.reduce((a, c) => (c.size > a.size ? c : a)).middle;
+  }
   const total = own.reduce((s, c) => s + c.w * c.h, 0);
   if (!total) return null;
   const middle = ['x', 'y'].map((a, k) => {
@@ -271,6 +421,29 @@ export function drawHouse(state, options = {}) {
   const box = (P, [x0, y0, z0], [x1, y1, z1], colors, extra = '') =>
     `<g ${extra}>${poly([P(x1, y0, z1), P(x1, y1, z1), P(x1, y1, z0), P(x1, y0, z0)], colors[1])}${poly([P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0), P(x0, y1, z0)], colors[2])}${poly([P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)], colors[0])}</g>`;
 
+  /** Même boîte le long d'une ligne de direction quelconque, de `p` à `q`, épaisse de deux fois `half`. */
+  const prism = (P, p, q, half, z0, z1, colors, extra = '') => {
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const n = [(-(q[1] - p[1]) / length) * half, ((q[0] - p[0]) / length) * half];
+    const foot = [
+      [p[0] + n[0], p[1] + n[1]],
+      [q[0] + n[0], q[1] + n[1]],
+      [q[0] - n[0], q[1] - n[1]],
+      [p[0] - n[0], p[1] - n[1]],
+    ];
+    const faces = foot.map((a, k) => {
+      const b = foot[(k + 1) % 4];
+      const [ox, oy] = [a[0] + b[0] - p[0] - q[0], a[1] + b[1] - p[1] - q[1]];
+      return ox + oy > 1e-6
+        ? poly([P(...a, z1), P(...b, z1), P(...b, z0), P(...a, z0)], colors[ox > oy ? 1 : 2])
+        : '';
+    });
+    return `<g ${extra}>${faces.join('')}${poly(
+      foot.map((a) => P(...a, z1)),
+      colors[0],
+    )}</g>`;
+  };
+
   const facts = new Map(plan.rooms.map((r) => [r.id, roomFacts(state, r)]));
   const isOpen = (id) => live?.openings?.some((o) => o.id === id && o.ok && o.open);
   const isHot = (id) =>
@@ -288,7 +461,9 @@ export function drawHouse(state, options = {}) {
         const a = ((px - best.dx) / k - ox) / AX;
         const b = ((py - best.dy) / k - oy + z * AZ) / AY;
         const [x, y] = [(a + b) / 2, (b - a) / 2];
-        return cells.some((c) => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
+        return cells.some((c) =>
+          c.has ? c.has(x, y) : x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h,
+        );
       }),
     );
 
@@ -299,6 +474,13 @@ export function drawHouse(state, options = {}) {
     const items = house.items.filter((o) => o.l === l);
     let base = '';
     for (const c of walls.filter((s) => s.before && !s.after)) {
+      if (c.p) {
+        base += poly(
+          [P(...c.p), P(...c.q), P(...c.q, -SLAB), P(...c.p, -SLAB)],
+          look.slab[c.n[0] > c.n[1] ? 0 : 1],
+        );
+        continue;
+      }
       const p = c.v ? (t, z) => P(c.c, t, z) : (t, z) => P(t, c.c, z);
       base += poly([p(c.a, 0), p(c.b, 0), p(c.b, -SLAB), p(c.a, -SLAB)], look.slab[c.v ? 0 : 1]);
     }
@@ -310,11 +492,19 @@ export function drawHouse(state, options = {}) {
         const color = floorColor(facts.get(room.id).t);
         const paint = look.floor(rgb(color));
         const d = own
-          .map(
-            (c) =>
-              `M${[P(c.x, c.y), P(c.x + c.w, c.y), P(c.x + c.w, c.y + c.h), P(c.x, c.y + c.h)].map((p) => p.join(' ')).join('L')}Z`,
+          .map((c) =>
+            c.corners
+              ? `M${c.corners.map((p) => P(...p).join(' ')).join('L')}Z`
+              : `M${[P(c.x, c.y), P(c.x + c.w, c.y), P(c.x + c.w, c.y + c.h), P(c.x, c.y + c.h)].map((p) => p.join(' ')).join('L')}Z`,
           )
           .join('');
+        // Cases en biais : leur découpe ne doit pas se voir, seul le tour de la pièce est tracé.
+        const rim = own[0].corners
+          ? walls
+              .filter((s) => s.before === room || s.after === room)
+              .map((s) => `M${P(...s.p).join(' ')}L${P(...s.q).join(' ')}`)
+              .join('')
+          : '';
         const at = anchorOf(cells, room);
         labels.push({
           room,
@@ -322,7 +512,7 @@ export function drawHouse(state, options = {}) {
           facts: facts.get(room.id),
           rank: 1 + plan.rooms.findIndex((r) => r.id === room.id),
         });
-        return `<path data-room="${esc(room.id)}" d="${d}" fill="${paint.fill}" fill-opacity="${paint.opacity}" stroke="${paint.line}" stroke-width="${paint.width}"/>`;
+        return `<path data-room="${esc(room.id)}" d="${d}" fill="${paint.fill}" fill-opacity="${paint.opacity}"${rim ? '' : ` stroke="${paint.line}" stroke-width="${paint.width}"`}/>${rim ? `<path d="${rim}" fill="none" stroke="${paint.line}" stroke-width="${paint.width}"/>` : ''}`;
       })
       .join('');
 
@@ -332,14 +522,29 @@ export function drawHouse(state, options = {}) {
     for (const s of walls) {
       const half = THICK / 2;
       const at = (a, b, z0, z1, colors, extra) =>
-        s.v
-          ? box(P, [s.c - half, a, z0], [s.c + half, b, z1], colors, extra)
-          : box(P, [a, s.c - half, z0], [b, s.c + half, z1], colors, extra);
+        s.p
+          ? prism(P, s.p, s.q, half, z0, z1, colors, extra)
+          : s.v
+            ? box(P, [s.c - half, a, z0], [s.c + half, b, z1], colors, extra)
+            : box(P, [a, s.c - half, z0], [b, s.c + half, z1], colors, extra);
       // Un mur devant une pièce la cacherait : il est presque transparent.
       const paint = look.wall;
       const veil = s.before ? `opacity="${look.veil}"` : '';
       const kind = s.item?.k;
-      const [mx, my] = s.v ? [s.c, (s.a + s.b) / 2] : [(s.a + s.b) / 2, s.c];
+      /** Battant d'une porte ou d'une fenêtre, qui part d'un bout du mur incliné. */
+      const leaf = (far, z0, colors, extra) => {
+        const u = [s.n[1] * 0.03, -s.n[0] * 0.03];
+        const way = (s.q[0] - s.p[0]) * u[0] + (s.q[1] - s.p[1]) * u[1] > 0 ? 1 : -1;
+        const hinge = [s.p[0] + u[0] * way, s.p[1] + u[1] * way];
+        const end = [hinge[0] + s.n[0] * far, hinge[1] + s.n[1] * far];
+        return prism(P, hinge, end, 0.03, z0, WALL, colors, extra);
+      };
+      // Un mur du fond, sans rien derrière, passe avant ce qui est posé contre lui.
+      const spot = (s) => {
+        const [a, b] = [s.p, s.q].sort((i, j) => i[0] + i[1] - j[0] - j[1]);
+        return s.before ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a;
+      };
+      const [mx, my] = s.p ? spot(s) : s.v ? [s.c, (s.a + s.b) / 2] : [(s.a + s.b) / 2, s.c];
       if (!kind) add(mx, my, at(s.a, s.b, 0, WALL, paint, veil));
       if (kind === 'window') {
         const opened = isOpen(s.item.id);
@@ -354,9 +559,17 @@ export function drawHouse(state, options = {}) {
           add(
             mx,
             my + 0.01,
-            s.v
-              ? box(P, [s.c + lo, s.a, 0.3], [s.c + hi, s.a + 0.06, WALL], glass, 'opacity="0.9"')
-              : box(P, [s.a, s.c + lo, 0.3], [s.a + 0.06, s.c + hi, WALL], glass, 'opacity="0.9"'),
+            s.p
+              ? leaf(out, 0.3, glass, 'opacity="0.9"')
+              : s.v
+                ? box(P, [s.c + lo, s.a, 0.3], [s.c + hi, s.a + 0.06, WALL], glass, 'opacity="0.9"')
+                : box(
+                    P,
+                    [s.a, s.c + lo, 0.3],
+                    [s.a + 0.06, s.c + hi, WALL],
+                    glass,
+                    'opacity="0.9"',
+                  ),
           );
         } else add(mx, my + 0.01, at(s.a, s.b, 0.3, WALL, glass, 'opacity="0.7"'));
       }
@@ -367,9 +580,11 @@ export function drawHouse(state, options = {}) {
         add(
           mx,
           my,
-          s.v
-            ? box(P, [s.c + lo, s.a, 0], [s.c + hi, s.a + 0.06, WALL], wood, 'opacity="0.85"')
-            : box(P, [s.a, s.c + lo, 0], [s.a + 0.06, s.c + hi, WALL], wood, 'opacity="0.85"'),
+          s.p
+            ? leaf(into, 0, wood, 'opacity="0.85"')
+            : s.v
+              ? box(P, [s.c + lo, s.a, 0], [s.c + hi, s.a + 0.06, WALL], wood, 'opacity="0.85"')
+              : box(P, [s.a, s.c + lo, 0], [s.a + 0.06, s.c + hi, WALL], wood, 'opacity="0.85"'),
         );
       }
     }
@@ -379,18 +594,29 @@ export function drawHouse(state, options = {}) {
         const [a, b] = o.v ? [0.09, 0.5] : [0.5, 0.09];
         const colors = hot ? ['#ffd2a6', '#e2551b', '#ff7a33'] : look.off;
         const [cx, cy] = P(o.x, o.y);
-        busy.push(
-          around([
-            P(o.x - a, o.y - b, 0),
-            P(o.x + a, o.y + b, 0.6),
-            P(o.x - a, o.y + b, 0.6),
-            P(o.x + a, o.y - b, 0.6),
-          ]),
-        );
+        const [nx, ny] = across(o);
+        const tips = [0.5, -0.5].map((d) => [o.x + ny * d, o.y - nx * d]);
+        if (o.a != null) busy.push(around(tips.flatMap((p) => [P(...p, 0), P(...p, 0.6)])));
+        else
+          busy.push(
+            around([
+              P(o.x - a, o.y - b, 0),
+              P(o.x + a, o.y + b, 0.6),
+              P(o.x - a, o.y + b, 0.6),
+              P(o.x + a, o.y - b, 0.6),
+            ]),
+          );
         const glow = hot
           ? `<ellipse cx="${cx}" cy="${cy}" rx="${r1(1.05 * AX * k)}" ry="${r1(1.05 * AY * k)}" fill="#ffb066" opacity="0.38"/>`
           : '';
-        add(o.x, o.y, glow + box(P, [o.x - a, o.y - b, 0.08], [o.x + a, o.y + b, 0.6], colors));
+        add(
+          o.x,
+          o.y,
+          glow +
+            (o.a == null
+              ? box(P, [o.x - a, o.y - b, 0.08], [o.x + a, o.y + b, 0.6], colors)
+              : prism(P, ...tips, 0.09, 0.08, 0.6, colors)),
+        );
       }
       if (o.k === 'stairs') {
         let steps = '';
@@ -420,11 +646,14 @@ export function drawHouse(state, options = {}) {
     // Superposés : des traits montrent où l'étage se pose sur celui du dessous.
     let drops = '';
     if (piled && i) {
-      const corners = cells.flatMap((c) => [
-        [c.x, c.y + c.h],
-        [c.x + c.w, c.y],
-        [c.x + c.w, c.y + c.h],
-      ]);
+      const corners = cells.flatMap(
+        (c) =>
+          c.corners ?? [
+            [c.x, c.y + c.h],
+            [c.x + c.w, c.y],
+            [c.x + c.w, c.y + c.h],
+          ],
+      );
       const far = (f) => corners.reduce((a, b) => (f(b) > f(a) ? b : a));
       for (const p of [far(([x, y]) => y - x), far(([x, y]) => x - y), far(([x, y]) => x + y)])
         drops += `<path d="M${P(...p, -SLAB).join(' ')}L${spots[i - 1](...p).join(' ')}" stroke="${look.title}" stroke-width="2" stroke-dasharray="7 6" opacity="0.8"/>`;
