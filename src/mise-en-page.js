@@ -110,8 +110,17 @@ const move = (ops, dx, dy) => ops.map((o) => ({ ...o, x: o.x + dx, y: o.y + dy }
 const empty = { w: 0, h: 0, ops: [] };
 
 /** Mesure et place tout. Rend { w, h, ops } : chaque op a sa place, sa hauteur et son dessin. */
-export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan = tall } = {}) {
+export function layout(
+  tree,
+  width,
+  { theme, scale = 0.92, tall = Infinity, plan = tall, small = false } = {},
+) {
   const C = colorsOf(theme);
+  // Sur un petit écran : boutons, champs et vides moins hauts, pour garder de la place au texte.
+  const H = small ? 30 : 44;
+  const INK = (H - 24) / 2;
+  const SIDE = small ? 10 : 18;
+  const tight = (v) => (small ? Math.round(v * 0.55) : v);
   const base = { size: 16, bold: false, color: C.ink, in: null };
   const box = (x, y, w, h, { fill = 'none', line = null, round = 8, solid = true, id } = {}) => ({
     x,
@@ -145,8 +154,9 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
   const inherit = (n, css) => {
     const next = { ...css, in: n };
     if (n.tag === 'b' || n.tag === 'th') next.bold = true;
-    if (n.tag === 'h2') Object.assign(next, { size: 28, bold: true });
-    if (n.tag === 'h3') Object.assign(next, { size: 18, bold: true });
+    if (n.tag === 'th' && small) next.size = 11;
+    if (n.tag === 'h2') Object.assign(next, { size: small ? 20 : 28, bold: true });
+    if (n.tag === 'h3') Object.assign(next, { size: small ? 16 : 18, bold: true });
     if (n.tag === 'small') Object.assign(next, { size: 14, color: C.mut });
     if (has(n, 'mut')) Object.assign(next, { size: 14, color: C.mut });
     if (has(n, 'err')) Object.assign(next, { color: C.err, bold: true });
@@ -158,21 +168,22 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
   const field = (text, w, css, { chevron = false } = {}) => {
     const size = 16;
     let shown = text;
-    const room = w - 20 - (chevron ? 24 : 0);
+    const edge = small ? 5 : 10;
+    const room = w - 2 * edge - (chevron ? 24 : 0);
     while (shown.length > 1 && textWidth(shown, size * scale) > room)
       shown = `${shown.replace(/…$/, '').slice(0, -1)}…`;
     const label = word(shown, { ...css, size, bold: false, color: C.ink });
     return {
       w,
-      h: 44,
+      h: H,
       ops: [
-        box(0, 0, w, 44, { fill: C.card, line: C.line }),
-        ...move(label.ops, 10, 10),
+        box(0, 0, w, H, { fill: C.card, line: C.line }),
+        ...move(label.ops, edge, INK),
         ...(chevron
           ? [
               {
                 x: w - 22,
-                y: 19,
+                y: H / 2 - 3,
                 h: 8,
                 draw: (X, Y) =>
                   `<path d="M${r1(X)} ${r1(Y)}l5 5 5-5" fill="none" stroke="${C.ink}" stroke-width="2"/>`,
@@ -192,13 +203,13 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
       const color = on || hot ? '#ffffff' : C.ink;
       const label = word(plainText(n).trim(), { ...css, size: 16, bold: false, color });
       const fill = hot ? C.hotbg : on ? C.top : C.card;
-      const w = label.w + 30;
+      const w = label.w + (small ? 18 : 30);
       return {
         w,
-        h: 44,
+        h: H,
         ops: [
-          box(0, 0, w, 44, { fill, line: hot ? fill : on ? C.top : C.line }),
-          ...move(label.ops, 15, 10),
+          box(0, 0, w, H, { fill, line: hot ? fill : on ? C.top : C.line }),
+          ...move(label.ops, small ? 9 : 15, INK),
         ],
       };
     }
@@ -542,15 +553,24 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
       .flatMap((k) => (k.tag === 'tr' ? [k] : (k.kids ?? [])))
       .filter((k) => k.tag);
     const count = Math.max(1, ...rows.map((r) => r.kids.filter((k) => k.tag).length));
+    // Petit écran : les noms gardent assez de place, à côté de colonnes de chiffres étroites.
+    const first = small ? Math.max(80, max / count) : max / count;
+    const wide = (k) => (k ? (max - first) / (count - 1) : first);
+    const left = (k) => (k ? first + (k - 1) * wide(k) : 0);
     let y = 0;
     const ops = [];
     for (const line of rows) {
       const cells = line.kids.filter((k) => k.tag);
       const made = cells.map((c) =>
-        stack(pieces(c), inherit(c, { ...css, in: c }), max / count - 12, 0),
+        stack(
+          pieces(c),
+          inherit(c, { ...css, in: c, size: small ? 13 : css.size }),
+          wide(cells.indexOf(c)) - 12,
+          0,
+        ),
       );
       const h = Math.max(...made.map((b) => b.h)) + 16;
-      made.forEach((b, k) => ops.push(...move(b.ops, (k * max) / count + 6, y + (h - b.h) / 2)));
+      made.forEach((b, k) => ops.push(...move(b.ops, left(k) + 6, y + (h - b.h) / 2)));
       y += h;
       ops.push(...under({ h: 0, ops: [] }, max, y).ops);
     }
@@ -677,7 +697,7 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
     // Un titre reste avec le début de ce qu'il annonce ; un paragraphe ne se coupe pas.
     if (/^(h2|h3|p)$/.test(n.tag)) {
       const b = stack(parts, css, n.tag === 'p' ? Math.min(max, 640) : max, 0);
-      return whole(b, n.tag === 'p' ? b.h : b.h + 90);
+      return whole(b, n.tag === 'p' ? b.h : b.h + (small ? 44 : 90));
     }
     // Ce que fait chaque appareil : l'explication va à la ligne.
     if (n.tag === 'span' && from.now)
@@ -730,7 +750,7 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
     }
     if (n.in === 'calc') {
       const line = row(n, css, max, { wrap: false, spread: true, top: true });
-      return under({ ...pad(line, [8, 0], max) }, max, 0);
+      return under({ ...pad(line, [tight(8), 0], max) }, max, 0);
     }
     if (n.tag === 'li' && has(n, 'l')) {
       const top = n.style['align-items'] === 'start';
@@ -739,18 +759,18 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
         top,
         wrap: n.in !== 'now',
       });
-      return whole(under(pad(line, [10, 0], max), max));
+      return whole(under(pad(line, [tight(10), 0], max), max));
     }
     if (n.tag === 'button' || isRow(n)) {
       const b = row(n, css, max, {
-        gap: has(n, 'sub') ? 6 : has(n, 'unit') ? 8 : n.tag === 'label' ? 10 : 12,
+        gap: has(n, 'sub') ? 6 : has(n, 'unit') ? 8 : n.tag === 'label' ? 10 : small ? 6 : 12,
         wrap: !has(n, 'unit') && n.tag !== 'label' && n.style['flex-wrap'] !== 'nowrap',
         spread: has(n, 'sp'),
       });
-      const tall = n.tag === 'label' ? Math.max(44, b.h) : b.h;
+      const tall = n.tag === 'label' ? Math.max(H, b.h) : b.h;
       return { ...b, h: tall, ops: move(b.ops, 0, (tall - b.h) / 2) };
     }
-    const gap =
+    const gap = tight(
       has(n, 'st') || n.tag === 'form'
         ? has(n, 't')
           ? 6
@@ -761,15 +781,22 @@ export function layout(tree, width, { theme, scale = 0.92, tall = Infinity, plan
             ? 4
             : has(n, 'folds')
               ? 10
-              : 0;
+              : 0,
+    );
     // Dans un `.st`, chaque élément a sa ligne ; ailleurs, le texte se suit.
     const each =
       gap && n.tag !== 'root' ? own.length && n.kids.every((k) => k.tag || !k.text.trim()) : false;
     const list = each ? own.map((k) => (isInline(k) ? [k] : k)) : parts;
     if (has(n, 'side') && !from.fold)
-      return pad(stack(list, css, max - 36, gap), [18, 18], max, { fill: C.soft, round: 10 });
+      return pad(stack(list, css, max - 2 * SIDE, gap), [SIDE, SIDE], max, {
+        fill: C.soft,
+        round: 10,
+      });
     if (has(n, 'note'))
-      return pad(stack(list, css, max - 36, gap), [14, 18], max, { fill: C.soft, round: 10 });
+      return pad(stack(list, css, max - 2 * SIDE, gap), [tight(14), SIDE], max, {
+        fill: C.soft,
+        round: 10,
+      });
     if (has(n, 'graph')) {
       const wide = Math.min(max, parseFloat(n.style['max-width']) || max);
       const b = stack(list, css, wide, 0);

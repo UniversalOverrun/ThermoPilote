@@ -6,7 +6,9 @@ import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/int
 import { screen, tabs } from '../src/ecran.js';
 import { cuts, layout, parse, visible } from '../src/mise-en-page.js';
 import { createObserver } from '../src/observateur.js';
+import { toPng } from '../src/image.js';
 import { textWidth } from '../src/police.js';
+import { lookFor } from '../src/styles.js';
 import { WIDGETS, imageOf } from '../src/widgets.js';
 import { maison } from './aide.js';
 
@@ -99,7 +101,7 @@ test('un texte ne sort pas de l’image et n’est jamais coupé, en normal comm
   const state = o.snapshot();
   for (const [size, width, height] of [
     ['normal', 1280, 720],
-    ['grand', 640, 360],
+    ['grand', 380, 214],
   ])
     for (const [tab] of tabs()) {
       const first = screen(state, { view: { tab }, size });
@@ -194,6 +196,37 @@ test('boutons : ils changent vraiment la maison, avec les mêmes règles que les
   await press(o, 'onglet', { tab: 'absences' });
   assert.ok(find(await card(o), 'absence'));
   await assert.rejects(press(o, 'chauffe', { room: 'x', t: '20', how: '2' }), /Action inconnue/);
+});
+
+test('gros texte : lisible sur un téléphone, avec l’onglet ouvert et son numéro en haut', async () => {
+  const o = await vrai();
+  const made = screen(o.snapshot(), { view: { tab: 'temp' }, size: 'grand' });
+  assert.match(textOf(made), /Températures onglet 7 sur 11/);
+  // Sur 330 points de large, aucun texte sous 9 points.
+  for (const [, size] of made.svg.matchAll(/font-size="([\d.]+)"/g))
+    assert.ok((Number(size) * 330) / 380 > 8.7, size);
+});
+
+test('les dessins vont avec la carte : sombres dans une carte sombre, clairs dans une claire', async () => {
+  const o = await vrai();
+  await o.saveConfig({ look: 'epure' });
+  const light = /#f7f4ee/;
+  const view = { tab: 'vue' };
+  assert.doesNotMatch(screen(o.snapshot(), { view, theme: 'sombre' }).svg, light);
+  assert.match(screen(o.snapshot(), { view, theme: 'clair' }).svg, light);
+  assert.equal(lookFor('neon', true), 'neon');
+  assert.equal(lookFor('neon', false), 'epure');
+});
+
+test('une image en cours de dessin ne bloque pas Thermopilote, un dessin faux n’arrête pas les autres', async () => {
+  const o = await vrai();
+  const { svg } = screen(o.snapshot(), { view: { tab: 'vue' } });
+  let beats = 0;
+  const beat = setInterval(() => (beats += 1), 5);
+  const [png] = await Promise.all([toPng(svg, 2), assert.rejects(toPng('<svg', 1))]);
+  clearInterval(beat);
+  assert.ok(png.length > 1000);
+  assert.ok(beats > 5, `${beats}`);
 });
 
 test('un nom avec des signes spéciaux reste un nom', async () => {

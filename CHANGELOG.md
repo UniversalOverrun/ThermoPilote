@@ -6,6 +6,23 @@ Les changements visibles de Thermopilote. Le format suit
 
 ## [Unreleased]
 
+### Added
+
+- Carte « Programme du jour », choix « gros texte (mobile) » : trois pièces à la fois, lisibles sur un téléphone.
+
+### Changed
+
+- Carte « Toute l'interface », choix « gros texte (mobile) » : texte presque deux fois plus grand, avec le nom et le numéro de
+  l'onglet ouvert à la place de la ligne d'onglets, coupée sur un téléphone.
+- Carte « Toute l'interface » : les dessins sont sombres dans une carte sombre et clairs dans une carte claire, même avec un
+  style d'images contraire.
+
+### Fixed
+
+- Carte sans nom : elle retrouve son titre d'avant, « Maison » ou « Absence ».
+- Image vide ou lente en changeant d'onglet : les autres cartes ne sont plus redessinées pour rien, et les images se
+  fabriquent à part, sans bloquer le reste.
+
 ## [0.1.59] - 2027-01-02
 
 ### Added

@@ -5,7 +5,7 @@ import { createDevice } from './appareil.js';
 import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
 import { createWeb } from './web.js';
-import { WIDGETS, imageOf, moodOf } from './widgets.js';
+import { VIEWS, WIDGETS, imageOf, moodOf } from './widgets.js';
 
 const manifest = JSON.parse(
   await readFile(new URL('../gladys-assistant-integration.json', import.meta.url), 'utf8'),
@@ -75,7 +75,9 @@ export async function createApp({
     if (widget.action) {
       gladys.onWidgetAction(key, async (action, params, extra) => {
         const message = await widget.action(observer, action, params ?? {}, extra?.values);
-        refreshWidgets();
+        // Gladys relit déjà la carte touchée. Changer d'onglet ou de page ne regarde qu'elle : redessiner toutes
+        // les autres retarderait son image.
+        if (!VIEWS.has(action)) refreshWidgets(key);
         return message;
       });
     }
@@ -103,7 +105,10 @@ export async function createApp({
       gladys.requestWidgetRefresh(key);
     }
   };
-  const refreshWidgets = () => Object.keys(WIDGETS).forEach(nudge);
+  const refreshWidgets = (except) =>
+    Object.keys(WIDGETS)
+      .filter((key) => key !== except)
+      .forEach(nudge);
 
   /** Port choisi par Gladys pour l'interface : avec l'adresse de Gladys, il donne son lien. */
   async function findPort() {

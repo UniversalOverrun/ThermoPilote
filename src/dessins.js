@@ -10,14 +10,21 @@ import {
   houseRows,
   monthRows,
 } from './graphes.js';
-import { drawProgramme } from './dessin-programme.js';
+import { drawMini, drawProgramme, miniPages } from './dessin-programme.js';
 import { parseRanges } from './temps.js';
 import { drawHouse, frameOf } from './vue.js';
 import { liveRows, stateSvg, tankSvg, thermostatSvg } from './widgets.js';
 
 /** La maison, comme sur la carte Maison du tableau de bord. */
-export const viewSvg = (state, { turns = 0, level = null, narrow = false, look } = {}) =>
-  drawHouse(state, { ...frameOf(state.house.rooms.length, narrow), turns, level, look });
+export const viewSvg = (state, { turns = 0, level = null, narrow = false, small, look } = {}) =>
+  drawHouse(state, {
+    ...(small
+      ? { names: 'chiffres', width: 960, height: 540, text: 1.15 }
+      : frameOf(state.house.rooms.length, narrow)),
+    turns,
+    level,
+    look,
+  });
 
 /** Un graphique : '' tant qu'il n'y a pas de mesure, null s'il n'existe pas. */
 export function graphSvg(state, id, kind, narrow = false) {
@@ -26,6 +33,10 @@ export function graphSvg(state, id, kind, narrow = false) {
   const { look } = config;
   if (id === 'programme') {
     if (!state.programme?.days[0].lines.length) return '';
+    if (narrow === 'mini')
+      return Array.from({ length: miniPages(state.programme) }, (_, page) =>
+        drawMini(state.programme, { day: kind === 'demain' ? 1 : 0, page, look }),
+      ).join('');
     return drawProgramme(state.programme, { day: kind === 'demain' ? 1 : 0, narrow, look });
   }
   if (id === 'all' && kind === 'direct') {

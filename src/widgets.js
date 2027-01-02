@@ -7,8 +7,8 @@ import { holdable, untilText } from './consigne.js';
 import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { menuAction, menuCard } from './menus.js';
-import { dayButton, dayOf, pageAction, pageCard, sharp, viewOf } from './carte-page.js';
-import { drawProgramme } from './dessin-programme.js';
+import { PAGE_VIEWS, dayButton, dayOf, pageAction, pageCard, sharp, viewOf } from './carte-page.js';
+import { drawMini, drawProgramme, miniPages } from './dessin-programme.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { drawDay, drawTank, heatings } from './eau.js';
 import { drawThermostat } from './thermostat.js';
@@ -2283,6 +2283,9 @@ const known = (list, value) => {
   return value;
 };
 
+/** Boutons qui changent seulement ce que leur carte montre. */
+export const VIEWS = new Set([...PAGE_VIEWS, 'menu']);
+
 /** Carte « Programme du jour » : l'image, puis les prochains changements, un par ligne. */
 const schedule = withLive((s, request, observer) => {
   const plan = s.programme;
@@ -2300,18 +2303,23 @@ const schedule = withLive((s, request, observer) => {
   const day = dayOf(at, s.now);
   const { look } = s.config;
   const rows = plan.next[day];
+  // Gros texte : trois pièces à la fois, lisibles sur un téléphone.
+  const mini = request?.settings?.card === 'programme_grand';
+  const pages = mini ? miniPages(plan) : 1;
+  const page = (at.rows ?? 0) % pages;
   return {
     components: [
       {
         type: 'image',
         key: picture(
-          `programme${day}`,
-          drawProgramme(plan, { day, look }),
+          mini ? `programme${day}-${page}` : `programme${day}`,
+          mini ? drawMini(plan, { day, page, look }) : drawProgramme(plan, { day, look }),
           {
             now: [look, localDay(s.now), s.rev],
             soon: rows,
           },
           s.now,
+          mini ? (svg) => toPng(svg, 3) : undefined,
         ),
         fit: 'contain',
         alt: T(
@@ -2344,6 +2352,13 @@ const schedule = withLive((s, request, observer) => {
             },
           ]),
       dayButton(at, s.now, button),
+      ...(pages > 1
+        ? [
+            button(T('Autres pièces', 'Other rooms'), 'suivantes', {
+              params: { page: (page + 1) % pages },
+            }),
+          ]
+        : []),
     ],
   };
 });
@@ -2351,9 +2366,9 @@ const schedule = withLive((s, request, observer) => {
 export const WIDGETS = {
   maison: {
     get: (observer, request) =>
-      (request?.settings?.card === 'programme' ? schedule : house)(observer, request),
+      (/^programme/.test(request?.settings?.card ?? '') ? schedule : house)(observer, request),
     async action(observer, key, params) {
-      if (key === 'jour') {
+      if (key === 'jour' || key === 'suivantes') {
         pageAction(observer, key, params);
         return DONE;
       }

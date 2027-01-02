@@ -6,12 +6,14 @@ import { graphSvg, viewSvg } from './dessins.js';
 import { toPng } from './image.js';
 import { colorsOf, cuts, layout, parse, visible } from './mise-en-page.js';
 import { textWidth } from './police.js';
+import { lookFor } from './styles.js';
 
 const PAGE = new URL('../web/index.html', import.meta.url);
 const SIZES = {
   // Largeur et hauteur de l'écran imité, hauteur de l'en-tête.
   normal: { width: 1280, height: 720, edge: 38, top: 116 },
-  grand: { width: 640, height: 360, edge: 16, top: 56 },
+  // Un téléphone montre la carte sur 330 points de large environ : presque la taille réelle.
+  grand: { width: 380, height: 214, edge: 12, top: 27 },
 };
 const MAX_BYTES = 290e3; // Gladys refuse une image de plus de 300 Ko
 
@@ -79,15 +81,23 @@ function header({ state, badge, faults }, tab, size, C) {
   const parts = [`<rect width="${width}" height="${top}" fill="${C.top}"/>`];
   const flag = textWidth(badge, 13, true) + 22;
   if (big) {
-    parts.push(write(edge, 18, state, 12, '#c6dadd', { max: width - 2 * edge }));
-  } else {
-    parts.push(
-      write(edge, 36, 'Thermopilote', 23, '#ffffff', { bold: true }),
-      write(edge, 58, state, 13, '#c6dadd', { max: width - 2 * edge - flag - 20 }),
-      `<rect x="${width - edge - flag}" y="24" width="${flag}" height="28" rx="14" fill="${C.ok}"/>`,
-      write(width - edge - flag + 11, 43, badge, 13, C.bg, { bold: true }),
-    );
+    // Pas la place pour la ligne d'onglets : celui qui est ouvert, et son numéro.
+    const k = tabs().findIndex(([key]) => key === tab);
+    const name = tab === 'journal' && faults ? `${tabs()[k][1]} (${faults})` : tabs()[k][1];
+    return `${parts[0]}${write(edge, 19, name, 15, '#ffffff', { bold: true })}${write(
+      edge + textWidth(name, 15, true) + 10,
+      19,
+      `onglet ${k + 1} sur ${tabs().length}`,
+      12,
+      '#c6dadd',
+    )}`;
   }
+  parts.push(
+    write(edge, 36, 'Thermopilote', 23, '#ffffff', { bold: true }),
+    write(edge, 58, state, 13, '#c6dadd', { max: width - 2 * edge - flag - 20 }),
+    `<rect x="${width - edge - flag}" y="24" width="${flag}" height="28" rx="14" fill="${C.ok}"/>`,
+    write(width - edge - flag + 11, 43, badge, 13, C.bg, { bold: true }),
+  );
   const size1 = 14;
   const names = tabs().map(([key, name]) => {
     const text = key === 'journal' && faults ? `${name} (${faults})` : name;
@@ -110,11 +120,9 @@ function header({ state, badge, faults }, tab, size, C) {
   for (const { on, text, w } of names) {
     if (on)
       row.push(
-        `<path d="M${x} ${top}v-${big ? 22 : 34}a8 8 0 0 1 8-8h${w - 16}a8 8 0 0 1 8 8v${big ? 22 : 34}z" fill="${C.bg}"/>`,
+        `<path d="M${x} ${top}v-34a8 8 0 0 1 8-8h${w - 16}a8 8 0 0 1 8 8v34z" fill="${C.bg}"/>`,
       );
-    row.push(
-      write(x + 12, top - (big ? 10 : 16), text, size1, on ? C.ink : '#d5e5e7', { bold: on }),
-    );
+    row.push(write(x + 12, top - 16, text, size1, on ? C.ink : '#d5e5e7', { bold: on }));
     x += w + 2;
   }
   return parts.join('') + row.join('');
@@ -129,6 +137,11 @@ export function screen(state, { view, page: wanted = null, part, size: name, the
   const size = SIZES[name] ?? SIZES.normal;
   const C = colorsOf(theme);
   const narrow = size === SIZES.grand;
+  // Un style clair dans une carte sombre, ou l'inverse : les dessins prennent le style qui va avec la carte.
+  const own = {
+    ...state,
+    config: { ...state.config, look: lookFor(state.config.look, theme !== 'clair') },
+  };
   const context = web();
   context.innerWidth = size.width;
   context.input = {
@@ -137,18 +150,19 @@ export function screen(state, { view, page: wanted = null, part, size: name, the
       ...view,
       svg:
         view.tab === 'vue'
-          ? viewSvg(state, { turns: view.turns, level: view.floor ?? null })
+          ? viewSvg(own, { turns: view.turns, level: view.floor ?? null, small: narrow })
           : undefined,
     },
-    graph: (id, kind) => graphSvg(state, id, kind),
+    graph: (id, kind) => graphSvg(own, id, kind, narrow ? 'mini' : false),
     look: (look) => viewSvg(state, { look }),
   };
   const shown = context.show();
-  const gap = narrow ? 14 : 24;
-  const tall = size.height - size.top - gap - (narrow ? 8 : 20);
+  const gap = narrow ? 7 : 24;
+  const tall = size.height - size.top - gap - (narrow ? 2 : 20);
   const made = layout(parse(shown.html), size.width - 2 * size.edge, {
     theme,
-    tall: tall - (narrow ? 20 : 160),
+    small: narrow,
+    tall: tall - (narrow ? 1 : 160),
     // Le plan reste sous ses boutons, dans le même écran.
     ...(narrow ? {} : { plan: tall - 292 }),
   });
@@ -175,7 +189,13 @@ export function screen(state, { view, page: wanted = null, part, size: name, the
   const y = size.top + gap;
   const mark =
     tops.length > 1
-      ? write(size.width - size.edge - 30, size.height - 6, `${at + 1}/${tops.length}`, 12, C.mut)
+      ? write(
+          size.width - size.edge - 30,
+          narrow ? 19 : size.height - 6,
+          `${at + 1}/${tops.length}`,
+          12,
+          narrow ? '#c6dadd' : C.mut,
+        )
       : '';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size.width} ${size.height}" width="${size.width}" height="${size.height}" font-family="DejaVu Sans"><rect width="100%" height="100%" fill="${C.bg}"/><defs><clipPath id="page"><rect width="${size.width}" height="${end - start + 2}" x="-${size.edge}" y="${start - 1}"/></clipPath></defs><g transform="translate(${size.edge} ${y - start})"><g clip-path="url(#page)">${body}</g></g>${header(shown, view.tab, size, C)}${mark}</svg>`;
   return { svg, page: at, pages: tops.length };
@@ -183,7 +203,7 @@ export function screen(state, { view, page: wanted = null, part, size: name, the
 
 /** L'image, aussi nette que Gladys l'accepte. */
 export async function sharp(svg) {
-  const zooms = svg.includes('viewBox="0 0 640 ') ? [3, 2, 1.5, 1] : [1.75, 1.5, 1.25, 1];
+  const zooms = svg.includes('viewBox="0 0 380 ') ? [4, 3, 2, 1] : [1.75, 1.5, 1.25, 1];
   for (const zoom of zooms) {
     const png = await toPng(svg, zoom);
     if (png.length <= MAX_BYTES || zoom === zooms.at(-1)) return png;

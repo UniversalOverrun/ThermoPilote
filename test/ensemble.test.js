@@ -461,6 +461,28 @@ test('été coché puis décoché tout de suite : chaque carte est redemandée a
   }
 });
 
+test('changer d’onglet sur une carte ne fait pas redessiner les autres, un réglage si', async () => {
+  const send = gladys.requestWidgetRefresh;
+  const asked = new Set();
+  gladys.requestWidgetRefresh = (key) => asked.add(key);
+  try {
+    await new Promise((r) => setTimeout(r, 450));
+    asked.clear();
+    const press = (key, values) =>
+      gladys.fake.widgetAction('reglages', key, {}, { values }).then((r) => r.success);
+    assert.equal(await press('onglet', { tab: 'energie' }), true);
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual([...asked], []);
+    const house = structuredClone(app.observer.house);
+    await gladys.fake.widgetAction('absence', 'hors_gel', {}, { values: { how: 'frost' } });
+    await new Promise((r) => setTimeout(r, 300));
+    assert.ok(asked.has('maison') && asked.has('reglages'));
+    await app.observer.setHouse(house);
+  } finally {
+    gladys.requestWidgetRefresh = send;
+  }
+});
+
 test('panne de Gladys : la dernière photo reste, avec une erreur visible', async () => {
   state.down = true;
   await app.observer.refresh();

@@ -305,6 +305,17 @@ export function pageCard(s, observer, { size, theme, button, open, forms, show }
   };
 }
 
+export const PAGE_VIEWS = [
+  'onglet',
+  'suite',
+  'voir',
+  'jour',
+  'niveau',
+  'courbes',
+  'journal',
+  'partie',
+  'suivantes',
+];
 /** Boutons qui changent seulement ce que l'image montre. Rend false si la clé n'est pas d'ici. */
 export function pageAction(observer, key, params, values) {
   const at = viewOf(observer);
@@ -333,6 +344,10 @@ export function pageAction(observer, key, params, values) {
     });
   } else if (key === 'jour') {
     Object.assign(at, { day: params?.day ? 1 : 0, dayAt: Date.now(), page: null });
+  } else if (key === 'suivantes') {
+    const rows = Number(params?.page);
+    check(Number.isInteger(rows) && rows >= 0 && rows < 100);
+    at.rows = rows;
   } else if (key === 'niveau') {
     check(house.levels[Number(values?.level)] !== undefined);
     Object.assign(at, { level: Number(values.level), page: null });

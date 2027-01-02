@@ -210,4 +210,15 @@ test('carte : choix de la carte Maison, image et boutons acceptés, l’ancienne
   state.now += 2 * HOUR;
   state.live.at = state.now;
   assert.deepEqual(key(await get()).params, { day: 1 });
+
+  // Gros texte pour le téléphone : trois pièces par image, le chauffe-eau sur la suivante.
+  const big = () => WIDGETS.maison.get(observer, { settings: { card: 'programme_grand' } });
+  const first = await big();
+  assert.deepEqual(validateWidgetContent(first), []);
+  const more = key(first);
+  assert.equal(more.key, 'suivantes');
+  await WIDGETS.maison.action(observer, more.key, more.params);
+  const second = await big();
+  assert.notEqual(second.components[0].key, first.components[0].key);
+  assert.deepEqual(key(second).params, { page: 0 });
 });

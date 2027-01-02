@@ -1,39 +1,37 @@
-// Transforme un dessin SVG en image PNG, sans rien installer dans le système.
-import { createRequire } from 'node:module';
-import { readFile } from 'node:fs/promises';
-import { Resvg, initWasm } from '@resvg/resvg-wasm';
+// Transforme un dessin SVG en image PNG, sans rien installer dans le système. Le travail se fait dans un fil à part.
+import { Worker } from 'node:worker_threads';
 
-const require = createRequire(import.meta.url);
-let ready = null;
+let worker = null;
+let count = 0;
+const waiting = new Map(); // numéro → { resolve, reject }
 
-const prepare = () =>
-  (ready ??= (async () => {
-    const [wasm, ...fonts] = await Promise.all(
-      [
-        '@resvg/resvg-wasm/index_bg.wasm',
-        'dejavu-fonts-ttf/ttf/DejaVuSans.ttf',
-        'dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf',
-      ].map((name) => readFile(require.resolve(name))),
-    );
-    await initWasm(wasm);
-    return fonts;
-  })());
+function open() {
+  const own = new Worker(new URL('./image-atelier.js', import.meta.url));
+  const stop = (error) => {
+    if (worker !== own) return;
+    worker = null; // le prochain dessin en ouvre un neuf
+    for (const { reject } of waiting.values()) reject(error);
+    waiting.clear();
+  };
+  own.on('message', ({ id, png, error }) => {
+    const job = waiting.get(id);
+    waiting.delete(id);
+    // Rien à dessiner : il n'empêche pas Thermopilote de s'arrêter.
+    if (!waiting.size) own.unref();
+    if (error) job?.reject(new Error(error));
+    else job?.resolve(Buffer.from(png));
+  });
+  own.on('error', stop);
+  own.on('exit', () => stop(new Error('Dessin interrompu')));
+  return own;
+}
 
 /** `zoom` : points de l'image pour un point du dessin. */
-export async function toPng(svg, zoom = 1) {
-  const fontBuffers = await prepare();
-  const image = new Resvg(svg, {
-    fitTo: { mode: 'zoom', value: zoom },
-    font: { fontBuffers, defaultFontFamily: 'DejaVu Sans', sansSerifFamily: 'DejaVu Sans' },
+export const toPng = (svg, zoom = 1) =>
+  new Promise((resolve, reject) => {
+    worker ??= open();
+    count += 1;
+    waiting.set(count, { resolve, reject });
+    worker.ref();
+    worker.postMessage({ id: count, svg, zoom });
   });
-  try {
-    const png = image.render();
-    try {
-      return Buffer.from(png.asPng());
-    } finally {
-      png.free();
-    }
-  } finally {
-    image.free();
-  }
-}

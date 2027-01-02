@@ -119,4 +119,9 @@ export const LOOKS = {
     },
   },
 };
+/** Le style choisi, ou à défaut celui qui va avec une carte sombre ou claire. */
+export function lookFor(name, dark) {
+  const light = lookOf(name) === LOOKS.epure;
+  return light === !dark ? name : dark ? 'maquette' : 'epure';
+}
 export const lookOf = (name) => LOOKS[name] ?? LOOKS.maquette;
