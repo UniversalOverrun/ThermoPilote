@@ -188,14 +188,22 @@ test('boutons : suite, graphique, pièce montrée, journal et partie des réglag
   await press(o, 'onglet', { tab: 'journal' });
   await press(o, 'journal', undefined, { alerts: true });
   assert.equal(find(await card(o), 'journal').label.fr, 'Tout le journal');
-  // Réglages : chaque partie proposée s'ouvre en haut de l'écran, avec son formulaire.
-  await press(o, 'onglet', { tab: 'reglages' });
-  const parts = find(await card(o), 'partie').action.fields[0].options.map((x) => x.value);
-  assert.ok(parts.includes('wh') && parts.includes('hours'));
-  for (const part of parts) {
-    await press(o, 'partie', { part });
-    const content = await card(o);
-    assert.deepEqual(validateWidgetContent(content), [], part);
+  // Chaque partie proposée s'ouvre en haut de l'écran, avec son formulaire quand elle en a un.
+  for (const [tab, ...some] of [
+    ['reglages', 'hours', 'order', 'link'],
+    ['temp', 't-night', 't-salon'],
+    ['appareils', 'a-salon', 'a-wh', 'a-mute'],
+  ]) {
+    await press(o, 'onglet', { tab });
+    const parts = find(await card(o), 'partie').action.fields[0].options.map((x) => x.value);
+    for (const part of some) assert.ok(parts.includes(part), part);
+    for (const part of parts) {
+      await press(o, 'partie', { part });
+      const content = await card(o);
+      assert.deepEqual(validateWidgetContent(content), [], part);
+    }
+    // Une partie d'un autre onglet n'est pas acceptée.
+    await assert.rejects(press(o, 'partie', { part: 'x' }), /Choix inconnu/);
   }
   for (const wrong of [
     ['onglet', { tab: 'x' }],
@@ -228,7 +236,7 @@ test('gros texte : le titre va dans l’en-tête, et aucune pièce ne manque', a
   const o = await vrai();
   const view = { tab: 'temp' };
   const big = screen(o.snapshot(), { view, size: 'grand' });
-  assert.match(textOf(big), /Températures par pièce onglet 7 sur 11/);
+  assert.match(textOf(big), /Températures onglet 2 sur 10/);
   for (const room of o.house.rooms.filter((r) => r.id !== 'couloir'))
     if (textOf(screen(o.snapshot(), { view })).includes(room.name))
       assert.ok(textOf(big).includes(room.name), room.name);
@@ -266,7 +274,7 @@ test('plusieurs cartes : la page se suit, la première a les boutons, la derniè
   await all(2);
   assert.ok(keys((await all(2))[1]).includes('suite'));
   // Un onglet court : les cartes de trop le disent, sans image.
-  await press(o, 'onglet', { tab: 'temp' });
+  await press(o, 'onglet', { tab: 'journal' });
   const last = await card(o, 'suite_6');
   assert.deepEqual(validateWidgetContent(last), []);
   assert.match(last.components[0].text.fr, /Fin de la page/);
@@ -308,4 +316,49 @@ test('avant le dessin de la maison, les onglets s’affichent quand même, en cl
     for (const menu of ['page', 'page_grand'])
       assert.deepEqual(validateWidgetContent(await card(o, menu, 'clair')), [], tab);
   }
+});
+
+test('chaque réglage a une seule place : appareils d’un côté, températures et horaires de l’autre', async () => {
+  const house = maison();
+  house.items.push({ id: 'f1', k: 'window', l: 0, x: 0, y: 2, v: 1, dev: 'f-salon' });
+  const o = await vrai(house);
+  const read = (tab, part) => {
+    const view = { tab, part };
+    const { pages } = screen(o.snapshot(), { view, page: 0 });
+    return Array.from({ length: pages }, (_, page) =>
+      textOf(screen(o.snapshot(), { view, page })),
+    ).join(' ');
+  };
+  const salon = read('appareils', 'a-salon');
+  for (const text of [
+    'Mesure de puissance',
+    'Arrêt forcé',
+    'Capteur d’ouverture',
+    'Ajouter un capteur',
+  ])
+    assert.ok(salon.replace(/'/g, '’').includes(text), text);
+  assert.match(read('appareils', 'a-wh'), /Temps de chauffe par jour/);
+  assert.match(read('appareils', 'a-mute'), /Capteur considéré muet/);
+  const energy = read('energie');
+  assert.match(energy, /Arrêt forcé/);
+  assert.doesNotMatch(energy, /Automatique : mesurée|En cas d.égalité/);
+  const temp = read('temp', 't-night');
+  for (const text of ['Hors-gel', 'Horaires de nuit', 'Chambre'])
+    assert.ok(temp.includes(text), text);
+  assert.doesNotMatch(temp, /Vitesse de chauffe/);
+  assert.match(read('appris'), /Vitesse de chauffe/);
+  assert.match(read('personnes'), /Délai avant de croire à un départ/);
+  assert.match(read('absences'), /Température avant ton retour/);
+  const settings = read('reglages', 'order');
+  assert.match(settings, /Ordre des pièces[\s\S]*Monter/);
+  assert.doesNotMatch(settings, /Avant un retour|Présence et capteurs|Chauffe-eau/);
+});
+
+test('un texte ajouté plus haut dans la page ne change pas l’image des écrans du dessous', async () => {
+  const o = await vrai();
+  const view = { tab: 'temp', part: 't-night' };
+  const draw = () => screen(o.snapshot(), { view, part: 'part-t-night', size: 'suite' }).svg;
+  const before = draw();
+  await o.saveConfig({ summer: true }); // un message de plus en haut de chaque onglet
+  assert.equal(draw(), before);
 });

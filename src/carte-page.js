@@ -11,22 +11,20 @@ const EN = {
   appareils: 'Devices',
   energie: 'Energy',
   personnes: 'People',
-  usages: 'Schedule',
   temp: 'Temperatures',
   appris: 'Learning',
   absences: 'Absences',
   journal: 'Log',
   reglages: 'Settings',
 };
-// Parties de l'onglet Réglages : [clé, nom, partie de la page, menu, numéro du formulaire].
+// Parties à ouvrir, par onglet : [clé, nom, partie de la page, menu, numéro du formulaire].
+// Onglet Réglages :
 const PARTS = [
   ['heat', T('Allumage des chauffages', 'Heater switching'), 'heat', 'heat', 0],
-  ['back', T('Avant un retour', 'Before a return'), 'back', 'back', 0],
-  ['night', T('Nuit', 'Night'), 'night', 'back', 0],
   ['window', T('Fenêtres', 'Windows'), 'window', 'window', 0],
   ['door', T('Porte intérieure restée ouverte', 'Inside door left open'), 'door', 'window', 1],
-  ['people', T('Présence et capteurs', 'Presence and sensors'), 'people', 'people', 0],
   ['power', T('Puissance', 'Power'), 'power', 'power', 0],
+  ['order', T('Ordre des pièces', 'Room order'), 'order'],
   ['hours', T('Contrat : type', 'Contract: type'), 'hours', 'contract', 0],
   ['off', T('Contrat : heures creuses', 'Contract: off-peak hours'), 'hours', 'contract', 1],
   ['prices', T('Contrat : prix', 'Contract: prices'), 'hours', 'prices', 0],
@@ -41,19 +39,29 @@ const PARTS = [
   ['look', T('Style des images', 'Picture style'), 'look', 'look', 0],
   ['places', T('Noms des pièces sur les cartes', 'Room names on cards'), 'places'],
   ['alerts', T('Général et alertes', 'General and alerts'), 'alerts', 'general', 0],
+  ['link', T('Accès à Gladys', 'Access to Gladys'), 'link'],
   ['gladys', T('Lien avec Gladys', 'Link with Gladys'), 'gladys'],
   ['export', T('Exporter ou importer', 'Export or import'), 'export'],
   ['help', T('Exporter pour un problème', 'Export for a problem'), 'help'],
   ['password', T('Connexion', 'Sign-in'), 'password'],
 ];
-const partsOf = (s) => [
-  ...PARTS.slice(0, 12),
-  ...tanksOf(s.house, s.config).flatMap(({ id, name }) => [
-    [id, T(name, name), 'water', id, 0],
-    [`${id}p`, T(`${name} : puissance`, `${name}: power`), 'water', id, 1],
-  ]),
-  ...PARTS.slice(12),
-];
+const roomParts = (s, letter) =>
+  s.house.rooms.map((r) => [`${letter}-${r.id}`, T(r.name, r.name), `${letter}-${r.id}`]);
+const PARTS_OF = {
+  reglages: () => PARTS,
+  temp: (s) => [['t-night', T('Nuit', 'Night'), 't-night', 'back', 0], ...roomParts(s, 't')],
+  appareils: (s) => [
+    ...roomParts(s, 'a'),
+    ...tanksOf(s.house, s.config).flatMap(({ id, name }) => [
+      [`a-${id}`, T(name, name), `a-${id}`, id, 0],
+      [`a-${id}-p`, T(`${name} : puissance`, `${name}: power`), `a-${id}`, id, 1],
+    ]),
+    ['a-meter', T('Compteur général', 'Main meter'), 'a-meter'],
+    ['a-plugs', T('Appareils à mesurer', 'Measured devices'), 'a-plugs'],
+    ['a-mute', T('Capteurs muets', 'Silent sensors'), 'a-mute', 'people', 0],
+  ],
+};
+const partsOf = (s, tab) => PARTS_OF[tab]?.(s) ?? [];
 
 const START = {
   spot: 'view', // gros texte : l'écran s'ouvre sur le dessin, ou sur la pièce choisie
@@ -101,6 +109,19 @@ const select = (key, label, value, list) => ({
 const heated = (s) =>
   s.house.rooms.filter((r) => s.live.decision.heaters.some((h) => h.rooms.includes(r.id)));
 const named = (rooms) => rooms.map((r) => [r.id, r.name]);
+
+const EMPTY = T('', '');
+const choosePart = (s, at, { button, form }) =>
+  button(T('Ouvrir une partie', 'Open a section'), 'partie', {
+    fields: [
+      select(
+        'part',
+        T('Partie', 'Section'),
+        at.part,
+        partsOf(s, at.tab).filter(([, , , menu, n]) => !menu || form(menu, n, EMPTY)),
+      ),
+    ],
+  });
 
 /** Les boutons propres à un onglet, du plus utile au moins utile. */
 function own(s, at, { button, open, forms }) {
@@ -185,36 +206,48 @@ function own(s, at, { button, open, forms }) {
       form('back', 0, T('Avance du chauffage', 'Heating lead time')),
     ];
   }
-  if (at.tab === 'usages')
+  if (at.tab === 'temp') {
+    const rooms = heated(s);
+    const room = rooms.find((r) => at.part === `t-${r.id}`);
     return [
-      ...(s.programme ? [dayButton(at, s.now, button)] : []),
-      ...(heated(s).length ? [forms.mode(heated(s))] : []),
+      choosePart(s, at, { button, form }),
+      ...(at.part === 't-night' ? [form('back', 0, T('Modifier la nuit', 'Edit the night'))] : []),
+      ...(room ? [forms.mode([room])] : []),
+      ...(rooms.length
+        ? [
+            button(T('Changer une case', 'Change a value'), 'case', {
+              fields: [
+                select('room', T('Pièce', 'Room'), at.room, named(heated(s))),
+                select('mode', T('Mode', 'Mode'), '0', [
+                  ['0', T('Confort', 'Comfort')],
+                  ['1', T('Nuit', 'Night')],
+                  ['2', T('Éco', 'Eco')],
+                  ['3', T('Absence', 'Away')],
+                  ['4', T('Hors-gel', 'Frost protection')],
+                ]),
+                {
+                  key: 't',
+                  type: 'number',
+                  required: true,
+                  label: T('Température (°C)', 'Temperature (°C)'),
+                  min: 5,
+                  max: 25,
+                },
+              ],
+            }),
+          ]
+        : []),
+      ...(s.programme && !at.part ? [dayButton(at, s.now, button)] : []),
+      ...(rooms.length && !room ? [forms.mode(rooms)] : []),
     ];
-  if (at.tab === 'temp')
-    return heated(s).length
-      ? [
-          button(T('Changer une case', 'Change a value'), 'case', {
-            fields: [
-              select('room', T('Pièce', 'Room'), at.room, named(heated(s))),
-              select('mode', T('Mode', 'Mode'), '0', [
-                ['0', T('Confort', 'Comfort')],
-                ['1', T('Nuit', 'Night')],
-                ['2', T('Éco', 'Eco')],
-                ['3', T('Absence', 'Away')],
-                ['4', T('Hors-gel', 'Frost protection')],
-              ]),
-              {
-                key: 't',
-                type: 'number',
-                required: true,
-                label: T('Température (°C)', 'Temperature (°C)'),
-                min: 5,
-                max: 25,
-              },
-            ],
-          }),
-        ]
-      : [];
+  }
+  if (at.tab === 'appareils') {
+    const now = partsOf(s, at.tab).find(([key]) => key === at.part);
+    return [
+      choosePart(s, at, { button, form }),
+      ...(now?.[3] ? [form(now[3], now[4], T('Modifier cette partie', 'Edit this section'))] : []),
+    ];
+  }
   if (at.tab === 'absences')
     return [...forms.absence(), form('back', 0, T('Avant un retour', 'Before a return'))];
   if (at.tab === 'journal')
@@ -224,19 +257,9 @@ function own(s, at, { button, open, forms }) {
         : button(T('Défauts seulement', 'Faults only'), 'journal', { params: { alerts: true } }),
     ];
   if (at.tab === 'reglages') {
-    const parts = partsOf(s);
-    const now = parts.find(([key]) => key === at.part);
+    const now = partsOf(s, at.tab).find(([key]) => key === at.part);
     return [
-      button(T('Ouvrir une partie', 'Open a section'), 'partie', {
-        fields: [
-          select(
-            'part',
-            T('Partie', 'Section'),
-            at.part,
-            parts.filter(([, , , menu, n]) => !menu || form(menu, n, EMPTY)),
-          ),
-        ],
-      }),
+      choosePart(s, at, { button, form }),
       now?.[3]
         ? form(now[3], now[4], T('Modifier cette partie', 'Edit this section'))
         : form('general', 0, T('Général', 'General')),
@@ -244,7 +267,6 @@ function own(s, at, { button, open, forms }) {
   }
   return open ? [open] : [];
 }
-const EMPTY = T('', '');
 
 /**
  * Combien de cartes se suivent sur le tableau de bord. Gladys les relit toutes à chaque tour : une carte relue sans que
@@ -266,7 +288,7 @@ function cardsOf(at, n) {
  */
 export function pageCard(s, observer, { size, n = 0, theme, button, open, forms, show }) {
   const at = viewOf(observer);
-  const part = at.tab === 'reglages' ? partsOf(s).find(([key]) => key === at.part)?.[2] : null;
+  const part = partsOf(s, at.tab).find(([key]) => key === at.part)?.[2] ?? null;
   const cards = n ? cardsOf(at, n) : 1;
   const { svg, page, pages } = screen(s, {
     view: {
@@ -385,7 +407,7 @@ export function pageAction(observer, key, params, values, at = viewOf(observer))
   } else if (key === 'journal') {
     Object.assign(at, { alerts: Boolean(params?.alerts), page: null });
   } else if (key === 'partie') {
-    check(partsOf({ house, config }).some(([k]) => k === values?.part));
+    check(partsOf({ house, config }, at.tab).some(([k]) => k === values?.part));
     Object.assign(at, { part: values.part, page: null });
   } else return false;
   if (!['suite', 'courbes'].includes(key)) at.many = null;

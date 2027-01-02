@@ -101,7 +101,7 @@ while you sign in. Only sign in from a network you trust, and never open this po
 2. **Tracer** (trace): for any other shape, touch each corner, then touch the first one to close the room.
 3. **Capteur** (sensor): touch the place where it is.
 4. **Chauffage** (heater): same thing, as for doors, windows and stairs.
-5. Touch anything on the plan to see its settings here.
+5. Touch anything on the plan to see its place here. **Choisir et régler** opens its settings in the **Appareils** tab.
 
 « Annuler » (undo) goes back one step.
 
@@ -136,11 +136,17 @@ Tick « Bouche de VMC » for rooms with an air extraction vent: the estimated te
 
 ### Pick the devices
 
-![Devices tab: sensor and switch of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
+![Devices tab: open a room (1), its heater (2), its sensor (3)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/appareils.png)
 
-1. Open the **Appareils** tab.
-2. Pick the temperature sensor of each room. Type a few letters to search.
-3. Pick the device that drives each heater: switch, pilot wire or smart thermostat.
+**Everything you set on a device is in the Appareils tab.** The **Énergie** tab is for looking at what it uses.
+
+1. Open the **Appareils** tab, then touch a room.
+2. Pick the device that drives the heater: switch, pilot wire or smart thermostat.
+3. Pick the temperature sensor. Type a few letters to search.
+
+Each room is set in one place: power, reset, forced stop, temperature, window and door sensors. Windows and doors are first placed on
+the plan. Below the rooms: the water heater and its settings, the main meter, devices that are only measured, and the delay before a
+silent sensor is reported.
 
 #### Power measurement
 
@@ -155,7 +161,7 @@ is wrong. One measurement serves one device only.
 
 #### With no power measurement
 
-A plain contactor is enough. Type the power of the heater, written on its label, in the **Énergie** tab.
+A plain contactor is enough. Type the power of the heater, written on its label, right below.
 
 - Heating works the same: only the temperature sensor matters. Power is shared with the watts you typed.
 - Energy use and cost are estimated, marked « ≈ »: typed watts × time on.
@@ -173,17 +179,17 @@ A plain contactor is enough. Type the power of the heater, written on its label,
 2. Pick the plug or breaker that measures it.
 3. Add another one with **Ajouter un appareil à mesurer**.
 
-At the bottom of the tab, **Appareils à mesurer seulement**: a computer, a fridge, a washing machine on a measuring plug. Its
+**Appareils** tab, section **Appareils à mesurer seulement**: a computer, a fridge, a washing machine on a measuring plug. Its
 power and energy use show in the **Énergie** tab. Thermopilote never switches it. Up to 20 devices.
 
 #### A pilot wire
 
-![Energy tab, pilot wire heater: who sets the temperature (1), when it must not heat (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/fil-pilote.png)
+![Devices tab, pilot wire heater: who sets the temperature (1), when it must not heat (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/fil-pilote.png)
 
 1. Choose who sets the temperature.
 2. Choose the order sent when it must not heat.
 
-Pick the pilot wire module instead of a switch, then choose in the **Énergie** tab who sets the temperature:
+Pick the pilot wire module instead of a switch, then choose right below who sets the temperature:
 
 - **Thermopilote, with the room sensor** (default): it sends Comfort to heat, and the stop order once the room is warm enough.
   Set the heater's own Comfort 2 °C above the temperature you want, or it stops too early.
@@ -193,7 +199,7 @@ Pick the pilot wire module instead of a switch, then choose in the **Énergie** 
 
 #### A smart thermostat
 
-![Energy tab, smart thermostat: manual power (1), watts (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/thermostat-connecte.png)
+![Devices tab, smart thermostat: manual power (1), watts (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/thermostat-connecte.png)
 
 1. With no power measurement, set **Puissance** to Manuelle.
 2. Type the watts of the heater, written on its label.
@@ -204,7 +210,7 @@ to 5 °C when it must not heat.
 - **Turn off its own schedule** and anything else in Gladys that drives it.
 - A temperature changed on the thermostat is kept until the next mode change, as with − and +.
 - Set to « cool » (air conditioner), it is left alone.
-- **Smart valve on a hot water radiator**, such as shared heating: in the **Énergie** tab, set its power to Manuelle and type
+- **Smart valve on a hot water radiator**, such as shared heating: set its power to Manuelle and type
   **0 W**. It then counts neither in the limit nor in the costs. With cold water, a « room does not warm up » alert may show.
 
 ![Valve on a hot water radiator: manual power (1), 0 W (2)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/vanne-eau.png)
@@ -255,45 +261,20 @@ You can change the temperature in three ways: until the next mode change, for th
 (« Définitif »). « Définitif » is only on this page: on dashboard cards, a change always ends. An open window or an empty home
 still comes first.
 
-### Énergie (energy)
+### Températures (temperatures and hours)
 
-![Energy tab: power right now and share of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
+![Temperatures tab: the day (1), the temperatures (2), the hours (3)](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/temperatures.png)
 
-Planned power against your limit, then a chart of your choice for the whole home and for each room. Costs are shown when your
-prices are known. Below: the power, priority and forced stop of each device. Energy use comes from the power measured by each
-switch. The history kept by Gladys is read once, up to 30 days.
+The temperatures and the hours of each room, on one page.
 
-On the **Cadran 24 h** (24 h dial), each room has its ring. The last one, in grey, is **Autre consommation** (other use):
-everything Thermopilote does not control, such as the oven or the TV. The darker it is, the higher the use, and the time of the
-highest use is written below. It needs a main meter in Gladys, and 24 hours to fill up.
-
-**Report** (30 days, this month, last month): kWh and cost of each room, the water heater and the rest of the home, against the
-period before, for as many days and the same cold outside (needs the weather in Gladys). A dash shows when a comparison would
-mislead. Monthly totals are kept for ten years.
-
-### Personnes (people)
-
-![People tab: pick a person, touch a cell, read the detail](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
-
-Presence habits are learned over four weeks, or replaced by set hours (**Horaires fixes**).
-
-1. Pick **Tout le monde** (everyone) or one person. Each has a colour.
-2. Touch a cell: one day and one hour.
-3. Read the detail: how often that person was home, and over how many weeks.
-
-A bright colour means "always home", a dark one "never home", and a grey cell "not measured yet". The grid shows **a typical
-week**, not the last one: each cell is the average of all weeks for that day and hour, and recent weeks count more.
-
-### Programme (schedule)
-
-![Schedule tab: the day of each room, midnight to midnight](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/programme.png)
-
-The picture shows the day of each room and of the water heater: one colour per mode, with the temperature. The white line is the
+**The day (1).** The picture shows the day of each room and of the water heater: one colour per mode, with the temperature. The white line is the
 time right now. Before it, what happened; after it, what is **planned** from your hours, habits and absences. Stripes mean
 heating ahead of time. "Demain" shows tomorrow. An open window or a change by hand alters what follows. A gap in the past
 means Thermopilote was stopped.
 
-Below, say what each room is for: sleeping, washing, cooking, working… Each activity can have its own temperature. A room can
+**The temperatures (2).** One row per room, one column per mode. On a phone, slide the table sideways to see the last ones.
+
+**The hours (3).** Open **Nuit** for the night hours of the whole home, or a room to say what it is for: sleeping, washing, cooking, working… Each activity can have its own temperature. A room can
 also keep the same mode while someone is home; it switches to away when everyone leaves.
 
 #### Pick the hours and the mode of each slot
@@ -308,9 +289,42 @@ For example, an office in Comfort from 8:30 to 18:00, then in Eco until 22:00. I
 warmest. If you type a temperature for the activity, it comes before the one of the mode. **Reprendre les heures estimées**
 clears your choices.
 
-### Températures
+### Énergie (energy)
 
-One row per room, one column per mode. Below, the heating speed, measured or chosen by hand.
+![Energy tab: power right now and share of each room](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/energie.png)
+
+Planned power against your limit, then a chart of your choice for the whole home and for each room. Costs are shown when your
+prices are known. Below: what Thermopilote decides, what each device really does, and its
+**Arrêter** button (forced stop). To set a device, open **Appareils**. Energy use comes from the power measured by each
+switch. The history kept by Gladys is read once, up to 30 days.
+
+On the **Cadran 24 h** (24 h dial), each room has its ring. The last one, in grey, is **Autre consommation** (other use):
+everything Thermopilote does not control, such as the oven or the TV. The darker it is, the higher the use, and the time of the
+highest use is written below. It needs a main meter in Gladys, and 24 hours to fill up.
+
+**Report** (30 days, this month, last month): kWh and cost of each room, the water heater and the rest of the home, against the
+period before, for as many days and the same cold outside (needs the weather in Gladys). A dash shows when a comparison would
+mislead. Monthly totals are kept for ten years.
+
+### Personnes (people)
+
+![People tab: pick a person, touch a cell, read the detail](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/personnes.png)
+
+Presence habits are learned over four weeks, or replaced by set hours (**Horaires fixes**). The delay before a
+departure is believed is just below the list.
+
+1. Pick **Tout le monde** (everyone) or one person. Each has a colour.
+2. Touch a cell: one day and one hour.
+3. Read the detail: how often that person was home, and over how many weeks.
+
+A bright colour means "always home", a dark one "never home", and a grey cell "not measured yet". The grid shows **a typical
+week**, not the last one: each cell is the average of all weeks for that day and hour, and recent weeks count more.
+
+### Journal (log)
+
+![Log tab: things to check and decisions](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/journal.png)
+
+At the top, what needs your attention. Below, each decision with its reason. One week is kept, one month for faults.
 
 ### Apprentissage (learning)
 
@@ -319,7 +333,8 @@ One row per room, one column per mode. Below, the heating speed, measured or cho
 The **Apprentissage** tab shows, room by room, what the sensors have taught. These habits are used to estimate the
 temperature when a sensor fails. Learning is complete after 7 days of readings.
 It also shows heating speed, power, the quick drop that suggests an open window, water heaters, presence habits and the
-meter delay. Each value says whether it is learned, a default or chosen by hand.
+meter delay. Each value says whether it is learned, a default or chosen by hand. The heating speed of a room can be
+set by hand on its card.
 
 **Cooling** is measured with the heater off and the window closed: 2 hours in total, over several stops. The first 30 minutes of
 each stop are left out.
@@ -353,12 +368,6 @@ waiting. The buttons are in the **Apprentissage** tab.
   **Toute la maison**. Habits are used again after four weeks.
 - A mistake? **Remettre l'apprentissage d'avant** shows in the same place for 7 days. Only the last choice can be undone,
   and an import clears it.
-
-### Journal (log)
-
-![Log tab: things to check and decisions](https://raw.githubusercontent.com/UniversalOverrun/ThermoPilote/main/docs/images/guide/journal.png)
-
-At the top, what needs your attention. Below, each decision with its reason. One week is kept, one month for faults.
 
 ### Réglages (settings)
 
@@ -510,7 +519,7 @@ the hour. Without a photo, the card shows the first letter.
 
 - **quick settings**: automatic or manual, summer, maximum power, early start, faults;
 - **one fixed menu**, or **all menus** with a **Change menu** button;
-- **whole interface, very large card**: the 11 tabs of the web page as pictures, with buttons below to change tab, move on and
+- **whole interface, very large card**: the 10 tabs of the web page as pictures, with buttons below to change tab, move on and
   edit. Give this card the full width;
 - **whole interface, large text**: the same, almost twice as big, with nothing left out. The page is longer and moves on with the
   buttons;
@@ -603,8 +612,8 @@ fields of your contract are shown.
 Open **Absences** (1), tick the box (2) and set the departure and return dates (3). Once away, **Change return** on
 the card keeps the real departure.
 
-By default the home is heated to Eco for your return, and Comfort starts when someone is back. In **Absences** or
-**Settings** you can choose Comfort instead: the home is then already warm.
+By default the home is heated to Eco for your return, and Comfort starts when someone is back. In the **Absences**
+tab you can choose Comfort instead: the home is then already warm.
 
 Heating may restart hours earlier on purpose, when electricity is cheaper; the card says why.
 
@@ -710,7 +719,8 @@ restore on another machine, you only have to sign in again.
 ## 13. Settings
 
 General settings are in two places: the Gladys **Configuration** tab and the **Réglages** tab of the interface. A change on
-one side shows on the other. Those of a room or a device are only in the interface.
+one side shows on the other. Those of a room or a device are only in the interface. Night hours are in the **Températures** tab, the
+water heater and silent sensors in **Appareils**, departures in **Personnes**, returns in **Absences**.
 
 - **Maximum power**: 6,000 W by default; set it to match your contract. **Safety margin**: 200 W.
 - **Power kept for the rest of the home**: used only without a main meter. Automatic: 1,500 W, less with a small contract.
