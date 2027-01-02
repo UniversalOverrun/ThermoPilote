@@ -41,6 +41,10 @@ Ce qui dépend de Gladys, et pas de Thermopilote :
 Le bouton **Ouvrir l'interface** des cartes passe par une page du site GitHub, qui te renvoie chez toi. L'adresse de ta Gladys
 n'est pas envoyée à ce site. Un fichier exporté ne part que si tu l'envoies toi-même.
 
+**Sans internet**, ce bouton ne s'ouvre donc pas, mais l'interface marche toujours. Ouvre directement son adresse locale, écrite
+dans l'onglet **Configuration** de Thermopilote, et garde-la en favori. La connexion se fait aussi sans internet : ta Gladys
+vérifie elle-même ton compte.
+
 ## 2. Avant de commencer
 
 Il te faut :
@@ -918,6 +922,8 @@ changées pour quelques heures n'y sont pas.
 
 ## 12. Problèmes fréquents
 
+- **Le bouton « Ouvrir l'interface » ne marche pas sans internet.** Il passe par une page de GitHub, car les cartes de Gladys
+  n'acceptent que des liens `https`. Ouvre l'adresse locale, écrite dans l'onglet **Configuration**, et garde-la en favori.
 - **L'interface ne s'ouvre pas.** Elle marche sur le réseau de la maison, pas à travers Gladys Plus. Reprends l'adresse de
   l'onglet **Configuration**.
 - **L'adresse a changé.** Gladys choisit elle-même le port, parmi ceux qui sont libres. Il reste le même après une mise à
