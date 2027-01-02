@@ -628,7 +628,25 @@ test('température changée depuis la carte et depuis l’interface', async () =
     .data;
   // Ce que le cadran écrit déjà n'est pas répété.
   assert.match(JSON.stringify(plain), /En ce moment.*Hier.*7 jours.*30 jours/);
-  assert.doesNotMatch(JSON.stringify(plain), /Aujourd’hui/);
+  const rows = (card) => (card.content ?? card).components.find((c) => c.type === 'status').items;
+  assert.ok(!rows(plain).some((r) => (r.label.fr ?? r.label) === 'Aujourd’hui'));
+  // Jour d'avant, puis 7 et 30 jours : mêmes lignes, mêmes boutons, autre image.
+  const buttons = (card) => (card.content ?? card).components.filter((c) => c.type === 'button');
+  const show = async (key) => {
+    const { data: card } = await gladys.fake.widgetGet('piece', { settings: { room: 'salon' } });
+    const { action } = buttons(card).find((b) => b.action.key === key);
+    const done = await gladys.fake.widgetAction('piece', key, action.params, {});
+    assert.equal(done.success, true);
+    const { data: after } = await gladys.fake.widgetGet('piece', { settings: { room: 'salon' } });
+    assert.deepEqual(validateWidgetContent(after.content ?? after), []);
+    assert.equal(rows(after).length, rows(plain).length);
+    return (after.content ?? after).components.find((c) => c.type === 'image').key;
+  };
+  const keys = [];
+  for (const key of ['conso_7', 'conso_30', 'conso_suite']) keys.push(await show(key));
+  assert.match(keys[0], /^conso-salon-7/);
+  assert.match(keys[1], /^conso-salon-30/);
+  assert.match(keys[2], /^cadran-salon/);
   assert.ok(!/°C|Consigne|Mesurée|"temperature"/.test(JSON.stringify(plain)));
   assert.equal((await act('normal')).success, true);
   assert.equal(room().hold, null);

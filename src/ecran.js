@@ -48,7 +48,7 @@ function load() {
       S = D.house;
       rev = D.rev;
       const pictures = (of) => new Proxy({}, { get: (_, id) => of(id) || '<p>Pas encore assez de mesures.</p>' });
-      V = { level: 0, tool: 'select', sel: null, ...input.view };
+      V = { still: true, level: 0, tool: 'select', sel: null, ...input.view };
       V.graphs = pictures((id) => input.graph(id, { all: V.all, programme: V.day }[id] ?? V.graph));
       V.looks = pictures(input.look);
       head();

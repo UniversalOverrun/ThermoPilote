@@ -19,6 +19,10 @@ Les changements visibles de Thermopilote. Le format suit
 - « Personnes présentes » : photo du compte Gladys à la place de la lettre.
 
 - Carte d'une pièce : température à taper, avec le bouton « Température ou mode ».
+- Consommation d'une pièce : boutons « Jour précédent », « Jour suivant », « 7 jours » et « 30 jours ». La carte revient seule
+  à aujourd'hui au bout d'une heure.
+- Habitudes de présence : la grille de toute la maison ou celle d'une seule personne, chacune avec sa couleur. Toucher une
+  case donne son détail, et une légende explique les couleurs.
 
 ### Changed
 

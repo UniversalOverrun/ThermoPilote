@@ -2655,6 +2655,7 @@ export function createObserver({
           ),
           outside: memory.water.outside ?? null,
           habits: memory.habits.slots ?? {},
+          people: memory.people,
           habitsSince: memory.habits.since ?? null,
           habitsReady: habitsReady(memory.habits, clock()),
         },

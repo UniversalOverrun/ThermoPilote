@@ -32,6 +32,7 @@ import {
   drawStateGraph,
   houseRows,
   amount,
+  dayName,
   kwh,
   lasting,
 } from './graphes.js';
@@ -1318,6 +1319,52 @@ const writtenIn = ([image]) => WRITTEN[image?.key?.split('-')[0]] ?? [];
 /** Temps de chauffe du jour, pas avant d'avoir relu le début de la journée. */
 const heated = (use) => (use.today.reading ? '…' : lasting(use.today.hours));
 /** Consommation et coût, une ligne par période, sans ce que le dessin montre. */
+/**
+ * Jour ou période choisis sur la carte d'une pièce : une date, « 7 » ou « 30 ». Rien : aujourd'hui. Oublié au bout
+ * d'une heure, la carte revient alors à son dessin habituel.
+ */
+const shownUse = (observer, id, use, now) => {
+  const { to, at } = viewOf(observer).uses?.[id] ?? {};
+  if (!to || now - at >= HOUR) return null;
+  return ['7', '30'].includes(to) || use.days.slice(0, -1).some((d) => d.day === to) ? to : null;
+};
+const useImage = (s, { id, name }, use, to) => {
+  const count = { 7: 7, 30: 30 }[to];
+  const svg = drawGraph(count ? 'jours' : 'cadran', {
+    use,
+    name,
+    ranges: parseRanges(s.cheap.hours),
+    now: s.now,
+    look: s.config.look,
+    sign: s.tariff.money,
+    ...(count ? { count } : { day: to }),
+  });
+  const now = [name, s.config.look, s.cheap.hours, localDay(new Date(s.now)), priceKey(s)];
+  return {
+    type: 'image',
+    key: picture(`conso-${id}-${to}`, svg, { now: [...now, figures(use)] }, s.now),
+    fit: 'contain',
+    alt: cut(`${name} : ${count ? `${count} derniers jours` : dayName(to)}`, 100),
+  };
+};
+/** Toujours aux mêmes places : avant, après (ou aujourd'hui), 7 jours, 30 jours. */
+const useButtons = (room, use, shown) => {
+  const days = use.days.map((d) => d.day);
+  const today = days.length - 1;
+  const i = days.includes(shown) ? days.indexOf(shown) : today;
+  const go = (label, key, to) => button(label, key, { params: { room, to } });
+  const first = localDay(new Date(use.since));
+  return [
+    i > 0 && days[i - 1] >= first
+      ? go(T('‹ Jour précédent', '‹ Previous day'), 'conso_avant', days[i - 1])
+      : null,
+    i < today - 1
+      ? go(T('Jour suivant ›', 'Next day ›'), 'conso_suite', days[i + 1])
+      : go(T('Aujourd’hui', 'Today'), 'conso_suite', ''),
+    go(T('7 jours', '7 days'), 'conso_7', '7'),
+    go(T('30 jours', '30 days'), 'conso_30', '30'),
+  ].filter(Boolean);
+};
 const useRows = (s, use, written) => {
   if (!use) return [];
   // Seulement les jours mesurés : un jour sans donnée ne fait pas baisser la moyenne. Le jour en cours n'est
@@ -2063,7 +2110,7 @@ const heatButtons = (own, found, target) => [
     : []),
 ];
 
-const room = withLive((s, { settings }) => {
+const room = withLive((s, { settings }, observer) => {
   const card =
     /^wh\d?$/.test(settings?.card) || placeName(settings?.card)
       ? settings.card
@@ -2161,19 +2208,35 @@ const room = withLive((s, { settings }) => {
     })),
     s.now,
   );
-  const image = graphOf(s, found, settings?.graph);
-  const rows = useRows(s, use, writtenIn(image));
+  const usual = graphOf(s, found, settings?.graph);
+  const shown = use && shownUse(observer, found.id, use, s.now);
+  const image = shown ? [useImage(s, found, use, shown)] : usual;
+  const now = nowTile(power);
+  const perHour = hourly(s, power.value);
+  const rows = [
+    {
+      label: now.label,
+      value: now.unit
+        ? [`${now.value} W`, perHour && `${perHour}/h`].filter(Boolean).join(' · ')
+        : now.value,
+      ...(now.color ? { color: now.color } : {}),
+    },
+    ...useRows(s, use, writtenIn(usual)),
+  ];
+  const buttons = [
+    ...(stop.all ? [resume(found.id)] : []),
+    ...(use ? useButtons(found.id, use, shown) : []),
+  ].slice(0, 4);
   const said = `${stop.text}${power.note}${use ? sinceText(use, s) : 'Pas encore de mesure de consommation.'}`;
   return {
     components: [
       { type: 'text', variant: 'heading', text: cut(found.name, 40) },
-      nowTile(power),
-      ...hourTile(s, power.value),
       ...image,
-      ...(rows.length ? [{ type: 'status', items: rows }] : []),
-      ...(said ? [{ type: 'text', variant: 'body', text: cut(said, 300) }] : []),
-      ...(stop.all ? [resume(found.id)] : []),
-    ].slice(0, stale(s) ? 7 : 8),
+      { type: 'status', items: rows },
+      // Sans lecture récente, la carte dit déjà que ses valeurs sont anciennes : huit éléments au plus.
+      ...(said && !stale(s) ? [{ type: 'text', variant: 'body', text: cut(said, 300) }] : []),
+      ...buttons,
+    ],
   };
 });
 
@@ -2373,6 +2436,7 @@ const known = (list, value) => {
 };
 
 /** Boutons qui changent seulement ce que leur carte montre. */
+const USE_KEYS = /^conso_(avant|suite|7|30)$/;
 export const VIEWS = new Set([
   ...PAGE_VIEWS,
   'menu',
@@ -2380,6 +2444,10 @@ export const VIEWS = new Set([
   'bilan_avant',
   'bilan_suite',
   'bilan_jours',
+  'conso_avant',
+  'conso_suite',
+  'conso_7',
+  'conso_30',
 ]);
 
 /** Carte « Programme du jour » : l'image, puis les prochains changements, un par ligne. */
@@ -2525,6 +2593,16 @@ export const WIDGETS = {
     get: room,
     async action(observer, key, params, values) {
       const { rooms, cards } = observer.house;
+      if (USE_KEYS.test(key)) {
+        const { use, now } = observer.snapshot();
+        const to = String(params?.to ?? '');
+        const room = String(params?.room ?? '');
+        if (!Object.hasOwn(use, room) || !/^(|7|30|\d{4}-\d\d-\d\d)$/.test(to))
+          throw new Error('Jour inconnu');
+        const at = viewOf(observer);
+        at.uses = { ...at.uses, [room]: { to, at: now } };
+        return DONE;
+      }
       if (key === 'marche') return T(cut(await observer.setStop(params.id, false), 200), 'Back on');
       if (key === 'normal') {
         await observer.setTemperature(params.room, { how: 'normal' });

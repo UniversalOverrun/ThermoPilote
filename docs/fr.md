@@ -161,7 +161,7 @@ de 7 jours avant, météo inconnue, ou temps trop doux. Les totaux par mois sont
 ### Personnes
 
 Qui est là, tes habitudes de présence et l'avance de chauffe. Les habitudes s'apprennent en quatre semaines, ou se
-remplacent par des horaires fixes.
+remplacent par des horaires fixes. La grille est une semaine type : chaque case fait la moyenne de toutes les semaines, et les récentes comptent plus. Au-dessus, choisis tout le monde ou une seule personne. Touche une case pour lire son détail.
 
 ### Programme
 
@@ -277,7 +277,8 @@ Cette page contient trois fois la carte **Une pièce ou le chauffe-eau**, régl�
 1. type **État du chauffage** : un thermostat avec la température demandée, la température mesurée, l'humidité et le
    mode. La pile et le signal du capteur sont en haut à gauche, en rouge s'ils sont faibles. « muet 3 j » signale un
    capteur qui ne répond plus ;
-2. type **Consommation**, graphique **Cadran 24 h** : à quelles heures la pièce a chauffé ;
+2. type **Consommation**, graphique **Cadran 24 h** : à quelles heures la pièce a chauffé. Les boutons
+   remontent les jours un par un, sur 30 jours, ou montrent les 7 ou 30 derniers jours ;
 3. type **Consommation**, graphique **Barres sur 14 jours**.
 
 Il y a aussi **Au fil du temps**, **Anneau heures creuses et pleines** et **Trois anneaux du jour**. Le coût s'affiche si

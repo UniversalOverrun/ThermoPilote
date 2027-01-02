@@ -214,7 +214,8 @@ This page holds the **One room or the water heater** card three times, set to th
 
 1. type **heating state**: a thermostat dial with target, temperature, humidity and mode. The sensor's battery and signal
    are at the top left, in red when weak;
-2. type **energy use** with the 24 h dial: when the room was heated;
+2. type **energy use** with the 24 h dial: when the room was heated. Its buttons go back one day at a time, up to 30
+   days, or show the last 7 or 30 days;
 3. type **energy use** with bars over 14 days.
 
 With several bedrooms, the **Réglages** tab of the interface tells which one is "Bedroom 1", "Bedroom 2"…

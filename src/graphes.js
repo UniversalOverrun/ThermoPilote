@@ -10,6 +10,15 @@ export const GRAPHS = {
   anneaux: 'Trois anneaux du jour',
   barres: 'Barres sur 14 jours',
 };
+/** « Jeu. 31 décembre » */
+export const dayName = (day) => {
+  const text = new Date(`${day}T12:00`).toLocaleDateString('fr-FR', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+  });
+  return text[0].toUpperCase() + text.slice(1);
+};
 const [W, H] = [960, 540];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -40,14 +49,14 @@ function arc(cx, cy, r, from, to, color, width, extra = '') {
 /**
  * `use` : bilan de useOf. `name` : pièce ou chauffe-eau. `ranges` : heures creuses.
  */
-export function drawGraph(kind, { use, name, ranges, now, look: lookName, sign }) {
+export function drawGraph(kind, { use, name, ranges, now, look: lookName, sign, day, count }) {
   const cost = (value) => money(value, sign);
   const look = lookOf(lookName);
   const g = look.graph;
   const [strong, plain, soft] = look.ink;
   const text = (x, y, value, size, color, { anchor = 'start', weight = 400 } = {}) =>
     `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
-  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(GRAPHS[kind])} : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>`;
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="system-ui, 'DejaVu Sans', sans-serif" role="img" aria-label="${esc(GRAPHS[kind] ?? `${count} derniers jours`)} : ${esc(name)}"><rect width="${W}" height="${H}" fill="${g.panel}"/>`;
   const middle = { anchor: 'middle' };
   const bold = { anchor: 'middle', weight: 700 };
   const [cx, cy] = [270, 270];
@@ -60,16 +69,22 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName, sign }
       })
       .join('');
 
+  // Un autre jour : tout le tour est à lui, sans aiguille.
+  const past = day ? use.days.find((d) => d.day === day) : null;
   if (kind === 'cadran') {
+    const shown = past ?? use.today;
+    const dial = past ? Array.from({ length: 48 }, (_, i) => past.slots?.[i] ?? 0) : use.dial;
+    const base = past ? new Date(`${day}T12:00`).getTime() : now;
+    const date = new Date(now);
     const R = 186;
     let ring = arc(cx, cy, R, 0, 1, g.track, 46);
     let cheap = '';
-    const current = new Date(now).getHours() * 2 + Math.floor(new Date(now).getMinutes() / 30);
+    const current = past ? 48 : date.getHours() * 2 + Math.floor(date.getMinutes() / 30);
     for (let i = 0; i < 48; i += 1) {
-      const middleOf = new Date(now).setHours(Math.floor(i / 2), (i % 2) * 30 + 15, 0, 0);
+      const middleOf = new Date(base).setHours(Math.floor(i / 2), (i % 2) * 30 + 15, 0, 0);
       const inside = inRanges(ranges, middleOf);
       if (inside) cheap += arc(cx, cy, R + 38, i / 48 - 0.0005, (i + 1) / 48 + 0.0005, g.hc, 9);
-      const minutes = use.dial[i];
+      const minutes = dial[i];
       if (minutes >= 1)
         ring += arc(
           cx,
@@ -88,26 +103,50 @@ export function drawGraph(kind, { use, name, ranges, now, look: lookName, sign }
         return text(cx + 142 * Math.cos(a), cy + 142 * Math.sin(a) + 8, h, 22, soft, middle);
       })
       .join('');
-    const date = new Date(now);
     const a = ((date.getHours() + date.getMinutes() / 60) / 24 - 0.25) * 2 * Math.PI;
-    const hand = `<path d="M${r1(cx + 160 * Math.cos(a))} ${r1(cy + 160 * Math.sin(a))}L${r1(cx + 232 * Math.cos(a))} ${r1(cy + 232 * Math.sin(a))}" stroke="${g.hand}" stroke-width="5" stroke-linecap="round"/>`;
-    return `${open}${ring}${cheap}${hours}${hand}${text(cx, cy + 6, amount(use.today), 58, strong, bold)}${text(cx, cy + 40, 'kWh aujourd’hui', 20, soft, middle)}${text(cx, cy + 78, cost(use.today.cost), 30, strong, bold)}${use.dial.some((m, i) => i > current && m >= 1) ? text(cx, 526, 'Trait fin après l’aiguille : hier', 20, soft, middle) : ''}${facts(
+    const hand = past
+      ? ''
+      : `<path d="M${r1(cx + 160 * Math.cos(a))} ${r1(cy + 160 * Math.sin(a))}L${r1(cx + 232 * Math.cos(a))} ${r1(cy + 232 * Math.sin(a))}" stroke="${g.hand}" stroke-width="5" stroke-linecap="round"/>`;
+    return `${open}${ring}${cheap}${hours}${hand}${text(cx, cy + 6, amount(shown), 58, strong, bold)}${text(cx, cy + 40, past ? 'kWh' : 'kWh aujourd’hui', 20, soft, middle)}${text(cx, cy + 78, cost(shown.cost), 30, strong, bold)}${dial.some((m, i) => i > current && m >= 1) ? text(cx, 526, 'Trait fin après l’aiguille : hier', 20, soft, middle) : ''}${facts(
       [
-        ['Chauffe aujourd’hui', use.today.reading ? '…' : lasting(use.today.hours)],
         [
-          'Heures creuses',
-          `${amount({ ...use.today, kwh: use.today.hc })} kWh`,
-          g.hc,
-          cost(use.today.costHc),
+          past ? `Chauffe, ${dayName(day).toLowerCase()}` : 'Chauffe aujourd’hui',
+          shown.reading ? '…' : lasting(shown.hours),
         ],
-        [
-          'Heures pleines',
-          `${amount({ ...use.today, kwh: use.today.hp })} kWh`,
-          g.hp,
-          cost(use.today.costHp),
-        ],
+        ['Heures creuses', `${amount({ ...shown, kwh: shown.hc })} kWh`, g.hc, cost(shown.costHc)],
+        ['Heures pleines', `${amount({ ...shown, kwh: shown.hp })} kWh`, g.hp, cost(shown.costHp)],
       ],
     )}</svg>`;
+  }
+
+  if (kind === 'jours') {
+    const list = use.days.slice(-count);
+    const total = count > 7 ? use.month : use.week;
+    const top = Math.max(1, ...list.map((d) => d.kwh));
+    const step = (W - 72) / count;
+    const [base, tall] = [474, count > 7 ? 250 : 226];
+    const bars = list
+      .map((d, i) => {
+        const date = new Date(`${d.day}T12:00`);
+        const x = 36 + i * step;
+        const wide = step * 0.74;
+        const low = (d.hc / top) * tall;
+        const high = (d.hp / top) * tall;
+        const bar = (y, height, color) =>
+          `<rect x="${r1(x + step * 0.13)}" y="${r1(y)}" width="${r1(wide)}" height="${r1(height)}" fill="${color}"/>`;
+        const at = x + step / 2;
+        const label =
+          count <= 7
+            ? `${'DLMMJVS'[date.getDay()]} ${date.getDate()}`
+            : (count - 1 - i) % 7 === 0
+              ? `${date.getDate()}/${date.getMonth() + 1}`
+              : '';
+        return `${bar(base - tall, tall, `${g.track}" opacity="0.45`)}${bar(base - low, low, g.hc)}${bar(base - low - high, high, g.hp)}${count <= 7 && d.kwh > 0 ? text(at, base - low - high - 12, kwh(d.kwh), 32, plain, middle) : ''}${label ? text(Math.min(at, W - 48), 516, label, 30, i === count - 1 ? strong : soft, middle) : ''}`;
+      })
+      .join('');
+    const half = (x, color, label, energy, price) =>
+      `<rect x="${x}" y="100" width="12" height="66" rx="6" fill="${color}"/>${text(x + 28, 124, label, 28, plain)}${text(x + 28, 164, [`${total.reading ? '…' : kwh(energy)} kWh`, cost(price)].filter(Boolean).join(' · '), 34, strong, { weight: 700 })}`;
+    return `${open}${text(36, 60, `${count} derniers jours`, 34, plain)}${text(W - 36, 62, [`${amount(total)} kWh`, cost(total.cost)].filter(Boolean).join(' · '), 46, strong, { anchor: 'end', weight: 700 })}${half(36, g.hc, 'Heures creuses', total.hc, total.costHc)}${half(W / 2 + 10, g.hp, 'Heures pleines', total.hp, total.costHp)}${bars}</svg>`;
   }
 
   if (kind === 'anneau') {

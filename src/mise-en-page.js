@@ -285,6 +285,13 @@ export function layout(
   };
 
   /** Une suite de mots, de boutons et de champs, à la ligne quand il le faut. */
+  const tint = (color) => C[/^var\(--(\w+)\)$/.exec(color)?.[1]] ?? color;
+  /** Une case de couleur, plus ou moins pâle. */
+  const dab = (x, y, w, h, round, fill, opacity) => ({
+    ...box(x, y, w, h, { fill, round }),
+    draw: (X, Y) =>
+      `<rect x="${r1(X)}" y="${r1(Y)}" width="${r1(w)}" height="${h}" rx="${round}" fill="${fill}" opacity="${opacity}"/>`,
+  });
   const inline = (nodes, css, max) => {
     const items = [];
     let space = false;
@@ -304,7 +311,12 @@ export function layout(
         space = false;
       } else if (has(n, 'dot')) {
         const fill = has(n, 'on') ? C.hot : has(n, 'good') ? C.ok : has(n, 'bad') ? C.err : C.mut;
-        items.push({ w: 18, h: 10, ops: [box(0, 0, 10, 10, { fill, round: 5 })], space });
+        const { background, opacity = 1 } = n.style;
+        const own = tint(background);
+        const ops = own
+          ? [dab(0, 0, 10, 10, 5, own, opacity)]
+          : [box(0, 0, 10, 10, { fill, round: 5 })];
+        items.push({ w: 18, h: 10, ops, space });
         space = false;
       } else if (ATOM.has(n.tag)) {
         items.push({ ...atom(n, now, max), space, gap: 5 });
@@ -588,11 +600,9 @@ export function layout(
       cells.slice(i, i + 25).forEach((cell, k) => {
         const x = k ? 38 + (k - 1) * (wide + 2) : 0;
         if (cell.tag === 'i')
-          ops.push({
-            ...box(x, y, wide, h, { fill: C.hotbg, round: 3 }),
-            draw: (X, Y) =>
-              `<rect x="${r1(X)}" y="${r1(Y)}" width="${r1(wide)}" height="${h}" rx="3" fill="${C.hotbg}" opacity="${cell.style.opacity}"/>`,
-          });
+          ops.push(
+            dab(x, y, wide, h, 3, tint(cell.style.background) ?? C.hotbg, cell.style.opacity),
+          );
         else ops.push(...move(inline(cell.kids, css, Infinity).ops, x, y));
       });
       y += h + 2;

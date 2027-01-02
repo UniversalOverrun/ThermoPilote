@@ -251,7 +251,8 @@ export function useOf(use, circuits, ids, now) {
     today: sum([today]),
     week: sum(days.slice(-7)),
     month: sum(days),
-    days: days.map((d) => ({ day: d.day, ...sum([d]) })),
+    // `slots` : minutes de chauffe par demi-heure.
+    days: days.map((d) => ({ day: d.day, slots: d.slots, ...sum([d]) })),
     // Les 24 dernières heures sur un cadran : après l'heure actuelle, c'est hier.
     dial: Array.from({ length: 48 }, (_, i) => (i <= current ? today : yesterday).slots[i] ?? 0),
     spans: joinSpans(

@@ -96,6 +96,29 @@ test('chaque onglet de la page a son image, acceptée par Gladys, dans le même 
   }
 });
 
+test('habitudes : chaque personne a sa grille et sa couleur, une case donne son détail', async () => {
+  const state = structuredClone((await vrai()).snapshot());
+  state.house.people = ['a', 'b'].map((id) => ({ id, name: `Nom ${id}`, how: 'button', in: true }));
+  const slots = (p) => Object.fromEntries([0, 1, 2, 3].map((q) => [`5-${64 + q}`, { p, n: 5 }]));
+  Object.assign(state.learned, {
+    habits: slots(1),
+    people: { a: { slots: slots(0.8) }, b: { slots: slots(0) } },
+  });
+  const draw = (view) => {
+    let all = '';
+    for (let page = 0, pages = 1; page < pages; page += 1) {
+      const shown = screen(state, { view: { tab: 'personnes', slot: '5-16', ...view }, page });
+      pages = shown.pages;
+      all += shown.svg;
+    }
+    return all.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ') + all;
+  };
+  const [all, a] = [draw({}), draw({ who: 'a' })];
+  assert.match(all, /Vendredi 16 h : quelqu(&#39;|')un là 100 % du temps, sur 5 semaines/);
+  assert.match(a, /Vendredi 16 h : Nom a là 80 % du temps, sur 5 semaines/);
+  assert.match(a, /fill="#4aa3e0" opacity="0\.84"/);
+});
+
 test('un texte ne sort pas de l’image et n’est jamais coupé', async () => {
   const o = await vrai();
   const state = o.snapshot();

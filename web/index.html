@@ -474,6 +474,7 @@
         height: 26px;
         border-radius: 3px;
         background: var(--hotbg);
+        cursor: pointer;
       }
       .dash {
         background: var(--soft);
@@ -659,13 +660,13 @@
       };
       const MODES = ['Confort', 'Nuit', 'Éco', 'Absence', 'Hors-gel'],
         DAYS = [
-          [1, 'Lun'],
-          [2, 'Mar'],
-          [3, 'Mer'],
-          [4, 'Jeu'],
-          [5, 'Ven'],
-          [6, 'Sam'],
-          [0, 'Dim'],
+          [1, 'Lun', 'Lundi'],
+          [2, 'Mar', 'Mardi'],
+          [3, 'Mer', 'Mercredi'],
+          [4, 'Jeu', 'Jeudi'],
+          [5, 'Ven', 'Vendredi'],
+          [6, 'Sam', 'Samedi'],
+          [0, 'Dim', 'Dimanche'],
         ],
         GW = 20,
         GH = 13,
@@ -1001,6 +1002,45 @@
         };
       // Boutons au travail : grisés avec leur texte du moment, même si l'écran se redessine.
       const working = {};
+      /** Semaine type : toute la maison, ou une seule personne, chacune avec sa couleur. */
+      const WHO = ['#4aa3e0', '#b283e6', '#3dbb7d', '#e3a52f', '#e06c9f', '#35b8b0'];
+      const habitGrid = () => {
+        const i = S.people.findIndex((p) => p.id === V.who),
+          one = S.people[i],
+          slots = (one ? D.learned.people?.[one.id]?.slots : D.learned.habits) ?? {},
+          color = one ? WHO[i % WHO.length] : 'var(--hotbg)',
+          cell = (d, k) => {
+            const q = [0, 1, 2, 3].map((m) => slots[`${d}-${k * 4 + m}`]).filter(Boolean);
+            return q.length
+              ? { v: q.reduce((a, b) => a + b.p, 0) / q.length, n: Math.max(...q.map((b) => b.n)) }
+              : null;
+          },
+          tell = (d, k) => {
+            const c = cell(d, k);
+            return `${DAYS.find(([x]) => x === d)[2]} ${k} h : ${
+              c
+                ? `${one ? one.name : "quelqu'un"} là ${Math.round(c.v * 100)} % du temps, sur ${c.n} semaine${c.n > 1 ? 's' : ''}`
+                : 'pas encore de mesure'
+            }`;
+          },
+          [d, k] = (V.slot ?? '').split('-').map(Number),
+          key = (o, text, c = color) =>
+            `<span><span class="dot" style="background:${c};opacity:${o}"></span>${text}</span>`;
+        return `${
+          S.people.length > 1
+            ? `<div class="row">${btn('habwho:', 'Tout le monde', !one)}${S.people.map((p, n) => btn('habwho:' + esc(p.id), `<span class="dot" style="background:${WHO[n % WHO.length]}"></span>${esc(p.name)}`, p === one)).join('')}</div>`
+            : ''
+        }<div class="hm"><span></span>${Array.from({ length: 24 }, (_, h) => `<span>${h % 6 ? '' : h + 'h'}</span>`).join('')}${DAYS.map(
+          ([day, n]) =>
+            `<span>${n}</span>` +
+            Array.from({ length: 24 }, (_, h) => {
+              const c = cell(day, h);
+              return `<i data-a="slot:${day}-${h}" style="background:${c ? color : 'var(--line)'};opacity:${c ? (0.22 + c.v * 0.78).toFixed(2) : 0.5}" title="${esc(tell(day, h))}"></i>`;
+            }).join(''),
+        ).join(
+          '',
+        )}</div>${V.slot || !V.still ? `<p class="tell">${V.slot ? esc(tell(d, k)) : 'Touche une case pour voir le détail.'}</p>` : ''}<div class="row">${key(1, 'Toujours là')}${key(0.22, 'Jamais là')}${key(0.5, 'Pas encore mesuré', 'var(--line)')}</div><small>C'est une semaine type. Chaque case fait la moyenne de toutes les semaines pour ce jour et cette heure. Les semaines récentes comptent plus.</small>`;
+      };
       const btn = (a, l, p, c = '') =>
         `<button type="button" class="b ${c}" data-a="${a}" ${p == null ? '' : `aria-pressed="${!!p}"`}${working[a] ? ' disabled aria-busy="true"' : ''}>${working[a] || l}</button>`;
       const get = (p) => {
@@ -2060,17 +2100,7 @@
             .join('')}</ul><div>${btn('addp', 'Ajouter une personne')}</div></div>
  <div class="two"><div class="st"><h3>Habitudes de présence</h3><div class="row">${btn('habit:auto', 'Apprises', S.habit === 'auto')}${btn('habit:fix', 'Horaires fixes', S.habit === 'fix')}</div>${
    S.habit === 'auto'
-     ? `<p>${L.habitsReady ? 'Les habitudes sont utilisées.' : `Apprentissage en cours${L.habitsSince ? ' depuis le ' + new Date(L.habitsSince).toLocaleDateString('fr-FR') : ''}. Il faut quatre semaines. ${S.people.some((p) => p.how === 'hours') ? 'En attendant, les horaires fixes servent.' : 'En attendant, seule la présence compte.'}`}</p><div class="hm"><span></span>${Array.from({ length: 24 }, (_, k) => `<span>${k % 6 ? '' : k + 'h'}</span>`).join('')}${DAYS.map(
-         ([d, n]) =>
-           `<span>${n}</span>` +
-           Array.from({ length: 24 }, (_, k) => {
-             const q = [0, 1, 2, 3].map((m) => L.habits[`${d}-${k * 4 + m}`]).filter(Boolean),
-               v = q.length ? q.reduce((a, b) => a + b.p, 0) / q.length : 0;
-             return `<i style="opacity:${v >= min ? 0.35 + v * 0.65 : 0.1}" title="${n} ${k}h : ${q.length ? Math.round(v * 100) + ' %' : 'pas encore de mesure'}"></i>`;
-           }).join(''),
-       ).join(
-         '',
-       )}</div><h3>Quand chauffer en avance ?</h3><div class="row">${btn('probM:auto', 'Calcul automatique', S.probM === 'auto')}${btn('probM:man', 'Réglage manuel', S.probM === 'man')}</div>${S.probM === 'man' ? rng('prob', "Chauffer à partir d'une probabilité de", 20, 95, 5, '%') : ''}${chance()}`
+     ? `<p>${L.habitsReady ? 'Les habitudes sont utilisées.' : `Apprentissage en cours${L.habitsSince ? ' depuis le ' + new Date(L.habitsSince).toLocaleDateString('fr-FR') : ''}. Il faut quatre semaines. ${S.people.some((p) => p.how === 'hours') ? 'En attendant, les horaires fixes servent.' : 'En attendant, seule la présence compte.'}`}</p>${habitGrid()}<h3>Quand chauffer en avance ?</h3><div class="row">${btn('probM:auto', 'Calcul automatique', S.probM === 'auto')}${btn('probM:man', 'Réglage manuel', S.probM === 'man')}</div>${S.probM === 'man' ? rng('prob', "Chauffer à partir d'une probabilité de", 20, 95, 5, '%') : ''}${chance()}`
      : '<p>Les horaires des personnes réglées sur « Horaires fixes » servent de base.</p>'
  }</div>
  <div class="side st"><h3>Chauffer avant l'arrivée</h3><div class="row">${btn('adv:auto', 'Avance auto', S.adv === 'auto')}${btn('adv:fix', 'Avance fixe', S.adv === 'fix')}</div>${S.adv === 'fix' ? rng('advMin', 'Avance', 5, 240, 5, 'min') : "<p>L'avance suit la vitesse de chauffe apprise dans chaque pièce, avec 1 °C par heure pour commencer.</p>"}${ahead()}</div></div>`;
@@ -2809,6 +2839,8 @@
         refreshView();
       };
       const quiet = new Set([
+        'habwho',
+        'slot',
         'log',
         'older',
         'export',
@@ -2957,6 +2989,8 @@
         },
         tool: (v) => (V.tool = v),
         habit: (v) => (S.habit = v),
+        habwho: (v) => (V.who = v),
+        slot: (v) => (V.slot = v),
         adv: (v) => (S.adv = v),
         probM: (v) => (S.probM = v),
         how: (v) => (S.abs.how = v),
