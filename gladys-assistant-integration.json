@@ -1368,8 +1368,15 @@
             {
               "value": "personnes",
               "label": {
-                "en": "Who is home",
-                "fr": "Personnes présentes"
+                "en": "Who is home: portraits",
+                "fr": "Personnes présentes : portraits"
+              }
+            },
+            {
+              "value": "personnes_jour",
+              "label": {
+                "en": "Who is home: the day of each person",
+                "fr": "Personnes présentes : journée de chacun"
               }
             }
           ]

@@ -1,12 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { validateWidgetContent } from '@gladysassistant/integration-sdk';
+import { validateWidgetContent, validateWidgetImage } from '@gladysassistant/integration-sdk';
 import { MENU_KEYS } from '../src/menus.js';
 import { confirmPresence } from '../src/presence.js';
+import { dayPages, drawFaces, drawPeopleDay, facePages } from '../src/dessin-personnes.js';
+import { textWidth } from '../src/police.js';
 import { configChange, normalizeConfig, normalizeHouse } from '../src/reglages.js';
 import { CONTRACTS } from '../src/tarif.js';
-import { WIDGETS } from '../src/widgets.js';
+import { WIDGETS, imageOf } from '../src/widgets.js';
 import { at, maison } from './aide.js';
 
 /** Un faux Thermopilote, avec seulement ce que ces deux cartes lisent et écrivent. */
@@ -119,17 +121,98 @@ test('carte Personnes présentes : qui est là, depuis quand, et un bouton pour 
   const o = faux({ people, house: { people } });
   const content = await o.card('absence', { view: 'personnes' });
   assert.deepEqual(validateWidgetContent(content), []);
-  const [tile, { items }, button] = content.components;
-  assert.equal(tile.value.fr, '2 sur 3');
-  assert.equal(items[0].value.fr, 'Présent depuis 18h02');
-  assert.match(items[1].value.fr, /^Absent depuis .+8h10$/);
-  assert.equal(items[2].value.fr, 'Présent');
-  assert.equal(content.components.length, 3, 'un seul bouton');
+  const [image, button] = content.components;
+  assert.match(
+    image.alt.fr,
+    /^Alex : présent depuis 18h02, Sam : absent depuis .+8h10, Lou : présent$/,
+  );
+  assert.deepEqual(validateWidgetImage(await imageOf(image.key)), []);
+  assert.equal(content.components.length, 2, 'l’image et un seul bouton');
+  const day = await o.card('absence', { view: 'personnes_jour' });
+  assert.deepEqual(validateWidgetContent(day), []);
+  assert.notEqual(day.components[0].key, image.key);
   await WIDGETS.absence.action(o, button.action.key, button.action.params);
   assert.equal(o.house.people[1].in, true);
   await assert.rejects(WIDGETS.absence.action(o, 'p_0', { id: 'a', in: false }), /inconnue/);
   const empty = await faux().card('absence', { view: 'personnes' });
   assert.deepEqual(validateWidgetContent(empty), []);
+});
+
+test('dessins des personnes : chacun visible, quel que soit leur nombre, sans texte qui déborde', () => {
+  const now = at('2026-12-30T13:12');
+  const person = (i) => ({
+    id: `p${i}`,
+    name: ['Alex', 'Jean-Christophe', '<Sam>', 'Lou', 'Camille'][i % 5],
+    in: i % 2 === 0,
+    at: [now - 60e3, at('2026-12-29T22:10'), at('2026-12-20T08:00'), null][i % 4],
+    log: [[at('2026-12-29T22:10'), true]],
+  });
+  for (let n = 1; n <= 9; n += 1) {
+    const people = Array.from({ length: n }, (_, i) => person(i));
+    const faces = Array.from({ length: facePages(people) }, (_, page) =>
+      drawFaces({ people, now }, { page }),
+    );
+    assert.equal(faces.join('').match(/r="\d+(\.\d+)?" fill="(none|#1d6b4a)"/g).length, n);
+    const days = Array.from({ length: dayPages(people) }, (_, page) =>
+      drawPeopleDay({ people, now }, { page }),
+    );
+    for (const svg of [...faces, ...days]) {
+      assert.ok(!/NaN|undefined|<Sam>/.test(svg));
+      for (const [, x, size, more, words] of svg.matchAll(
+        /<text x="([\d.]+)" y="[\d.]+" font-size="([\d.]+)"([^>]*)>([^<]*)</g,
+      )) {
+        const wide = textWidth(
+          words.replace(/&#(\d+);/g, (_, c) => String.fromCharCode(c)),
+          Number(size),
+          /700/.test(more),
+        );
+        const left = Number(x) - (/middle/.test(more) ? wide / 2 : /end/.test(more) ? wide : 0);
+        assert.ok(left >= 0 && left + wide <= 381, `${n} : ${words}`);
+      }
+    }
+  }
+});
+
+test('journée de chacun : passé vu, suite prévue, rien d’inventé quand ce n’est pas connu', () => {
+  const now = at('2026-12-30T12:00');
+  const log = [
+    [at('2026-12-29T20:00'), true],
+    [at('2026-12-30T06:00'), false],
+  ];
+  const people = [{ id: 'a', name: 'Alex', in: false, at: log[1][0], log }];
+  const bars = (svg, color) =>
+    [
+      ...svg.matchAll(
+        new RegExp(
+          `x="([\\d.]+)" y="\\d+" width="([\\d.]+)" height="\\d+" rx="4" fill="${color}"/`,
+          'g',
+        ),
+      ),
+    ].map(([, x, w]) => [Number(x), Number(w)]);
+  const plain = drawPeopleDay({ people, now });
+  assert.deepEqual(bars(plain, '#3cc98a'), [[12, 89]]); // 0 h à 6 h
+  assert.deepEqual(bars(plain, '#51656d'), [[101, 89]]); // 6 h à midi
+  assert.doesNotMatch(plain, /Prévu/);
+  const next = { a: [{ from: at('2026-12-30T18:00'), end: at('2026-12-31T08:00'), mode: 'oui' }] };
+  const planned = drawPeopleDay({ people, now, next });
+  assert.deepEqual(bars(planned, '#3cc98a')[1], [279, 89]); // 18 h à minuit
+  assert.match(planned, /Prévu/);
+});
+
+test('présence : les changements du jour sont gardés, les vieux oubliés', () => {
+  const memory = { a: { in: true, goneAt: null, at: 0 } };
+  const see = (isIn, hour) =>
+    confirmPresence([{ id: 'a', how: 'button', in: isIn }], memory, hour * 36e5, 10)[0];
+  // Mémoire d'une ancienne version : le dernier changement connu sert de début.
+  assert.deepEqual(see(true, 5).log, [[0, true]]);
+  see(false, 8);
+  see(true, 17);
+  assert.deepEqual(see(true, 18).log, [
+    [0, true],
+    [8 * 36e5, false],
+    [17 * 36e5, true],
+  ]);
+  assert.deepEqual(see(true, 60).log, [[17 * 36e5, true]]);
 });
 
 test('présence : « absent depuis » part du vrai départ, pas de la fin du délai', () => {

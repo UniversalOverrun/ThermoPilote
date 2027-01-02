@@ -78,6 +78,8 @@ function crowd({ people, house, peopleHabits, now }) {
   let list = people.map((p) => ({ ...p }));
   const before = new Map(list.map((p) => [p.id, expected(p, now)]));
   return {
+    /** Ses heures de présence sont connues. */
+    knows: (id) => before.get(id) !== null,
     sure: house.habit !== 'auto' || people.every((p) => before.get(p.id) !== null),
     at(t, trip) {
       list = list.map((p) => {
@@ -117,6 +119,7 @@ function nextOf(given, until) {
     ),
   );
   const who = crowd(given);
+  const folk = Object.fromEntries(given.people.map((p) => [p.id, []]));
   const outside = given.outside ?? OUTSIDE;
   let trip = null;
   let empty = given.emptyHours ?? 0;
@@ -125,6 +128,9 @@ function nextOf(given, until) {
     const end = Math.min(until, Math.floor(t / STEP) * STEP + STEP);
     const people = t === given.now ? given.people : who.at(t, trip);
     const home = people.some((p) => p.in) || !people.length;
+    for (const p of people)
+      if (who.knows(p.id) || (trip && t >= trip.from))
+        push(folk[p.id], { from: t, end, mode: p.in ? 'oui' : 'non' });
     // Revenu : l'absence est finie.
     if (home && trip && t >= trip.back) house = { ...house, abs: { ...house.abs, on: false } };
     const plan = decide({
@@ -212,7 +218,7 @@ function nextOf(given, until) {
       });
     }
   }
-  return { rooms, waters: heats, sure: who.sure };
+  return { rooms, waters: heats, people: folk, sure: who.sure };
 }
 
 const joined = (parts, lists, key) => {
@@ -255,7 +261,7 @@ export function programme(given, rows) {
       })),
     };
   };
-  const plan = { now, sure: next.sure, days: [day(0), day(1)] };
+  const plan = { now, sure: next.sure, people: next.people, days: [day(0), day(1)] };
   const events = eventsOf(lines, now);
   return { ...plan, next: [0, 1].map((n) => upcoming(plan, events, n)) };
 }

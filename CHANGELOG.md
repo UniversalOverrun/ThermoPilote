@@ -9,6 +9,8 @@ Les changements visibles de Thermopilote. Le format suit
 ### Added
 
 - Carte « Programme du jour », choix « gros texte (mobile) » : trois pièces à la fois, lisibles sur un téléphone.
+- Carte « Personnes présentes », redessinée : un portrait par personne, ou un nouveau choix, la journée de chacun de minuit à
+  minuit, avec les heures prévues.
 
 ### Changed
 

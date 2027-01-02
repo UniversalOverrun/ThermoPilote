@@ -232,7 +232,8 @@ Thermopilote ajoute cinq cartes à Gladys :
 - **Énergie et chauffe-eau** : puissance en ce moment, puissance encore disponible, et l'état de chaque
   pièce ou un graphique.
 - **Absence** : départ, retour, heure de relance et choix du hors-gel. Dans les réglages de la carte, « Personnes présentes »
-  montre à la place qui est à la maison et depuis quand.
+  montre à la place qui est à la maison et depuis quand : un **portrait** par personne, ou la **journée de chacun**, de
+  minuit à minuit, avec en rayures les heures prévues. Une partie vide veut dire « pas encore connu ».
 - **Une pièce ou le chauffe-eau** : tu choisis laquelle dans les réglages de la carte.
 - **Réglages** : réglages rapides (gestion automatique ou manuelle, été, puissance maximale, avance, défauts), ou les menus
   de la page Réglages. Dans les réglages de la carte, choisis un menu fixe, ou « Tous les menus » : le bouton **Changer de

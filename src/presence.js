@@ -21,7 +21,8 @@ export function readPeople(people, index, usersAtHome, now) {
 
 /**
  * Présence confirmée : une absence ne compte qu'après `delay` minutes, et une valeur inconnue
- * garde la précédente. `memory` : { [id]: { in, goneAt, at } }, modifié sur place. `at` : dernier changement vu.
+ * garde la précédente. `memory` : { [id]: { in, goneAt, at, log } }, modifié sur place. `at` : dernier changement vu.
+ * `log` : les changements d'un jour et demi, [[heure, présent]], pour dessiner la journée.
  */
 export function confirmPresence(people, memory, now, delay) {
   const ids = new Set(people.map((p) => p.id));
@@ -40,7 +41,12 @@ export function confirmPresence(people, memory, now, delay) {
         seen.at = seen.goneAt; // parti depuis ce moment, pas depuis la fin du délai
       }
     }
-    return { ...person, in: seen.in, at: seen.at ?? null };
+    seen.log ??= [[seen.at ?? now, seen.in]];
+    if (seen.log.at(-1)[1] !== seen.in) seen.log.push([seen.at, seen.in]);
+    // Le changement d'avant reste : il dit comment la journée a commencé.
+    while (seen.log.length > 1 && seen.log[1][0] < now - 36 * HOUR) seen.log.shift();
+    if (seen.log.length > 200) seen.log.splice(0, seen.log.length - 200);
+    return { ...person, in: seen.in, at: seen.at ?? null, log: seen.log };
   });
 }
 

@@ -222,3 +222,15 @@ test('carte : choix de la carte Maison, image et boutons acceptés, l’ancienne
   assert.notEqual(second.components[0].key, first.components[0].key);
   assert.deepEqual(key(second).params, { page: 0 });
 });
+
+test('présence prévue de chacun : connue avec des horaires, absente sinon', () => {
+  const plan = programme(given(), []);
+  const at20 = plan.people.a.find(
+    (p) => p.from <= at('2026-12-30T20:00') && p.end > at('2026-12-30T20:00'),
+  );
+  assert.equal(at20.mode, 'oui');
+  assert.equal(plan.people.a[0].mode, 'non');
+  const free = { id: 'b', name: 'Sam', how: 'button', in: true };
+  const other = programme(given({ house: { people: [free], habit: 'auto' }, people: [free] }), []);
+  assert.deepEqual(other.people.b, []);
+});

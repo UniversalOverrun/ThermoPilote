@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { itemsOf, roomOf } from './maison.js';
 import { menuAction, menuCard } from './menus.js';
 import { PAGE_VIEWS, dayButton, dayOf, pageAction, pageCard, sharp, viewOf } from './carte-page.js';
+import { dayPages, drawFaces, drawPeopleDay, facePages } from './dessin-personnes.js';
 import { drawMini, drawProgramme, miniPages } from './dessin-programme.js';
 import { drawHouse, roomFacts } from './vue.js';
 import { drawDay, drawTank, heatings } from './eau.js';
@@ -879,8 +880,11 @@ const since = (at, now) =>
   !at ? '' : localDay(at) === localDay(now) ? ` depuis ${clock(at)}` : ` depuis ${dayClock(at)}`;
 const sinceEn = (at, now) => since(at, now).replace('depuis', 'since');
 
-/** Qui est à la maison, et depuis quand. Une personne suivie « par bouton » change d'ici. */
-const people = (s) => {
+/**
+ * Qui est à la maison, et depuis quand : un portrait par personne, ou la journée de chacun. Une personne suivie
+ * « par bouton » change d'ici.
+ */
+function people(s, observer, daily) {
   const all = s.live.people;
   if (!all.length)
     return {
@@ -896,28 +900,42 @@ const people = (s) => {
         ...(s.site ? [openButton(s.site)] : []),
       ],
     };
-  const home = all.filter((p) => p.in).length;
+  const { look } = s.config;
+  const pages = (daily ? dayPages : facePages)(all);
+  const page = (viewOf(observer).folk ?? 0) % pages;
+  const svg = (daily ? drawPeopleDay : drawFaces)(
+    { people: all, now: s.now, next: s.programme?.people },
+    { page, look },
+  );
+  const said = (word, from) =>
+    cut(all.map((p) => `${p.name} : ${word(p)}${from(p.at, s.now)}`).join(', '), 100);
   return {
     components: [
       {
-        type: 'value',
-        label: T('À la maison', 'At home'),
-        value: T(`${home} sur ${all.length}`, `${home} of ${all.length}`),
-        color: home ? 'success' : 'neutral',
+        type: 'image',
+        key: picture(
+          `${daily ? 'journees' : 'presents'}-${page}`,
+          svg,
+          { now: [look, localDay(s.now), all.map((p) => [p.id, p.name, p.in, p.at])] },
+          s.now,
+          (drawing) => toPng(drawing, 3),
+        ),
+        fit: 'contain',
+        alt: T(
+          said((p) => (p.in ? 'présent' : 'absent'), since),
+          said((p) => (p.in ? 'home' : 'away'), sinceEn),
+        ),
       },
-      {
-        type: 'status',
-        items: all.slice(0, 10).map((p) => ({
-          label: cut(p.name, 40),
-          value: p.in
-            ? T(`Présent${since(p.at, s.now)}`, `Home${sinceEn(p.at, s.now)}`)
-            : T(`Absent${since(p.at, s.now)}`, `Away${sinceEn(p.at, s.now)}`),
-          color: p.in ? 'success' : 'neutral',
-        })),
-      },
+      ...(pages > 1
+        ? [
+            button(T('Autres personnes', 'Other people'), 'suivantes', {
+              params: { page: (page + 1) % pages },
+            }),
+          ]
+        : []),
       ...all
         .filter((p) => p.how === 'button')
-        .slice(0, 4)
+        .slice(0, pages > 1 ? 3 : 4)
         .map((p) =>
           button(
             p.in
@@ -929,11 +947,14 @@ const people = (s) => {
         ),
     ],
   };
-};
+}
 
-const absence = withLive((s, request) =>
-  request?.settings?.view === 'personnes' ? people(s) : planned(s),
-);
+const absence = withLive((s, request, observer) => {
+  const view = request?.settings?.view;
+  return /^personnes/.test(view ?? '')
+    ? people(s, observer, view === 'personnes_jour')
+    : planned(s);
+});
 function planned(s) {
   const { abs } = s.house;
   const { trip, phase } = s.live.decision;
@@ -2388,6 +2409,12 @@ export const WIDGETS = {
     get: absence,
     async action(observer, key, params, values) {
       const { abs } = observer.house;
+      if (key === 'suivantes') {
+        const page = Number(params?.page);
+        if (!Number.isInteger(page) || page < 0) throw new Error('Choix inconnu');
+        viewOf(observer).folk = page;
+        return DONE;
+      }
       if (/^p_\d+$/.test(key)) {
         const { people: all } = observer.house;
         if (!all.some((p) => p.id === params.id && p.how === 'button'))
