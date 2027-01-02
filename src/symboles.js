@@ -2,6 +2,7 @@
 const r1 = (v) => Math.round(v * 10) / 10;
 
 const FLAME = 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z';
+export const COOL = '#4da3f5'; // une clim en froid
 export const FLAKE =
   'M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5';
 // État de la flamme : [remplissage, contour, épaisseur].
@@ -16,7 +17,7 @@ const FLAMES = {
  */
 export const flame = (state, x, y, size) =>
   state === 'cold'
-    ? `<g data-flame="cold" transform="translate(${r1(x)} ${r1(y)}) scale(${r1((size / 24) * 100) / 100})"><path d="${FLAKE}" fill="none" stroke="#3aa0ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
+    ? `<g data-flame="cold" transform="translate(${r1(x)} ${r1(y)}) scale(${r1((size / 24) * 100) / 100})"><path d="${FLAKE}" fill="none" stroke="${COOL}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
     : `<g data-flame="${state}" transform="translate(${r1(x)} ${r1(y)}) scale(${r1((size / 24) * 100) / 100})"><path d="${FLAME}" fill="${FLAMES[state][0]}" stroke="${FLAMES[state][1]}" stroke-width="${FLAMES[state][2]}" stroke-linejoin="round"/></g>`;
 
 // Par ordre d'importance : [couleur, dessin au trait dans un carré de 24, épaisseur, sens].

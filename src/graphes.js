@@ -1,6 +1,7 @@
 // Graphiques de consommation, en SVG 16:9 : cadran de 24 h, anneaux et barres.
 import { money } from './argent.js';
 import { lookOf } from './styles.js';
+import { COOL } from './symboles.js';
 import { inRanges } from './temps.js';
 import { wrap } from './vue.js';
 
@@ -226,7 +227,7 @@ export function drawState({
   const look = lookOf(lookName);
   const g = look.graph;
   const [strong, plain, soft] = look.ink;
-  const tone = cool ? g.hc : g.hp;
+  const tone = cool ? COOL : g.hp;
   const text = (x, y, value, size, color, anchor = 'start') =>
     `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
   const start = now - 24 * 3600e3;

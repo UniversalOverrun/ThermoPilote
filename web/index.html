@@ -1595,7 +1595,67 @@
       };
       const first = (i) =>
         !i.dev || S.items.find((q) => q.k === 'heater' && q.dev === i.dev && roomOf(q)) === i;
-      const pwr = (i, p) => {
+      const TY = {
+        '': 'Je ne sais pas',
+        convecteur: 'Convecteur (grille-pain)',
+        rayonnant: 'Panneau rayonnant',
+        inertie: 'Inertie sèche ou fluide',
+        accu: 'Accumulation',
+        soufflant: 'Soufflant ou sèche-serviettes',
+        plancher: 'Plancher chauffant',
+        eau: 'Radiateur à eau',
+        clim: 'Clim ou pompe à chaleur',
+        poele: 'Poêle à granulés',
+      };
+      const line = (l, v) => `<li><span>${l}</span><b>${v}</b></li>`;
+      // Type de chauffage, facultatif, et ce qui n'appartient qu'à ce type.
+      const heatKind = (i, p) => {
+        const kind = driveOf(i.dev);
+        if (kind === 'ac')
+          return `<ul class="calc">${line('Type', 'clim réversible, reconnue')}</ul><small>Thermopilote l'allume, l'éteint, choisit chaud ou froid, et envoie la température.</small>`;
+        const choose = selc(p + 'ty', 'Type de chauffage', Object.entries(TY));
+        if (i.ty === 'eau')
+          return `${choose}<ul class="calc">${line('Limite de puissance', 'ne compte pas')}${line('Coût en électricité', 'aucun')}${line('Heures creuses', 'aucun effet')}</ul>`;
+        if (i.ty !== 'poele') return choose;
+        i.stove ??= { on: 60, off: 60, most: 3 };
+        const others = S.rooms.filter((r) => r !== roomOf(i));
+        return `${choose}${
+          i.dev && !kind
+            ? `${chk(p + 'dry', "Ce contacteur est branché sur l'entrée thermostat du poêle")}${i.dry ? '' : "<small>Sans cette case, Thermopilote n'y touche pas : couper le courant d'un poêle allumé peut l'abîmer ou enfumer la pièce.</small>"}`
+            : ''
+        }${num(p + 'stove.on', 'Marche minimale', 'min', 10, 240)}${num(p + 'stove.off', 'Arrêt minimal', 'min', 10, 240)}${num(p + 'stove.most', 'Allumages par jour, au plus', '', 1, 12)}${
+          others.length
+            ? `<div class="st t"><b>Chauffe aussi</b><div class="row">${others.map((r) => btn(`also:${i.id}:${r.id}`, esc(r.name), (i.also ?? []).includes(r.id))).join('')}</div><small>Leurs radiateurs attendent quand le poêle est allumé, sauf à plus de 1 °C sous la température voulue.</small></div>`
+            : ''
+        }<ul class="calc">${line('Courant', 'jamais coupé')}${line('Limite de puissance', 'presque rien (100 W)')}</ul>`;
+      };
+      const isFree = (i) => driveOf(i.dev) !== 'ac' && ['eau', 'poele'].includes(i.ty);
+      // Clims réversibles : la saison, puis les températures d'été de leurs pièces.
+      const hasAir = (r) => its(r, 'heater').some((i) => driveOf(i.dev) === 'ac');
+      const season = () =>
+        S.rooms.some(hasAir)
+          ? `<div class="side st"><h3>Saison des clims</h3>${selc('config.season', 'Saison', [
+              ['auto', 'Automatique'],
+              ['winter', 'Hiver'],
+              ['summer', 'Été'],
+            ])}<small>Pour toute la maison : jamais du chaud et du froid en même temps.</small>${
+              D.season
+                ? `<ul class="calc">${line('En ce moment', D.season.cool ? 'Été' : 'Hiver')}${D.season.mean == null ? '' : line('Dehors, moyenne de 3 jours', `${n1(D.season.mean)} °C`)}</ul>`
+                : ''
+            }${conf('summer') ? '<small>« Été : couper tous les chauffages » est coché : les clims peuvent refroidir, jamais chauffer.</small>' : ''}</div>`
+          : '';
+      const coolTemps = () =>
+        S.rooms.some(hasAir)
+          ? `<div class="st"><h2>Températures d'été</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${['Confort', 'Nuit', 'Éco'].map((m) => `<th>${m}<br><small>°C</small></th>`).join('')}<th>Absence</th></tr></thead><tbody>${S.rooms
+              .map((r, i) => {
+                if (!hasAir(r)) return '';
+                r.c ??= [26, 26, 28];
+                return `<tr><td><b>${esc(r.name)}</b></td>${r.c.map((v, j) => `<td><input type="number" step="0.5" min="18" max="32" aria-label="${esc(r.name)}, été, ${['Confort', 'Nuit', 'Éco'][j]}" id="rooms.${i}.c.${j}" data-s="rooms.${i}.c.${j}" data-num value="${v}"></td>`).join('')}<td>clim éteinte</td></tr>`;
+              })
+              .join('')}</tbody></table></div><small>Dans les pièces avec une clim.</small></div>`
+          : '';
+      const pwr = (i, p) => heatKind(i, p) + (isFree(i) ? '' : watts(i, p));
+      const watts = (i, p) => {
         const m = D.learned.power[i.id],
           c = D.choices.heater.find((c) => c.value === i.dev),
           n = i.dev
@@ -1625,6 +1685,8 @@
       const driveOf = (dev) => D.choices.heater.find((c) => c.value === dev)?.drive;
       const drive = (i, p) => {
         const kind = driveOf(i.dev);
+        if (kind === 'target' && i.ty === 'poele')
+          return '<small>Thermopilote allume et éteint le poêle par son mode, et lui envoie la température. Sa propre programmation doit être arrêtée.</small>';
         if (kind === 'target')
           return '<small>Thermostat connecté : Thermopilote lui envoie la température de la pièce, et la baisse à 5 °C quand il ne doit pas chauffer. Sa propre programmation doit être arrêtée.</small>';
         if (kind !== 'pilot') return '';
@@ -1643,7 +1705,7 @@
       };
       // Radiateur qui se met en défaut : couper puis remettre le courant.
       const rearm = (i, p) => {
-        if (!i.dev || driveOf(i.dev)) return '';
+        if (!i.dev || driveOf(i.dev) || isFree(i)) return '';
         const c = D.choices.heater.find((c) => c.value === i.dev),
           past = D.resets?.[i.dev],
           off = halted(i.dev);
@@ -2653,7 +2715,7 @@
             })
             .join('')}</ul>${S.rooms.length ? '' : noRoom()}`,
         temp: () =>
-          `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}<br><small>°C</small></th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div><div class="st"><h2>Vitesse de chauffe</h2><p>Elle sert à démarrer à la bonne heure avant une arrivée ou un retour d'absence. Elle s'affine toute seule à chaque chauffe.</p><div class="half">${S.rooms.map((r, i) => (its(r, 'heater').length ? `<div class="side st"><b>${esc(r.name)}</b>${speed(r, i)}</div>` : '')).join('')}</div></div>`,
+          `<div class="st"><h2>Températures par pièce</h2><div class="scroll"><table><thead><tr><th>Pièce</th>${MODES.map((m) => `<th>${m}<br><small>°C</small></th>`).join('')}</tr></thead><tbody>${S.rooms.map((r, i) => (its(r, 'heater').length ? `<tr><td><b>${esc(r.name)}</b></td>${r.t.map((v, j) => `<td><input type="number" step="0.5" min="5" max="25" aria-label="${esc(r.name)}, ${MODES[j]}" id="rooms.${i}.t.${j}" data-s="rooms.${i}.t.${j}" data-num value="${v}"></td>`).join('')}</tr>` : '')).join('')}</tbody></table></div><small>En °C. Les pièces sans chauffage n'apparaissent pas.</small></div>${coolTemps()}<div class="st"><h2>Vitesse de chauffe</h2><p>Elle sert à démarrer à la bonne heure avant une arrivée ou un retour d'absence. Elle s'affine toute seule à chaque chauffe.</p><div class="half">${S.rooms.map((r, i) => (its(r, 'heater').length ? `<div class="side st"><b>${esc(r.name)}</b>${speed(r, i)}</div>` : '')).join('')}</div></div>`,
         appris: () => {
           const gap = (v) =>
               Math.abs(v) < 0.15
@@ -2742,6 +2804,22 @@
                         'Appris',
                       ],
                       ['Vitesse de chauffe', `${n1(L.rate)} °C par heure`, '', origin(L.from.rate)],
+                      ...(L.types?.some(Boolean)
+                        ? [['Type', L.types.map((t) => TY[t].toLowerCase()).join(', ')]]
+                        : []),
+                      ...(L.cut > 0 || L.coast
+                        ? [
+                            [
+                              'Coupe avant la cible',
+                              L.cut > 0 ? `${n1(L.cut)} °C` : 'non',
+                              '',
+                              L.coast
+                                ? `La pièce monte encore de ${n1(L.coast.v)} °C après l'arrêt${L.coast.sure ? '' : ` (${L.coast.n} arrêt${L.coast.n > 1 ? 's' : ''} sur 3)`}`
+                                : 'Point de départ',
+                            ],
+                          ]
+                        : []),
+                      ...(L.least > 5 ? [['Marche minimale', `${L.least} min`]] : []),
                       ['Puissance du chauffage', W(L.power), '', origin(L.from.power, typed)],
                     ]
                   : []),
@@ -3068,7 +3146,7 @@
                 'Allumage des chauffages',
                 `Arrêt minimal ${conf('min_off')} min, hystérésis ${n1(conf('hysteresis'))} °C`,
                 () =>
-                  `${num('config.min_on', 'Marche minimale', 'min', 1, 120)}${num('config.min_off', 'Arrêt minimal', 'min', 1, 120)}${num('config.max_on', 'Marche maximale avant de laisser son tour', 'min', 5, 480)}${num('config.hysteresis', 'Hystérésis, de chaque côté de la température demandée', '°C', 0, 1, 0.1)}<small>Pour 17 °C : le chauffage repart à ${n1(17 - conf('hysteresis'))} °C et s'arrête à ${n1(17 + conf('hysteresis'))} °C. Plus petit : température plus stable, allumages plus fréquents.</small>`,
+                  `${season()}${num('config.min_on', 'Marche minimale', 'min', 1, 120)}${num('config.min_off', 'Arrêt minimal', 'min', 1, 120)}${num('config.max_on', 'Marche maximale avant de laisser son tour', 'min', 5, 480)}${num('config.hysteresis', 'Hystérésis, de chaque côté de la température demandée', '°C', 0, 1, 0.1)}<small>Pour 17 °C : le chauffage repart à ${n1(17 - conf('hysteresis'))} °C et s'arrête à ${n1(17 + conf('hysteresis'))} °C. Plus petit : température plus stable, allumages plus fréquents.</small>`,
               ],
               [
                 'window',
@@ -3716,6 +3794,14 @@
             now = typesOf(q);
           mark();
           q.types = now.includes(t) ? now.filter((z) => z !== t) : [...now, t];
+        },
+        also: (v) => {
+          const [k, r] = v.split(':'),
+            i = S.items.find((q) => q.id === k);
+          mark();
+          i.also = (i.also ?? []).includes(r)
+            ? i.also.filter((z) => z !== r)
+            : [...(i.also ?? []), r];
         },
         rmuse: (v) => {
           const [k, j] = v.split(':');

@@ -1,5 +1,5 @@
 // Cadran de thermostat : consigne, température mesurée, chauffage allumé ou éteint, et le mode en cours.
-import { FLAKE, SIGNS, flame, signs } from './symboles.js';
+import { COOL, FLAKE, SIGNS, flame, signs } from './symboles.js';
 import { lookOf } from './styles.js';
 
 const [W, H] = [960, 540];
@@ -61,7 +61,7 @@ export function drawThermostat({
   // En été avec une clim : du bleu, et les températures vont plus haut.
   const cool = Boolean(facts.cool);
   const turnOf = cool ? turnFor(12, 34) : turnFor(LOW, HIGH);
-  const accent = state.on && !cool ? g.hp : g.hc;
+  const accent = cool ? COOL : state.on ? g.hp : g.hc;
   const stopped = mode === 'Arrêt' || target == null;
   const text = (x, y, value, size, color, { anchor = 'middle', weight = 400 } = {}) =>
     `<text x="${r1(x)}" y="${r1(y)}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}" fill="${color}">${esc(value)}</text>`;
