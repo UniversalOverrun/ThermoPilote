@@ -117,7 +117,7 @@ export async function createApp({
   /** Une carte de ce modèle, à l'écran, montrerait-elle autre chose ? Sinon, la relire ne sert à rien. */
   const differs = async (cards) => {
     for (const { model, request, mark } of cards) {
-      const content = await draw(model, request).catch(() => null);
+      const content = await draw(model, { ...request, trial: true }).catch(() => null);
       if (JSON.stringify(content) !== mark) return true;
     }
     return false;

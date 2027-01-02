@@ -76,8 +76,8 @@ export function createReadings(now = Date.now, most = 20) {
       }
       forgets.set(model, now());
     },
-    /** Cette image a pu se perdre. Une fois dite, elle est oubliée. */
-    missing: (image) => lost.delete(image),
+    /** Cette image a pu se perdre. Une fois dite, elle est oubliée, sauf si on ne fait que `look`. */
+    missing: (image, look = false) => (look ? lost.has(image) : lost.delete(image)),
     /** Cartes de ce modèle que Gladys a encore en mémoire ; `null` si aucune n'a jamais été lue. */
     alive: (model) => {
       const all = of(model);

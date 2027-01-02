@@ -215,6 +215,7 @@ const withLive = (get, plans) => async (observer, request) => {
   if (!fresh.live) return inLines(pending(fresh));
   const s = steady(observer, fresh);
   card = cardOf(request?.settings);
+  trial = Boolean(request?.trial);
   const content = inLines(get(s, request, observer), s.house);
   if (stale(s))
     content.components.unshift({
@@ -238,6 +239,7 @@ const LATER = 15 * MIN;
 const drawings = new Map(); // clé → { svg, png }
 const shown = new Map(); // nom → dernier dessin donné à Gladys
 let card = ''; // la carte qu'on est en train de dessiner : chacune a ses images, l'une ne recharge pas l'autre
+let trial = false; // dessinée pour comparer seulement : l'écran ne la verra pas, sa dernière image reste la même
 let missing = () => false;
 /** `check(clé)` dit si une image a pu se perdre : elle est alors donnée sous une autre clé. */
 export const watchImages = (check) => {
@@ -247,7 +249,7 @@ export function picture(name, svg, { now: urgent, soon = null }, at, make = toPn
   const [must, may] = [JSON.stringify(urgent), JSON.stringify(soon)];
   const own = `${card}|${name}`;
   const last = shown.get(own);
-  const gone = last && missing(last.key);
+  const gone = last && missing(last.key, trial);
   const age = last ? at - last.at : Infinity;
   const keep =
     last &&
@@ -263,7 +265,7 @@ export function picture(name, svg, { now: urgent, soon = null }, at, make = toPn
   // Même dessin sous une autre clé : l'image est déjà faite.
   const same = keep ? null : [...drawings.values()].find((d) => d.svg === svg);
   const drawing = drawings.get(key) ?? same ?? { svg, make };
-  if (!keep) shown.set(own, { key, svg, must, may, at, turn });
+  if (!keep && !trial) shown.set(own, { key, svg, must, may, at, turn });
   drawings.delete(key);
   drawings.set(key, drawing);
   if (drawings.size > 150) drawings.delete(drawings.keys().next().value);
