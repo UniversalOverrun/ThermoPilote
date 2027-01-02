@@ -766,6 +766,16 @@ test('la clé d’une image ne change que pour une bonne raison', async () => {
   assert.notEqual(show('19,2 fenêtre', 20.5, 'fenêtre', 'chauffe'), lit); // tout de suite
 });
 
+test('une température qui a bougé d’un quart de degré se voit aussitôt, et pas un dixième', async () => {
+  const { picture } = await import('../src/widgets.js');
+  const start = at('2026-12-31T10:00');
+  const show = (t, minutes) =>
+    picture('degrés', `<svg>${t}</svg>`, { now: 'plan', temps: [t, null] }, start + minutes * 60e3);
+  const first = show(19, 0);
+  assert.equal(show(19.1, 1), first);
+  assert.notEqual(show(19.3, 2), first);
+});
+
 test('capteur muet depuis des mois : l’estimation sert toujours', () => {
   const house = maison();
   const room = house.rooms.find((r) => r.id === 'cuisine');

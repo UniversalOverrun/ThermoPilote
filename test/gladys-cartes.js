@@ -11,6 +11,7 @@ export function createCards(gladys, { road = 5 } = {}) {
   const send = gladys.requestWidgetRefresh;
   let page = [];
   let refused = 0;
+  const denied = []; // images jamais annoncées : le cadre reste vide jusqu'à la suivante
   let changes = []; // { box, from, to, was, is } à chaque changement d'image d'une carte
   let asks = []; // actualisations demandées par Thermopilote
   const find = (content) => content.components.find((c) => c.type === 'image')?.key ?? null;
@@ -44,6 +45,7 @@ export function createCards(gladys, { road = 5 } = {}) {
         return;
       }
       if (![...contents.values()].some((c) => c.key === key)) {
+        denied.push(key);
         box.image = 'refusée';
         return;
       }
@@ -74,6 +76,7 @@ export function createCards(gladys, { road = 5 } = {}) {
     },
     changes: () => changes.splice(0),
     asks: () => asks.splice(0),
+    denied: () => denied.splice(0),
     /** Les `count` prochaines images sont refusées, sans raison connue de Thermopilote. */
     refuse: (count) => {
       refused = count;

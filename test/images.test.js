@@ -10,7 +10,7 @@ import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
 import { maison } from './aide.js';
 import { createCards } from './gladys-cartes.js';
 import { createApp } from '../src/app.js';
-import { VIEWS } from '../src/widgets.js';
+import { VIEWS, WIDGETS } from '../src/widgets.js';
 import { localDay } from '../src/temps.js';
 
 const silent = { info() {}, warn() {}, error() {}, log() {} };
@@ -390,3 +390,42 @@ test('deux appuis qui se chevauchent, et la fin du second jamais annoncée à l�
   }
   assert.ok(before);
 });
+
+for (const slow of [300, 900])
+  test(`machine lente (${slow} ms par carte) : l’image demandée par un bouton arrive du premier coup`, async () => {
+    await reset();
+    const far = createCards(gladys, { road: 40 });
+    const near = cards;
+    cards = far;
+    const { get } = WIDGETS.piece;
+    // Comparer des cartes, ou en donner une, prend du temps sur un petit ordinateur.
+    WIDGETS.piece.get = async (...list) => {
+      await wait(slow);
+      return get(...list);
+    };
+    try {
+      await cards.open([
+        ['piece', { room: 'salon', view: 'etat', graph: 'thermostat' }],
+        ['piece', { room: 'salon', view: 'conso', graph: 'auto' }],
+      ]);
+      await wait(2700);
+      cards.denied();
+      const denied = [];
+      for (const gap of [0, slow / 2, slow, 1000, 1000 + slow]) {
+        const button = buttonsOf(cards.page[0]).find((b) => b.action.key === 'plus');
+        salon += 0.3; // un relevé arrive un peu avant le bouton : les cartes sont comparées
+        await app.observer.refresh();
+        await wait(gap);
+        await cards.press(cards.page[0], button);
+        await cards.calm();
+        denied.push(cards.denied().length);
+        await wait(900);
+      }
+      await cards.calm();
+      assert.deepEqual(denied, [0, 0, 0, 0, 0]);
+    } finally {
+      WIDGETS.piece.get = get;
+      far.close();
+      cards = near;
+    }
+  });

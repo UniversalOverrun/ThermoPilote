@@ -101,3 +101,13 @@ test('30 lectures par minute au plus : les demandes d’actualisation laissent l
   assert.equal(readings.alive('piece').length, 0);
   assert.equal(readings.room(6), true);
 });
+
+test('oubliée juste avant qu’on remarque l’image refusée : elle est redonnée quand même', () => {
+  let t = 0;
+  const readings = createReadings(() => t);
+  readings.start('piece', {})({ image: 'a', ttl: 60 });
+  t = 2550; // plus en route depuis 50 ms, et pas encore déclarée perdue
+  assert.equal(readings.recent('piece'), false);
+  readings.forgotten('piece');
+  assert.equal(readings.missing('a', true), true);
+});

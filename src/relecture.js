@@ -7,6 +7,7 @@ const ROAD = 2500; // le temps que l'écran demande l'image, même de loin
 const BLUR = 100; // le temps que Gladys oublie vraiment ses cartes après notre réponse
 const SOON = 1000; // le temps que l'écran relise ce que Gladys vient d'oublier
 const TRIES = 3; // images redonnées de suite, sans jamais être demandées
+const LIMIT = 28; // lectures par minute : Gladys en refuse plus de 30
 const AGAIN = 4000; // une carte oubliée est relue dans ce délai si elle est à l'écran
 
 /** `onLost(modèle)` : une image annoncée n'a jamais été demandée, la carte est à redonner. */
@@ -16,6 +17,7 @@ export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
   const asked = new Map(); // image → heure de la dernière demande
   const lost = new Set(); // images à redonner sous une autre clé
   const pressed = new Map(); // modèle → boutons en cours
+  let touched = null; // modèle du dernier bouton
   let pulls = []; // heures des lectures de la dernière minute
   const of = (model) => [...cards.values()].filter((c) => c.model === model);
   const trim = (map, size) => {
@@ -23,9 +25,10 @@ export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
   };
   const arrived = (c) => !c.image || asked.get(c.image) >= c.from;
   /** L'image annoncée par cette lecture est peut-être encore en route. */
-  const onRoad = (c) => c.busy > 0 || (!c.sure && !arrived(c) && now() - c.end < ROAD);
+  const onRoad = (c, road = ROAD) => c.busy > 0 || (!c.sure && !arrived(c) && now() - c.end < road);
   const lose = (c) => {
-    if (c.image && onRoad(c)) lost.add(c.image);
+    // Jusqu'à ce que `watch` ait parlé : entre les deux, une image refusée passerait pour arrivée, et resterait vide.
+    if (c.image && onRoad(c, ROAD + 5 * BLUR)) lost.add(c.image);
     trim(lost, 100);
   };
   /**
@@ -71,7 +74,17 @@ export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
       };
     },
     /** Un bouton de ce modèle commence (1) ou finit (-1). */
-    press: (model, step) => pressed.set(model, (pressed.get(model) ?? 0) + step),
+    press(model, step) {
+      touched = model;
+      pressed.set(model, (pressed.get(model) ?? 0) + step);
+    },
+    /** Une autre carte vient d'être touchée, et n'a pas encore fini de répondre : elle passe d'abord. */
+    rush: (model) =>
+      touched !== null &&
+      touched !== model &&
+      (pressed.get(touched) > 0 ||
+        now() - (forgets.get(touched) ?? -Infinity) < SOON ||
+        of(touched).some((c) => c.busy > 0)),
     /**
      * Image à annoncer. Un bouton vient de finir, ou finira bientôt : Gladys oublie cette lecture, et refuserait une
      * nouvelle image. La carte garde donc celle qui est à l'écran ; la nouvelle vient à la lecture suivante.
@@ -99,7 +112,8 @@ export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
       trim(asked, 200);
     },
     /** Gladys vient d'oublier ces cartes, ou une image est peut-être encore en route : ce n'est pas le moment. */
-    recent: (model) => now() - (forgets.get(model) ?? -Infinity) < SOON || of(model).some(onRoad),
+    recent: (model) =>
+      now() - (forgets.get(model) ?? -Infinity) < SOON || of(model).some((c) => onRoad(c)),
     /** Heure du dernier oubli : a-t-il changé pendant un calcul ? */
     lastForgotten: (model) => forgets.get(model),
     /** Gladys va oublier les cartes de ce modèle. */
@@ -119,9 +133,10 @@ export function createReadings(now = Date.now, most = 20, onLost = () => {}) {
       const all = of(model);
       return all.length ? all.filter((c) => c.until > now()) : null;
     },
-    /** Assez de place, dans la minute (`most`), pour relire `count` cartes de plus ? */
-    room(count) {
+    /** Assez de place, dans la minute (`most`), pour relire `count` cartes de plus ? `lost` : une image manque à l'écran. */
+    room(count, lost = false) {
       pulls = pulls.filter((t) => now() - t < 60e3);
+      if (lost) return pulls.length + count <= LIMIT || pulls.length < most / 4;
       return pulls.length + Math.min(count, most) <= most || pulls.length < most / 4;
     },
   };

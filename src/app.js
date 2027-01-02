@@ -6,6 +6,7 @@ import { createObserver } from './observateur.js';
 import { createStore } from './fichiers.js';
 import { createWeb } from './web.js';
 import { createReadings } from './relecture.js';
+import { createNudges } from './relances.js';
 import { VIEWS, WIDGETS, imageOf, moodOf, watchImages } from './widgets.js';
 
 const manifest = JSON.parse(
@@ -25,8 +26,6 @@ const LABELS = Object.fromEntries(
 
 // Gladys accepte une demande d'actualisation par carte toutes les 10 secondes.
 const NUDGE = 10.5e3;
-const CALM = 500;
-const FULL = 3000;
 const PULLS = 20; // lectures par minute au-delà desquelles une actualisation attend
 
 export async function createApp({
@@ -75,7 +74,7 @@ export async function createApp({
   });
   await new Promise((resolve, reject) => web.server.once('error', reject).listen(port, resolve));
 
-  const readings = createReadings(Date.now, pulls, (key) => nudge(key));
+  const readings = createReadings(Date.now, pulls, (key) => nudge(key, { lost: true }));
   watchImages(readings.missing);
   const draw = (key, request) => WIDGETS[key].get(observer, request ?? {});
   const imageIn = (content) => content?.components?.find((c) => c.type === 'image')?.key;
@@ -134,49 +133,13 @@ export async function createApp({
     }
     return false;
   };
-  // Une demande trop proche de la précédente serait ignorée par Gladys et la carte garderait
-  // l'ancien état : on la fait alors partir dès que Gladys peut l'accepter.
-  const nudges = new Map(); // carte → { at, timer, busy, more }
-  const nudge = (key, tries = 0) => {
-    const own = nudges.get(key) ?? { at: -Infinity };
-    nudges.set(key, own);
-    if (own.busy) own.more = true;
-    if (own.timer || own.busy) return;
-    // Une image est en route : on la laisse arriver. Peu de lectures restent : on les garde pour les boutons.
-    // Sans attendre toujours.
-    const cards = readings.alive(key);
-    const calm = readings.recent(key) && tries < 10 ? CALM : 0;
-    const full = !readings.room(cards?.length ?? 1) && tries < 30 ? FULL : 0;
-    const wait = Math.max(calm, full, own.at + pause - Date.now());
-    if (wait > 0) {
-      own.timer = setTimeout(() => {
-        own.timer = null;
-        nudge(key, calm || full ? tries + 1 : tries);
-      }, wait);
-    } else if (gladys.connected) {
-      own.busy = true;
-      const since = readings.lastForgotten(key);
-      (cards ? differs(cards) : Promise.resolve(true))
-        .then((yes) => {
-          if (!yes || !gladys.connected) return;
-          // Un bouton a déjà fait relire ces cartes pendant ce calcul : on regardera de nouveau après.
-          if (readings.lastForgotten(key) !== since) {
-            own.more = true;
-            return;
-          }
-          own.at = Date.now();
-          readings.forgotten(key);
-          gladys.requestWidgetRefresh(key);
-        })
-        .finally(() => {
-          own.busy = false;
-          if (own.more) {
-            own.more = false;
-            nudge(key);
-          }
-        });
-    }
-  };
+  const nudge = createNudges({
+    readings,
+    differs,
+    send: (key) => gladys.requestWidgetRefresh(key),
+    ready: () => gladys.connected,
+    pause,
+  });
   const refreshWidgets = (except) =>
     Object.keys(WIDGETS)
       .filter((key) => key !== except)
@@ -322,7 +285,7 @@ export async function createApp({
     observer,
     web,
     async stop() {
-      for (const { timer } of nudges.values()) clearTimeout(timer);
+      nudge.stop();
       clearInterval(timer);
       clearTimeout(glance);
       glance = null;

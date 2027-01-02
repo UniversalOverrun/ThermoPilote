@@ -10,6 +10,13 @@ Les changements visibles de Thermopilote. Le format suit
 
 - Présentation dans le catalogue de Gladys : tout est calculé en local, et tes données ne sont envoyées à aucun serveur.
 
+### Fixed
+
+- L'image d'un thermostat pouvait rester vide une dizaine de secondes après − ou +. L'actualisation des autres cartes attend
+  maintenant que la carte touchée soit affichée.
+- Dessin de la maison : un chauffage qui s'allume ou s'éteint se voit aussitôt, et non jusqu'à 5 minutes après la carte de la
+  pièce. Une température qui a changé d'un quart de degré se voit aussi tout de suite. La liste dit « allumé », comme la pièce.
+
 ## [0.1.64] - 2027-01-02
 
 ### Added

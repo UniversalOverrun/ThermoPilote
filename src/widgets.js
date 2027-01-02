@@ -224,7 +224,8 @@ const withLive = (get, plans) => async (observer, request) => {
       text: T(`Valeurs anciennes : ${dayClock(s.live.at)}`, `Old values: ${dayClock(s.live.at)}`),
     });
   const image = content.components.find((c) => c.type === 'image');
-  if (image) await imageOf(image.key).catch(() => {});
+  // Pour comparer, le dessin suffit : fabriquer son image ferait attendre celle d'une carte touchée.
+  if (image && !trial) await imageOf(image.key).catch(() => {});
   // Gladys redessine une courbe à chaque lecture : on l'espace, un changement réel la relance.
   const curve = content.components.some((c) => c.type === 'chart');
   return { ttl_seconds: curve ? 300 : 60, ...content };
@@ -232,10 +233,14 @@ const withLive = (get, plans) => async (observer, request) => {
 
 // Gladys garde une image d'après sa clé, et vide le cadre dès que la clé change : la carte
 // clignote. La clé ne change donc que si le dessin a une vraie raison de changer.
-//   now : tout de suite (réglage, plan, fenêtre) ; soon : au plus toutes les 5 minutes
-//   (radiateur, consigne, alerte) ; le reste, comme un dixième de degré, au plus tous les quarts d'heure.
+//   now : tout de suite (réglage, plan, fenêtre, radiateur allumé ou éteint) ; soon : au plus toutes les 5 minutes
+//   (alerte, dixièmes de degré) ; temps : tout de suite dès qu'une température a changé d'un quart de degré, pour que deux
+//   cartes ne se contredisent pas ; le reste, au plus tous les quarts d'heure.
 const SOON = 5 * MIN;
 const LATER = 15 * MIN;
+const DRIFT = 0.25; // °C
+const drifted = (old = [], temps = []) =>
+  temps.some((t, i) => (t == null) !== (old[i] == null) || Math.abs(t - old[i]) >= DRIFT - 1e-6);
 const drawings = new Map(); // clé → { svg, png }
 const shown = new Map(); // nom → dernier dessin donné à Gladys
 let card = ''; // la carte qu'on est en train de dessiner : chacune a ses images, l'une ne recharge pas l'autre
@@ -245,7 +250,7 @@ let missing = () => false;
 export const watchImages = (check) => {
   missing = check;
 };
-export function picture(name, svg, { now: urgent, soon = null }, at, make = toPng) {
+export function picture(name, svg, { now: urgent, soon = null, temps = [] }, at, make = toPng) {
   const [must, may] = [JSON.stringify(urgent), JSON.stringify(soon)];
   const own = `${card}|${name}`;
   const last = shown.get(own);
@@ -256,7 +261,10 @@ export function picture(name, svg, { now: urgent, soon = null }, at, make = toPn
     !gone &&
     drawings.has(last.key) &&
     (last.svg === svg ||
-      (last.must === must && age >= 0 && age < (last.may === may ? LATER : SOON)));
+      (last.must === must &&
+        !drifted(last.temps, temps) &&
+        age >= 0 &&
+        age < (last.may === may ? LATER : SOON)));
   // Chaque nouvelle image a une clé jamais donnée : Gladys nous la demande donc, et on sait qu'elle est arrivée.
   const turn = (last?.turn ?? -1) + (keep ? 0 : 1);
   const key = keep
@@ -265,7 +273,7 @@ export function picture(name, svg, { now: urgent, soon = null }, at, make = toPn
   // Même dessin sous une autre clé : l'image est déjà faite.
   const same = keep ? null : [...drawings.values()].find((d) => d.svg === svg);
   const drawing = drawings.get(key) ?? same ?? { svg, make };
-  if (!keep && !trial) shown.set(own, { key, svg, must, may, at, turn });
+  if (!keep && !trial) shown.set(own, { key, svg, must, may, temps, at, turn });
   drawings.delete(key);
   drawings.set(key, drawing);
   if (drawings.size > 150) drawings.delete(drawings.keys().next().value);
@@ -407,6 +415,8 @@ function heatState(s, { room, facts, heaters, forced }) {
         : `chauffe${known ? ` jusqu’à ${shortDegrees(stop)}` : ''}`;
     return { group: 'heating', text, color: 'warning' };
   }
+  // Allumé, mais rien ne dit qu'il consomme : le même mot que sur la carte de la pièce.
+  if (facts.flame === 'wait') return { group: 'heating', text: 'allumé', color: 'warning' };
   if (!heaters.length) return { group: 'none', text: 'sans chauffage', color: 'neutral' };
   if (facts.t == null) return { group: 'wrong', text: 'température inconnue', color: 'danger' };
   if (s.config.summer || facts.target == null)
@@ -517,11 +527,12 @@ const house = withLive((s, { settings }) => {
       s.config.summer,
       s.config.look,
       s.config.floors,
-      facts.map((f) => [f.window, f.other, f.stop, f.lost, f.low, f.early]),
+      facts.map((f) => [f.flame, f.window, f.other, f.stop, f.lost, f.low, f.early]),
       s.live.openings?.filter((o) => o.ok && o.open).map((o) => o.id),
       ['bulles', 'cotes'].includes(names) && facts.map((f) => f.target), // « Cible 17° » y est écrit
     ],
-    soon: facts.map((f) => [f.flame, f.target, f.alert]),
+    soon: facts.map((f) => [f.t, f.target, f.alert]),
+    temps: facts.map((f) => f.t),
   };
   return {
     components: [
@@ -1470,12 +1481,23 @@ const graphOf = (s, { id, name }, wanted, points = []) => {
       const now = [
         name,
         s.config.look,
-        room ? thermostatOf(s, room).target : [nextHeat(s, tankOf(s, id)), figures(use)],
+        room
+          ? [thermostatOf(s, room).target, thermostatOf(s, room).state]
+          : [nextHeat(s, tankOf(s, id)), figures(use)],
       ];
       return [
         {
           type: 'image',
-          key: picture(`thermo-${id}`, svg, { now, soon: heated }, s.now),
+          key: picture(
+            `thermo-${id}`,
+            svg,
+            {
+              now,
+              soon: [heated, room ? thermostatOf(s, room).t : null],
+              temps: room ? [thermostatOf(s, room).t] : [],
+            },
+            s.now,
+          ),
           fit: 'contain',
           alt: cut(`En ce moment : ${name}`, 100),
         },
@@ -1776,6 +1798,7 @@ const thermostatCard = (s, found) => {
           {
             now: [name, now, s.config.look],
             soon: [t, humidity ? humidity.estimated : null, health?.low, health?.lost],
+            temps: [t],
           },
           s.now,
         ),
