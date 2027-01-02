@@ -40,6 +40,10 @@ What depends on Gladys, not on Thermopilote:
 The **Open the interface** button of the cards goes through a page on GitHub that sends you back home. The address of your
 Gladys is not sent to that site. An exported file leaves only if you send it yourself.
 
+**Without internet**, this button therefore does not open, but the interface still works. Open its local address directly: it is
+written in the **Configuration** tab of Thermopilote. Keep it as a bookmark. Signing in works without internet too: your own
+Gladys checks your account.
+
 ## 2. Before you start
 
 You need:
@@ -691,6 +695,8 @@ restore on another machine, you only have to sign in again.
 
 ## 12. Common problems
 
+- **The “Open the interface” button does not work without internet.** It goes through a page on GitHub, because Gladys cards
+  only accept `https` links. Open the local address written in the **Configuration** tab, and keep it as a bookmark.
 - **The interface does not open.** It works on your home network, not through Gladys Plus. Take the address from the
   **Configuration** tab.
 - **The address changed.** Gladys picks a free port; an integration cannot choose it. It survives updates and restarts, and
